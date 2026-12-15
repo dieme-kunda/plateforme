@@ -1,0 +1,92 @@
+:root {
+  --navy: #1B283B;
+  --navy2: #24344d;
+  --bronze: #947352;
+  --bronze-l: #C29E78;
+  --sable: #E2C7A6;
+  --creme: #F8F3EF;
+  --creme2: #EFE6DB;
+  --ink: #1F1F1F;
+  --soft: #4d4a46;
+  --line: #d9cbbb;
+  --card: #fffdfa;
+  --ok: #2e6b4a;
+  --err: #a12a1e;
+  --r: 14px;
+  --serif: "EB Garamond", Georgia, serif;
+  --titre: "Fraunces", Georgia, serif;
+  --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--creme); color: var(--ink); font: 400 19px/1.6 var(--serif); overflow-x: clip; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, h4 { font-family: var(--titre); font-weight: 900; line-height: 1.04; margin: 0; letter-spacing: -0.01em; }
+h2 { font-size: clamp(34px, 5vw, 58px); }
+h3 { font-size: clamp(22px, 2.2vw, 28px); }
+a { color: inherit; }
+img { max-width: 100%; display: block; }
+.w { max-width: 1240px; margin: 0 auto; padding: 0 22px; }
+.lab { font: 600 15px/1.3 var(--cond); letter-spacing: .06em; color: var(--bronze); }
+.muted { color: var(--soft); }
+.small { font-size: 15.5px; color: var(--soft); }
+section { padding: 96px 0; }
+:focus-visible { outline: 3px solid var(--bronze); outline-offset: 3px; }
+
+/* Boutons */
+.btn { font: 600 18px/1 var(--cond); letter-spacing: .04em; border-radius: 999px; padding: 15px 26px; min-height: 50px; border: 2px solid var(--navy); background: var(--navy); color: var(--creme); cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 10px; transition: transform .15s, background .2s; }
+.btn:hover { transform: translateY(-1px); }
+.btn:disabled { opacity: .55; cursor: default; transform: none; }
+.btn.o { background: transparent; color: var(--ink); border-color: var(--bronze); }
+.btn.br { background: var(--bronze); border-color: var(--bronze); }
+.btn.cr { background: var(--creme); color: var(--navy); border-color: var(--creme); }
+.btn.sm { padding: 10px 18px; min-height: 42px; font-size: 16px; }
+.btn.danger { background: var(--err); border-color: var(--err); }
+
+/* Formulaires */
+.champ { display: grid; gap: 6px; }
+.champ > span { font: 600 16px/1.2 var(--cond); letter-spacing: .03em; }
+.champ small { color: var(--soft); font-size: 15px; }
+.input, select.input, textarea.input { font: 400 19px/1.4 var(--serif); padding: 13px 15px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); width: 100%; }
+.input:focus { border-color: var(--bronze); outline: none; box-shadow: 0 0 0 3px rgba(148,115,82,.18); }
+textarea.input { min-height: 110px; resize: vertical; }
+.coche { display: grid; grid-template-columns: 26px 1fr; gap: 10px; align-items: start; font-size: 17.5px; cursor: pointer; }
+.coche input { width: 22px; height: 22px; margin-top: 4px; accent-color: var(--navy); }
+.choix { display: grid; gap: 10px; }
+.choix label { display: grid; grid-template-columns: 26px 1fr auto; gap: 12px; align-items: center; padding: 16px 18px; border: 1.5px solid var(--line); border-radius: var(--r); background: var(--card); cursor: pointer; }
+.choix label:has(input:checked) { border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy) inset; }
+.choix input { width: 20px; height: 20px; accent-color: var(--navy); }
+.grille2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 640px) { .grille2 { grid-template-columns: 1fr; } }
+.erreur { color: var(--err); font-size: 17px; margin: 0; min-height: 1.2em; }
+.succes { color: var(--ok); font-size: 17px; margin: 0; }
+
+/* Cartes et panneaux */
+.panneau { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px; }
+.pastille { display: inline-flex; align-items: center; gap: 6px; font: 600 14.5px/1 var(--cond); letter-spacing: .04em; padding: 7px 12px; border-radius: 999px; background: var(--creme2); color: var(--navy); }
+.pastille.ok { background: #dcebe1; color: var(--ok); }
+.pastille.att { background: #f3e6d3; color: #7a5528; }
+.pastille.err { background: #f4dcd8; color: var(--err); }
+.table { width: 100%; border-collapse: collapse; font-size: 17px; }
+.table th { text-align: left; font: 600 15px var(--cond); letter-spacing: .04em; color: var(--soft); border-bottom: 1.5px solid var(--line); padding: 10px 8px; }
+.table td { border-bottom: 1px solid var(--line); padding: 12px 8px; vertical-align: top; }
+.table tr:hover td { background: rgba(226,199,166,.15); }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+
+/* ---------- Carte de membre ---------- */
+.carte-3d { perspective: 1100px; display: flex; justify-content: center; }
+.cm { width: min(460px, 100%); aspect-ratio: 1.586; border-radius: 24px; color: var(--creme); padding: 24px 26px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(194,158,120,.35), transparent 55%), linear-gradient(140deg, #1B283B 0%, #24344d 55%, #16202f 100%);
+  box-shadow: 0 34px 70px -34px rgba(27,40,59,.8), inset 0 0 0 1px rgba(226,199,166,.25); transition: transform .2s; transform-style: preserve-3d; }
+.cm::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(226,199,166,.06) 0 2px, transparent 2px 14px); pointer-events: none; }
+.cm::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 42%, rgba(226,199,166,.32) 50%, transparent 58%); transform: translateX(var(--sh, -60%)); transition: transform .2s; pointer-events: none; }
+.cm.inactive { filter: grayscale(.55) brightness(.92); }
+.cm-haut { display: flex; align-items: center; gap: 12px; position: relative; }
+.cm-haut img { width: 46px; height: 46px; border-radius: 10px; background: var(--creme); }
+.cm-haut b { display: block; font: 900 21px var(--titre); }
+.cm-haut span { font: 500 14px var(--cond); letter-spacing: .08em; color: var(--sable); }
+.cm-haut em { margin-left: auto; font: 600 15px var(--cond); font-style: normal; letter-spacing: .06em; color: var(--navy); background: var(--sable); padding: 6px 12px; border-radius: 999px; }
+.cm-bas { display: flex; align-items: end; justify-content: space-between; gap: 12px; position: relative; }
+.cm-nom b { display: block; font: 900 clamp(20px, 4vw, 27px) var(--titre); }
+.cm-nom span { font: 500 15px var(--cond); letter-spacing: .05em; color: var(--sable); }
+.cm-qr img, .cm-qr div { background: #fff; border-radius: 10px; padding: 5px; width: 92px; height: 92px; }

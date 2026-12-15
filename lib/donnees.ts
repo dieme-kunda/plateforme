@@ -1,0 +1,79 @@
+// Données de référence (utilisées aussi quand la base n'est pas encore branchée : mode aperçu)
+export const SITE = {
+  nom: 'Diémé Kunda',
+  devise: 'Héritage · Culture · Solidarité · Transmission',
+  url: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+};
+
+export type Pole = { id: string; nom: string; mission: string | null; ordre: number };
+export type Service = { id: string; nom: string; description: string | null; pole_id: string | null; ordre: number };
+
+export const POLES: Pole[] = [
+  { id: 'juridique', nom: 'Juridique & Protection des familles', mission: "Aller au-devant des familles : assurances, banque, rapatriement, droits. Informer, orienter, puis mettre en relation avec l'avocate de l'organisation.", ordre: 1 },
+  { id: 'finances', nom: 'Finances & Développement', mission: "Bâtir le budget, chercher les ressources : subventions, sponsors, partenariats et avantages de la carte d'adhérent.", ordre: 2 },
+  { id: 'solidarite', nom: 'Solidarité', mission: "D'abord l'accompagnement humain : bénévoles visiteurs, appels aux parents isolés, présence dans les épreuves.", ordre: 3 },
+  { id: 'culture', nom: 'Culture & Patrimoine', mission: 'Cours de joola, mémoire des anciens, chants, danses, villages, registre des familles.', ordre: 4 },
+  { id: 'education', nom: 'Éducation & Jeunesse', mission: 'Sorties, colonies, bootcamps pendant les vacances, orientation des jeunes.', ordre: 5 },
+  { id: 'communication', nom: 'Communication, Média & Édition', mission: 'Réseaux, site, magazine, relais interne, archives photo et vidéo.', ordre: 6 },
+  { id: 'entrepreneuriat', nom: 'Entrepreneuriat', mission: "Structurer les projets, statut, financements, réseau de stages et d'emplois pour les jeunes.", ordre: 7 },
+  { id: 'village', nom: 'Village & Développement', mission: 'Projets et partenariats en Casamance et en Gambie.', ordre: 8 },
+];
+
+export const SERVICES: Service[] = [
+  { id: 'demarches', nom: 'Démarches & droits', description: 'Papiers, nationalité, retraite, banque, assurance, courrier', pole_id: 'juridique', ordre: 1 },
+  { id: 'sante', nom: 'Santé & solidarité', description: 'Maladie, hospitalisation, décès, besoin de présence', pole_id: 'solidarite', ordre: 2 },
+  { id: 'emploi', nom: 'Emploi & stage', description: 'Trouver un stage, un emploi, préparer un entretien', pole_id: 'entrepreneuriat', ordre: 3 },
+  { id: 'projet', nom: 'Projet & financement', description: 'Structurer un projet, un statut, un dossier de financement', pole_id: 'entrepreneuriat', ordre: 4 },
+  { id: 'jeunesse', nom: 'Jeunesse & activités', description: 'Orientation, cours du soir, sorties ; colonies et bootcamps bientôt', pole_id: 'education', ordre: 5 },
+  { id: 'famille', nom: 'Famille & événements', description: 'Naissance, baptême, mariage, célébrations', pole_id: 'solidarite', ordre: 6 },
+  { id: 'culture', nom: 'Culture & mémoire', description: 'Récits, langue joola, ressources, histoire des familles', pole_id: 'culture', ordre: 7 },
+  { id: 'village', nom: 'Village & voyage', description: 'Séjour au pays, projets au village', pole_id: 'village', ordre: 8 },
+  { id: 'adhesion', nom: 'Adhésion & carte', description: "Carte d'adhérent, cotisation, informations", pole_id: 'finances', ordre: 9 },
+];
+
+export const REGLAGES_DEFAUT: Record<string, string> = {
+  tarif_carte: '30 € par an',
+  tarif_cotisation: '30 € par mois',
+  tarif_senior: '10 € par mois',
+  lien_paiement: '',
+  lien_don: '',
+  email_contact: 'contactdiemekunda@gmail.com',
+  siege: "Deuil-la-Barre (Val-d'Oise)",
+  rna: 'W952016533',
+  bandeau: 'Forum des familles Diémé Kunda — dimanche 10 janvier 2027, 12 h – 17 h, Paris 19e',
+};
+
+export const FORUM_APERCU = {
+  id: 'apercu', slug: 'forum-2027', titre: 'Forum des familles Diémé Kunda',
+  accroche: "Venez découvrir l'organisation familiale, ses pôles et ses projets.",
+  description: "Un après-midi pour se retrouver, découvrir les pôles et adhérer. Accueil et restauration, salle Communication, salle Solidarité, salle Juridique & Finances, puis un parcours en trois univers : Culture & Patrimoine, Éducation & Jeunesse, Entrepreneuriat. Ouvert à toutes les familles.",
+  lieu: "École Plaisir d'Enfance", adresse: '56 rue du Pré-Saint-Gervais, 75019 Paris',
+  debut: '2027-01-10T12:00:00+01:00', fin: '2027-01-10T17:00:00+01:00', capacite: 150, tarif: 'Entrée libre',
+  public: true, inscriptions_ouvertes: true,
+};
+
+export const LIENS: Record<string, string> = {
+  pere: 'Diémé par le père',
+  mere_asseumpoul: 'Diémé par la mère (asseumpoul)',
+  mariage: 'Par le mariage',
+  ami: 'Ami de la maison Diémé',
+};
+
+export const STATUTS_CARTE: Record<string, string> = {
+  sans_carte: 'Pas encore de carte', active: 'Carte active', expiree: 'Carte expirée', suspendue: 'Carte suspendue',
+};
+export const FORMULES: Record<string, string> = { carte_seule: 'Carte seule', cotisant: 'Cotisant', senior: 'Cotisant senior' };
+export const STATUTS_DEMANDE: Record<string, string> = {
+  nouvelle: 'Nouvelle', prise_en_charge: 'Prise en charge', en_cours: 'En cours', resolue: 'Résolue', close: 'Close',
+};
+export const FONCTIONS: Record<string, string> = { responsable: 'Responsable de pôle', adjoint: 'Adjoint', charge_mission: 'Chargé de mission', jeune_releve: 'Jeune de la relève' };
+export const OBJETS_PAIEMENT: Record<string, string> = {
+  carte: "Carte d'adhésion", cotisation_mensuelle: 'Cotisation mensuelle', cotisation_senior: 'Cotisation senior',
+  evenement: 'Événement', service: 'Service', don: 'Don', cagnotte: 'Cagnotte',
+};
+export const MOYENS: Record<string, string> = { especes: 'Espèces', helloasso: 'HelloAsso', prelevement: 'Prélèvement', virement: 'Virement', cheque: 'Chèque' };
+
+export const fmtDate = (d: string | Date, opts: Intl.DateTimeFormatOptions = { dateStyle: 'full' }) =>
+  new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...opts }).format(new Date(d));
+export const fmtHeure = (d: string | Date) =>
+  new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
