@@ -100,9 +100,10 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-filtres-ouvrir { justify-self: start; }
 .fa-membres { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
 .fa-membre-carte { display: grid; grid-template-columns: 56px 1fr; gap: 6px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; animation: monte .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
-.fa-membre-carte .fa-initiales { grid-row: span 3; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 600 21px var(--cond); }
+.fa-membre-carte .fa-initiales { grid-row: span 4; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 600 21px var(--cond); }
 .fa-membre-carte b { font: 900 22px/1.2 var(--titre); }
 .fa-membre-carte p { margin: 0; font-size: var(--t-petit); color: var(--soft); }
+.fa-membre-carte p.fa-lignee { font: 600 17px var(--cond); letter-spacing: .04em; color: var(--bronze-t); }
 .fa-membre-carte .puces { grid-column: 1 / -1; gap: 6px; }
 .fa-membre-carte .pastille { font-size: 17px; }
 .fa-membre-carte .fa-boutons { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
@@ -118,3 +119,29 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 }
 .fa-membre-carte .btn svg, .fa-section .btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fa-village-perso { display: grid; }
+
+/* ---------- Famille V3 : blocs progressifs de la fiche d'un proche ---------- */
+.fa-bloc-ouvert { display: grid; gap: 16px; }
+.fa-bloc-titre { margin: 0; font: 600 var(--t-label) var(--cond); letter-spacing: .05em; color: var(--bronze-t); text-transform: uppercase; }
+.fa-bloc-but { margin: -8px 0 0; font-size: var(--t-petit); color: var(--soft); }
+.fa-bloc { border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.fa-bloc > summary { list-style: none; cursor: pointer; display: grid; gap: 4px; padding: 14px 52px 14px 16px; min-height: 56px; position: relative; border-radius: 14px; }
+.fa-bloc > summary::-webkit-details-marker { display: none; }
+.fa-bloc > summary b { font: 600 20px var(--cond); letter-spacing: .03em; color: var(--navy); }
+.fa-bloc > summary span { font-size: 17px; color: var(--soft); line-height: 1.35; }
+.fa-bloc > summary::after { content: "+"; position: absolute; right: 16px; top: 14px; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--bronze); color: var(--bronze-t); display: grid; place-items: center; font: 600 20px/1 var(--cond); transition: transform .2s var(--ease); }
+.fa-bloc[open] > summary::after { content: "–"; }
+.fa-bloc > summary:hover { background: var(--ivoire); }
+.fa-bloc-corps { display: grid; gap: 18px; padding: 4px 16px 18px; animation: monte .35s var(--ease) both; }
+.fa-nee { font: italic 400 17px var(--serif); color: var(--soft); }
+
+/* Arbre : famille d'un frère ou d'une sœur repliée */
+.fa-noeud .fa-deplier { margin-top: 6px; justify-self: start; min-height: 48px; padding: 8px 12px; border-radius: 12px; border: 1.5px solid var(--bronze-l); background: var(--ivoire); font: 600 17px var(--cond); letter-spacing: .03em; color: var(--navy); cursor: pointer; }
+.fa-noeud .fa-deplier[aria-expanded="true"] { background: var(--navy); color: var(--sable); border-color: var(--navy); }
+.fa-noeud .fa-modifier { justify-self: start; min-height: 48px; padding: 6px 0; }
+
+/* Lignée : « Diémé Kunda · Assempoul Badji » */
+.fa-lignee { font: 600 17px var(--cond); letter-spacing: .04em; color: var(--bronze-t); }
+@media (prefers-reduced-motion: reduce) { .fa-bloc-corps { animation: none; } }
+/* Deux champs côte à côte : une aide sous l'un n'étire pas la case de l'autre */
+.fa-fiche .grille2 { align-items: start; }

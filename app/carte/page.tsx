@@ -47,9 +47,13 @@ export default function PresenterMaCarte() {
           .filter((b: any) => b.slug && new Date(b.debut).getTime() >= limite)
           .sort((a: any, b: any) => +new Date(a.debut) - +new Date(b.debut))
           .slice(0, 3);
-        const neuve = { ...carteDepuisProfil(p), billets };
+        // Lignée « Diémé Kunda · Assempoul X » (si la personne l'accepte), gardée pour le hors-ligne
+        const { data: l } = await sb.rpc('ma_lignee');
+        const lg = l as { kunda?: string; cote_mere?: string | null; afficher_cote_mere?: boolean } | null;
+        const lignee = lg ? (lg.cote_mere && lg.afficher_cote_mere !== false ? `${lg.kunda || 'Diémé Kunda'} · Assempoul ${lg.cote_mere}` : null) : enCache?.lignee ?? null;
+        const neuve = { ...carteDepuisProfil(p), billets, lignee };
         ecrireCarte(neuve);
-        setCarte(neuve); setEtat('ok');
+        setCarte(lireCarte() ?? neuve); setEtat('ok');
         if (!enCache?.jeton) choisirVue(neuve);
       } catch {
         if (!enCache?.jeton) setEtat('aucune');
@@ -124,6 +128,7 @@ export default function PresenterMaCarte() {
           </div>
 
           <div className="pc-nom">{[carte.prenom, carte.nom].filter(Boolean).join(' ')}</div>
+          {carte.lignee && !billet && <p className="pc-valid" style={{ margin: 0 }}>{carte.lignee}</p>}
           {billet ? (
             <>
               <div className="pc-num">BILLET {billet.code}</div>

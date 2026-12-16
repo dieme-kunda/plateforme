@@ -57,9 +57,9 @@ function Connexion() {
     const t = code.replace(/\D/g, '');
     if (t.length < 6) return setErr('Le code contient 6 chiffres. Vérifiez l’e-mail reçu.');
     setEnvoi(true);
-    const { error } = await sb.auth.verifyOtp({ email: adresse(), token: t, type: 'email' });
+    const { data: v, error } = await sb.auth.verifyOtp({ email: adresse(), token: t, type: 'email' });
     if (error) { setEnvoi(false); return setErr('Ce code ne correspond pas ou a expiré. Demandez-en un nouveau ci-dessous.'); }
-    const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').single();
+    const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').eq('id', v.user?.id ?? '').maybeSingle();
     router.replace(!data?.charte_signee_le || !data?.fiche_complete ? '/bienvenue' : suite || '/espace');
   };
 

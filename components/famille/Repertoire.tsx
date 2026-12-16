@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ChoixVillage from '@/components/ChoixVillage';
 import { DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, PICTOS, Puces, estMineurDate, initiales, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
 
-type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null };
+type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null;
+  cote_mere?: string | null; village2?: string | null };
 const PAGE = 30;
 
 export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
@@ -26,7 +27,8 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
   const tour = useRef(0);
 
   useEffect(() => {
-    sb.from('profils').select('id, visible_annuaire, date_naissance').single().then(({ data }: { data: any }) => data && setMoi(data));
+    sb.auth.getSession().then(({ data: s }) => sb.from('profils').select('id, visible_annuaire, date_naissance').eq('id', s.session?.user.id ?? '').maybeSingle())
+      .then(({ data }: { data: any }) => data && setMoi(data));
   }, [sb]);
   const mineur = estMineurDate(moi?.date_naissance);
   const actif = porteCarte && !!moi && !mineur;
@@ -79,7 +81,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
       {!moi.visible_annuaire && (
         <div className="fa-note" role="note">{PICTOS.loupe}
           <span style={{ display: 'grid', gap: 10 }}>
-            <span>Vous n’apparaissez pas encore ici : vous voyez les autres, mais la famille ne peut pas vous retrouver. La famille verrait votre prénom, nom, ville, département, village, métier, compétences et langues ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
+            <span>Vous n’apparaissez pas encore ici : vous voyez les autres, mais la famille ne peut pas vous retrouver. La famille verrait votre prénom, nom, ville, département, villages, côté mère (si vous l’acceptez), métier, compétences et langues ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
             <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={apparaitre}>Apparaître dans le répertoire</button></span>
         </div>)}
       {moi.visible_annuaire && <p className="small" style={{ margin: 0 }}>Vous apparaissez dans le répertoire. <a className="lien" href="/bienvenue?etape=choix">Changer ce choix</a></p>}
@@ -99,7 +101,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
         <button type="button" className="puce-choix fa-filtres-ouvrir" aria-expanded={plus} onClick={() => setPlus(!plus)}>{plus ? 'Moins de filtres' : 'Village, compétence, ville…'}</button>
         {plus && (<>
           <div className="fa-filtre">
-            <ChoixVillage valeur={village.nom} label="Village" aide="Touchez un village dans la liste pour filtrer."
+            <ChoixVillage valeur={village.nom} label="Village" aide="Touchez un village dans la liste pour filtrer. Le village du père et le village complémentaire comptent tous les deux."
               onChange={(nom, id) => setVillage({ nom, id })} />
           </div>
           {categories.map((cat) => (
@@ -133,7 +135,9 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
             <article className="fa-membre-carte" key={m.id} style={{ ['--i' as any]: i % PAGE }}>
               <span className="fa-initiales" aria-hidden="true">{initiales(m.prenom, m.nom)}</span>
               <b>{[m.prenom, m.nom].filter(Boolean).join(' ')}</b>
-              <p>{[m.ville, m.departement && m.departement !== '99' ? nomDepartement(m.departement) : null, m.village].filter(Boolean).join(' · ')}</p>
+              {m.cote_mere && <p className="fa-lignee">Diémé Kunda · Assempoul {m.cote_mere}</p>}
+              <p>{[m.ville, m.departement && m.departement !== '99' ? nomDepartement(m.departement) : null,
+                m.village && m.village2 && m.village2 !== m.village ? `${m.village} et ${m.village2}` : (m.village || m.village2)].filter(Boolean).join(' · ')}</p>
               <p>{m.metier}</p>
               {((m.competences?.length ?? 0) + (m.langues?.length ?? 0)) > 0 && (
                 <div className="puces">

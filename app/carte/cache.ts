@@ -5,6 +5,8 @@ export type BilletCache = { slug: string; titre: string; debut: string; lieu?: s
 export type CarteCache = {
   prenom?: string | null; nom?: string | null; numero?: string | null;
   formule?: string | null; statut?: string | null; valide_jusquau?: string | null; jeton?: string | null;
+  /** « Diémé Kunda · Assempoul Badji » (ma_lignee), écrit par l'espace. */
+  lignee?: string | null;
   billets?: BilletCache[]; maj?: string;
 };
 

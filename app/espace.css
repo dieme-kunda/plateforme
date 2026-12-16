@@ -395,3 +395,22 @@
 
 /* Grand écran / projection : lignes de texte de longueur confortable (≈ 70 caractères) */
 .es-pile > p, .es-titre p, .es-annonce p, .fa-note, .fa-arbre > p, .fa-repertoire > p, .es-info p { max-width: 72ch; }
+
+/* ---------- Famille V3 : compléter ma fiche, lignée ---------- */
+.es-completer { display: grid; gap: 14px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--bronze); border-radius: var(--r-l); padding: 22px; }
+.es-completer-tete { display: grid; gap: 12px; }
+.es-completer-tete b { display: block; font: 900 26px/1.15 var(--titre); }
+.es-jauge { height: 12px; border-radius: 99px; background: var(--creme2); overflow: hidden; }
+.es-jauge i { display: block; height: 100%; border-radius: inherit; background: var(--bronze); transition: width .8s var(--ease); }
+.es-completer .es-a-faire li { grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.es-completer .es-a-faire li .btn { margin-top: 0; }
+@media (max-width: 520px) { .es-completer .es-a-faire li { grid-template-columns: 1fr; } }
+.es-completer-moi > summary { list-style: none; cursor: pointer; display: grid; gap: 4px; min-height: 48px; }
+.es-completer-moi > summary::-webkit-details-marker { display: none; }
+.es-completer-moi > summary b { font: 900 25px/1.2 var(--titre); }
+.es-completer-moi > summary b::after { content: " +"; color: var(--bronze-t); }
+.es-completer-moi[open] > summary b::after { content: ""; }
+.es-completer-moi > summary span { color: var(--soft); font-size: 18px; }
+.es-lignee { display: grid; gap: 10px; }
+.es-lignee > b { font: 900 clamp(24px, 4vw, 30px)/1.15 var(--titre); }
+@media (prefers-reduced-motion: reduce) { .es-jauge i { transition: none; } }

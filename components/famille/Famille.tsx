@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Champ, Fiche, FichePersonne, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
-  datesTexte, estMineurDate, initiales, messageErreur, nomComplet, sbClient,
+  datesTexte, estMineurDate, initiales, libActivite, manquesPersonne, messageErreur, neeTexte, nomComplet, sbClient,
 } from './commun';
 
 type Editeur = { zone: 'foyer' | 'racines' | 'fratrie'; role: RolePersonne; initial?: Personne | null; pour?: string | null; titre?: string } | null;
@@ -13,7 +13,8 @@ type Editeur = { zone: 'foyer' | 'racines' | 'fratrie'; role: RolePersonne; init
 const INVERSE: Record<string, string> = { parent: 'votre enfant', enfant: 'votre père ou votre mère', conjoint: 'votre conjoint', frere_soeur: 'votre frère ou votre sœur' };
 const STATUTS: Record<string, [string, string]> = { en_attente: ['En attente', 'att'], acceptee: ['Confirmée', 'ok'], refusee: ['Refusée', 'err'], annulee: ['Annulée', ''] };
 
-export default function Famille({ profil }: { profil: Record<string, any> }) {
+/** `ouvrir` (facultatif) : ouvre directement une fiche — 'pere', 'mere', 'conjoint', 'enfant' ou l'id d'une personne. */
+export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<string, any>; ouvrir?: string | null }) {
   const sb = sbClient();
   const [fiche, setFiche] = useState<Fiche | null>(null);
   const [errChargement, setErrChargement] = useState('');
@@ -32,6 +33,25 @@ export default function Famille({ profil }: { profil: Record<string, any> }) {
     setErrChargement(''); setFiche(data as Fiche);
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
+  const dejaOuvert = useRef(false);
+  useEffect(() => {
+    if (!fiche || !aOuvrir || dejaOuvert.current || estMineurDate(profil?.date_naissance)) return;
+    dejaOuvert.current = true;
+    const parent = (sx: 'M' | 'F') => fiche.parents.find((x) => x.sexe === sx);
+    type Z = 'foyer' | 'racines' | 'fratrie';
+    const trouve: [Personne, RolePersonne, Z][] = [
+      ...fiche.parents.map((x) => [x, x.sexe === 'F' ? 'mere' : 'pere', 'racines'] as [Personne, RolePersonne, 'racines']),
+      ...fiche.conjoints.map((x) => [x, 'conjoint', 'foyer'] as [Personne, RolePersonne, 'foyer']),
+      ...fiche.enfants.map((x) => [x, 'enfant', 'foyer'] as [Personne, RolePersonne, 'foyer']),
+      ...fiche.fratrie.map((x) => [x, 'fratrie', 'fratrie'] as [Personne, RolePersonne, 'fratrie']),
+    ];
+    const t = trouve.find(([x]) => x?.id === aOuvrir);
+    if (t) { setEditeur({ zone: t[2], role: t[1], initial: t[0] }); return; }
+    if (aOuvrir === 'pere' || aOuvrir === 'mere') {
+      const x = parent(aOuvrir === 'pere' ? 'M' : 'F');
+      setEditeur({ zone: 'racines', role: aOuvrir, initial: x ?? null });
+    } else if (aOuvrir === 'conjoint' || aOuvrir === 'enfant') setEditeur({ zone: 'foyer', role: aOuvrir });
+  }, [fiche, aOuvrir, profil?.date_naissance]);
   useEffect(() => { if (editeur) setTimeout(() => zoneEditeur.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }, [editeur]);
 
   const ouvrir = (e: Editeur) => { setMsg(null); setARetirer(null); setEditeur(e); };
@@ -86,10 +106,13 @@ export default function Famille({ profil }: { profil: Record<string, any> }) {
     const modifiable = !moiMeme && !masque && p.modifiable !== false && !p.est_membre;
     return (
       <article key={p.id} className={`fa-carte ${moiMeme ? 'moi' : ''} ${p.decede ? 'defunt' : ''}`}>
-        <span className="fa-initiales" aria-hidden="true">{masque ? '·' : initiales(p.prenom, p.nom)}</span>
+        <span className="fa-initiales" aria-hidden="true">{masque ? '·' : initiales(p.prenom, p.nom_usage || p.nom)}</span>
         <span className="fa-role">{role}</span>
         <b className="fa-nom">{masque ? 'Fiche privée' : nomComplet(p) || '—'}{p.decede && ' †'}</b>
-        <span className="fa-detail">{[datesTexte(p), p.village].filter(Boolean).join(' · ')}</span>
+        {!masque && neeTexte(p) && <span className="fa-nee">{neeTexte(p)}</span>}
+        <span className="fa-detail">{[datesTexte(p), p.village, p.village2].filter(Boolean).join(' · ')}</span>
+        {!masque && !p.decede && (p.activite || p.ville) && <span className="fa-detail">{[p.activite === 'retraite' && p.metier ? `${libActivite(p.activite)} (${p.metier})` : libActivite(p.activite), p.ville].filter(Boolean).join(' · ')}</span>}
+        {modifiable && roleFiche && manquesPersonne(p).length > 0 && <span className="fa-detail">À compléter : {manquesPersonne(p).join(', ')}</span>}
         <div className="puces" style={{ gap: 6 }}>
           {p.est_membre && !moiMeme && <span className="pastille ok">Membre</span>}
           {p.visibilite === 'membres' && !moiMeme && <span className="pastille">Dans le registre</span>}
@@ -113,7 +136,8 @@ export default function Famille({ profil }: { profil: Record<string, any> }) {
     );
   };
 
-  const libEnfant = (e: Personne) => `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}${e.qualite && e.qualite !== 'naissance' ? ` · ${QUALITES_ENFANT[e.qualite]?.toLowerCase()}` : ''}`;
+  // Le lien « alliance » (enfant de mon conjoint) n'est jamais affiché : décision du président.
+  const libEnfant = (e: Personne) => `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}${e.qualite && e.qualite !== 'naissance' && QUALITES_ENFANT[e.qualite] ? ` · ${QUALITES_ENFANT[e.qualite].toLowerCase()}` : ''}`;
 
   return (
     <div className="fa-famille">
@@ -173,6 +197,7 @@ export default function Famille({ profil }: { profil: Record<string, any> }) {
           {([['pere', pere, 'Mon père'], ['mere', mere, 'Ma mère']] as const).map(([r, p, lib]) => p ? (
             carte({ p, zone: 'racines', roleFiche: r, role: lib,
               extra: <>
+                {r === 'mere' && !p.nom && p.niveau !== 'masque' && <span className="fa-detail">Ajoutez son nom de jeune fille : c’est lui qui dit votre côté mère (« Assempoul »).</span>}
                 {p.annee_arrivee_france ? <span className="fa-detail">Arrivé{r === 'mere' ? 'e' : ''} en France en {p.annee_arrivee_france}</span> : null}
                 {fiche.grands_parents.filter((g) => g.enfant_id === p.id).length > 0 && (
                   <span className="fa-detail">Ses parents : {fiche.grands_parents.filter((g) => g.enfant_id === p.id).map((g) => g.niveau === 'masque' ? 'fiche privée' : `${nomComplet(g)}${g.decede ? ' †' : ''}`).join(', ')}</span>)}

@@ -21,7 +21,45 @@ export type Personne = {
   visibilite?: 'foyer' | 'membres'; est_membre?: boolean; mineur?: boolean; modifiable?: boolean;
   niveau?: 'complet' | 'defunt' | 'membres' | 'mineur' | 'masque'; generation?: number; masque?: boolean;
   qualite?: string | null; lien_id?: string; demi?: boolean; role?: string; enfant_id?: string;
+  /* Famille V3 */
+  nom_usage?: string | null; telephone?: string | null; email?: string | null; ville?: string | null;
+  activite?: Activite | null; metier?: string | null; logement?: Logement | null;
+  classe?: string | null; etablissement?: string | null; besoins_codes?: string[] | null;
+  village2_id?: number | null; village2?: string | null; village2_type?: TypeVillage2 | null;
+  notes?: string | null; cote_mere?: string | null;
 };
+export type Activite = 'en_activite' | 'retraite' | 'etudiant' | 'scolarise' | 'recherche_emploi' | 'au_foyer' | 'autre';
+export type Logement = 'proprietaire' | 'locataire' | 'heberge' | 'autre';
+export type TypeVillage2 = 'maternel' | 'origine' | 'alliance' | 'autre';
+
+/* ---------- Famille V3 : listes de choix ---------- */
+export const ACTIVITES: [Activite, string][] = [
+  ['en_activite', 'En activité'], ['retraite', 'À la retraite'], ['etudiant', 'Étudiant(e)'], ['scolarise', 'À l’école'],
+  ['recherche_emploi', 'Cherche un emploi'], ['au_foyer', 'Au foyer'], ['autre', 'Autre'],
+];
+export const LOGEMENTS: [Logement, string][] = [['proprietaire', 'Propriétaire'], ['locataire', 'Locataire'], ['heberge', 'Hébergé(e)'], ['autre', 'Autre']];
+export const BESOINS: [string, string][] = [
+  ['soutien_scolaire', 'Soutien scolaire'], ['orientation', 'Orientation'], ['stage_alternance', 'Stage ou alternance'],
+  ['activites', 'Activités et sorties'], ['garde', 'Garde d’enfant'], ['autre', 'Autre besoin'],
+];
+export const TYPES_VILLAGE2: Record<string, string> = { maternel: 'village de la mère', origine: 'village d’origine', alliance: 'autre village', autre: 'autre village' };
+export const libActivite = (a?: string | null) => ACTIVITES.find(([k]) => k === a)?.[1] ?? '';
+
+/** Nom affiché : le nom d'épouse s'il existe, sinon le nom de naissance. */
+export const nomAffiche = (p?: Partial<Personne> | null) => [p?.prenom, p?.nom_usage || p?.nom].filter(Boolean).join(' ');
+/** « née Badji » quand un nom d'épouse est renseigné. */
+export const neeTexte = (p?: Partial<Personne> | null) =>
+  p?.nom_usage && p?.nom && p.nom.trim().toLowerCase() !== p.nom_usage.trim().toLowerCase() ? `${p.sexe === 'M' ? 'né' : 'née'} ${p.nom}` : '';
+
+/** Ce qui manque à la fiche d'un proche vivant (pour « Compléter ma fiche »). */
+export function manquesPersonne(p?: Personne | null): string[] {
+  if (!p || p.decede || p.niveau === 'masque' || p.est_membre || p.modifiable === false) return [];
+  const m: string[] = [];
+  if (!p.activite) m.push('situation');
+  if (!p.village_id) m.push('village');
+  if (!p.telephone && !p.mineur) m.push('coordonnées');
+  return m;
+}
 export type Rattachement = { id: string; de?: string; vers?: string; relation: string; message?: string | null; statut: string; le: string };
 export type Fiche = {
   moi: Personne; parents: Personne[]; grands_parents: Personne[]; conjoints: Personne[];
@@ -48,7 +86,7 @@ export function messageErreur(e: any): string {
 /* ---------- Petites aides ---------- */
 export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 export const anneeCourante = () => new Date().getFullYear();
-export const nomComplet = (p?: Partial<Personne> | null) => [p?.prenom, p?.nom].filter(Boolean).join(' ');
+export const nomComplet = (p?: Partial<Personne> | null) => [p?.prenom, p?.nom_usage || p?.nom].filter(Boolean).join(' ');
 export const initiales = (prenom?: string | null, nom?: string | null) =>
   ((prenom?.trim()[0] ?? '') + (nom?.trim()[0] ?? '')).toUpperCase() || '·';
 export function ageDe(dateIso?: string | null, annee?: number | null): number | null {
@@ -273,9 +311,11 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
   const estParent = role === 'pere' || role === 'mere';
   const creation = !initial;
   const lecture = !!initial && (initial.modifiable === false || initial.est_membre);
+  const conjointsVivants = conjoints.filter((c) => !c.decede);
   const [f, setF] = useState(() => ({
     prenom: initial?.prenom ?? prefill?.prenom ?? '',
     nom: initial?.nom ?? prefill?.nom ?? (role === 'enfant' || role === 'fratrie' ? nomDefaut : ''),
+    nomUsage: initial?.nom_usage ?? '',
     sexe: (initial?.sexe ?? '') as string,
     decede: !!initial?.decede,
     dateN: initial?.date_naissance ?? '',
@@ -283,11 +323,24 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     anneeD: (initial?.annee_deces ?? null) as number | null,
     village: (initial?.village_id ?? null) as number | null,
     villageNom: initial?.village ?? '',
+    village2: (initial?.village2_id ?? null) as number | null,
+    village2Nom: initial?.village2 ?? '',
+    village2Type: (initial?.village2_type ?? '') as string,
     arrivee: (initial?.annee_arrivee_france ?? null) as number | null,
     jamaisVenu: false,
     pays: initial?.pays_residence ?? '',
+    activite: (initial?.activite ?? '') as string,
+    metier: initial?.metier ?? '',
+    logement: (initial?.logement ?? '') as string,
+    telephone: initial?.telephone ?? '',
+    email: initial?.email ?? '',
+    ville: initial?.ville ?? '',
+    classe: initial?.classe ?? '',
+    etablissement: initial?.etablissement ?? '',
+    besoins: (initial?.besoins_codes ?? []) as string[],
     qualite: role === 'conjoint' ? 'mariage' : 'naissance',
-    autreParent: conjoints.length === 1 && !conjoints[0].decede ? conjoints[0].id : '',
+    filiation: (conjoints.length ? 'deux' : 'moi') as 'deux' | 'moi' | 'conjoint',
+    autreParent: conjoints.length === 1 ? conjoints[0].id : conjointsVivants.length === 1 ? conjointsVivants[0].id : '',
     auFoyer: false,
     registre: initial ? initial.visibilite === 'membres' && !initial.decede : false,
     garderPrive: initial ? initial.visibilite === 'foyer' && !!initial.decede : false,
@@ -305,10 +358,24 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
   const majeur = role === 'enfant' && f.dateN && !estMineurDate(f.dateN);
   const pron = role === 'pere' ? 'il' : role === 'mere' ? 'elle' : 'cette personne';
 
+  /* Ce que l'on montre, selon la personne */
+  const age = f.dateN ? ageDe(f.dateN) : f.anneeN ? anneeCourante() - f.anneeN : null;
+  const mineurFiche = role === 'enfant' ? !!f.dateN && estMineurDate(f.dateN) : age !== null && age < 18;
+  const femme = role === 'mere' || (role !== 'pere' && f.sexe === 'F');
+  const voirNomUsage = femme && !mineurFiche;
+  const voirSituation = !f.decede;
+  const voirLogement = voirSituation && !mineurFiche;
+  const voirCoordonnees = !f.decede && !mineurFiche;
+  const voirScolarite = !f.decede && (role === 'enfant' || role === 'fratrie')
+    && (f.activite === 'scolarise' || f.activite === 'etudiant' || (age !== null && age < 26));
+  const voirMetier = voirSituation && ['en_activite', 'retraite', 'recherche_emploi', 'autre'].includes(f.activite);
+  const ouvert = (...v: any[]) => v.some((x) => (Array.isArray(x) ? x.length > 0 : !!x));
+
   if (lecture) return (
     <div className="panneau fa-fiche">
       <p className="lab">{titre ?? TITRES[role]}</p>
       <h3>{nomComplet(initial) || 'Membre de la maison'}</h3>
+      {neeTexte(initial) && <p className="small" style={{ margin: 0 }}>{neeTexte(initial)}</p>}
       <p className="small" style={{ margin: 0 }}>{initial?.est_membre ? 'Cette personne est membre : elle tient elle-même sa fiche.' : 'Vous ne pouvez pas modifier cette fiche.'}</p>
       {onAnnuler && <button type="button" className="btn o sm" onClick={onAnnuler}>Fermer</button>}
     </div>
@@ -323,6 +390,8 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     if (f.decede && f.anneeD && f.anneeN && f.anneeD < f.anneeN) e.anneeD = 'L’année du décès est avant l’année de naissance.';
     if (role === 'fratrie' && creation && !f.memePere && !f.memeMere) e.parents = 'Choisissez au moins un parent en commun.';
     if (f.accordOrigine && !f.origine) e.origine = 'Choisissez Joola ou Autre, ou décochez l’accord.';
+    if (role === 'enfant' && creation && f.filiation !== 'moi' && !f.autreParent) e.filiation = 'Touchez le conjoint concerné.';
+    if (voirCoordonnees && f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Cette adresse e-mail ne semble pas complète.';
     return e;
   };
 
@@ -330,18 +399,32 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     setErrG('');
     const e = valider(); setErrs(e);
     if (Object.keys(e).length) {
+      requestAnimationFrame(() => boite.current?.querySelector<HTMLElement>('.fa-en-erreur')?.closest('details')?.setAttribute('open', ''));
       requestAnimationFrame(() => boite.current?.querySelector<HTMLElement>('.fa-en-erreur')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       return;
     }
     const sb = sbClient();
     const d: Record<string, any> = { prenom: f.prenom.trim(), nom: f.nom.trim() };
     if (!estParent && f.sexe) d.sexe = f.sexe;
+    if (voirNomUsage) d.nom_usage = f.nomUsage.trim();
+    else if (initial?.nom_usage) d.nom_usage = '';
     if (estParent || role === 'fratrie') d.annee_naissance = f.anneeN;
     if (role === 'enfant' || role === 'conjoint') d.date_naissance = f.dateN || '';
     const v = await resoudreVillage(f.villageNom, f.village);
     if (v.error) return setErrG(messageErreur(v.error));
     d.village_id = v.id;
+    const v2 = await resoudreVillage(f.village2Nom, f.village2);
+    if (v2.error) return setErrG(messageErreur(v2.error));
+    d.village2_id = v2.id;
+    d.village2_type = v2.id ? (f.village2Type || 'autre') : '';
     if (estParent) { d.annee_arrivee_france = f.jamaisVenu ? null : f.arrivee; d.pays_residence = f.decede ? null : (f.pays.trim() || null); }
+    if (voirSituation) {
+      d.activite = f.activite;
+      if (voirMetier) d.metier = f.metier.trim();
+      if (voirLogement) d.logement = f.logement;
+    }
+    if (voirCoordonnees) { d.telephone = f.telephone.trim(); d.email = f.email.trim(); d.ville = f.ville.trim(); }
+    if (voirScolarite) { d.classe = f.classe.trim(); d.etablissement = f.etablissement.trim(); d.besoins_codes = f.besoins; }
     d.decede = f.decede;
     d.annee_deces = f.decede ? f.anneeD : null;
     if (f.decede) d.visibilite = f.garderPrive ? 'foyer' : 'membres';
@@ -357,7 +440,12 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     else if (d.prenom) {
       if (estParent) res = await sb.rpc('ajouter_parent', { p_pour: pour ?? null, p_sexe: role === 'pere' ? 'M' : 'F', p_donnees: d });
       else if (role === 'conjoint') res = await sb.rpc('ajouter_conjoint', { p_donnees: d, p_qualite: f.qualite });
-      else if (role === 'enfant') res = await sb.rpc('ajouter_enfant', { p_donnees: majeur ? { ...d, au_foyer: f.auFoyer } : d, p_autre_parent: f.autreParent || null, p_qualite: f.qualite });
+      else if (role === 'enfant') {
+        // « de mon conjoint seulement » : lien gardé pour la cohérence, jamais affiché
+        const autre = f.filiation === 'moi' ? null : (f.autreParent || null);
+        const qualite = f.filiation === 'conjoint' ? 'alliance' : f.qualite;
+        res = await sb.rpc('ajouter_enfant', { p_donnees: majeur ? { ...d, au_foyer: f.auFoyer } : d, p_autre_parent: autre, p_qualite: qualite });
+      }
       else res = await sb.rpc('ajouter_frere_soeur', { p_donnees: d, p_meme_pere: f.memePere, p_meme_mere: f.memeMere });
       if (!res.error) id = res.data as string;
     }
@@ -374,6 +462,11 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     ? [{ v: 'vivant', t: 'En vie' }, { v: 'decede', t: 'Décédée' }]
     : role === 'pere' ? [{ v: 'vivant', t: 'En vie' }, { v: 'decede', t: 'Décédé' }]
       : [{ v: 'vivant', t: 'En vie' }, { v: 'decede', t: 'Décédé(e)' }];
+  const typesV2: OptionTuile[] = [
+    { v: 'maternel', t: 'De sa mère' },
+    ...(femme || role === 'conjoint' || f.village2Type === 'origine' ? [{ v: 'origine', t: 'D’origine' }] : []),
+    { v: 'autre', t: 'Autre' },
+  ];
 
   return (
     <div className="panneau fa-fiche" ref={boite}>
@@ -389,43 +482,54 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             </Champ>)}
         </div>)}
 
-      <div className="grille2">
-        <Champ id={`${uid}-p`} label="Prénom" erreur={errs.prenom} facultatif={f.membre && creation}>
-          <input className="input" value={f.prenom} onChange={(e) => maj('prenom', e.target.value)} autoComplete="off" aria-invalid={!!errs.prenom || undefined} />
-        </Champ>
-        <Champ id={`${uid}-n`} label="Nom">
-          <input className="input" value={f.nom} onChange={(e) => maj('nom', e.target.value)} autoComplete="off" />
-        </Champ>
-      </div>
+      {/* ---------- Identité (toujours visible) ---------- */}
+      <section className="fa-bloc-ouvert" aria-labelledby={`${uid}-t-id`}>
+        <h4 className="fa-bloc-titre" id={`${uid}-t-id`}>Identité</h4>
+        <p className="fa-bloc-but">Pour la reconnaître dans l’arbre et le registre des familles (pôle Culture & Patrimoine). Seul le prénom est demandé.</p>
 
-      {!estParent && (
-        <Champ label={role === 'enfant' ? 'Fille ou garçon' : 'Une femme ou un homme'} facultatif aide="Pour dire « fils », « fille », « sœur »… dans l’arbre.">
-          <Tuiles petites label="Sexe" valeur={f.sexe} onChange={(v) => maj('sexe', f.sexe === v ? '' : v)}
-            options={role === 'enfant' ? [{ v: 'F', t: 'Une fille' }, { v: 'M', t: 'Un garçon' }] : [{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} />
-        </Champ>)}
+        {!estParent && (
+          <Champ label={role === 'enfant' ? 'Fille ou garçon' : 'Une femme ou un homme'} facultatif aide="Pour dire « fils », « fille », « sœur »… dans l’arbre.">
+            <Tuiles petites label="Sexe" valeur={f.sexe} onChange={(v) => maj('sexe', f.sexe === v ? '' : v)}
+              options={role === 'enfant' ? [{ v: 'F', t: 'Une fille' }, { v: 'M', t: 'Un garçon' }] : [{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} />
+          </Champ>)}
 
-      {(role === 'enfant' || role === 'conjoint') && (
-        <Champ id={`${uid}-d`} label="Date de naissance" erreur={errs.dateN} facultatif={role === 'conjoint'}
-          aide={role === 'enfant' ? 'Obligatoire : elle protège les mineurs (sorties, autorisations, prix).' : undefined}>
-          <DateTrois valeur={f.dateN} onChange={(v) => maj('dateN', v)} anneeMin={role === 'enfant' ? 1930 : 1920} invalide={!!errs.dateN} label="Date de naissance" />
-        </Champ>)}
+        <div className="grille2">
+          <Champ id={`${uid}-p`} label="Prénom" erreur={errs.prenom} facultatif={f.membre && creation}>
+            <input className="input" value={f.prenom} onChange={(e) => maj('prenom', e.target.value)} autoComplete="off" aria-invalid={!!errs.prenom || undefined} />
+          </Champ>
+          <Champ id={`${uid}-n`} label={voirNomUsage ? 'Nom de naissance (jeune fille)' : 'Nom'} facultatif
+            aide={role === 'mere' ? 'Son nom de jeune fille : c’est lui qui dit votre côté mère (« Assempoul »).' : undefined}>
+            <input className="input" value={f.nom} onChange={(e) => maj('nom', e.target.value)} autoComplete="off" />
+          </Champ>
+        </div>
+        {voirNomUsage && (
+          <Champ id={`${uid}-nu`} label="Nom d’épouse" facultatif aide="Le nom qu’elle porte depuis son mariage, s’il est différent.">
+            <input className="input" value={f.nomUsage} maxLength={80} onChange={(e) => maj('nomUsage', e.target.value)} autoComplete="off" />
+          </Champ>)}
 
-      {(estParent || role === 'fratrie') && (
-        <Champ id={`${uid}-an`} label="Année de naissance" facultatif aide={estParent ? 'Une année suffit, même approximative.' : undefined}>
-          <ChoixAnnee label="Année de naissance" valeur={f.anneeN} onChange={(v) => maj('anneeN', v)} min={1880} />
-        </Champ>)}
+        {(role === 'enfant' || role === 'conjoint') && (
+          <Champ id={`${uid}-d`} label="Date de naissance" erreur={errs.dateN} facultatif={role === 'conjoint'}
+            aide={role === 'enfant' ? 'Obligatoire : elle protège les mineurs (sorties, autorisations, prix).' : undefined}>
+            <DateTrois valeur={f.dateN} onChange={(v) => maj('dateN', v)} anneeMin={role === 'enfant' ? 1930 : 1920} invalide={!!errs.dateN} label="Date de naissance" />
+          </Champ>)}
 
-      {estParent ? (
-        <Champ label={role === 'pere' ? 'Il est' : 'Elle est'}>
-          <Tuiles petites label="En vie ou décédé" valeur={f.decede ? 'decede' : 'vivant'} onChange={(v) => maj('decede', v === 'decede')} options={etatTuiles} />
-        </Champ>
-      ) : (
-        <label className="coche"><input type="checkbox" checked={f.decede} onChange={(e) => maj('decede', e.target.checked)} /><span>Cette personne nous a quittés</span></label>
-      )}
-      {f.decede && (
-        <Champ id={`${uid}-ad`} label="Année du décès" facultatif erreur={errs.anneeD}>
-          <ChoixAnnee label="Année du décès" valeur={f.anneeD} onChange={(v) => maj('anneeD', v)} min={1880} invalide={!!errs.anneeD} />
-        </Champ>)}
+        {(estParent || role === 'fratrie') && (
+          <Champ id={`${uid}-an`} label="Année de naissance" facultatif aide={estParent ? 'Une année suffit, même approximative.' : undefined}>
+            <ChoixAnnee label="Année de naissance" valeur={f.anneeN} onChange={(v) => maj('anneeN', v)} min={1880} />
+          </Champ>)}
+
+        {estParent ? (
+          <Champ label={role === 'pere' ? 'Il est' : 'Elle est'}>
+            <Tuiles petites label="En vie ou décédé" valeur={f.decede ? 'decede' : 'vivant'} onChange={(v) => maj('decede', v === 'decede')} options={etatTuiles} />
+          </Champ>
+        ) : (
+          <label className="coche"><input type="checkbox" checked={f.decede} onChange={(e) => maj('decede', e.target.checked)} /><span>Cette personne nous a quittés</span></label>
+        )}
+        {f.decede && (
+          <Champ id={`${uid}-ad`} label="Année du décès" facultatif erreur={errs.anneeD}>
+            <ChoixAnnee label="Année du décès" valeur={f.anneeD} onChange={(v) => maj('anneeD', v)} min={1880} invalide={!!errs.anneeD} />
+          </Champ>)}
+      </section>
 
       {role === 'conjoint' && creation && (
         <Champ label="Nous sommes">
@@ -435,14 +539,28 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
 
       {role === 'enfant' && creation && (
         <>
-          <Champ label="Son autre parent" facultatif>
-            <Tuiles petites label="Autre parent" valeur={f.autreParent || 'aucun'} onChange={(v) => maj('autreParent', v === 'aucun' ? '' : v)}
-              options={[...conjoints.map((c) => ({ v: c.id, t: nomComplet(c) || 'Mon conjoint' })), { v: 'aucun', t: 'Autre / non renseigné' }]} />
-          </Champ>
-          <Champ label="Lien">
-            <Tuiles petites label="Lien avec l’enfant" valeur={f.qualite} onChange={(v) => maj('qualite', v)}
-              options={Object.entries(QUALITES_ENFANT).map(([v, t]) => ({ v, t }))} />
-          </Champ>
+          {conjoints.length > 0 ? (
+            <Champ id={`${uid}-fil`} label="Cet enfant est" erreur={errs.filiation}>
+              <Tuiles petites label="Cet enfant est" valeur={f.filiation} onChange={(v) => setF((x) => {
+                // nom proposé : celui du conjoint pour son enfant, le mien sinon (tant qu'il n'a pas été retouché)
+                const c = conjoints.find((k) => k.id === x.autreParent) ?? (conjoints.length === 1 ? conjoints[0] : null);
+                const nomConj = c?.nom ?? '';
+                const auto = !x.nom || x.nom === nomDefaut || (!!nomConj && x.nom === nomConj);
+                return { ...x, filiation: v as typeof x.filiation, nom: auto ? (v === 'conjoint' && nomConj ? nomConj : nomDefaut) : x.nom };
+              })}
+                options={[{ v: 'deux', t: 'De nous deux' }, { v: 'moi', t: 'De moi seulement' }, { v: 'conjoint', t: 'De mon conjoint seulement' }]} />
+              {f.filiation !== 'moi' && conjoints.length > 1 && (
+                <Tuiles petites label="Quel conjoint" valeur={f.autreParent} onChange={(v) => { maj('autreParent', v); setErrs((x) => ({ ...x, filiation: '' })); }}
+                  options={conjoints.map((c) => ({ v: c.id, t: nomComplet(c) || 'Mon conjoint' }))} />)}
+            </Champ>
+          ) : (
+            <p className="small" style={{ margin: 0 }}>L’enfant de votre conjoint ? Ajoutez d’abord votre conjoint, puis revenez ici.</p>
+          )}
+          {f.filiation !== 'conjoint' && (
+            <Champ label="Lien">
+              <Tuiles petites label="Lien avec l’enfant" valeur={f.qualite} onChange={(v) => maj('qualite', v)}
+                options={Object.entries(QUALITES_ENFANT).map(([v, t]) => ({ v, t }))} />
+            </Champ>)}
           {majeur && <label className="coche"><input type="checkbox" checked={f.auFoyer} onChange={(e) => maj('auFoyer', e.target.checked)} /><span>Il ou elle vit avec moi</span></label>}
         </>)}
 
@@ -454,26 +572,90 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
           </div>
         </Champ>)}
 
-      <div className="fa-village-perso">
-        <ChoixVillage valeur={f.villageNom} label="Son village (facultatif)" aide="Tapez les premières lettres, puis touchez le bon village. Un village nouveau est ajouté à la liste."
-          onChange={(nom, id) => { setF((x) => ({ ...x, villageNom: nom, village: id })); }} />
-      </div>
+      <p className="fa-note">{PICTOS.maison}<span>Tout le reste est facultatif : remplissez ce que vous savez. Si cette personne s’inscrit un jour, sa fiche sera déjà remplie : elle n’aura qu’à vérifier.</span></p>
+
+      {/* ---------- Villages ---------- */}
+      <details className="fa-bloc" open={ouvert(initial?.village_id, initial?.village2_id) || undefined}>
+        <summary><b>Villages</b><span>Le registre joola se construit par villages : il sert au pôle Culture & Patrimoine et au pôle Village & Développement.</span></summary>
+        <div className="fa-bloc-corps">
+          <div className="fa-village-perso">
+            <ChoixVillage valeur={f.villageNom} label={role === 'pere' ? 'Son village' : 'Son village (celui de son père)'} aide="Tapez les premières lettres, puis touchez le bon village. Un village nouveau est ajouté à la liste."
+              onChange={(nom, id) => { setF((x) => ({ ...x, villageNom: nom, village: id })); }} />
+          </div>
+          <div className="fa-village-perso">
+            <ChoixVillage valeur={f.village2Nom} label="Village complémentaire (facultatif)" aide={femme || role === 'conjoint' ? 'Par exemple le village de sa mère, ou son village d’origine.' : 'Par exemple le village de sa mère.'}
+              onChange={(nom, id) => { setF((x) => ({ ...x, village2Nom: nom, village2: id })); }} />
+          </div>
+          {f.village2Nom.trim() && (
+            <Champ label="Ce village est">
+              <Tuiles petites label="Type du village complémentaire" valeur={f.village2Type} onChange={(v) => maj('village2Type', f.village2Type === v ? '' : v)} options={typesV2} />
+            </Champ>)}
+        </div>
+      </details>
+
+      {/* ---------- Situation ---------- */}
+      {voirSituation && (
+        <details className="fa-bloc" open={ouvert(initial?.activite, initial?.logement) || undefined}>
+          <summary><b>Situation</b><span>Pour proposer la bonne aide au bon moment : retraite, emploi, démarches (pôles Juridique, Solidarité, Entrepreneuriat).</span></summary>
+          <div className="fa-bloc-corps">
+            <Champ label={estParent ? (role === 'pere' ? 'Aujourd’hui, il est' : 'Aujourd’hui, elle est') : 'Aujourd’hui, cette personne est'} facultatif>
+              <Tuiles petites label="Activité" valeur={f.activite} onChange={(v) => maj('activite', f.activite === v ? '' : v)}
+                options={ACTIVITES.filter(([k]) => !(mineurFiche && (k === 'retraite' || k === 'au_foyer'))).map(([v, t]) => ({ v, t }))} />
+            </Champ>
+            {voirMetier && (
+              <Champ id={`${uid}-met`} label={f.activite === 'retraite' ? (femme ? 'Retraitée de quel métier ?' : role === 'pere' ? 'Retraité de quel métier ?' : 'Retraité(e) de quel métier ?') : 'Son métier'} facultatif
+                aide={f.activite === 'retraite' ? 'Il aide à préparer les dossiers de retraite.' : undefined}>
+                <input className="input" value={f.metier} maxLength={120} onChange={(e) => maj('metier', e.target.value)} placeholder="Par exemple : ouvrier, aide-soignante, chauffeur" />
+              </Champ>)}
+            {voirLogement && (
+              <Champ label="Logement" facultatif aide="Sert au pôle Juridique & Patrimoine (assurances, succession, logement).">
+                <Tuiles petites label="Logement" valeur={f.logement} onChange={(v) => maj('logement', f.logement === v ? '' : v)}
+                  options={LOGEMENTS.map(([v, t]) => ({ v, t }))} />
+              </Champ>)}
+          </div>
+        </details>)}
+
+      {/* ---------- Scolarité ---------- */}
+      {voirScolarite && (
+        <details className="fa-bloc" open={ouvert(initial?.classe, initial?.etablissement, initial?.besoins_codes) || undefined}>
+          <summary><b>Scolarité</b><span>Pour le soutien scolaire, l’orientation et les stages : c’est le travail du pôle Éducation & Jeunesse.</span></summary>
+          <div className="fa-bloc-corps">
+            <div className="grille2">
+              <Champ label="Classe" facultatif><input className="input" value={f.classe} maxLength={60} onChange={(e) => maj('classe', e.target.value)} placeholder="CM2, 3e, BTS…" /></Champ>
+              <Champ label="Établissement" facultatif><input className="input" value={f.etablissement} maxLength={120} onChange={(e) => maj('etablissement', e.target.value)} placeholder="Nom de l’école ou de la ville" /></Champ>
+            </div>
+            <Champ label="Ce qui l’aiderait" facultatif aide="Touchez tout ce qui compte. La maison propose selon ses moyens.">
+              <Puces label="Besoins" valeur={f.besoins} onChange={(v) => maj('besoins', v)} options={BESOINS} />
+            </Champ>
+          </div>
+        </details>)}
+
+      {/* ---------- Coordonnées ---------- */}
+      {voirCoordonnees && (
+        <details className="fa-bloc" open={ouvert(initial?.telephone, initial?.email, initial?.ville, estParent && initial?.pays_residence) || undefined}>
+          <summary><b>Coordonnées</b><span>Pour la prévenir d’un événement ou d’un deuil (pôles Solidarité et Communication). Jamais montrées aux autres membres.</span></summary>
+          <div className="fa-bloc-corps">
+            <div className="grille2">
+              <Champ label="Téléphone" facultatif><input className="input" type="tel" inputMode="tel" maxLength={30} value={f.telephone} onChange={(e) => maj('telephone', e.target.value)} placeholder="06 12 34 56 78" /></Champ>
+              <Champ id={`${uid}-em`} label="E-mail" facultatif erreur={errs.email}><input className="input" type="email" inputMode="email" maxLength={120} value={f.email} onChange={(e) => maj('email', e.target.value)} aria-invalid={!!errs.email || undefined} /></Champ>
+            </div>
+            <Champ label="Ville" facultatif><input className="input" value={f.ville} maxLength={80} onChange={(e) => maj('ville', e.target.value)} placeholder="Par exemple : Montreuil, Ziguinchor" /></Champ>
+            {estParent && (
+              <Champ label={`Pays où ${pron} vit`} facultatif>
+                <div className="puces" role="group" aria-label="Pays de résidence">
+                  {PAYS_PROCHES.map((p) => <button key={p} type="button" className="puce-choix" aria-pressed={f.pays === p} onClick={() => maj('pays', f.pays === p ? '' : p)}>{p}</button>)}
+                </div>
+                <input className="input" value={PAYS_PROCHES.includes(f.pays) ? '' : f.pays} onChange={(e) => maj('pays', e.target.value)} placeholder="Autre pays" aria-label="Autre pays" />
+              </Champ>)}
+          </div>
+        </details>)}
 
       {estParent && (
-        <>
-          <Champ label="Année d’arrivée en France" facultatif aide="Elle aide à préparer les dossiers de retraite. « Je ne sais pas » est une bonne réponse.">
-            {!f.jamaisVenu && <ChoixAnnee label="Année d’arrivée en France" valeur={f.arrivee} onChange={(v) => maj('arrivee', v)} min={1940} />}
-            <label className="coche"><input type="checkbox" checked={f.jamaisVenu} onChange={(e) => maj('jamaisVenu', e.target.checked)} />
-              <span>{role === 'pere' ? 'Il' : 'Elle'} n’est jamais venu{role === 'mere' ? 'e' : ''} en France</span></label>
-          </Champ>
-          {!f.decede && (
-            <Champ label={`Pays où ${pron} vit`} facultatif>
-              <div className="puces" role="group" aria-label="Pays de résidence">
-                {PAYS_PROCHES.map((p) => <button key={p} type="button" className="puce-choix" aria-pressed={f.pays === p} onClick={() => maj('pays', f.pays === p ? '' : p)}>{p}</button>)}
-              </div>
-              <input className="input" value={PAYS_PROCHES.includes(f.pays) ? '' : f.pays} onChange={(e) => maj('pays', e.target.value)} placeholder="Autre pays" aria-label="Autre pays" />
-            </Champ>)}
-        </>)}
+        <Champ label="Année d’arrivée en France" facultatif aide="Elle aide à préparer les dossiers de retraite. « Je ne sais pas » est une bonne réponse.">
+          {!f.jamaisVenu && <ChoixAnnee label="Année d’arrivée en France" valeur={f.arrivee} onChange={(v) => maj('arrivee', v)} min={1940} />}
+          <label className="coche"><input type="checkbox" checked={f.jamaisVenu} onChange={(e) => maj('jamaisVenu', e.target.checked)} />
+            <span>{role === 'pere' ? 'Il' : 'Elle'} n’est jamais venu{role === 'mere' ? 'e' : ''} en France</span></label>
+        </Champ>)}
 
       {role === 'conjoint' && (
         <details className="fa-origine" open={f.accordOrigine}>

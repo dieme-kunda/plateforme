@@ -15,7 +15,7 @@ import EnTete from '@/components/EnTete';
 import ChoixVillage from '@/components/ChoixVillage';
 import {
   APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
-  Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, nomComplet, nomDepartement, sbClient, useRefs,
+  Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, neeTexte, nomComplet, nomDepartement, sbClient, useRefs,
 } from '@/components/famille/commun';
 import '../espace.css';
 import './bienvenue.css';
@@ -79,7 +79,8 @@ export default function Bienvenue() {
   /* ---------- Chargement et reprise ---------- */
   useEffect(() => {
     (async () => {
-      const [{ data }, u] = await Promise.all([sb.from('profils').select('*').single(), sb.auth.getUser()]);
+      const u = await sb.auth.getUser();
+      const { data } = await sb.from('profils').select('*').eq('id', u.data.user?.id ?? '').maybeSingle();
       if (!data) return;
       setP(data); setEmail(u.data.user?.email ?? data.email ?? ''); setRgpd(!!data.consentement_rgpd);
       try { setAide(localStorage.getItem(`dk-aide-${data.id}`) === '1'); } catch { /* stockage indisponible */ }
@@ -149,7 +150,7 @@ export default function Bienvenue() {
         setEnvoi(true); setErrG('');
         const { error } = await sb.rpc('signer_charte', { signature: sig });
         if (error) { setEnvoi(false); setErrG(messageErreur(error)); return false; }
-        const { data } = await sb.from('profils').select('*').single();
+        const { data } = await sb.from('profils').select('*').eq('id', p!.id).single();
         setEnvoi(false);
         if (data) setP(data);
         await chargerFiche();
@@ -160,7 +161,8 @@ export default function Bienvenue() {
         if (!t('prenom')) e.prenom = 'Il nous manque votre prénom.';
         if (!t('nom')) e.nom = 'Il nous manque votre nom.';
         if (Object.keys(e).length) return montrerErreurs(e);
-        if (!(await ecrire({ prenom: t('prenom'), nom: t('nom') }))) return false;
+        const nomEpouse = sexe === 'F' ? (t('nom_usage') || null) : (p.nom_usage ? null : undefined);
+        if (!(await ecrire({ prenom: t('prenom'), nom: t('nom'), ...(nomEpouse !== undefined ? { nom_usage: nomEpouse } : {}) }))) return false;
         if (fiche?.moi?.id && (sexe || '') !== (fiche.moi.sexe || '')) {
           const { error } = await sb.rpc('modifier_personne', { p_id: fiche.moi.id, p_donnees: { sexe } });
           if (error) { setErrG(messageErreur(error)); return false; }
@@ -192,8 +194,10 @@ export default function Bienvenue() {
         if (p.lien === 'ami' && !t('parrain')) return montrerErreurs({ parrain: 'Un ami de la maison indique qui le présente.' });
         return ecrire({ lien: p.lien, parrain: p.lien === 'ami' ? t('parrain') : (t('parrain') || null) });
       }
-      case 'village':
-        return ecrire({ village: t('village') || null });
+      case 'village': {
+        const v2 = t('village2');
+        return ecrire({ village: t('village') || null, village2: v2 || null, village2_type: v2 ? (p.village2_type || 'autre') : null });
+      }
       case 'langues':
         return ecrire({ langues_codes: p.langues_codes ?? [] });
       case 'competences':
@@ -250,6 +254,7 @@ export default function Bienvenue() {
     <article className="fa-carte" key={x.id}>
       <span className="fa-role">{lib}</span>
       <b className="fa-nom">{x.niveau === 'masque' ? 'Fiche privée' : nomComplet(x) || '—'}{x.decede && ' †'}</b>
+      {x.niveau !== 'masque' && neeTexte(x) && <span className="fa-nee">{neeTexte(x)}</span>}
       <span className="fa-detail">{[datesTexte(x), x.village].filter(Boolean).join(' · ')}</span>
       {x.modifiable !== false && !x.est_membre && x.niveau !== 'masque' && form?.initial?.id !== x.id && (
         <div className="fa-boutons"><button className="btn o sm" onClick={() => setForm({ role, initial: x })}>Modifier</button></div>)}
@@ -377,12 +382,16 @@ export default function Bienvenue() {
             <p className="bv-lead">Nous avons déjà rempli ce que nous savions. Vérifiez simplement.</p>
             <div className="grille2">
               <Champ id="prenom" label="Prénom" erreur={errs.prenom}><input className="input" autoComplete="given-name" value={p.prenom ?? ''} aria-invalid={!!errs.prenom || undefined} onChange={(e) => maj('prenom', e.target.value)} /></Champ>
-              <Champ id="nom" label="Nom" erreur={errs.nom}><input className="input" autoComplete="family-name" value={p.nom ?? ''} aria-invalid={!!errs.nom || undefined} onChange={(e) => maj('nom', e.target.value)} /></Champ>
+              <Champ id="nom" label={sexe === 'F' ? 'Nom de naissance (jeune fille)' : 'Nom'} erreur={errs.nom}><input className="input" autoComplete="family-name" value={p.nom ?? ''} aria-invalid={!!errs.nom || undefined} onChange={(e) => maj('nom', e.target.value)} /></Champ>
             </div>
             <Champ label="Je suis" facultatif aide="Pour l’arbre de la famille : « père » ou « mère », « fils » ou « fille ».">
               <Tuiles petites label="Je suis" valeur={sexe || 'nr'} onChange={(v) => { setSexe(v === 'nr' ? '' : v); setEnregistre(false); }}
                 options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }, { v: 'nr', t: 'Je préfère ne pas répondre' }]} />
             </Champ>
+            {sexe === 'F' && (
+              <Champ id="nom_usage" label="Nom d’épouse (si vous êtes mariée)" facultatif aide="Votre nom de naissance reste votre nom dans la maison : il dit votre famille.">
+                <input className="input" maxLength={80} value={p.nom_usage ?? ''} onChange={(e) => maj('nom_usage', e.target.value)} />
+              </Champ>)}
           </>)}
           {ecran === 'naissance' && (<>
             <h1 className="bv-titre">Votre date de naissance</h1>
@@ -443,6 +452,13 @@ export default function Bienvenue() {
             <h1 className="bv-titre">Votre village d’origine</h1>
             <p className="bv-lead">Celui de votre père, ou celui auquel vous vous rattachez. Le registre joola est d’abord une affaire de villages.</p>
             <ChoixVillage valeur={p.village ?? ''} onChange={(nom) => maj('village', nom)} aide="Tapez les premières lettres. S’il n’est pas dans la liste, gardez ce que vous avez écrit : il sera ajouté." />
+            <ChoixVillage valeur={p.village2 ?? ''} onChange={(nom) => maj('village2', nom)} label="Un village complémentaire (facultatif)"
+              aide={sexe === 'F' || p.lien === 'mariage' ? `Par exemple le village de votre mère, ou votre village d’origine si vous êtes entré${sexe === 'F' ? 'e' : sexe === 'M' ? '' : '(e)'} dans la famille par le mariage.` : 'Par exemple le village de votre mère.'} />
+            {!!String(p.village2 ?? '').trim() && (
+              <Champ label="Ce village est">
+                <Tuiles petites label="Type du village complémentaire" valeur={p.village2_type ?? ''} onChange={(v) => maj('village2_type', p.village2_type === v ? null : v)}
+                  options={[{ v: 'maternel', t: 'Celui de ma mère' }, ...(sexe === 'F' || p.lien === 'mariage' ? [{ v: 'origine', t: 'Mon village d’origine' }] : []), { v: 'autre', t: 'Autre' }]} />
+              </Champ>)}
           </>)}
 
           {/* ===== 5. Mes parents ===== */}
@@ -577,7 +593,7 @@ export default function Bienvenue() {
             <div className="bv-recap">
               {([
                 ['Qui je suis', `${nomComplet(p)}${p.date_naissance ? ` · ${age} ans` : ''}${p.ville ? ` · ${p.ville}` : ''}${p.departement ? ` (${nomDepartement(p.departement)})` : ''}`, 'nom'],
-                ['Mon lien', `${LIENS_TUILES.find((l) => l.v === p.lien)?.t ?? '—'}${p.village ? ` · ${p.village}` : ''}`, 'lien'],
+                ['Mon lien', `${LIENS_TUILES.find((l) => l.v === p.lien)?.t ?? '—'}${p.village ? ` · ${p.village}` : ''}${p.village2 ? ` et ${p.village2}` : ''}`, 'lien'],
                 ['Mes parents', [pere && nomComplet(pere), mere && nomComplet(mere)].filter(Boolean).join(' et ') || 'À compléter', 'pere'],
                 ['Mon foyer', `${fiche?.conjoints.length ?? 0} conjoint · ${fiche?.enfants.length ?? 0} enfant${(fiche?.enfants.length ?? 0) > 1 ? 's' : ''} · ${fiche?.fratrie.length ?? 0} frère${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''} ou sœur${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''}`, 'conjoint'],
                 ['Ce que j’apporte', (p.langues_codes ?? []).map((c: string) => refs.langues.find((l) => l.code === c)?.libelle ?? c).join(', ') || 'À compléter', 'langues'],

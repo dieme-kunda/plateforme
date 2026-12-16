@@ -5,6 +5,8 @@ import QR from './QR';
 export type CarteInfos = {
   prenom?: string | null; nom?: string | null; numero?: string | null; formule?: string | null;
   statut?: string | null; valide_jusquau?: string | null; jeton?: string | null; exemple?: boolean;
+  /** « Diémé Kunda · Assempoul Badji » : « Assempoul Badji » s'écrit sous « Diémé Kunda » en tête de carte (la carte a un format fixe). */
+  lignee?: string | null;
 };
 
 const LIB: Record<string, string> = { carte_seule: 'Carte d’adhérent', cotisant: 'Cotisant', senior: 'Cotisant senior' };
@@ -26,7 +28,7 @@ export default function CarteMembre({ c, onPresenter }: { c: CarteInfos; onPrese
   return (
     <div className="carte-3d" onPointerMove={bouge} onPointerLeave={repos} style={{ width: '100%' }}>
       <div className={`cm ${active ? '' : 'inactive'}`} ref={ref} style={{ containerType: 'inline-size' }}>
-        <div className="cm-haut"><img src="/img/monogramme.png" alt="" /><div><b>Diémé Kunda</b><span>Kunda · la maison</span></div>
+        <div className="cm-haut"><img src="/img/monogramme.png" alt="" /><div><b>Diémé Kunda</b><span>{c.lignee ? c.lignee.replace(/^.*·\s*/, '') : 'Kunda · la maison'}</span></div>
           <em>{active ? LIB[c.formule || 'carte_seule'] : 'En attente de paiement'}</em></div>
         <div className="cm-bas">
           <div className="cm-nom"><b>{[c.prenom, c.nom].filter(Boolean).join(' ') || 'Votre nom'}</b>
