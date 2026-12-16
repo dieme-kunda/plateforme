@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
+import { clientLien } from '@/lib/supabase/implicite';
 import '../espace.css';
 
 const ok = (d: string) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
@@ -22,8 +23,9 @@ function Connexion() {
   const erreurLien = params.get('erreur');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [etape, setEtape] = useState<'mdp' | 'email' | 'code' | 'oubli'>(erreurLien === 'lien-mdp' ? 'oubli' : 'mdp');
+  const [etape, setEtape] = useState<'mdp' | 'email' | 'code' | 'oubli' | 'creer'>(erreurLien === 'lien-mdp' ? 'oubli' : 'mdp');
   const [mdp, setMdp] = useState('');
+  const [mdp2, setMdp2] = useState('');
   const [voirMdp, setVoirMdp] = useState(false);
   const [err, setErr] = useState(erreurLien === 'lien-mdp'
     ? 'Ce lien ne fonctionne plus (déjà utilisé, trop ancien, ou ouvert sur un autre appareil). Demandez-en un nouveau ici, et ouvrez-le sur ce même appareil.'
@@ -40,7 +42,7 @@ function Connexion() {
 
   const adresse = () => email.trim().toLowerCase();
   const demanderCode = async () => {
-    const { error } = await sb.auth.signInWithOtp({ email: adresse(), options: { shouldCreateUser: true, emailRedirectTo: `${location.origin}/auth/retour${suite ? `?suite=${encodeURIComponent(suite)}` : ''}` } });
+    const { error } = await clientLien().auth.signInWithOtp({ email: adresse(), options: { shouldCreateUser: true, emailRedirectTo: `${location.origin}/auth/lien${suite ? `?suite=${encodeURIComponent(suite)}` : ''}` } });
     if (error) { setErr(error.message.toLowerCase().includes('rate') ? 'Trop de demandes d’affilée. Patientez une minute puis réessayez.' : 'L’envoi n’a pas fonctionné. Vérifiez l’adresse et votre connexion, puis réessayez.'); return false; }
     setAttente(60); return true;
   };
@@ -87,11 +89,34 @@ function Connexion() {
     }
     await apres(data.user.id);
   };
+  const creerCompte = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(''); setInfo('');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Cette adresse e-mail semble incomplète. Exemple : prenom.nom@gmail.com');
+    if (mdp.length < 8 || !/\d/.test(mdp)) return setErr('Le mot de passe doit faire au moins 8 caractères, dont un chiffre.');
+    if (mdp !== mdp2) return setErr('Les deux mots de passe ne sont pas identiques.');
+    setEnvoi(true);
+    const { data, error } = await sb.auth.signUp({ email: adresse(), password: mdp, options: { emailRedirectTo: `${location.origin}/auth/retour` } });
+    if (error) {
+      setEnvoi(false);
+      const m = error.message.toLowerCase();
+      return setErr(m.includes('registered') || m.includes('exists') ? 'Un compte existe déjà avec cette adresse. Entrez avec votre mot de passe, ou touchez « Mot de passe oublié ».'
+        : m.includes('rate') ? 'Trop de demandes d’affilée. Patientez quelques minutes puis réessayez.'
+        : m.includes('weak') || m.includes('password') ? 'Ce mot de passe est trop simple. Ajoutez des lettres et des chiffres.'
+        : 'La création n’a pas fonctionné. Vérifiez votre connexion et réessayez.');
+    }
+    if (data.session && data.user) {
+      await sb.from('profils').update({ mot_de_passe_le: new Date().toISOString() }).eq('id', data.user.id);
+      return apres(data.user.id);
+    }
+    setEnvoi(false);
+    if (data.user && (data.user.identities?.length ?? 0) === 0) return setErr('Un compte existe déjà avec cette adresse. Entrez avec votre mot de passe, ou touchez « Mot de passe oublié ».');
+    setInfo('Votre compte est créé. Un e-mail de confirmation vient de partir : touchez le lien qu’il contient, puis entrez avec votre mot de passe.');
+  };
   const oubli = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setInfo('');
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Tapez l’adresse e-mail de votre compte.');
     setEnvoi(true);
-    const { error } = await sb.auth.resetPasswordForEmail(adresse(), { redirectTo: `${location.origin}/auth/retour?suite=${encodeURIComponent('/mot-de-passe?oubli=1')}` });
+    const { error } = await clientLien().auth.resetPasswordForEmail(adresse(), { redirectTo: `${location.origin}/auth/lien?suite=${encodeURIComponent('/mot-de-passe?oubli=1')}` });
     setEnvoi(false);
     if (error) return setErr(error.message.toLowerCase().includes('rate') ? 'Trop de demandes d’affilée. Patientez une minute puis réessayez.' : 'L’envoi n’a pas fonctionné. Vérifiez l’adresse, puis réessayez.');
     setInfo('C’est parti : ouvrez l’e-mail reçu et touchez le lien pour choisir un nouveau mot de passe. Pensez à regarder dans les « indésirables ».');
@@ -129,11 +154,33 @@ function Connexion() {
                 <button type="button" className="lien" onClick={() => { setEtape('oubli'); setErr(''); setInfo(''); }}>Mot de passe oublié ?</button>
               </div>
               <div className="panneau" style={{ display: 'grid', gap: 12 }}>
-                <b>Première fois, ou pas encore de mot de passe ?</b>
-                <p style={{ margin: 0 }}>Entrez avec un code reçu par e-mail. Une fois dans votre espace, vous créerez votre mot de passe en un instant.</p>
-                <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => { setEtape('email'); setErr(''); setInfo(''); }}>Recevoir un code par e-mail</button>
+                <b>Première fois ?</b>
+                <p style={{ margin: 0 }}>Créez votre compte en 30 secondes : votre e-mail et un mot de passe, c’est tout.</p>
+                <button type="button" className="btn plein" style={{ justifySelf: 'start' }} onClick={() => { setEtape('creer'); setErr(''); setInfo(''); setMdp(''); setMdp2(''); }}>Créer mon compte</button>
+                <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => { setEtape('email'); setErr(''); setInfo(''); }}>Déjà un compte mais pas de mot de passe ? Recevoir un lien par e-mail</button>
               </div>
               <p className="muted" style={{ margin: 0 }}>Vous restez connecté sur cet appareil : pas besoin de retaper votre mot de passe à chaque fois.</p>
+            </form>
+          ) : etape === 'creer' ? (
+            <form onSubmit={creerCompte} style={{ display: 'grid', gap: 20 }} noValidate>
+              <h1>Créer mon <em>compte</em></h1>
+              {champEmail}
+              <label className="champ"><span>Choisissez un mot de passe</span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="input" style={{ flex: 1 }} type={voirMdp ? 'text' : 'password'} autoComplete="new-password" value={mdp} onChange={(e) => setMdp(e.target.value)} />
+                  <button type="button" className="btn o" onClick={() => setVoirMdp(!voirMdp)} aria-pressed={voirMdp}>{voirMdp ? 'Cacher' : 'Voir'}</button>
+                </div></label>
+              <label className="champ"><span>Retapez-le</span>
+                <input className="input" type={voirMdp ? 'text' : 'password'} autoComplete="new-password" value={mdp2} onChange={(e) => setMdp2(e.target.value)} /></label>
+              <ul style={{ margin: 0, paddingLeft: 0, listStyle: 'none', display: 'grid', gap: 6 }}>
+                {[{ ok: mdp.length >= 8, t: 'Au moins 8 caractères' }, { ok: /\d/.test(mdp), t: 'Au moins un chiffre' }, { ok: mdp.length > 0 && mdp === mdp2, t: 'Les deux sont identiques' }]
+                  .map((r) => <li key={r.t} style={{ color: r.ok ? 'var(--ok)' : 'var(--soft)' }}>{r.ok ? '✓' : '○'} {r.t}</li>)}
+              </ul>
+              <p className="erreur" role="alert" id="err-email">{err}</p>
+              {info && <p className="succes" role="status">{info}</p>}
+              <button className="btn xl plein" disabled={envoi}>{envoi ? 'Création…' : 'Créer mon compte et entrer'}</button>
+              <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => { setEtape('mdp'); setErr(''); setInfo(''); }}>J’ai déjà un compte</button>
+              <p className="muted" style={{ margin: 0 }}>Ensuite, on vous guide : charte, votre fiche, votre famille. Vous restez connecté sur cet appareil.</p>
             </form>
           ) : etape === 'oubli' ? (
             <form onSubmit={oubli} style={{ display: 'grid', gap: 20 }} noValidate>
