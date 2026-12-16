@@ -16,10 +16,11 @@ export async function middleware(request: NextRequest) {
   let user: unknown = null;
   try { user = (await supabase.auth.getUser()).data.user; } catch { /* réseau indisponible */ }
   const p = request.nextUrl.pathname;
-  if (!user && (p.startsWith('/espace') || p.startsWith('/admin') || p.startsWith('/bienvenue'))) {
+  if (!user && (p.startsWith('/espace') || p.startsWith('/admin') || p.startsWith('/bienvenue') || p.startsWith('/mot-de-passe'))) {
     const url = request.nextUrl.clone();
     url.pathname = '/connexion';
-    url.searchParams.set('suite', p);
+    url.search = '';
+    url.searchParams.set('suite', p + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
   return response;

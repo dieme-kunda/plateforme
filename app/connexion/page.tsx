@@ -16,12 +16,18 @@ const P = {
 function Connexion() {
   const sb = createClient();
   const router = useRouter();
-  const brut = useSearchParams().get('suite') || '';
-  const suite = brut.startsWith('/') && !brut.startsWith('//') && !brut.startsWith('/\\') ? brut : '';
+  const params = useSearchParams();
+  const brut = params.get('suite') || '';
+  const suite = brut.startsWith('/') && !brut.startsWith('//') && !/[\u0000-\u001f\\]/.test(brut) ? brut : '';
+  const erreurLien = params.get('erreur');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [etape, setEtape] = useState<'email' | 'code'>('email');
-  const [err, setErr] = useState('');
+  const [etape, setEtape] = useState<'mdp' | 'email' | 'code' | 'oubli'>(erreurLien === 'lien-mdp' ? 'oubli' : 'mdp');
+  const [mdp, setMdp] = useState('');
+  const [voirMdp, setVoirMdp] = useState(false);
+  const [err, setErr] = useState(erreurLien === 'lien-mdp'
+    ? 'Ce lien ne fonctionne plus (déjà utilisé, trop ancien, ou ouvert sur un autre appareil). Demandez-en un nouveau ici, et ouvrez-le sur ce même appareil.'
+    : erreurLien === 'lien' ? 'Ce lien ne fonctionne plus (déjà utilisé ou trop ancien). Entrez avec votre mot de passe ou demandez un nouveau code.' : '');
   const [info, setInfo] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [attente, setAttente] = useState(0);
@@ -63,6 +69,39 @@ function Connexion() {
     router.replace(!data?.charte_signee_le || !data?.fiche_complete ? '/bienvenue' : suite || '/espace');
   };
 
+  const apres = async (uid: string) => {
+    const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').eq('id', uid).maybeSingle();
+    router.replace(!data?.charte_signee_le || !data?.fiche_complete ? '/bienvenue' : suite || '/espace');
+  };
+  const entrerMdp = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(''); setInfo('');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Cette adresse e-mail semble incomplète. Exemple : prenom.nom@gmail.com');
+    if (!mdp) return setErr('Tapez votre mot de passe.');
+    setEnvoi(true);
+    const { data, error } = await sb.auth.signInWithPassword({ email: adresse(), password: mdp });
+    if (error || !data.user) {
+      setEnvoi(false);
+      return setErr(error?.message.toLowerCase().includes('confirm')
+        ? 'Votre adresse n’est pas encore confirmée. Entrez avec un code reçu par e-mail.'
+        : 'E-mail ou mot de passe incorrect. Pas encore de mot de passe ? Entrez avec un code reçu par e-mail.');
+    }
+    await apres(data.user.id);
+  };
+  const oubli = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(''); setInfo('');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Tapez l’adresse e-mail de votre compte.');
+    setEnvoi(true);
+    const { error } = await sb.auth.resetPasswordForEmail(adresse(), { redirectTo: `${location.origin}/auth/retour?suite=${encodeURIComponent('/mot-de-passe?oubli=1')}` });
+    setEnvoi(false);
+    if (error) return setErr(error.message.toLowerCase().includes('rate') ? 'Trop de demandes d’affilée. Patientez une minute puis réessayez.' : 'L’envoi n’a pas fonctionné. Vérifiez l’adresse, puis réessayez.');
+    setInfo('C’est parti : ouvrez l’e-mail reçu et touchez le lien pour choisir un nouveau mot de passe. Pensez à regarder dans les « indésirables ».');
+  };
+  const champEmail = (
+    <label className="champ"><span>Votre adresse e-mail</span>
+      <input className="input" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false}
+        placeholder="prenom.nom@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!err} aria-describedby="err-email" /></label>
+  );
+
   return (
     <main className="cx">
       <aside className="cx-visuel" style={{ backgroundImage: 'url(/img/hutte.webp)' }}>
@@ -75,11 +114,42 @@ function Connexion() {
         <div className="cx-boite">
           <Link href="/" className="cx-marque"><img src="/img/monogramme.png" alt="" /><b>Diémé Kunda</b></Link>
 
-          {etape === 'email' ? (
+          {etape === 'mdp' ? (
+            <form onSubmit={entrerMdp} style={{ display: 'grid', gap: 20 }} noValidate>
+              <h1>Entrer dans <em>la maison</em></h1>
+              {champEmail}
+              <label className="champ"><span>Votre mot de passe</span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input className="input" style={{ flex: 1 }} type={voirMdp ? 'text' : 'password'} autoComplete="current-password" value={mdp} onChange={(e) => setMdp(e.target.value)} />
+                  <button type="button" className="btn o" onClick={() => setVoirMdp(!voirMdp)} aria-pressed={voirMdp}>{voirMdp ? 'Cacher' : 'Voir'}</button>
+                </div></label>
+              <p className="erreur" role="alert" id="err-email">{err}</p>
+              <button className="btn xl plein" disabled={envoi}>{envoi ? 'Connexion…' : 'Entrer'}</button>
+              <div className="es-actions" style={{ justifyContent: 'space-between' }}>
+                <button type="button" className="lien" onClick={() => { setEtape('oubli'); setErr(''); setInfo(''); }}>Mot de passe oublié ?</button>
+              </div>
+              <div className="panneau" style={{ display: 'grid', gap: 12 }}>
+                <b>Première fois, ou pas encore de mot de passe ?</b>
+                <p style={{ margin: 0 }}>Entrez avec un code reçu par e-mail. Une fois dans votre espace, vous créerez votre mot de passe en un instant.</p>
+                <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => { setEtape('email'); setErr(''); setInfo(''); }}>Recevoir un code par e-mail</button>
+              </div>
+              <p className="muted" style={{ margin: 0 }}>Vous restez connecté sur cet appareil : pas besoin de retaper votre mot de passe à chaque fois.</p>
+            </form>
+          ) : etape === 'oubli' ? (
+            <form onSubmit={oubli} style={{ display: 'grid', gap: 20 }} noValidate>
+              <h1>Mot de passe <em>oublié</em></h1>
+              <p style={{ margin: 0 }}>Tapez l’adresse de votre compte : vous recevrez un lien pour choisir un nouveau mot de passe.</p>
+              {champEmail}
+              <p className="erreur" role="alert" id="err-email">{err}</p>
+              {info && <p className="succes" role="status">{info}</p>}
+              <button className="btn xl plein" disabled={envoi}>{envoi ? 'Envoi…' : 'Recevoir le lien'}</button>
+              <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => { setEtape('mdp'); setErr(''); setInfo(''); }}>Retour à la connexion</button>
+            </form>
+          ) : etape === 'email' ? (
             <form onSubmit={envoyer} style={{ display: 'grid', gap: 20 }} noValidate>
               <h1>Entrer dans <em>la maison</em></h1>
               <ul className="cx-rassure">
-                <li>{ok(P.cle)}<span><b>Pas de mot de passe.</b> Vous recevez un code à 6 chiffres par e-mail, ou un lien sur lequel toucher.</span></li>
+                <li>{ok(P.cle)}<span><b>Un code à 6 chiffres</b> arrive par e-mail (ou un lien sur lequel toucher). Ensuite, vous créerez votre mot de passe.</span></li>
                 <li>{ok(P.porte)}<span><b>Nouveau ou déjà membre, c’est la même porte.</b> Si vous êtes nouveau, votre compte se crée tout seul.</span></li>
                 <li>{ok(P.enveloppe)}<span>Votre adresse ne sert qu’à la maison. Personne d’autre ne la voit.</span></li>
               </ul>
@@ -88,6 +158,7 @@ function Connexion() {
                   placeholder="prenom.nom@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus aria-invalid={!!err} aria-describedby="err-email" /></label>
               <p className="erreur" role="alert" id="err-email">{err}</p>
               <button className="btn xl plein" disabled={envoi}>{envoi ? 'Envoi…' : 'Recevoir mon code'}</button>
+              <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => { setEtape('mdp'); setErr(''); }}>J’ai déjà un mot de passe</button>
 
               <details className="cx-proche">
                 <summary>{ok(P.coeur)}J’aide un proche</summary>

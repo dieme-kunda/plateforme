@@ -315,6 +315,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   const estInscrit = prochain && inscrit.has(prochain.id);
 
   const actions: { t: string; d: string; b: string; f: () => void }[] = [];
+  if (!p.mot_de_passe_le) actions.push({ t: 'Créer mon mot de passe', d: 'Pour entrer depuis n’importe quel téléphone ou ordinateur sans attendre de code. Vous restez connecté sur cet appareil.', b: 'Créer', f: () => { location.href = '/mot-de-passe'; } });
   if (!p.formule_souhaitee) actions.push({ t: 'Choisir ma participation', d: 'Carte seule, cotisation ou senior : choisissez ce qui vous convient, en deux touchers.', b: 'Choisir', f: () => { location.href = '/bienvenue?etape=participation'; } });
   if (!p.fiche_complete) actions.push({ t: 'Terminer ma fiche', d: 'Il reste quelques questions. Tout ce que vous avez déjà rempli est gardé.', b: 'Reprendre', f: () => { location.href = '/bienvenue'; } });
   if (!valide) actions.push({ t: 'Activer ma carte', d: 'Votre carte s’active dès que vos 30 € sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu.', b: 'Voir comment', f: () => aller('carte') });
@@ -1231,6 +1232,11 @@ function Fiche({ p, lignee, recharger, completer }: { p: R; lignee: Lignee | nul
         </>) : lignee ? (
           <p className="muted" style={{ margin: 0 }}>Votre côté mère vient du nom de jeune fille de votre mère : ajoutez-la dans « Ma famille ».</p>
         ) : null}
+      </div>
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Connexion</span>
+        <p style={{ margin: 0 }}>{p.mot_de_passe_le ? 'Vous avez un mot de passe. Vous pouvez le changer quand vous voulez.' : 'Vous n’avez pas encore de mot de passe : vous entrez avec un code reçu par e-mail.'}</p>
+        <a className="btn o" style={{ justifySelf: 'start' }} href="/mot-de-passe">{p.mot_de_passe_le ? 'Changer mon mot de passe' : 'Créer mon mot de passe'}</a>
       </div>
       <div className="panneau es-lignee">
         <span className="es-lab" style={{ margin: 0 }}>Ce que les autres membres voient</span>
