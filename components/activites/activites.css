@@ -174,3 +174,4 @@
 }
 @media (prefers-reduced-motion: reduce) { .act-item:hover { transform: none; } }
 .act-item-chiffres em.act-em-complet { background: var(--err-bg); color: var(--err); }
+.act-economie { flex-basis: 100%; font: 600 18px var(--cond); color: var(--bronze-t); }

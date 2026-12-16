@@ -6,6 +6,7 @@ import CarteMembre from './CarteMembre';
 import QR from './QR';
 import { DECALOGUE } from '@/lib/charte';
 import { createClient } from '@/lib/supabase/client';
+import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
 const URGENCE = '06 52 35 89 60';
 const URGENCE_TEL = '+33652358960';
@@ -34,14 +35,16 @@ const ETAPES = [
 ];
 
 const SORTIES = [
-  { p: 'jeunes', d: 'Chaque semaine · en visio', t: 'Cours du soir', x: 'Mathématiques, anglais, aide aux devoirs, donnés par des intervenants de la maison.', pr: '3 € la séance avec cotisation · 10 € avec la carte' },
-  { p: 'parents', d: 'En préparation', t: 'Bateau-mouche pour les parents', x: 'Une sortie sur la Seine pour les anciens, encadrée par des bénévoles.', pr: '5 € avec cotisation · 10 € avec la carte' },
-  { p: 'familles', d: 'En préparation', t: 'Tour Eiffel en familles', x: 'Avec les places obtenues par les comités d’entreprise des membres.', pr: '5 € avec cotisation · 10 € avec la carte' },
+  { p: 'jeunes', d: 'Chaque semaine · en visio', t: 'Cours du soir', x: 'Mathématiques, anglais, aide aux devoirs, donnés par des intervenants de la maison.', pr: 'remise' },
+  { p: 'parents', d: 'En préparation', t: 'Bateau-mouche pour les parents', x: 'Une sortie sur la Seine pour les anciens, encadrée par des bénévoles.', pr: 'remise' },
+  { p: 'familles', d: 'En préparation', t: 'Tour Eiffel en familles', x: 'Avec les places obtenues par les comités d’entreprise des membres.', pr: 'remise' },
   { p: 'jeunes', d: 'En préparation', t: 'Découverte des métiers', x: 'Visite d’un lieu de travail : médias, logistique, petite enfance.', pr: 'Réservé aux porteurs de la carte' },
-  { p: 'familles', d: 'En préparation', t: 'Cours de joola', x: 'Salutations, mots de la maison, en salle et en visio, pour enfants et adultes.', pr: '3 € avec cotisation · 10 € avec la carte' },
+  { p: 'familles', d: 'En préparation', t: 'Cours de joola', x: 'Salutations, mots de la maison, en salle et en visio, pour enfants et adultes.', pr: 'remise' },
 ];
 const PUBLICS = [['tous', 'Tout'], ['jeunes', 'Jeunes'], ['familles', 'Familles'], ['parents', 'Parents et anciens']];
-const SIM: [string, number, number][] = [['Une sortie', 10, 5], ['Un cours du soir', 10, 3], ['Une séance d’aide aux devoirs', 10, 3]];
+// Exemples seulement : les prix varient selon l'activité ; le prix cotisant se calcule avec la remise en vigueur.
+const SIM: [string, number][] = [['Une sortie', 20], ['Un atelier', 15], ['Un cours du soir', 10]];
+const eur = (n: number) => `${n.toFixed(n % 1 ? 2 : 0).replace('.', ',')} €`;
 const ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 const UNE_MINUTE = [
@@ -68,7 +71,7 @@ const ENTRER = [
 const FAQ = [
   ['Je ne suis pas Diémé. Puis-je entrer ?', 'Oui. Les amis de la maison sont les bienvenus : à l’inscription, vous indiquez simplement la personne qui vous présente.'],
   ['Je n’ai pas d’e-mail, ou mes parents n’en ont pas.', 'Au forum ou à la maison, une personne de l’équipe peut faire l’inscription avec vous. Un proche peut aussi créer le compte avec vous, à côté de vous.'],
-  ['Combien ça coûte vraiment ?', 'La carte coûte 30 € par an et ouvre les services. La cotisation est facultative : 30 € par mois, ou 10 € pour les parents de plus de 60 ans à la retraite. Elle rend les sorties et les cours accessibles à 3 ou 5 €.'],
+  ['Combien ça coûte vraiment ?', 'La carte coûte 30 € par an et ouvre les services. La cotisation est facultative : 30 € par mois, ou, pour les seniors (à partir de {AGE} ans), 10 €/mois, même remise que les cotisants. Elle donne jusqu’à −{PCT} % sur les sorties, les cours et les ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité.'],
   ['Qui voit mes informations ?', 'Votre fiche n’est vue que par vous et par le gouvernement. Vous n’apparaissez dans le répertoire des membres que si vous le choisissez. Les enfants n’y apparaissent jamais. Aucune question ne porte sur la religion.'],
   ['La cotisation donne-t-elle droit à une aide ?', 'Non. Elle donne des prix réduits. Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, dans la limite des fonds disponibles.'],
 ];
@@ -90,6 +93,7 @@ export default function Site() {
   const [inscrits, setInscrits] = useState<number | null>(null);
   const [filtre, setFiltre] = useState('tous');
   const [formule, setFormule] = useState<'carte' | 'coti'>('carte');
+  const { pct, ageSenior } = useReglagesTarifs();
   const [retourne, setRetourne] = useState<number[]>([]);
   const [lu, setLu] = useState(-1);
   const [lecture, setLecture] = useState(false);
@@ -248,7 +252,7 @@ export default function Site() {
             <button className="btn cr" onClick={ouvrir}>Je m’inscris</button></div></article>
           <ActivitesPubliques connecte={connecte} />
           {SORTIES.filter((e) => filtre === 'tous' || e.p === filtre).map((e) => (
-            <article className="e revele" key={e.t}><div className="lab">{e.d}</div><h3>{e.t}</h3><p>{e.x}</p><div className="prix">{e.pr}</div></article>))}
+            <article className="e revele" key={e.t}><div className="lab">{e.d}</div><h3>{e.t}</h3><p>{e.x}</p><div className="prix">{e.pr === 'remise' ? `Prix selon l’activité · jusqu’à −${pct} % avec la cotisation` : e.pr}</div></article>))}
         </div>
         <p className="small" style={{ marginTop: 16 }}>Les sorties « en préparation » seront datées ici dès que les places seront confirmées.</p>
       </div></section>
@@ -256,23 +260,25 @@ export default function Site() {
       <section className="adh" id="adherer"><div className="w">
         <div>
           <h2 className="revele">Votre participation</h2>
-          <p className="muted revele" style={{ marginTop: 16 }}>Le site est ouvert à tous. La carte ouvre les services ; la cotisation, facultative, les rend accessibles à 3 ou 5 €. Rien n’est gratuit, pour que la maison tourne et rémunère ceux qui la font vivre.</p>
+          <p className="muted revele" style={{ marginTop: 16 }}>Le site est ouvert à tous. Avec la carte (30 € par an), vous accédez à toutes les activités et à l’accompagnement. Avec la cotisation (30 €/mois) — ou 10 €/mois pour les seniors, à partir de {ageSenior} ans — jusqu’à −{pct} % sur les sorties, cours et ateliers. Les prix varient selon l’activité. Rien n’est gratuit, pour que la maison tourne et rémunère ceux qui la font vivre.</p>
           <div className="fm">
             <div className="fo req revele"><b>Carte d’adhésion</b><div className="p">30 €<small> /an</small></div><span>Obligatoire pour les services : espace membre, messagerie, demandes d’accompagnement, carte QR.</span></div>
-            <div className="fo revele"><b>Cotisation mensuelle</b><div className="p">30 €<small> /mois</small></div><span>Facultative, pour ceux qui le peuvent. Cours du soir à 3 €, sorties à 5 €, pour vous et vos enfants mineurs.</span></div>
-            <div className="fo revele"><b>Cotisation senior</b><div className="p">10 €<small> /mois</small></div><span>Facultative, pour les parents de plus de 60 ans à la retraite. Les mêmes prix réduits.</span></div>
+            <div className="fo revele"><b>Cotisation mensuelle</b><div className="p">30 €<small> /mois</small></div><span>Facultative, pour ceux qui le peuvent. Jusqu’à −{pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs.</span></div>
+            <div className="fo revele"><b>Cotisation senior</b><div className="p">10 €<small> /mois</small></div><span>Seniors (à partir de {ageSenior} ans) : 10 €/mois, même remise que les cotisants : jusqu’à −{pct} %. Facultative.</span></div>
           </div>
           <p className="revele"><b>Comment payer ?</b> En espèces à l’accueil du forum, avec un reçu numéroté : la carte s’active tout de suite. Le paiement en ligne et le prélèvement arrivent bientôt.</p>
           <Link className="btn revele" href={entrer}>Créer mon compte</Link>
         </div>
         <div className="sim revele" aria-live="polite">
-          <h3>Ce que vous payez</h3><p>Choisissez votre formule : les prix se mettent à jour.</p>
+          <h3>Ce que vous économisez</h3><p>Les prix varient selon l’activité. Avec la cotisation, jusqu’à −{pct} %. Choisissez votre formule :</p>
           <div className="tg" role="group" aria-label="Formule">
             <button aria-pressed={formule === 'carte'} onClick={() => setFormule('carte')}>Carte seule</button>
             <button aria-pressed={formule === 'coti'} onClick={() => setFormule('coti')}>Avec cotisation</button></div>
-          {SIM.map(([l, a, b]) => { const v = formule === 'coti' ? b : a; return (
-            <div className="ligne" key={l}><b>{l}</b><div className="v">{v} €</div><div className="barre"><i style={{ width: `${v * 10}%` }} /></div></div>); })}
-          <div className="gain">{formule === 'coti' ? `Vous économisez ${SIM.reduce((s, [, a, b]) => s + a - b, 0)} € sur ces trois services.` : ''}</div>
+          {SIM.map(([l, a]) => { const v = formule === 'coti' ? prixCotisantDe(a, pct) : a; return (
+            <div className="ligne" key={l}><b>{l} <small className="sim-ex">exemple</small></b><div className="v">{eur(v)}</div><div className="barre"><i style={{ width: `${(v / 20) * 100}%` }} /></div></div>); })}
+          <div className="gain">{formule === 'coti'
+            ? `Exemple : une sortie à 20 € → ${eur(prixCotisantDe(20, pct))} pour un cotisant ou un senior. Vous économisez ${eur(SIM.reduce((s, [, a]) => s + a - prixCotisantDe(a, pct), 0))} sur ces trois exemples.`
+            : 'Avec la carte seule, vous payez le prix normal de chaque activité.'}</div>
         </div>
       </div></section>
 
@@ -302,7 +308,7 @@ export default function Site() {
         <div className="faq-liste">{FAQ.map(([q, r], k) => (
           <div key={q} className={`faq-item revele ${faq === k ? 'ouvert' : ''}`}>
             <button aria-expanded={faq === k} onClick={() => setFaq(faq === k ? null : k)}><span>{q}</span><i aria-hidden="true">+</i></button>
-            <div className="faq-rep" hidden={faq !== k}><p>{r}</p></div>
+            <div className="faq-rep" hidden={faq !== k}><p>{r.replace('{PCT}', String(pct)).replace('{AGE}', String(ageSenior))}</p></div>
           </div>))}</div>
       </div></section>
 

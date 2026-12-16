@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } 
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate, fmtHeure } from '@/lib/donnees';
 import './activites.css';
+import { pctEconomie } from '@/lib/remise';
 
 export type R = Record<string, any>;
 export type TypeActivite = 'evenement' | 'sortie' | 'cours' | 'atelier' | 'reunion';
@@ -143,7 +144,7 @@ const origine = () => (typeof window !== 'undefined' ? window.location.origin : 
 export const lienInvitation = (e: R) => `${origine()}/espace?activite=${encodeURIComponent(e.slug ?? '')}`;
 export function texteWhatsApp(e: R, pole?: string) {
   const px = prixDe(e, false);
-  const prix = px ? (px.reduit < px.plein ? `${euros(px.plein)} (${euros(px.reduit)} pour les cotisants)` : euros(px.plein)) : (e.tarif || 'Entrée libre');
+  const prix = px ? (px.reduit < px.plein ? `${euros(px.plein)} (cotisants et seniors : ${euros(px.reduit)}, −${pctEconomie(px.plein, px.reduit)} %)` : euros(px.plein)) : (e.tarif || 'Entrée libre');
   const d = datesDe(e);
   return [
     `*${e.titre}*`,
@@ -234,8 +235,9 @@ export function CarteActivite({ e, pole, cotisant, children, compacte, id, statu
         <div className="act-prix">
           {px ? (<>
             <b>{euros(px.mien)}</b>
-            {cotisant && px.reduit < px.plein && <><s>{euros(px.plein)}</s><span className="pastille ok">Prix cotisant</span></>}
-            {!cotisant && px.reduit < px.plein && <span className="muted">Cotisants : {euros(px.reduit)}</span>}
+            {cotisant && px.reduit < px.plein && <><s>{euros(px.plein)}</s><span className="pastille ok">Prix cotisant/senior · −{pctEconomie(px.plein, px.reduit)} %</span></>}
+            {!cotisant && px.reduit < px.plein && <span className="muted">Cotisant/senior : {euros(px.reduit)} (−{pctEconomie(px.plein, px.reduit)} %)</span>}
+            {!cotisant && px.reduit < px.plein && <span className="act-economie">Vous économiseriez {euros(px.plein - px.reduit)} avec la cotisation.</span>}
           </>) : <b>{e.tarif || 'Entrée libre'}</b>}
         </div>
         {children}

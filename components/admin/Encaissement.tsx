@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { FORMULES, OBJETS_PAIEMENT, fmtDate } from '@/lib/donnees';
 import { libMoyen } from './finances/commun';
+import { ageDe, peutEtreSenior, useAgeSenior } from '@/lib/remise';
 import { Feuille, Ico, correspond, etatCarte, eur, initiales, messageErreur, nomDe, copier, vibrer, useAdmin, type R } from './outils';
 
 type Ligne = { objet: 'carte' | 'cotisation_mensuelle' | 'cotisation_senior' | 'don'; montant: number; numero?: string };
@@ -70,6 +71,8 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const [recu, setRecu] = useState<Recu | null>(null);
+  const ageSenior = useAgeSenior();
+  const [confirmeSenior, setConfirmeSenior] = useState(false);
 
   useEffect(() => {
     if (!ouverte) return;
@@ -96,7 +99,11 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
   if ((sansCompte || objets.has('don')) && montantDon > 0) lignes.push({ objet: 'don', montant: montantDon });
   const total = lignes.reduce((s, l) => s + l.montant, 0);
   const cotis = objets.has('cotisation_mensuelle') || objets.has('cotisation_senior');
-  const pret = tresorerie && lignes.length > 0 && (sansCompte ? payeur.trim().length > 1 : !!membre) && !envoi;
+  // Cotisation senior pour un membre plus jeune que l'âge senior, ou sans date de naissance : confirmation demandée
+  const seniorDouteux = !sansCompte && !!membre && objets.has('cotisation_senior') && !peutEtreSenior(membre.date_naissance, ageSenior);
+  const ageMembre = ageDe(membre?.date_naissance);
+  useEffect(() => { setConfirmeSenior(false); }, [membre?.id, seniorDouteux]);
+  const pret = tresorerie && lignes.length > 0 && (sansCompte ? payeur.trim().length > 1 : !!membre) && (!seniorDouteux || confirmeSenior) && !envoi;
 
   const valider = async () => {
     if (!pret) return;
@@ -175,11 +182,20 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
                 <button type="button" className="tuile" aria-pressed={objets.has('cotisation_mensuelle')} onClick={() => basculer('cotisation_mensuelle')}>
                   <b>Mensuelle · 30 €</b><span>Par mois, facultative.</span></button>
                 <button type="button" className="tuile" aria-pressed={objets.has('cotisation_senior')} onClick={() => basculer('cotisation_senior')}>
-                  <b>Senior · 10 €</b><span>Par mois, plus de 60 ans à la retraite.</span></button>
+                  <b>Senior · 10 €</b><span>Par mois, à partir de {ageSenior} ans.</span></button>
                 <button type="button" className="tuile" aria-pressed={objets.has('don')} onClick={() => basculer('don')}>
                   <b>Don</b><span>Montant libre.</span></button>
               </div>
             </fieldset>
+          )}
+          {seniorDouteux && (
+            <div className="panneau ad-avert-senior" role="alert">
+              <p style={{ margin: 0 }}><b>Attention :</b> {ageMembre === null
+                ? `la date de naissance de ce membre n’est pas renseignée. La cotisation senior est réservée aux membres de ${ageSenior} ans et plus.`
+                : `ce membre a ${ageMembre} ans. La cotisation senior est réservée aux membres de ${ageSenior} ans et plus.`}</p>
+              <label className="coche"><input type="checkbox" checked={confirmeSenior} onChange={(e) => setConfirmeSenior(e.target.checked)} />
+                <span>Je confirme la cotisation senior pour ce membre (cas vu avec le bureau).</span></label>
+            </div>
           )}
           {cotis && !sansCompte && (
             <div className="ad-mois" role="group" aria-label="Nombre de mois">

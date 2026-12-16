@@ -12,6 +12,7 @@ import {
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 import { FeuilleRembourser } from './finances/Registre';
+import { pctEconomie, prixCotisantDe, useRemise } from '@/lib/remise';
 
 /* ---------------------------------------------------------------- Onglets d'un pôle : Tableau / Activités */
 export function OngletsPole({ actif, vers, couleur }: { actif: 'tableau' | 'activites'; vers: (o: 'tableau' | 'activites') => void; couleur?: string }) {
@@ -193,6 +194,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
   const [err, setErr] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [photoEnvoi, setPhotoEnvoi] = useState(false);
+  const remise = useRemise();
   const fichier = useRef<HTMLInputElement>(null);
   const haut = useRef<HTMLDivElement>(null);
   useEffect(() => { copieEnAttente = null; }, []);
@@ -208,6 +210,13 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
 
   if (!f) return <div className="ad-page"><p className="erreur" role="alert">{err}</p>{!err && <Chargement />}</div>;
   const ch = (k: string, v: any) => setF((x) => ({ ...x!, [k]: v }));
+  // Prix normal → prix cotisant/senior pré-rempli (prix × (1 − remise), arrondi à 0,50 €), tant qu'il n'a pas été changé à la main
+  const changerPrixNormal = (v: string) => setF((x) => {
+    const avant = nombre(x!.prix_carte), apres = nombre(v), k = nombre(x!.prix_cotisant);
+    const auto = k == null || (avant != null && !Number.isNaN(avant) && k === prixCotisantDe(avant, remise));
+    const coti = !auto ? x!.prix_cotisant : apres == null || Number.isNaN(apres) ? '' : String(prixCotisantDe(apres, remise));
+    return { ...x!, prix_carte: v, prix_cotisant: coti };
+  });
   const poleId: string | null = f.pole_id || null;
   const info = poles.find((p) => p.id === poleId) ?? null;
   const publier = peutPublier(poleId);
@@ -225,8 +234,8 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
       amax != null && (Number.isNaN(amax) || amax < 0 || amax > 120) ? 'Âge maximum : un nombre entre 0 et 120.' : '',
       amin != null && amax != null && amin > amax ? 'L’âge minimum dépasse l’âge maximum.' : '',
       cap != null && (Number.isNaN(cap) || cap < 1 || !Number.isInteger(cap)) ? 'Nombre de places : un nombre entier.' : ''],
-    [pc != null && (Number.isNaN(pc) || pc < 0) ? 'Prix carte : un nombre positif.' : '', pk != null && (Number.isNaN(pk) || pk < 0) ? 'Prix cotisant : un nombre positif.' : '',
-      pc != null && pk != null && pk > pc ? 'Le prix cotisant ne dépasse pas le prix carte.' : '', pc == null && pk != null ? 'Indiquez d’abord le prix carte.' : '',
+    [pc != null && (Number.isNaN(pc) || pc < 0) ? 'Prix normal : un nombre positif.' : '', pk != null && (Number.isNaN(pk) || pk < 0) ? 'Prix cotisant/senior : un nombre positif.' : '',
+      pc != null && pk != null && pk > pc ? 'Le prix cotisant/senior ne dépasse pas le prix normal.' : '', pc == null && pk != null ? 'Indiquez d’abord le prix normal.' : '',
       !https(f.lien_paiement) ? 'Le lien de paiement doit commencer par https://' : ''],
     [], [],
   ].map((l) => l.filter(Boolean));
@@ -400,15 +409,19 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
       {etape === 3 && (
         <section className="act-etape" aria-labelledby="t-e3">
           <h2 id="t-e3">Prix et paiement</h2>
-          <p>Repères de la maison : sortie 10 € (5 € pour les cotisants), cours du soir 10 € (3 € pour les cotisants).</p>
+          <p>Tapez le prix normal : le prix cotisant et senior se calcule tout seul avec la remise de la maison (−{remise} %), arrondi à 0,50 € près. Vous pouvez le modifier.</p>
           <div className="grille2">
-            <label className="champ"><span>Prix carte (€)</span><input className="input" inputMode="decimal" value={f.prix_carte} onChange={(e) => ch('prix_carte', e.target.value)} placeholder="Vide = entrée libre" /><small>Ce que paie un porteur de la carte seule.</small></label>
-            <label className="champ"><span>Prix cotisant (€)</span><input className="input" inputMode="decimal" value={f.prix_cotisant} onChange={(e) => ch('prix_cotisant', e.target.value)} placeholder="Vide = même prix" /><small>Cotisants à jour et leurs enfants mineurs.</small></label>
+            <label className="champ"><span>Prix normal (€)</span><input className="input" inputMode="decimal" value={f.prix_carte} onChange={(e) => changerPrixNormal(e.target.value)} placeholder="Vide = entrée libre" /><small>Ce que paie un porteur de la carte seule.</small></label>
+            <label className="champ"><span>Prix cotisant / senior (€)</span><input className="input" inputMode="decimal" value={f.prix_cotisant} onChange={(e) => ch('prix_cotisant', e.target.value)} placeholder="Vide = même prix" /><small>Cotisants et seniors à jour, et leurs enfants mineurs.</small></label>
           </div>
-          <div className="tuiles petites" role="group" aria-label="Repères de prix">
-            <button type="button" className="tuile" onClick={() => setF((x) => ({ ...x!, prix_carte: '10', prix_cotisant: '5' }))}><b>Sortie</b><span>10 € · 5 € cotisant</span></button>
-            <button type="button" className="tuile" onClick={() => setF((x) => ({ ...x!, prix_carte: '10', prix_cotisant: '3' }))}><b>Cours du soir</b><span>10 € · 3 € cotisant</span></button>
-          </div>
+          {pc != null && !Number.isNaN(pc) && pc > 0 && (
+            <div className="panneau act-calcul" aria-live="polite">
+              <p style={{ margin: 0 }}><b>{euros(pc)}</b> — cotisant/senior <b>{euros(pk != null && !Number.isNaN(pk) ? pk : pc)}</b>
+                {' '}<span className="pastille ok">{pk != null && !Number.isNaN(pk) && pk < pc ? `−${pctEconomie(pc, pk)} %` : 'sans remise'}</span></p>
+              {(pk == null || Number.isNaN(pk) || euros(pk) !== euros(prixCotisantDe(pc, remise))) && (
+                <button type="button" className="btn sm o" onClick={() => ch('prix_cotisant', String(prixCotisantDe(pc, remise)))}>Appliquer −{remise} % ({euros(prixCotisantDe(pc, remise))})</button>)}
+            </div>
+          )}
           <label className="champ"><span>Lien de paiement (facultatif)</span><input className="input" type="url" inputMode="url" value={f.lien_paiement} onChange={(e) => ch('lien_paiement', e.target.value)} placeholder="https://www.helloasso.com/…" aria-invalid={!https(f.lien_paiement)} />
             <small>Les inscrits verront un bouton « Payer maintenant ». Vous enregistrez ensuite le paiement avec « Encaisser » dans la liste (un reçu est créé).</small></label>
         </section>

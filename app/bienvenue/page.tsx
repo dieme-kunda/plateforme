@@ -19,6 +19,7 @@ import {
 } from '@/components/famille/commun';
 import '../espace.css';
 import './bienvenue.css';
+import { peutEtreSenior, useReglagesTarifs } from '@/lib/remise';
 
 type Profil = Record<string, any>;
 const ETAPES = ['Bienvenue', 'La charte', 'Qui je suis', 'Mon lien', 'Mes parents', 'Mon foyer', 'Ce que j’apporte', 'Participation', 'Récapitulatif'];
@@ -116,6 +117,8 @@ export default function Bienvenue() {
   const signe = !!p?.charte_signee_le;
   const mineur = estMineurDate(p?.date_naissance);
   const age = ageDe(p?.date_naissance);
+  const { pct, ageSenior } = useReglagesTarifs();
+  const seniorOk = peutEtreSenior(p?.date_naissance, ageSenior);
   const ecransEtape = ECRANS.filter((x) => x.e === etape);
   const rang = ecransEtape.findIndex((x) => x.id === ecran);
 
@@ -215,7 +218,8 @@ export default function Bienvenue() {
       }
       case 'participation':
         if (!p.formule_souhaitee) return montrerErreurs({ formule: 'Touchez la formule qui vous convient.' });
-        if (p.formule_souhaitee === 'senior' && !p.declare_senior) return montrerErreurs({ senior: 'Cochez la déclaration « plus de 60 ans et à la retraite ».' });
+        if (p.formule_souhaitee === 'senior' && !peutEtreSenior(p.date_naissance, ageSenior)) return montrerErreurs({ formule: `La cotisation senior est proposée à partir de ${ageSenior} ans. Choisissez une autre formule, ou corrigez votre date de naissance.` });
+        if (p.formule_souhaitee === 'senior' && !p.declare_senior) return montrerErreurs({ senior: `Cochez la déclaration « ${ageSenior} ans ou plus ».` });
         return ecrire({ formule_souhaitee: p.formule_souhaitee, declare_senior: p.formule_souhaitee === 'senior', ...(p.fiche_complete ? {} : { fiche_complete: true }) });
       default:
         return true;
@@ -395,7 +399,7 @@ export default function Bienvenue() {
           </>)}
           {ecran === 'naissance' && (<>
             <h1 className="bv-titre">Votre date de naissance</h1>
-            <p className="bv-lead">Elle nous sert à vous proposer les bonnes activités, et la cotisation senior à partir de 60 ans. Elle n’est jamais montrée aux autres membres.</p>
+            <p className="bv-lead">Elle nous sert à vous proposer les bonnes activités, et la cotisation senior à partir de {ageSenior} ans. Elle n’est jamais montrée aux autres membres.</p>
             <Champ id="date_naissance" label="Je suis né(e) le" erreur={errs.date_naissance}>
               <DateTrois valeur={p.date_naissance} onChange={(v) => maj('date_naissance', v || null)} invalide={!!errs.date_naissance} label="Date de naissance" />
             </Champ>
@@ -561,21 +565,23 @@ export default function Bienvenue() {
           {/* ===== 8. Participation ===== */}
           {ecran === 'participation' && (<>
             <h1 className="bv-titre">Comment voulez-vous participer ?</h1>
-            <p className="bv-lead">La carte (30 € par an) ouvre les services. La cotisation, facultative, rend les services moins chers pour vous et vos enfants mineurs.</p>
+            <p className="bv-lead">Avec la carte (30 € par an), vous accédez à toutes les activités et à l’accompagnement. Avec la cotisation, facultative, jusqu’à −{pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité.</p>
             <Champ id="formule" label="Ma formule" erreur={errs.formule}>
               <div className="bv-formules">
                 <Tuiles label="Formule" valeur={p.formule_souhaitee} onChange={(v) => maj('formule_souhaitee', v)} options={[
-                  { v: 'carte_seule', t: 'Carte seule', d: '30 € par an · sortie à 10 €, cours du soir à 10 €', i: PICTOS.carte },
-                  { v: 'cotisant', t: 'Carte + cotisation', d: '30 € par an + 30 € par mois · sortie à 5 €, cours du soir à 3 €, pour vous et vos enfants mineurs', i: PICTOS.calendrier },
-                  { v: 'senior', t: 'Carte + cotisation senior', d: '30 € par an + 10 € par mois · pour les plus de 60 ans à la retraite : sortie à 5 €, cours du soir à 3 €', i: PICTOS.canne },
+                  { v: 'carte_seule', t: 'Carte seule', d: '30 € par an · toutes les activités, au prix normal', i: PICTOS.carte },
+                  { v: 'cotisant', t: 'Carte + cotisation', d: `30 € par an + 30 € par mois · jusqu’à −${pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs`, i: PICTOS.calendrier },
+                  { v: 'senior', t: 'Carte + cotisation senior', i: PICTOS.canne, off: !seniorOk,
+                    d: seniorOk ? `Seniors (à partir de ${ageSenior} ans) : 30 € par an + 10 €/mois, même remise que les cotisants (jusqu’à −${pct} %)`
+                      : `À partir de ${ageSenior} ans${age === null ? ' : indiquez votre date de naissance pour la choisir' : ''}. 10 €/mois, même remise que les cotisants.` },
                 ]} />
               </div>
             </Champ>
             {p.formule_souhaitee === 'senior' && (
               <Champ id="senior" label="Ma déclaration" erreur={errs.senior}>
                 <label className="coche bv-coche-forte"><input type="checkbox" checked={!!p.declare_senior} onChange={(e) => maj('declare_senior', e.target.checked)} />
-                  <span>Je déclare avoir plus de 60 ans et être à la retraite. Aucun justificatif n’est demandé : la parole suffit.</span></label>
-                {age !== null && age < 60 && <small>Selon votre date de naissance, vous avez {age} ans : cette formule est réservée aux plus de 60 ans.</small>}
+                  <span>Je déclare avoir {ageSenior} ans ou plus. Aucun justificatif n’est demandé : la parole suffit.</span></label>
+                {!seniorOk && <small>{age === null ? `Indiquez votre date de naissance : cette formule est proposée à partir de ${ageSenior} ans.` : `Selon votre date de naissance, vous avez ${age} ans : cette formule est proposée à partir de ${ageSenior} ans.`}</small>}
               </Champ>)}
             <p className="small">La cotisation donne des prix réduits, pas un droit à une aide : chaque aide du fonds est décidée sur dossier, dans la limite des fonds disponibles. Vous pourrez changer de formule plus tard.</p>
           </>)}

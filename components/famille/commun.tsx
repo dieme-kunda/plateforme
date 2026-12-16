@@ -207,7 +207,7 @@ export function Champ({ label, erreur, aide, children, id, facultatif }: { label
 }
 
 /* ---------- Tuiles (un ou plusieurs choix) ---------- */
-export type OptionTuile = { v: string; t: string; d?: string; i?: ReactNode };
+export type OptionTuile = { v: string; t: string; d?: string; i?: ReactNode; /** tuile grisée, non choisissable */ off?: boolean };
 export function Tuiles({ options, valeur, onChange, multiple, petites, label, id }: {
   options: OptionTuile[]; valeur: string | string[] | null | undefined; onChange: (v: any) => void;
   multiple?: boolean; petites?: boolean; label: string; id?: string;
@@ -220,7 +220,7 @@ export function Tuiles({ options, valeur, onChange, multiple, petites, label, id
   return (
     <div className={`tuiles fa-tuiles ${petites ? 'petites' : ''}`} role="group" aria-label={label} id={id}>
       {options.map((o) => (
-        <button key={o.v} type="button" className="tuile" aria-pressed={sel(o.v)} onClick={() => toucher(o.v)}>
+        <button key={o.v} type="button" className="tuile" aria-pressed={sel(o.v)} disabled={o.off} aria-disabled={o.off || undefined} onClick={() => { if (!o.off) toucher(o.v); }}>
           {o.i}<b>{o.t}</b>{o.d && <span>{o.d}</span>}
         </button>))}
     </div>

@@ -7,6 +7,7 @@ import QR from '@/components/QR';
 import { ecrireCarte, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { fmtDate } from '@/lib/donnees';
 import { COLS_EV, CarteActivite, Picto, TYPES, aVenir, euros, infosActivite, nomCourt, prixDe, prochaineDate, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
+import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
 type Aller = (k: string, extra?: R) => void;
 type Vue = 'toutes' | 'miennes';
@@ -26,8 +27,8 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
   const [msgs, setMsgs] = useState<Record<string, R[]>>({});
   // Lien visio et infos pratiques : seulement pour les activités où je suis inscrit (rpc infos_activite)
   const [infos, setInfos] = useState<Record<string, { infos_participants: string | null; lien_visio: string | null }>>({});
-  const [tarifs, setTarifs] = useState<R[]>([]);
   const [cotisant, setCotisant] = useState(false);
+  const { pct, ageSenior } = useReglagesTarifs();
   const [vue, setVue] = useState<Vue>('toutes');
   const [filtrePole, setFiltrePole] = useState('tous');
   const [filtreType, setFiltreType] = useState('tous');
@@ -65,18 +66,20 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
     const inf = await Promise.all(ids.map(async (id) => [id, await infosActivite(id)] as const));
     setInfos(Object.fromEntries(inf.filter(([, v]) => v)) as Record<string, { infos_participants: string | null; lien_visio: string | null }>);
     // Prix selon ma formule : la base décide (rpc mon_prix), comme pour les tarifs
-    const lignes = await Promise.all(((t ?? []) as R[]).map(async (x) => {
+    const lignes = await Promise.all(((t ?? []) as R[]).slice(0, 1).map(async (x) => { // une ligne suffit pour connaître ma formule
       const { data } = await sb.rpc('mon_prix', { p_tarif: x.id });
       const r = Array.isArray(data) ? data[0] : data;
       return { ...x, prix: r?.prix ?? x.prix_carte, economie: r?.economie ?? 0, formule: r?.formule };
     }));
-    setTarifs(lignes);
-    setCotisant(lignes.some((l) => l.formule === 'cotisant'));
+    // Cotisant ou senior à jour (paie_prix_cotisant en base) ; à défaut de tarif, la fiche suffit pour l'affichage
+    const ajour = ['cotisant', 'senior'].includes(p.formule) && p.statut === 'active' && !!p.cotisation_a_jour_jusquau
+      && String(p.cotisation_a_jour_jusquau) >= new Date().toISOString().slice(0, 10);
+    setCotisant(lignes.length ? lignes.some((l) => l.formule === 'cotisant') : ajour);
     // Billets à venir gardés sur le téléphone (carte hors ligne)
     const billets: BilletCache[] = liste.filter((x) => m[x.id] && x.statut !== 'annule').slice(0, 3)
       .map((x) => ({ slug: x.slug, titre: x.titre, debut: prochaineDate(x), lieu: x.lieu, code: m[x.id].code }));
     ecrireCarte({ billets });
-  }, [sb, p.id]);
+  }, [sb, p.id, p.formule, p.statut, p.cotisation_a_jour_jusquau]);
   useEffect(() => { charger(); }, [charger]);
   const [places, rechargerPlaces] = usePlacesRestantes(evs);
 
@@ -256,17 +259,18 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
         );
       })}
 
-      {!!tarifs.length && (
-        <section aria-labelledby="t-tarifs">
-          <p className="es-lab" id="t-tarifs">Mes prix pour les activités</p>
-          <div className="es-tarifs">{tarifs.map((t) => (
-            <div className="es-info" key={t.id}><span>{t.libelle}</span>
-              <b>{euros(Number(t.prix))} <small style={{ font: '400 18px var(--serif)', color: 'var(--soft)' }}>{t.unite}</small></b>
-              {Number(t.economie) > 0 ? <p>Au lieu de {euros(Number(t.prix_carte))} : vous économisez {euros(Number(t.economie))}.</p>
-                : Number(t.prix_cotisant) < Number(t.prix_carte) ? <p>Avec la cotisation : {euros(Number(t.prix_cotisant))}.</p> : null}
-            </div>))}</div>
-        </section>
-      )}
+      <section aria-labelledby="t-tarifs">
+        <p className="es-lab" id="t-tarifs">Mes prix pour les activités</p>
+        <div className="es-tarifs">
+          {cotisant ? (
+            <div className="es-info"><span>Cotisant ou senior à jour</span><b>Jusqu’à −{pct} %</b>
+              <p>Sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité : votre prix est affiché sur chaque activité.</p></div>
+          ) : (
+            <div className="es-info"><span>Avec la cotisation</span><b>Jusqu’à −{pct} %</b>
+              <p>Avec la carte (30 € par an), vous accédez à toutes les activités. Avec la cotisation (30 €/mois), jusqu’à −{pct} % sur les sorties, cours et ateliers ; seniors (à partir de {ageSenior} ans) : 10 €/mois, même remise que les cotisants. Exemple : une sortie à 20 € → {euros(prixCotisantDe(20, pct))} pour un cotisant.</p></div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

@@ -17,6 +17,7 @@ import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure } from '@/lib/donnees';
 import '../espace.css';
+import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
 type R = Record<string, any>;
 type Aller = (k: string, extra?: R) => void;
@@ -743,6 +744,7 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
   useEffect(() => { sb.from('paiements').select('id,numero_recu,objet,montant,moyen,sens,note,created_at').eq('profil_id', p.id).order('created_at', { ascending: false }).then(({ data }) => setRecus(data ?? [])); }, [sb, p.id]);
   const valide = p.statut === 'active';
   const cotisant = ['cotisant', 'senior'].includes(p.formule);
+  const { pct, ageSenior } = useReglagesTarifs();
   const presenter = () => { location.href = '/carte'; };
   return (
     <div className="es-pile">
@@ -763,7 +765,7 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
 
       <div className="es-infos">
         <div className="es-info"><span>Ma formule</span><b>{FORMULES[valide ? p.formule : p.formule_souhaitee] ?? FORMULES.carte_seule}</b>
-          <p>{cotisant ? 'Votre cotisation vous donne des prix réduits, pour vous et vos enfants mineurs. Elle ne donne pas de droit à une aide du fonds : chaque aide est décidée sur dossier.' : 'Carte 30 € par an : elle ouvre les services. La cotisation (30 € par mois, 10 € pour les seniors) est facultative et donne des prix réduits.'}</p></div>
+          <p>{cotisant ? `Votre cotisation vous donne jusqu’à −${pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Elle ne donne pas de droit à une aide du fonds : chaque aide est décidée sur dossier.` : `Avec la carte (30 € par an), vous accédez à toutes les activités et à l’accompagnement. Avec la cotisation (30 €/mois), facultative, jusqu’à −${pct} % sur les sorties, cours et ateliers. Seniors (à partir de ${ageSenior} ans) : 10 €/mois, même remise que les cotisants. Les prix varient selon l’activité.`}</p></div>
         <div className="es-info"><span>Validité</span><b>{valide && p.carte_valide_jusquau ? fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' }) : 'Non active'}</b>
           {cotisant && p.cotisation_a_jour_jusquau && <p>Cotisation réglée jusqu’au {fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}.</p>}</div>
         <div className="es-info"><span>Payer pour un parent</span><b>C’est possible</b>
@@ -1411,11 +1413,12 @@ function Accompagne({ aller, valide }: { aller: Aller; valide: boolean }) {
 
 /* ================================================================ Aide */
 function Aide({ aller, installEvt }: { aller: Aller; installEvt: any }) {
+  const { pct, ageSenior } = useReglagesTarifs();
   const Q: [string, React.ReactNode][] = [
     ['Comment présenter ma carte à l’entrée ?', <><p>Touchez le gros bouton <b>« Ma carte »</b> au centre, en bas de l’écran, puis <b>« Présenter ma carte »</b>. Le QR s’affiche en grand : l’équipe le scanne. Montez la luminosité si on vous le demande.</p><a className="btn sm" href="/carte">Présenter ma carte</a></>],
     ['Ma carte marche-t-elle sans réseau ?', <p>Oui. Après une première ouverture avec internet, votre carte reste enregistrée sur ce téléphone. Dans une salle sans réseau, ouvrez simplement « Ma carte ».</p>],
     ['Comment activer ma carte ?', <p>Votre carte s’active dès que vos 30 € par an sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu numéroté. Le paiement en ligne ouvre bientôt.</p>],
-    ['Combien ça coûte ?', <p>La carte : 30 € par an, obligatoire pour les services. La cotisation mensuelle (30 € par mois, ou 10 € pour les plus de 60 ans à la retraite) est facultative : elle donne des prix réduits pour vous et vos enfants mineurs. Sorties : 10 € (5 € pour les cotisants). Cours du soir : 10 € la séance (3 € pour les cotisants).</p>],
+    ['Combien ça coûte ?', <p>La carte : 30 € par an, obligatoire pour les services. La cotisation mensuelle (30 € par mois) est facultative ; seniors (à partir de {ageSenior} ans) : 10 €/mois, même remise que les cotisants. Elle donne jusqu’à −{pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité : chaque activité affiche le prix normal et le prix cotisant ou senior. Exemple : une sortie à 20 € → {((n) => (n % 1 ? n.toFixed(2) : String(n)).replace('.', ','))(prixCotisantDe(20, pct))} € pour un cotisant.</p>],
     ['Qui voit mes informations ?', <p>Vos informations servent à la maison et à personne d’autre. Le répertoire ne montre que les porteurs de la carte qui l’ont accepté, et jamais les mineurs. Les demandes de santé ne sont lues que par le référent du pôle Solidarité. Vous pouvez modifier vos choix dans « Ma fiche ».</p>],
     ['Je veux aider un parent à s’inscrire', <p>Créez son compte avec <b>sa propre adresse e-mail</b> : le code arrive dans sa boîte, vous le lisez ensemble. Il n’a pas d’e-mail ? Au forum ou à la maison, une personne de l’équipe fait l’inscription avec lui. Vous pouvez aussi régler sa carte pour lui.</p>],
     ['Que se passe-t-il après une demande ?', <><p>Une personne du pôle concerné la prend en charge et vous recontacte comme vous l’avez choisi. Vous suivez chaque étape dans « Mes demandes », comme un colis.</p><button className="btn sm o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></>],

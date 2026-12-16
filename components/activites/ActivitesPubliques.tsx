@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { Picto, datesDe, dateLongue, euros, libType, nomCourt, prixDe, prochaineDate, publicDe, stylePole, aVenir, textePlaces, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
+import { pctEconomie } from '@/lib/remise';
 
 // Colonnes publiques seulement (jamais le lien visio ni les infos réservées aux inscrits)
 const COLONNES = 'id,slug,titre,accroche,lieu,adresse,debut,fin,seances,type,pole_id,photo_url,prix_carte,prix_cotisant,tarif,public_cible,age_min,age_max,capacite,reserve_porteurs,statut,public';
@@ -43,7 +44,7 @@ export default function ActivitesPubliques({ connecte, exclure = ['forum-2027'] 
               <h3>{e.titre}</h3>
               {e.accroche && <p>{e.accroche}</p>}
               {(e.lieu || publicDe(e)) && <p className="small">{[e.lieu, publicDe(e) ? `pour ${publicDe(e)}` : ''].filter(Boolean).join(' · ')}</p>}
-              <div className="prix">{px ? `${euros(px.plein)}${px.reduit < px.plein ? ` · ${euros(px.reduit)} pour les cotisants` : ''}` : (e.tarif || 'Entrée libre')}{e.capacite && reste !== 0 ? ` · ${textePlaces(e, reste)}` : ''}</div>
+              <div className="prix">{px ? `${euros(px.plein)}${px.reduit < px.plein ? ` · cotisants et seniors ${euros(px.reduit)} (−${pctEconomie(px.plein, px.reduit)} %)` : ''}` : (e.tarif || 'Entrée libre')}{e.capacite && reste !== 0 ? ` · ${textePlaces(e, reste)}` : ''}</div>
               {reste === 0 ? <span className="pastille att" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>Complet</span> : <Link className="btn sm" href={connecte ? suite : `/connexion?suite=${encodeURIComponent(suite)}`}>{connecte ? 'Je m’inscris' : 'Se connecter pour s’inscrire'}</Link>}
             </div>
           </article>
