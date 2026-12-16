@@ -63,7 +63,7 @@ function Connexion() {
   const verifier = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setInfo('');
     const t = code.replace(/\D/g, '');
-    if (t.length < 6) return setErr('Le code contient 6 chiffres. Vérifiez l’e-mail reçu.');
+    if (t.length < 6) return setErr('Le code est incomplet. Vérifiez l’e-mail reçu.');
     setEnvoi(true);
     const { data: v, error } = await sb.auth.verifyOtp({ email: adresse(), token: t, type: 'email' });
     if (error) { setEnvoi(false); return setErr('Ce code ne correspond pas ou a expiré. Demandez-en un nouveau ci-dessous.'); }
@@ -196,7 +196,7 @@ function Connexion() {
             <form onSubmit={envoyer} style={{ display: 'grid', gap: 20 }} noValidate>
               <h1>Entrer dans <em>la maison</em></h1>
               <ul className="cx-rassure">
-                <li>{ok(P.cle)}<span><b>Un code à 6 chiffres</b> arrive par e-mail (ou un lien sur lequel toucher). Ensuite, vous créerez votre mot de passe.</span></li>
+                <li>{ok(P.cle)}<span><b>Un code de connexion</b> arrive par e-mail (ou un lien sur lequel toucher). Ensuite, vous créerez votre mot de passe.</span></li>
                 <li>{ok(P.porte)}<span><b>Nouveau ou déjà membre, c’est la même porte.</b> Si vous êtes nouveau, votre compte se crée tout seul.</span></li>
                 <li>{ok(P.enveloppe)}<span>Votre adresse ne sert qu’à la maison. Personne d’autre ne la voit.</span></li>
               </ul>
@@ -230,7 +230,7 @@ function Connexion() {
           ) : (
             <form onSubmit={verifier} style={{ display: 'grid', gap: 18 }} noValidate>
               <h1>Votre <em>code</em></h1>
-              <p style={{ margin: 0 }}>Un e-mail vient de partir vers <b style={{ overflowWrap: 'anywhere' }}>{adresse()}</b>. Tapez le code à 6 chiffres qu’il contient, ou touchez le lien de l’e-mail.</p>
+              <p style={{ margin: 0 }}>Un e-mail vient de partir vers <b style={{ overflowWrap: 'anywhere' }}>{adresse()}</b>. Tapez le code qu’il contient, ou touchez le lien de l’e-mail.</p>
               <p className="muted" style={{ margin: 0 }}>Rien reçu après une minute ? Regardez dans les « indésirables » ou « spams ».</p>
               <label className="champ"><span>Code reçu</span>
                 <input className="input cx-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code}
