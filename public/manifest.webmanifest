@@ -1,1 +1,71 @@
-{"name":"Diémé Kunda","short_name":"Diémé Kunda","start_url":"/espace","display":"standalone","background_color":"#F8F3EF","theme_color":"#1B283B","lang":"fr","icons":[{"src":"/img/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"/img/icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "id": "/espace",
+  "name": "Diémé Kunda — la maison familiale",
+  "short_name": "Diémé Kunda",
+  "description": "Votre espace Diémé Kunda : votre carte, votre famille, l'agenda et vos demandes.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "/espace",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F8F3EF",
+  "theme_color": "#1B283B",
+  "categories": [
+    "social",
+    "lifestyle"
+  ],
+  "icons": [
+    {
+      "src": "/img/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Ma carte",
+      "short_name": "Ma carte",
+      "description": "Présenter ma carte en plein écran, même sans réseau",
+      "url": "/carte",
+      "icons": [
+        {
+          "src": "/img/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Faire une demande",
+      "short_name": "Demande",
+      "url": "/espace#demandes",
+      "icons": [
+        {
+          "src": "/img/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Agenda",
+      "short_name": "Agenda",
+      "url": "/espace#agenda",
+      "icons": [
+        {
+          "src": "/img/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

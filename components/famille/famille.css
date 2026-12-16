@@ -1,0 +1,120 @@
+/* =====================================================================
+   Diémé Kunda — Famille, Arbre, Répertoire (et briques du parcours d'entrée)
+   S'appuie sur globals.css (.tuile, .puce-choix, .panneau, .pastille, .btn…)
+   Rien sous 17 px ; cibles ≥ 48 px ; texte bronze = var(--bronze-t).
+   ===================================================================== */
+
+/* ---------- Briques de formulaire ---------- */
+.fa-champ { gap: 10px; }
+.fa-facultatif { font: italic 400 17px var(--serif); color: var(--soft); letter-spacing: 0; }
+.fa-erreur { font-size: 18px; padding: 8px 12px; border-radius: 10px; background: var(--err-bg); }
+.fa-en-erreur > span:first-child { color: var(--err); }
+.fa-date { display: grid; grid-template-columns: .8fr 1.4fr 1fr; gap: 10px; }
+.fa-date label { display: block; }
+.fa-date select, .fa-annee { appearance: auto; }
+.fa-annee { max-width: 260px; }
+.fa-village { display: grid; gap: 12px; }
+.fa-village .puces { max-height: 260px; overflow: auto; padding: 2px; }
+.fa-village-choisi { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.fa-village-choisi .pastille { font-size: 19px; padding: 12px 16px; }
+.fa-proposer { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--creme); border: 1px dashed var(--line); }
+.fa-actions { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.fa-tuiles.petites .tuile { min-height: 56px; padding: 14px 16px; }
+.fa-tuiles.petites .tuile b { font-size: 19px; padding-right: 30px; }
+.fa-fiche { display: grid; gap: 20px; animation: monte .45s var(--ease) both; }
+.fa-fiche h3 { font-size: var(--t-h3); }
+.fa-membre { display: grid; gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--creme); }
+.fa-origine { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--creme); }
+.fa-origine summary { cursor: pointer; font: 600 var(--t-label) var(--cond); letter-spacing: .03em; min-height: 32px; }
+.fa-origine[open] { display: grid; gap: 12px; }
+.fa-note { display: flex; gap: 12px; align-items: flex-start; font-size: var(--t-petit); color: var(--soft); background: var(--creme2); border-radius: 14px; padding: 14px 16px; margin: 0; }
+.fa-note svg { flex: 0 0 26px; width: 26px; height: 26px; stroke: var(--bronze); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Ma famille ---------- */
+.fa-famille { display: grid; gap: 34px; }
+.fa-section { display: grid; gap: 16px; }
+.fa-section > header { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fa-section > header h2 { font-size: clamp(28px, 4vw, 36px); }
+.fa-section > header p { margin: 4px 0 0; color: var(--soft); }
+.fa-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
+.fa-carte { position: relative; display: grid; gap: 8px; align-content: start; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; animation: monte .5s var(--ease) both; }
+.fa-carte.moi { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy) inset; }
+.fa-carte.defunt { background: var(--creme); }
+.fa-carte .fa-initiales { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 600 20px var(--cond); letter-spacing: .04em; }
+.fa-carte.defunt .fa-initiales { background: var(--creme2); color: var(--bronze-t); }
+.fa-carte b.fa-nom { font: 900 22px/1.2 var(--titre); }
+.fa-carte .fa-role { font: 600 var(--t-label) var(--cond); letter-spacing: .04em; color: var(--bronze-t); }
+.fa-carte .fa-detail { font-size: var(--t-petit); color: var(--soft); }
+.fa-carte .fa-boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.fa-ajout { display: grid; place-items: center; gap: 8px; min-height: 150px; border: 2px dashed var(--line); border-radius: var(--r); background: transparent; cursor: pointer; font: 600 19px var(--cond); color: var(--navy); padding: 18px; transition: border-color .2s, background .2s, transform .15s var(--ease); }
+.fa-ajout:hover { border-color: var(--bronze); background: var(--card); transform: translateY(-1px); }
+.fa-ajout svg { width: 36px; height: 36px; stroke: var(--bronze); fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.fa-demande { display: grid; gap: 10px; background: var(--ivoire); border: 1px solid var(--sable); border-radius: var(--r); padding: 18px; }
+.fa-demande p { margin: 0; }
+.fa-confirmer { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--err-bg); }
+.fa-confirmer p { margin: 0; color: var(--err); }
+.fa-bandeau { display: grid; gap: 10px; }
+
+/* ---------- Arbre ---------- */
+.fa-arbre { display: grid; gap: 18px; }
+.fa-arbre-outils { display: flex; gap: 12px 22px; align-items: center; flex-wrap: wrap; }
+.fa-arbre-scroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; border-radius: var(--r-l); background:
+  radial-gradient(circle at 1px 1px, rgba(148,115,82,.16) 1px, transparent 0) 0 0/22px 22px, var(--card); border: 1px solid var(--line); padding: 26px 18px 30px; }
+.fa-arbre-plan { position: relative; display: grid; gap: 54px; width: max-content; min-width: 100%; }
+.fa-arbre-svg { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.fa-arbre-svg path { fill: none; stroke: var(--bronze); stroke-width: 2; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: fa-trace 1s var(--ease) forwards; animation-delay: .35s; }
+.fa-arbre-svg path.conj { stroke: var(--navy); stroke-width: 2.5; stroke-dasharray: none; stroke-dashoffset: 0; animation: apparait .6s both .2s; }
+@keyframes fa-trace { to { stroke-dashoffset: 0; } }
+.fa-gen { display: grid; gap: 10px; }
+.fa-gen > span { position: sticky; left: 0; font: 600 var(--t-label) var(--cond); letter-spacing: .05em; color: var(--bronze-t); }
+.fa-gen-ligne { display: flex; gap: 16px; align-items: stretch; justify-content: center; }
+.fa-noeud { position: relative; z-index: 1; width: 186px; flex: 0 0 186px; display: grid; gap: 4px; align-content: start; padding: 14px 14px 16px; border-radius: 16px; background: #fff; border: 1.5px solid var(--line); scroll-snap-align: center; text-align: left; font: inherit; color: inherit;
+  animation: fa-pose .55s var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms); }
+@keyframes fa-pose { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+.fa-noeud b { font: 900 20px/1.2 var(--titre); }
+.fa-noeud .fa-lien { font: 600 17px var(--cond); letter-spacing: .04em; color: var(--bronze-t); }
+.fa-noeud .fa-dates { font-size: 17px; color: var(--soft); }
+.fa-noeud.racine { border-color: var(--navy); box-shadow: 0 0 0 2px var(--navy) inset, var(--ombre); }
+.fa-noeud.defunt { background: var(--creme); border-style: solid; }
+.fa-noeud.defunt b::after { content: " †"; color: var(--bronze-t); }
+.fa-noeud.masque { background: repeating-linear-gradient(135deg, var(--creme) 0 8px, var(--creme2) 8px 16px); color: var(--soft); }
+.fa-noeud.masque b { font: 600 18px var(--cond); letter-spacing: .03em; }
+.fa-noeud .pastille { justify-self: start; margin-top: 4px; }
+button.fa-noeud { cursor: pointer; }
+button.fa-noeud.vide { border: 2px dashed var(--bronze-l); background: transparent; place-items: center; text-align: center; color: var(--navy); font: 600 19px var(--cond); min-height: 110px; }
+button.fa-noeud.vide:hover { background: var(--ivoire); }
+button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fill: none; stroke-width: 1.8; stroke-linecap: round; }
+.fa-arbre-legende { display: flex; gap: 10px 20px; flex-wrap: wrap; font-size: 17px; color: var(--soft); }
+.fa-arbre-legende i { display: inline-block; width: 26px; height: 0; border-top: 2px solid var(--bronze); vertical-align: middle; margin-right: 8px; }
+.fa-arbre-legende i.c { border-top: 3px solid var(--navy); }
+@media (min-width: 900px) { .fa-noeud { width: 200px; flex-basis: 200px; } }
+
+/* ---------- Répertoire ---------- */
+.fa-repertoire { display: grid; gap: 20px; }
+.fa-recherche { position: relative; }
+.fa-recherche svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; stroke: var(--bronze); fill: none; stroke-width: 2; }
+.fa-recherche .input { padding-left: 54px; min-height: 60px; }
+.fa-filtres { display: grid; gap: 14px; }
+.fa-filtre { display: grid; gap: 8px; }
+.fa-filtre > span { font: 600 var(--t-label) var(--cond); letter-spacing: .04em; color: var(--bronze-t); }
+.fa-filtres-ouvrir { justify-self: start; }
+.fa-membres { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 14px; }
+.fa-membre-carte { display: grid; grid-template-columns: 56px 1fr; gap: 6px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; animation: monte .45s var(--ease) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.fa-membre-carte .fa-initiales { grid-row: span 3; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 600 21px var(--cond); }
+.fa-membre-carte b { font: 900 22px/1.2 var(--titre); }
+.fa-membre-carte p { margin: 0; font-size: var(--t-petit); color: var(--soft); }
+.fa-membre-carte .puces { grid-column: 1 / -1; gap: 6px; }
+.fa-membre-carte .pastille { font-size: 17px; }
+.fa-membre-carte .fa-boutons { grid-column: 1 / -1; display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.fa-vide { text-align: center; padding: 34px 20px; display: grid; gap: 12px; justify-items: center; }
+.fa-vide svg { width: 48px; height: 48px; stroke: var(--bronze); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+@media (max-width: 520px) {
+  .fa-date { grid-template-columns: 1fr 1.6fr; }
+  .fa-date label:last-child { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa-arbre-svg path { stroke-dashoffset: 0 !important; }
+}
+.fa-membre-carte .btn svg, .fa-section .btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fa-village-perso { display: grid; }

@@ -4,7 +4,9 @@ import { createClient } from '@/lib/supabase/server';
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
-  const suite = url.searchParams.get('suite') || '/espace';
+  const brut = url.searchParams.get('suite') || '';
+  // Seulement un chemin interne : jamais de redirection vers un autre site
+  const suite = brut.startsWith('/') && !brut.startsWith('//') && !brut.startsWith('/\\') ? brut : '/espace';
   if (code) {
     const sb = await createClient();
     await sb.auth.exchangeCodeForSession(code);

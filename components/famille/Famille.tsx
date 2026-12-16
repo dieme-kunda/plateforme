@@ -1,0 +1,234 @@
+'use client';
+/* Ma famille : foyer, racines, fratrie, demandes de rattachement.
+   Données : ma_fiche_famille() ; écritures : ajouter_*, modifier_personne, retirer_personne,
+   retirer_du_foyer, demander_rattachement, repondre_rattachement, annuler_rattachement. */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Champ, Fiche, FichePersonne, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
+  datesTexte, estMineurDate, initiales, messageErreur, nomComplet, sbClient,
+} from './commun';
+
+type Editeur = { zone: 'foyer' | 'racines' | 'fratrie'; role: RolePersonne; initial?: Personne | null; pour?: string | null; titre?: string } | null;
+
+const INVERSE: Record<string, string> = { parent: 'votre enfant', enfant: 'votre père ou votre mère', conjoint: 'votre conjoint', frere_soeur: 'votre frère ou votre sœur' };
+const STATUTS: Record<string, [string, string]> = { en_attente: ['En attente', 'att'], acceptee: ['Confirmée', 'ok'], refusee: ['Refusée', 'err'], annulee: ['Annulée', ''] };
+
+export default function Famille({ profil }: { profil: Record<string, any> }) {
+  const sb = sbClient();
+  const [fiche, setFiche] = useState<Fiche | null>(null);
+  const [errChargement, setErrChargement] = useState('');
+  const [editeur, setEditeur] = useState<Editeur>(null);
+  const [aRetirer, setARetirer] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
+  const [occupe, setOccupe] = useState(false);
+  const [demande, setDemande] = useState({ ouvert: false, numero: '', relation: '', message: '' });
+  const [errDemande, setErrDemande] = useState<Record<string, string>>({});
+  const zoneEditeur = useRef<HTMLDivElement>(null);
+  const mineur = estMineurDate(profil?.date_naissance);
+
+  const charger = useCallback(async () => {
+    const { data, error } = await sb.rpc('ma_fiche_famille');
+    if (error) return setErrChargement(messageErreur(error));
+    setErrChargement(''); setFiche(data as Fiche);
+  }, [sb]);
+  useEffect(() => { charger(); }, [charger]);
+  useEffect(() => { if (editeur) setTimeout(() => zoneEditeur.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }, [editeur]);
+
+  const ouvrir = (e: Editeur) => { setMsg(null); setARetirer(null); setEditeur(e); };
+  const fini = async (texte: string) => { setEditeur(null); setMsg({ t: texte, ok: true }); await charger(); };
+  const action = async (fn: () => PromiseLike<{ error: any }>, ok: string): Promise<boolean> => {
+    setOccupe(true); setMsg(null);
+    const { error } = await fn();
+    setOccupe(false);
+    if (error) { setMsg({ t: messageErreur(error), ok: false }); return false; }
+    setARetirer(null); setMsg({ t: ok, ok: true }); await charger();
+    return true;
+  };
+
+  const envoyerDemande = async () => {
+    const e: Record<string, string> = {};
+    if (!/^DK-\d{4}-\d{3,5}$/i.test(demande.numero.trim())) e.numero = 'Le numéro ressemble à DK-2027-0042 : il est écrit sur sa carte.';
+    if (!demande.relation) e.relation = 'Dites-nous qui est cette personne pour vous.';
+    setErrDemande(e); if (Object.keys(e).length) return;
+    const bon = await action(() => sb.rpc('demander_rattachement', { p_relation: demande.relation, p_numero_membre: demande.numero.trim().toUpperCase(), p_message: demande.message.trim() || null }),
+      'Demande envoyée. La personne la confirmera depuis son espace.');
+    if (bon) setDemande({ ouvert: false, numero: '', relation: '', message: '' }); // en cas d'erreur, on garde la saisie
+  };
+
+  const exporter = () => {
+    if (!fiche) return;
+    const blob = new Blob([JSON.stringify(fiche, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ma-famille-dieme-kunda.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  if (errChargement) return <div className="panneau"><p className="erreur" role="alert">{errChargement}</p><button className="btn o sm" onClick={charger}>Réessayer</button></div>;
+  if (!fiche) return <p className="muted" aria-live="polite">Chargement de votre famille…</p>;
+
+  const pere = fiche.parents.find((p) => p.sexe === 'M');
+  const mere = fiche.parents.find((p) => p.sexe === 'F');
+  const auFoyer = new Set((fiche.foyer?.membres ?? []).map((m) => m.id));
+  const recues = fiche.rattachements.recues.filter((r) => r.statut === 'en_attente');
+  const envoyees = fiche.rattachements.envoyees.slice(0, 8);
+  const moi = fiche.moi;
+  const monNom = moi?.nom ?? profil?.nom ?? '';
+
+  const editeurDe = (zone: string) => editeur && editeur.zone === zone ? (
+    <div ref={zoneEditeur}>
+      <FichePersonne key={`${editeur.role}-${editeur.initial?.id ?? 'n'}-${editeur.pour ?? ''}`} role={editeur.role} initial={editeur.initial} pour={editeur.pour} titre={editeur.titre}
+        conjoints={fiche.conjoints.filter((c) => c.niveau !== 'masque')} aPere={!!pere} aMere={!!mere} nomDefaut={monNom}
+        onAnnuler={() => setEditeur(null)}
+        onFini={() => fini(editeur.initial ? 'Fiche mise à jour.' : 'C’est enregistré : la famille s’agrandit.')} />
+    </div>) : null;
+
+  const carte = ({ p, role, moiMeme, zone, roleFiche, extra }: { p: Personne; role: string; moiMeme?: boolean; zone: 'foyer' | 'racines' | 'fratrie'; roleFiche?: RolePersonne; extra?: React.ReactNode }) => {
+    const masque = p.niveau === 'masque' || p.masque;
+    const modifiable = !moiMeme && !masque && p.modifiable !== false && !p.est_membre;
+    return (
+      <article key={p.id} className={`fa-carte ${moiMeme ? 'moi' : ''} ${p.decede ? 'defunt' : ''}`}>
+        <span className="fa-initiales" aria-hidden="true">{masque ? '·' : initiales(p.prenom, p.nom)}</span>
+        <span className="fa-role">{role}</span>
+        <b className="fa-nom">{masque ? 'Fiche privée' : nomComplet(p) || '—'}{p.decede && ' †'}</b>
+        <span className="fa-detail">{[datesTexte(p), p.village].filter(Boolean).join(' · ')}</span>
+        <div className="puces" style={{ gap: 6 }}>
+          {p.est_membre && !moiMeme && <span className="pastille ok">Membre</span>}
+          {p.visibilite === 'membres' && !moiMeme && <span className="pastille">Dans le registre</span>}
+          {p.mineur && <span className="pastille att">Mineur</span>}
+        </div>
+        {extra}
+        {modifiable && roleFiche && aRetirer !== p.id && (
+          <div className="fa-boutons">
+            <button className="btn o sm" onClick={() => ouvrir({ zone, role: roleFiche, initial: p, titre: role })}>Modifier</button>
+            <button className="lien" onClick={() => { setEditeur(null); setARetirer(p.id); }}>Retirer</button>
+          </div>)}
+        {aRetirer === p.id && (
+          <div className="fa-confirmer" role="alertdialog" aria-label="Confirmer le retrait">
+            <p>Retirer {p.prenom ?? 'cette personne'} du registre ? Sa fiche et ses liens seront effacés.</p>
+            <div className="fa-boutons">
+              <button className="btn danger sm" disabled={occupe} onClick={() => action(() => sb.rpc('retirer_personne', { p_id: p.id }), 'La fiche a été retirée.')}>Oui, retirer</button>
+              <button className="btn o sm" onClick={() => setARetirer(null)}>Non</button>
+            </div>
+          </div>)}
+      </article>
+    );
+  };
+
+  const libEnfant = (e: Personne) => `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}${e.qualite && e.qualite !== 'naissance' ? ` · ${QUALITES_ENFANT[e.qualite]?.toLowerCase()}` : ''}`;
+
+  return (
+    <div className="fa-famille">
+      {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status" aria-live="polite">{msg.t}</p>}
+
+      {/* ---------- Demandes de rattachement ---------- */}
+      {(recues.length > 0 || envoyees.length > 0) && (
+        <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-ratt">
+          <header><div><h2 id="fa-t-ratt">Demandes de rattachement</h2><p>Un lien entre deux membres n’existe qu’une fois confirmé par les deux.</p></div></header>
+          {recues.map((r) => (
+            <div className="fa-demande" key={r.id}>
+              <p><b>{r.de}</b> dit être {INVERSE[r.relation] ?? 'de votre famille'}.</p>
+              {r.message && <p className="small">« {r.message} »</p>}
+              <div className="fa-boutons fa-actions">
+                <button className="btn sm" disabled={occupe} onClick={() => action(() => sb.rpc('repondre_rattachement', { p_demande: r.id, p_accepte: true }), 'Lien confirmé. Vos fiches sont maintenant reliées.')}>Confirmer</button>
+                <button className="btn o sm" disabled={occupe} onClick={() => action(() => sb.rpc('repondre_rattachement', { p_demande: r.id, p_accepte: false }), 'Demande refusée.')}>Refuser</button>
+              </div>
+            </div>))}
+          {envoyees.length > 0 && <div className="fa-grille">
+            {envoyees.map((r) => (
+              <div className="fa-carte" key={r.id}>
+                <span className="fa-role">Demande envoyée</span>
+                <b className="fa-nom">{r.vers}</b>
+                <span className="fa-detail">{RELATIONS_DEMANDE[r.relation] ?? ''}</span>
+                <span className={`pastille ${STATUTS[r.statut]?.[1] ?? ''}`} style={{ justifySelf: 'start' }}>{STATUTS[r.statut]?.[0] ?? r.statut}</span>
+                {r.statut === 'en_attente' && <button className="lien" style={{ justifySelf: 'start' }} disabled={occupe}
+                  onClick={() => action(() => sb.rpc('annuler_rattachement', { p_demande: r.id }), 'Demande annulée.')}>Annuler la demande</button>}
+              </div>))}
+          </div>}
+        </section>)}
+
+      {mineur && (
+        <div className="panneau"><p style={{ margin: 0 }}>Votre famille est tenue par votre parent depuis son espace. Si une information est fausse, dites-le-lui, ou écrivez au gouvernement de la maison.</p></div>)}
+
+      {/* ---------- Mon foyer ---------- */}
+      <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-foyer">
+        <header><div><h2 id="fa-t-foyer">Mon foyer</h2><p>Les enfants mineurs sont couverts par votre carte.</p></div></header>
+        <div className="fa-grille">
+          {moi && carte({ p: moi, role: 'Moi', moiMeme: true, zone: 'foyer' })}
+          {fiche.conjoints.map((c) => carte({ p: c, zone: 'foyer', roleFiche: 'conjoint',
+            role: `${c.sexe === 'F' ? 'Conjointe' : 'Conjoint'}${c.qualite ? ` · ${QUALITES_COUPLE[c.qualite]?.toLowerCase()}` : ''}`,
+            extra: c.origine ? <span className="fa-detail">Origine : {c.origine === 'joola' ? 'joola' : c.origine_precision || 'autre'} (visible du foyer seulement)</span> : null }))}
+          {fiche.enfants.map((e) => carte({ p: e, zone: 'foyer', roleFiche: 'enfant', role: libEnfant(e),
+            extra: auFoyer.has(e.id) && !e.decede ? <span className="fa-detail">Vit au foyer{e.mineur ? ' · couvert par ma carte' : ''}</span> : null }))}
+          {!mineur && <>
+            <button className="fa-ajout" onClick={() => ouvrir({ zone: 'foyer', role: 'conjoint' })}>{PICTOS.anneaux}Ajouter mon conjoint</button>
+            <button className="fa-ajout" onClick={() => ouvrir({ zone: 'foyer', role: 'enfant' })}>{PICTOS.plus}Ajouter un enfant</button>
+          </>}
+        </div>
+        {editeurDe('foyer')}
+      </section>
+
+      {/* ---------- Mes racines ---------- */}
+      <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-racines">
+        <header><div><h2 id="fa-t-racines">Mes racines</h2><p>Vos parents et leurs parents : c’est le cœur du registre des familles.</p></div></header>
+        <div className="fa-grille">
+          {([['pere', pere, 'Mon père'], ['mere', mere, 'Ma mère']] as const).map(([r, p, lib]) => p ? (
+            carte({ p, zone: 'racines', roleFiche: r, role: lib,
+              extra: <>
+                {p.annee_arrivee_france ? <span className="fa-detail">Arrivé{r === 'mere' ? 'e' : ''} en France en {p.annee_arrivee_france}</span> : null}
+                {fiche.grands_parents.filter((g) => g.enfant_id === p.id).length > 0 && (
+                  <span className="fa-detail">Ses parents : {fiche.grands_parents.filter((g) => g.enfant_id === p.id).map((g) => g.niveau === 'masque' ? 'fiche privée' : `${nomComplet(g)}${g.decede ? ' †' : ''}`).join(', ')}</span>)}
+                {!mineur && p.modifiable !== false && !p.est_membre && fiche.grands_parents.filter((g) => g.enfant_id === p.id).length < 2 && (
+                  <button className="lien" style={{ justifySelf: 'start' }} onClick={() => {
+                    const gp = fiche.grands_parents.filter((g) => g.enfant_id === p.id);
+                    const role: RolePersonne = gp.some((g) => g.sexe === 'M') ? 'mere' : 'pere';
+                    ouvrir({ zone: 'racines', role, pour: p.id, titre: `${role === 'pere' ? 'Le père' : 'La mère'} de ${p.prenom ?? (r === 'pere' ? 'mon père' : 'ma mère')}` });
+                  }}>+ Ajouter ses parents (mes grands-parents)</button>)}
+              </> })
+          ) : !mineur ? (
+            <button key={r} className="fa-ajout" onClick={() => ouvrir({ zone: 'racines', role: r })}>{PICTOS.racines}Ajouter {r === 'pere' ? 'mon père' : 'ma mère'}</button>
+          ) : null)}
+        </div>
+        {editeurDe('racines')}
+        <p className="fa-note">{PICTOS.lettre}<span>{TEXTE_PROCHES}</span></p>
+      </section>
+
+      {/* ---------- Frères et sœurs ---------- */}
+      <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-fratrie">
+        <header><div><h2 id="fa-t-fratrie">Mes frères et sœurs</h2><p>La fratrie se rattache à vos parents : renseignez d’abord votre père ou votre mère.</p></div></header>
+        <div className="fa-grille">
+          {fiche.fratrie.map((s) => carte({ p: s, zone: 'fratrie', roleFiche: 'fratrie',
+            role: `${s.sexe === 'F' ? (s.demi ? 'Demi-sœur' : 'Sœur') : s.sexe === 'M' ? (s.demi ? 'Demi-frère' : 'Frère') : s.demi ? 'Demi-frère ou demi-sœur' : 'Frère ou sœur'}` }))}
+          {!mineur && (pere || mere) && <button className="fa-ajout" onClick={() => ouvrir({ zone: 'fratrie', role: 'fratrie' })}>{PICTOS.plus}Ajouter un frère ou une sœur</button>}
+        </div>
+        {editeurDe('fratrie')}
+      </section>
+
+      {/* ---------- Relier ma fiche à un autre membre ---------- */}
+      {!mineur && (
+        <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-relier">
+          <header><div><h2 id="fa-t-relier">Relier ma fiche à un membre</h2><p>Votre père, votre sœur ou votre conjoint a déjà sa carte ? Reliez vos deux fiches.</p></div></header>
+          {!demande.ouvert ? <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => setDemande({ ...demande, ouvert: true })}>{PICTOS.lien}Demander un rattachement</button> : (
+            <div className="panneau fa-fiche">
+              <Champ id="fa-ratt-num" label="Son numéro de membre" erreur={errDemande.numero} aide="Il est écrit sur sa carte, sous son nom.">
+                <input className="input" value={demande.numero} onChange={(e) => setDemande({ ...demande, numero: e.target.value })} placeholder="DK-2027-0042" autoCapitalize="characters" aria-invalid={!!errDemande.numero || undefined} />
+              </Champ>
+              <Champ id="fa-ratt-rel" label="Cette personne est" erreur={errDemande.relation}>
+                <Tuiles petites label="Relation" valeur={demande.relation} onChange={(v) => setDemande({ ...demande, relation: v })}
+                  options={Object.entries(RELATIONS_DEMANDE).map(([v, t]) => ({ v, t }))} />
+              </Champ>
+              <Champ label="Un mot pour elle" facultatif>
+                <textarea className="input" maxLength={300} value={demande.message} onChange={(e) => setDemande({ ...demande, message: e.target.value })} placeholder="Par exemple : « C’est Awa, ta fille aînée »" />
+              </Champ>
+              <div className="fa-actions">
+                <button className="btn" disabled={occupe} onClick={envoyerDemande}>{occupe ? 'Envoi…' : 'Envoyer la demande'}</button>
+                <button className="lien" onClick={() => { setDemande({ ouvert: false, numero: '', relation: '', message: '' }); setErrDemande({}); }}>Annuler</button>
+              </div>
+            </div>)}
+        </section>)}
+
+      <div className="fa-actions">
+        <button className="btn o sm" onClick={exporter}>Télécharger mes données famille</button>
+        <a className="lien" href="/bienvenue?etape=foyer">Compléter ma fiche pas à pas</a>
+      </div>
+    </div>
+  );
+}

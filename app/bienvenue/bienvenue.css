@@ -1,0 +1,108 @@
+/* =====================================================================
+   Entrer dans la maison — parcours guidé (/bienvenue)
+   S'appuie sur globals.css (.etapes, .tuile, .puce-choix, .panneau…) et famille.css.
+   ===================================================================== */
+.bv { max-width: 820px; padding-bottom: 150px; }
+.bv:focus { outline: none; }
+
+/* Barre d'étapes nommée, étapes faites cliquables */
+.bv-etapes { padding: 0; margin: 0 0 10px; }
+.bv-etapes li button { all: unset; display: flex; align-items: flex-start; box-sizing: border-box; width: 100%; min-height: 48px; cursor: pointer; border-radius: 8px; }
+.bv-etapes li button:focus-visible { outline: 3px solid var(--bronze); outline-offset: 2px; }
+.bv-etapes li button span { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); }
+.bv-etapes li span { display: block; line-height: 1.2; }
+/* Téléphone : libellés masqués, mais la zone à toucher garde ~50 px de haut (débord invisible au-dessus et au-dessous de la barre) */
+.bv-etapes li { position: relative; }
+@media (max-width: 640px) { .bv-etapes li button { position: absolute; inset: -18px 0 -18px; min-height: 0; } .bv-etapes { gap: 4px; } .bv-etapes li span { display: none; } } /* le nom de l’étape est écrit juste dessous */
+.bv-ou { font: 600 var(--t-label) var(--cond); letter-spacing: .03em; color: var(--soft); margin: 0 0 26px; }
+.bv-ou b { color: var(--navy); }
+
+/* Écrans : une question par écran, transition glissée */
+.bv-ecran { display: grid; gap: 22px; outline: none; }
+.bv-ecran.avance { animation: bv-glisse-g .45s var(--ease) both; }
+.bv-ecran.recule { animation: bv-glisse-d .45s var(--ease) both; }
+@keyframes bv-glisse-g { from { opacity: 0; transform: translateX(34px); } to { opacity: 1; transform: none; } }
+@keyframes bv-glisse-d { from { opacity: 0; transform: translateX(-34px); } to { opacity: 1; transform: none; } }
+.bv-titre { font-size: clamp(34px, 6vw, 52px); }
+.bv-lead { font: italic 400 22px/1.5 var(--serif); color: var(--soft); margin: 0; }
+
+/* Mode « J'aide un proche » */
+.bv-aide { display: flex; gap: 14px; align-items: flex-start; background: var(--ivoire); border: 1.5px solid var(--sable); border-radius: var(--r); padding: 16px 18px; margin-bottom: 22px; }
+.bv-aide svg { flex: 0 0 30px; width: 30px; height: 30px; stroke: var(--bronze); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bv-aide p { margin: 0; }
+
+/* Bienvenue */
+.bv-minute { display: grid; gap: 14px; }
+.bv-minute-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 26px; }
+.bv-minute-grille b { font: 900 21px/1.25 var(--titre); }
+.bv-minute-grille p { margin: 6px 0 0; font-size: var(--t-petit); color: var(--soft); }
+@media (max-width: 640px) { .bv-minute-grille { grid-template-columns: 1fr; } }
+.bv-suite { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.bv-suite li { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: start; animation: monte .5s var(--ease) both; }
+.bv-suite li:nth-child(2) { animation-delay: .08s; } .bv-suite li:nth-child(3) { animation-delay: .16s; } .bv-suite li:nth-child(4) { animation-delay: .24s; }
+.bv-suite li > span { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--bronze); color: var(--bronze-t); font: 900 24px var(--titre); }
+.bv-suite b { font: 900 22px var(--titre); }
+.bv-suite p { margin: 4px 0 0; color: var(--soft); }
+.bv-pour-qui { display: grid; gap: 10px; }
+
+/* Charte */
+.bv-ecouter { justify-self: start; }
+.bv-ecouter svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.bv-decalogue { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.bv-decalogue li { display: grid; grid-template-columns: 70px 1fr; gap: 14px; align-items: start; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 18px 18px 16px; animation: monte .5s var(--ease) both; animation-delay: calc(var(--i, 0) * 55ms); }
+.bv-decalogue li > span { font: 900 34px/1 var(--titre); color: var(--bronze); text-align: center; padding-top: 2px; }
+.bv-decalogue b { font: 900 22px/1.25 var(--titre); }
+.bv-decalogue p { margin: 6px 0 0; color: var(--soft); }
+@media (max-width: 520px) { .bv-decalogue li { grid-template-columns: 50px 1fr; } .bv-decalogue li > span { font-size: 28px; } }
+.bv-engagement { margin: 0; padding: 22px 24px; border-left: 4px solid var(--bronze); background: var(--ivoire); border-radius: 0 var(--r) var(--r) 0; font: italic 400 21px/1.6 var(--serif); }
+.bv-ruptures { margin: 8px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.bv-points { margin: 0; padding-left: 22px; display: grid; gap: 10px; }
+.bv-coche-forte { background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r); padding: 16px; }
+.bv-signature .signature { height: 230px; }
+
+/* Charte signée : tampon et numéro révélé */
+.bv-signee { display: grid; gap: 14px; justify-items: center; text-align: center; padding: 10px 0; }
+.bv-tampon { width: 116px; height: 116px; border-radius: 50%; border: 3px solid var(--bronze); display: grid; place-items: center; background: var(--ivoire); animation: bv-tampon .7s cubic-bezier(.3,1.6,.5,1) both; }
+.bv-tampon img { width: 70px; height: 70px; border-radius: 12px; }
+@keyframes bv-tampon { 0% { opacity: 0; transform: scale(1.8) rotate(-14deg); } 70% { opacity: 1; transform: scale(.94) rotate(-4deg); } 100% { transform: scale(1) rotate(-6deg); } }
+.bv-numero { font: 900 clamp(34px, 8vw, 48px) var(--titre); letter-spacing: .04em; color: var(--navy); margin: 0; }
+.bv-numero span { display: inline-block; animation: monte .4s var(--ease) both; animation-delay: calc(.5s + var(--i, 0) * 60ms); }
+
+/* Qui je suis */
+.bv-email { margin: 0; font-size: 21px; padding: 14px 16px; border-radius: 12px; background: var(--creme2); overflow-wrap: anywhere; }
+
+/* Famille */
+.bv-ajout { min-height: 96px; grid-auto-flow: column; justify-content: center; }
+
+/* Choix */
+.bv-choix { display: grid; gap: 12px; }
+.bv-choix .coche { background: var(--card); border: 1.5px solid var(--line); border-radius: var(--r); padding: 16px; }
+.bv-choix b { font-weight: 600; }
+
+/* Participation */
+.bv-formules .tuiles { grid-template-columns: 1fr; }
+.bv-formules .tuile { padding: 22px 22px 20px; grid-template-columns: 40px 1fr; column-gap: 16px; }
+.bv-formules .tuile svg { grid-row: span 2; width: 40px; height: 40px; }
+.bv-formules .tuile b { font-size: 26px; padding-right: 34px; }
+.bv-formules .tuile span { font-size: var(--t-petit); }
+
+/* Récapitulatif */
+.bv-carte { animation: bv-revele .9s var(--ease) both; }
+@keyframes bv-revele { from { opacity: 0; transform: perspective(900px) rotateY(-70deg) translateY(16px); } to { opacity: 1; transform: none; } }
+.bv-activer { display: grid; gap: 10px; }
+.bv-activer p { margin: 0; }
+.bv-recap { display: grid; gap: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); padding: 6px 22px; }
+.bv-recap > div { display: grid; grid-template-columns: 190px 1fr auto; gap: 6px 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.bv-recap > div:last-child { border-bottom: 0; }
+.bv-recap p { margin: 0; }
+@media (max-width: 600px) { .bv-recap > div { grid-template-columns: 1fr auto; } .bv-recap > div .lab { grid-column: 1 / -1; } }
+
+/* Messages et barre du bas collée sur téléphone */
+.bv-erreur, .bv-ok { margin-top: 18px; }
+.bv-indice { text-align: right; margin: 8px 0 0; }
+.bv-barre { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 30px; }
+@media (max-width: 720px) {
+  .bv-barre { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: rgba(248,243,239,.96); border-top: 1px solid var(--line); backdrop-filter: blur(8px); }
+  .bv-barre .btn:last-child { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .bv-ecran.avance, .bv-ecran.recule, .bv-carte, .bv-tampon { animation: none; } }

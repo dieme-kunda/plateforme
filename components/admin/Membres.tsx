@@ -1,0 +1,453 @@
+'use client';
+// Membres : liste lisible, recherche, filtres en puces, export ; fiche membre complète.
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
+import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, correspond, estCotisant, etatCarte, eur, exporterCsv, initiales, messageErreur, nomDe, useAdmin, type R } from './outils';
+import { phraseJournal, useNomsJournal } from './Journal';
+
+type Filtre = 'tous' | 'sans_carte' | 'active' | 'expiree' | 'suspendue' | 'cotisants' | 'seniors' | 'echeance' | 'benevoles' | 'intervenants' | 'gouvernement' | 'reprendre' | 'inacheves';
+
+export default function Membres({ param }: { param?: string }) {
+  const { membres, aller } = useAdmin();
+  if (param && param !== 'reprendre' && membres.some((m) => m.id === param)) return <FicheMembre id={param} retour={() => aller('membres')} />;
+  return <ListeMembres filtreDepart={param === 'reprendre' ? 'reprendre' : undefined} />;
+}
+
+function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
+  const sb = createClient();
+  const { membres, aller } = useAdmin();
+  const [q, setQ] = useState('');
+  const [filtre, setFiltre] = useState<Filtre>(filtreDepart ?? 'tous');
+  const [n, setN] = useState(50);
+  const [aReprendre, setAReprendre] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    sb.rpc('fiches_a_reprendre').then(({ data }) => {
+      setAReprendre(new Set(((data as R[]) ?? []).filter((f) => !f.parents_saisis || !f.foyer_saisi).map((f) => f.id)));
+    });
+  }, [sb]);
+  const dans30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const signes = membres.filter((m) => m.charte_signee_le);
+  const test: Record<Filtre, (m: R) => boolean> = {
+    tous: (m) => !!m.charte_signee_le,
+    sans_carte: (m) => !!m.charte_signee_le && etatCarte(m).cle === 'sans_carte',
+    active: (m) => etatCarte(m).cle === 'active',
+    expiree: (m) => etatCarte(m).cle === 'expiree',
+    suspendue: (m) => etatCarte(m).cle === 'suspendue',
+    cotisants: (m) => estCotisant(m) && m.formule === 'cotisant',
+    seniors: (m) => estCotisant(m) && m.formule === 'senior',
+    echeance: (m) => etatCarte(m).cle === 'active' && !!m.carte_valide_jusquau && m.carte_valide_jusquau <= dans30,
+    benevoles: (m) => !!m.benevole,
+    intervenants: (m) => !!m.intervenant,
+    gouvernement: (m) => m.role === 'gouvernement' || m.role === 'admin',
+    reprendre: (m) => !!aReprendre?.has(m.id),
+    inacheves: (m) => !m.charte_signee_le,
+  };
+  const compte = (f: Filtre) => membres.filter(test[f]).length;
+  const vus = useMemo(() => membres.filter(test[filtre]).filter((m) => correspond(q, m.prenom, m.nom, m.email, m.telephone, m.numero_membre, m.ville, m.village, m.metier))
+    .sort((a, b) => `${a.nom ?? ''} ${a.prenom ?? ''}`.localeCompare(`${b.nom ?? ''} ${b.prenom ?? ''}`, 'fr')), [membres, filtre, q, aReprendre]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const exporter = () => exporterCsv(`membres-dieme-kunda-${aujourdhui()}.csv`,
+    ['Numéro', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Ville', 'Département', 'Village', 'Lien', 'Carte', 'Valable jusqu’au', 'Formule', 'Cotisation à jour jusqu’au', 'Bénévole', 'Intervenant', 'Charte signée le'],
+    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, m.telephone, m.ville, m.departement, m.village, LIENS[m.lien] ?? '', etatCarte(m).libelle,
+      m.carte_valide_jusquau ?? '', FORMULES[m.formule] ?? '', m.cotisation_a_jour_jusquau ?? '', m.benevole ? 'oui' : '', m.intervenant ? 'oui' : '',
+      m.charte_signee_le ? fmtDate(m.charte_signee_le, { dateStyle: 'short' }) : '']));
+
+  return (
+    <div className="ad-page">
+      <header className="ad-titre">
+        <div><p className="lab">La maison</p><h1>Membres <span className="ad-titre-n">{signes.length}</span></h1></div>
+        <button className="btn o sm" onClick={exporter}><Ico n="export" /> Exporter en tableur</button>
+      </header>
+      <input className="input ad-grande-recherche" type="search" placeholder="Rechercher un nom, un téléphone, un numéro, une ville…" value={q}
+        onChange={(e) => { setQ(e.target.value); setN(50); }} aria-label="Rechercher un membre" />
+      <Puces<Filtre> label="Filtrer les membres" valeur={filtre} changer={(f) => { setFiltre(f); setN(50); }} options={[
+        ['tous', 'Tous', compte('tous')], ['sans_carte', 'Sans carte', compte('sans_carte')], ['active', 'Carte active', compte('active')],
+        ['echeance', 'Échéance < 30 j', compte('echeance')], ['expiree', 'Expirée', compte('expiree')], ['suspendue', 'Suspendue', compte('suspendue')],
+        ['cotisants', 'Cotisants', compte('cotisants')], ['seniors', 'Seniors', compte('seniors')], ['benevoles', 'Bénévoles', compte('benevoles')],
+        ['intervenants', 'Intervenants', compte('intervenants')], ['gouvernement', 'Gouvernement', compte('gouvernement')],
+        ['reprendre', 'Fiche famille à reprendre', aReprendre ? compte('reprendre') : undefined], ['inacheves', 'Inscription inachevée', compte('inacheves')],
+      ]} />
+      <p className="ad-resume"><b>{vus.length}</b> personne{vus.length > 1 ? 's' : ''}</p>
+      {!vus.length ? <Vide titre="Personne ne correspond." texte="Essayez un autre filtre ou une autre orthographe." /> : (
+        <ul className="ad-liste">
+          {vus.slice(0, n).map((m) => {
+            const c = etatCarte(m);
+            return (
+              <li key={m.id}>
+                <button className="ad-ligne-membre grand" onClick={() => aller('membres', m.id)}>
+                  <span className="ad-init" aria-hidden="true">{initiales(m)}</span>
+                  <span className="ad-lm-txt">
+                    <b>{nomDe(m)}</b>
+                    <span>{[m.numero_membre, m.telephone, m.ville].filter(Boolean).join(' · ') || m.email}</span>
+                    <span className="ad-lm-tags">
+                      {estCotisant(m) && <em>{FORMULES[m.formule]}</em>}
+                      {m.benevole && <em>Bénévole</em>}{m.intervenant && <em>Intervenant</em>}
+                      {(m.role === 'gouvernement' || m.role === 'admin') && <em>Gouvernement</em>}
+                    </span>
+                  </span>
+                  <span className={`pastille ${c.ton}`}>{c.libelle}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {vus.length > n && <button className="btn o" onClick={() => setN(n + 100)}>Afficher plus ({vus.length - n})</button>}
+    </div>
+  );
+}
+
+type OngletFiche = 'resume' | 'famille' | 'paiements' | 'demandes' | 'journal';
+
+function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
+  const sb = createClient();
+  const { membres, encaisser, admin, rechargerMembres, moi } = useAdmin();
+  const m = membres.find((x) => x.id === id)!;
+  const [onglet, setOnglet] = useState<OngletFiche>('resume');
+  const [feuille, setFeuille] = useState<'' | 'roles' | 'suspendre' | 'lever'>('');
+  const c = etatCarte(m);
+  const tel = (m.telephone ?? '').replace(/[^\d+]/g, '');
+  const wa = tel ? `https://wa.me/${tel.replace(/^\+/, '').replace(/^0(\d{9})$/, '33$1')}` : null;
+  const aidePar = m.saisie_aidee_par ? membres.find((x) => x.id === m.saisie_aidee_par) : null;
+
+  return (
+    <div className="ad-page">
+      <button className="lien ad-retour" onClick={retour}><Ico n="retour" /> Tous les membres</button>
+      <header className="ad-fiche-tete">
+        <span className="ad-init xl" aria-hidden="true">{initiales(m)}</span>
+        <div className="ad-fiche-id">
+          <h1>{nomDe(m)}</h1>
+          <p>{[m.numero_membre, m.village, m.ville].filter(Boolean).join(' · ')}</p>
+          <div className="ad-fiche-pastilles">
+            <span className={`pastille ${c.ton} grande`}>{c.libelle}</span>
+            {estCotisant(m) && <span className="pastille ok grande">{FORMULES[m.formule]} à jour</span>}
+            {m.role !== 'membre' && <span className="pastille grande">{m.role === 'admin' ? 'Administrateur' : 'Gouvernement'}</span>}
+          </div>
+          {tel && <div className="ad-fiche-contact">
+            <a className="btn o sm" href={`tel:${tel}`}><Ico n="tel" /> Appeler</a>
+            {wa && <a className="btn o sm" href={wa} target="_blank" rel="noopener noreferrer"><Ico n="message" /> WhatsApp</a>}
+          </div>}
+        </div>
+      </header>
+      <div className="ad-fiche-actions">
+        <button className="btn xl" onClick={() => encaisser(m)}><Ico n="caisse" /> Encaisser</button>
+        <button className="btn o" onClick={() => setFeuille('roles')}>Rôles et pôles</button>
+        {c.cle === 'suspendue' ? <button className="btn o" onClick={() => setFeuille('lever')}>Lever la suspension</button>
+          : c.cle !== 'sans_carte' && <button className="btn o ad-danger-o" onClick={() => setFeuille('suspendre')}>Suspendre la carte</button>}
+      </div>
+      <Puces<OngletFiche> label="Rubriques de la fiche" valeur={onglet} changer={setOnglet}
+        options={[['resume', 'Résumé'], ['famille', 'Famille'], ['paiements', 'Paiements'], ['demandes', 'Demandes'], ['journal', 'Journal']]} />
+      {onglet === 'resume' && <Resume m={m} aidePar={aidePar} />}
+      {onglet === 'famille' && <FamilleMembre m={m} />}
+      {onglet === 'paiements' && <PaiementsMembre id={m.id} />}
+      {onglet === 'demandes' && <DemandesMembre id={m.id} />}
+      {onglet === 'journal' && <JournalMembre id={m.id} />}
+
+      <FeuilleRoles ouverte={feuille === 'roles'} m={m} admin={admin} fermer={() => setFeuille('')} recharger={rechargerMembres} />
+      <FeuilleSuspension ouverte={feuille === 'suspendre' || feuille === 'lever'} lever={feuille === 'lever'} m={m} parQui={nomDe(moi)}
+        fermer={() => setFeuille('')} recharger={rechargerMembres} sb={sb} />
+    </div>
+  );
+}
+
+function Ligne({ l, v }: { l: string; v: any }) {
+  if (v === null || v === undefined || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length)) return null;
+  return <div className="ad-fl"><span>{l}</span><div>{Array.isArray(v) ? v.join(', ') : v}</div></div>;
+}
+
+function Resume({ m, aidePar }: { m: R; aidePar?: R | null }) {
+  const sb = createClient();
+  const [refs, setRefs] = useState<{ langues: R; competences: R; village?: string }>({ langues: {}, competences: {} });
+  useEffect(() => {
+    Promise.all([
+      sb.from('ref_langues').select('code,libelle'), sb.from('ref_competences').select('code,libelle'),
+      m.village_id ? sb.from('villages').select('nom').eq('id', m.village_id).maybeSingle() : Promise.resolve({ data: null }),
+    ]).then(([l, c, v]: any[]) => setRefs({
+      langues: Object.fromEntries((l.data ?? []).map((x: R) => [x.code, x.libelle])),
+      competences: Object.fromEntries((c.data ?? []).map((x: R) => [x.code, x.libelle])),
+      village: v?.data?.nom,
+    }));
+  }, [sb, m.village_id]);
+  const DISPO: R = { soir_semaine: 'Le soir en semaine', weekend: 'Le week-end', vacances: 'Pendant les vacances', ponctuel: 'Ponctuellement', a_distance: 'À distance' };
+  const APPORT: R = { temps: 'Du temps', competence: 'Une compétence', trajet: 'Des trajets', materiel: 'Du matériel', don: 'Des dons', reseau: 'Son réseau' };
+  const oui = (b: any) => (b ? 'Oui' : 'Non');
+  return (
+    <div className="ad-grille-fiche">
+      <section className="panneau">
+        <h2 className="ad-h2">Carte et participation</h2>
+        <Ligne l="Carte" v={etatCarte(m).libelle} />
+        <Ligne l="Valable jusqu’au" v={m.carte_valide_jusquau && fmtDate(m.carte_valide_jusquau, { dateStyle: 'long' })} />
+        <Ligne l="Formule" v={FORMULES[m.formule]} />
+        <Ligne l="Formule souhaitée" v={m.formule_souhaitee && FORMULES[m.formule_souhaitee]} />
+        <Ligne l="Cotisation à jour jusqu’au" v={m.cotisation_a_jour_jusquau && fmtDate(m.cotisation_a_jour_jusquau, { dateStyle: 'long' })} />
+        <Ligne l="Rôles" v={[m.benevole && 'Bénévole', m.intervenant && 'Intervenant'].filter(Boolean).join(', ') || 'Aucun'} />
+        <Ligne l="Charte signée" v={m.charte_signee_le ? fmtDate(m.charte_signee_le, { dateStyle: 'long', timeStyle: 'short' }) : 'Pas encore'} />
+        <Ligne l="Inscription aidée par" v={aidePar ? nomDe(aidePar) : null} />
+        <Ligne l="Compte créé le" v={m.created_at && fmtDate(m.created_at, { dateStyle: 'long' })} />
+      </section>
+      <section className="panneau">
+        <h2 className="ad-h2">Coordonnées</h2>
+        <Ligne l="E-mail" v={m.email} />
+        <Ligne l="Téléphone" v={m.telephone} />
+        <Ligne l="Né(e) le" v={m.date_naissance && fmtDate(m.date_naissance, { dateStyle: 'long' })} />
+        <Ligne l="Ville" v={[m.ville, m.departement && `(${m.departement})`, m.pays && m.pays !== 'France' ? m.pays : ''].filter(Boolean).join(' ')} />
+        <Ligne l="Lien avec la maison" v={LIENS[m.lien]} />
+        <Ligne l="Présenté par" v={m.parrain} />
+        <Ligne l="Village d’origine" v={refs.village ?? m.village} />
+      </section>
+      <section className="panneau">
+        <h2 className="ad-h2">Ce que la personne apporte</h2>
+        <Ligne l="Métier" v={m.metier} />
+        <Ligne l="Langues" v={(m.langues_codes ?? []).map((k: string) => refs.langues[k] ?? k).concat(m.langues && !(m.langues_codes ?? []).length ? [m.langues] : [])} />
+        <Ligne l="Compétences" v={(m.competences_codes ?? []).map((k: string) => refs.competences[k] ?? k)} />
+        <Ligne l="Précisions" v={m.competences} />
+        <Ligne l="Disponibilités" v={(m.disponibilites_codes ?? []).map((k: string) => DISPO[k] ?? k).concat(m.disponibilites && !(m.disponibilites_codes ?? []).length ? [m.disponibilites] : [])} />
+        <Ligne l="Peut apporter" v={(m.apport_codes ?? []).map((k: string) => APPORT[k] ?? k).concat(m.apport && !(m.apport_codes ?? []).length ? [m.apport] : [])} />
+      </section>
+      <section className="panneau">
+        <h2 className="ad-h2">Consentements</h2>
+        <Ligne l="Données personnelles" v={oui(m.consentement_rgpd)} />
+        <Ligne l="Répertoire des membres" v={oui(m.visible_annuaire)} />
+        <Ligne l="Photos et vidéos" v={oui(m.consentement_image)} />
+        <Ligne l="Nouvelles par message" v={oui(m.consentement_nouvelles)} />
+      </section>
+    </div>
+  );
+}
+
+// Famille : le gouvernement « gère » toutes les fiches du registre ; on lit l'arbre resserré (1 génération) de la personne.
+function FamilleMembre({ m }: { m: R }) {
+  const sb = createClient();
+  const [etat, setEtat] = useState<{ arbre?: R; err?: string; personne?: string | null } | null>(null);
+  useEffect(() => {
+    (async () => {
+      const { data: p } = await sb.from('personnes').select('id').eq('profil_id', m.id).maybeSingle();
+      if (!p) { setEtat({ personne: null }); return; }
+      const { data, error } = await sb.rpc('arbre', { p_personne: p.id, p_generations: 1, p_collateraux: false });
+      setEtat(error ? { err: messageErreur(error), personne: p.id } : { arbre: data as R, personne: p.id });
+    })();
+  }, [sb, m.id]);
+  if (!etat) return <Chargement />;
+  const anciens: [string, any][] = [['Père', m.pere], ['Mère', m.mere], ['Conjoint', m.conjoint], ['Enfants', m.enfants], ['Frères et sœurs', m.fratrie], ['Arrivée des parents', m.annee_arrivee_parents]];
+  const aAnciens = anciens.some(([, v]) => v && String(v).trim());
+  const noeuds: R[] = (etat.arbre?.noeuds ?? []).filter((n: R) => n.id !== etat.personne && n.niveau !== 'masque');
+  const liens: R[] = etat.arbre?.liens ?? [];
+  const conjoints = new Set(liens.filter((l) => l.type === 'conjoint' && (l.de === etat.personne || l.vers === etat.personne)).map((l) => (l.de === etat.personne ? l.vers : l.de)));
+  const groupes: [string, R[]][] = [
+    ['Parents', noeuds.filter((n) => n.generation === 1)],
+    ['Conjoint(e)', noeuds.filter((n) => conjoints.has(n.id))],
+    ['Frères et sœurs', noeuds.filter((n) => n.generation === 0 && !conjoints.has(n.id))],
+    ['Enfants', noeuds.filter((n) => n.generation === -1)],
+  ];
+  const age = (n: R) => n.date_naissance ? `né(e) le ${fmtDate(n.date_naissance, { dateStyle: 'medium' })}` : n.annee_naissance ? `né(e) en ${n.annee_naissance}` : '';
+  return (
+    <div className="ad-pile">
+      {etat.err && <p className="erreur">Arbre indisponible : {etat.err}</p>}
+      {etat.personne === null && <p className="muted">Cette personne n’a pas encore de fiche dans le registre des familles.</p>}
+      {etat.arbre && (
+        <div className="ad-grille-fiche">
+          {groupes.map(([titre, l]) => (
+            <section key={titre} className="panneau">
+              <h2 className="ad-h2">{titre}</h2>
+              {!l.length ? <p className="muted">Personne de saisi.</p> : (
+                <ul className="ad-famille">
+                  {l.map((n) => (
+                    <li key={n.id}>
+                      <b>{[n.prenom, n.nom].filter(Boolean).join(' ') || 'Fiche protégée'}</b>
+                      <span>{[n.mineur && 'Mineur', age(n), n.decede && 'Décédé(e)', n.village, n.est_membre && 'Membre'].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+      {aAnciens && (
+        <section className="panneau">
+          <h2 className="ad-h2">Saisie ancienne (texte libre, à reprendre avec la personne)</h2>
+          {anciens.map(([l, v]) => <Ligne key={l} l={l} v={v} />)}
+        </section>
+      )}
+      <p className="small">L’origine du conjoint n’est jamais affichée ici : elle reste dans le foyer.</p>
+    </div>
+  );
+}
+
+function PaiementsMembre({ id }: { id: string }) {
+  const sb = createClient();
+  const [l, setL] = useState<R[] | null>(null);
+  useEffect(() => { sb.from('paiements').select('*').eq('profil_id', id).order('created_at', { ascending: false }).then(({ data }) => setL(data ?? [])); }, [sb, id]);
+  if (!l) return <Chargement />;
+  if (!l.length) return <Vide titre="Aucun paiement enregistré." />;
+  return (
+    <ul className="ad-liste">
+      {l.map((p) => (
+        <li key={p.id} className="ad-item">
+          <div className="ad-item-txt"><b>{OBJETS_PAIEMENT[p.objet]}</b><span>Reçu {p.numero_recu} · {MOYENS[p.moyen]} · {fmtDate(p.created_at, { dateStyle: 'medium' })}</span></div>
+          <b className="ad-montant">{eur(p.montant)}</b>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function DemandesMembre({ id }: { id: string }) {
+  const sb = createClient();
+  const { aller } = useAdmin();
+  const [l, setL] = useState<R[] | null>(null);
+  useEffect(() => { sb.from('demandes').select('id,objet,statut,urgente,created_at,services(nom)').eq('auteur_id', id).order('created_at', { ascending: false }).then(({ data }) => setL(data ?? [])); }, [sb, id]);
+  if (!l) return <Chargement />;
+  return (
+    <div className="ad-pile">
+      {!l.length ? <Vide titre="Aucune demande visible." /> : (
+        <ul className="ad-liste">
+          {l.map((d) => (
+            <li key={d.id}><button className="ad-ligne-membre" onClick={() => aller('demandes', d.id)}>
+              <span className="ad-lm-txt"><b>{d.objet}</b><span>{d.services?.nom} · {fmtDate(d.created_at, { dateStyle: 'medium' })}</span></span>
+              <span className="pastille">{STATUTS_DEMANDE[d.statut]}</span>
+            </button></li>
+          ))}
+        </ul>
+      )}
+      <p className="small">Les demandes de santé n’apparaissent pas ici : elles restent confidentielles.</p>
+    </div>
+  );
+}
+
+function JournalMembre({ id }: { id: string }) {
+  const sb = createClient();
+  const [l, setL] = useState<R[] | null>(null);
+  useEffect(() => { sb.from('journal').select('*').or(`objet_id.eq.${id},acteur_id.eq.${id}`).order('le', { ascending: false }).limit(100).then(({ data }) => setL(data ?? [])); }, [sb, id]);
+  const noms = useNomsJournal(l ?? []);
+  if (!l) return <Chargement />;
+  if (!l.length) return <Vide titre="Rien au journal pour cette personne." />;
+  return (
+    <ul className="ad-journal">
+      {l.map((j) => <li key={j.id}><time>{fmtDate(j.le, { dateStyle: 'short', timeStyle: 'short' })}</time><p>{phraseJournal(j, noms)}</p></li>)}
+    </ul>
+  );
+}
+
+function FeuilleRoles({ ouverte, m, admin, fermer, recharger }: { ouverte: boolean; m: R; admin: boolean; fermer: () => void; recharger: () => Promise<void> }) {
+  const sb = createClient();
+  const [benevole, setBenevole] = useState(false);
+  const [intervenant, setIntervenant] = useState(false);
+  const [role, setRole] = useState('membre');
+  const [poles, setPoles] = useState<R[]>([]);
+  const [listePoles, setListePoles] = useState<R[]>(POLES);
+  const [ajoutPole, setAjoutPole] = useState('');
+  const [ajoutFonction, setAjoutFonction] = useState('charge_mission');
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState(''); const [msg, setMsg] = useState('');
+  const chargerPoles = useCallback(async () => {
+    const { data } = await sb.from('pole_membres').select('pole_id,fonction').eq('profil_id', m.id); setPoles(data ?? []);
+  }, [sb, m.id]);
+  useEffect(() => {
+    if (!ouverte) return;
+    setBenevole(!!m.benevole); setIntervenant(!!m.intervenant); setRole(m.role ?? 'membre'); setErr(''); setMsg(''); chargerPoles();
+    sb.from('poles').select('id,nom').eq('actif', true).order('ordre').then(({ data }) => { if (data?.length) setListePoles(data); });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ouverte, m.id, sb, chargerPoles]); // m.id (et non m) : le rechargement des membres ne doit pas effacer le message « Rôles enregistrés »
+  const nomPole = (id: string) => listePoles.find((p) => p.id === id)?.nom ?? id;
+  const enregistrer = async () => {
+    setEnvoi(true); setErr(''); setMsg('');
+    const champs: R = { benevole, intervenant };
+    if (admin) champs.role = role;
+    const { error } = await sb.from('profils').update(champs).eq('id', m.id);
+    setEnvoi(false);
+    if (error) { setErr(messageErreur(error)); return; }
+    await recharger(); setMsg('Rôles enregistrés.');
+  };
+  const ajouter = async () => {
+    if (!ajoutPole) return;
+    setErr('');
+    const { error } = await sb.from('pole_membres').upsert({ pole_id: ajoutPole, profil_id: m.id, fonction: ajoutFonction });
+    if (error) setErr(messageErreur(error)); else { setAjoutPole(''); chargerPoles(); }
+  };
+  const retirer = async (pole: string) => {
+    const { error } = await sb.from('pole_membres').delete().eq('pole_id', pole).eq('profil_id', m.id);
+    if (error) setErr(messageErreur(error)); else chargerPoles();
+  };
+  return (
+    <Feuille titre={`Rôles et pôles de ${nomDe(m)}`} ouverte={ouverte} fermer={fermer}
+      pied={<><p className="erreur" role="alert">{err}</p>{msg && <p className="succes" role="status">{msg}</p>}
+        <button className="btn xl plein" disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer les rôles'}</button></>}>
+      <div className="ad-pile">
+        <div className="tuiles petites">
+          <button type="button" className="tuile" aria-pressed={benevole} onClick={() => setBenevole(!benevole)}><b>Bénévole</b><span>Peut scanner les entrées à l’accueil.</span></button>
+          <button type="button" className="tuile" aria-pressed={intervenant} onClick={() => setIntervenant(!intervenant)}><b>Intervenant</b><span>Anime un cours, un atelier, une permanence.</span></button>
+        </div>
+        {admin ? (
+          <fieldset className="ad-fs"><legend className="lab">Accès à la plateforme</legend>
+            <div className="puces">
+              {[['membre', 'Membre'], ['gouvernement', 'Gouvernement'], ['admin', 'Administrateur']].map(([k, l]) => (
+                <button key={k} type="button" className="puce-choix" aria-pressed={role === k} onClick={() => setRole(k)}>{l}</button>))}
+            </div>
+            <small className="aide">Seul un administrateur nomme au gouvernement.</small>
+          </fieldset>
+        ) : <p className="small">Accès : {m.role === 'admin' ? 'Administrateur' : m.role === 'gouvernement' ? 'Gouvernement' : 'Membre'}. Seul un administrateur peut le changer.</p>}
+        <fieldset className="ad-fs"><legend className="lab">Pôles</legend>
+          {!poles.length ? <p className="muted">Rattaché à aucun pôle.</p> : (
+            <ul className="ad-liste">
+              {poles.map((p) => (
+                <li key={p.pole_id} className="ad-item">
+                  <div className="ad-item-txt"><b>{nomPole(p.pole_id)}</b><span>{FONCTIONS[p.fonction]}</span></div>
+                  <button className="btn o sm" onClick={() => retirer(p.pole_id)}>Retirer</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="grille2">
+            <label className="champ"><span>Ajouter au pôle</span>
+              <select className="input" value={ajoutPole} onChange={(e) => setAjoutPole(e.target.value)}>
+                <option value="">Choisir…</option>
+                {listePoles.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}
+              </select></label>
+            <label className="champ"><span>Fonction</span>
+              <select className="input" value={ajoutFonction} onChange={(e) => setAjoutFonction(e.target.value)}>
+                {Object.entries(FONCTIONS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select></label>
+          </div>
+          <button className="btn o sm" disabled={!ajoutPole} onClick={ajouter}>Ajouter au pôle</button>
+        </fieldset>
+      </div>
+    </Feuille>
+  );
+}
+
+function FeuilleSuspension({ ouverte, lever, m, parQui, fermer, recharger, sb }: { ouverte: boolean; lever: boolean; m: R; parQui: string; fermer: () => void; recharger: () => Promise<void>; sb: any }) {
+  const [motif, setMotif] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState('');
+  const [fait, setFait] = useState(false);
+  useEffect(() => { if (ouverte) { setMotif(''); setErr(''); setFait(false); setEnvoi(false); } }, [ouverte]);
+  const valider = async () => {
+    setEnvoi(true); setErr('');
+    const statut = lever ? (m.carte_valide_jusquau && m.carte_valide_jusquau >= aujourdhui() ? 'active' : 'expiree') : 'suspendue';
+    const { error } = await sb.from('profils').update({ statut }).eq('id', m.id);
+    setEnvoi(false);
+    if (error) { setErr(messageErreur(error)); return; }
+    await recharger(); setFait(true);
+  };
+  return (
+    <Feuille titre={lever ? 'Lever la suspension' : 'Suspendre la carte'} ouverte={ouverte} fermer={fermer}
+      pied={fait ? <button className="btn xl plein" onClick={fermer}>Fermer</button> : <><p className="erreur" role="alert">{err}</p>
+        <button className={`btn xl plein${lever ? '' : ' danger'}`} disabled={envoi || motif.trim().length < 10} onClick={valider}>
+          {envoi ? 'Enregistrement…' : lever ? 'Lever la suspension' : `Suspendre la carte de ${m.prenom ?? 'ce membre'}`}</button></>}>
+      {fait ? (
+        <div className="ad-fait"><Ico n="ok" taille={48} /><b>{lever ? 'Suspension levée.' : 'Carte suspendue.'}</b>
+          <p className="small">Le changement est inscrit au journal. Reportez le motif au registre des décisions du bureau :</p>
+          <blockquote className="ad-motif">« {motif.trim()} » — {parQui}, le {fmtDate(new Date(), { dateStyle: 'long' })}</blockquote></div>
+      ) : (
+        <div className="ad-pile">
+          {!lever && <p>Suspendre une carte est une décision du bureau, prise pour une raison écrite. Indiquez cette raison.</p>}
+          <label className="champ"><span>{lever ? 'Raison de la levée' : 'Raison de la suspension'}</span>
+            <textarea className="input" value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
+            <small>10 caractères au moins.</small></label>
+        </div>
+      )}
+    </Feuille>
+  );
+}

@@ -1,64 +1,133 @@
 'use client';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import '../espace.css';
 
+const ok = (d: string) => <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
+const P = {
+  cle: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3M14 9l2 2"/>',
+  enveloppe: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  porte: '<path d="M5 21V4h11v17M3 21h18M13 12h.01"/>',
+  coeur: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+};
+
 function Connexion() {
   const sb = createClient();
   const router = useRouter();
-  const suite = useSearchParams().get('suite') || '';
+  const brut = useSearchParams().get('suite') || '';
+  const suite = brut.startsWith('/') && !brut.startsWith('//') && !brut.startsWith('/\\') ? brut : '';
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [etape, setEtape] = useState<'email' | 'code'>('email');
   const [err, setErr] = useState('');
+  const [info, setInfo] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  const [attente, setAttente] = useState(0);
+
+  useEffect(() => {
+    if (attente <= 0) return;
+    const t = setTimeout(() => setAttente((a) => a - 1), 1000);
+    return () => clearTimeout(t);
+  }, [attente]);
+
+  const adresse = () => email.trim().toLowerCase();
+  const demanderCode = async () => {
+    const { error } = await sb.auth.signInWithOtp({ email: adresse(), options: { shouldCreateUser: true, emailRedirectTo: `${location.origin}/auth/retour${suite ? `?suite=${encodeURIComponent(suite)}` : ''}` } });
+    if (error) { setErr(error.message.toLowerCase().includes('rate') ? 'Trop de demandes d’affilée. Patientez une minute puis réessayez.' : 'L’envoi n’a pas fonctionné. Vérifiez l’adresse et votre connexion, puis réessayez.'); return false; }
+    setAttente(60); return true;
+  };
 
   const envoyer = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr('');
-    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Indiquez une adresse e-mail valide.');
+    e.preventDefault(); setErr(''); setInfo('');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setErr('Cette adresse e-mail semble incomplète. Exemple : prenom.nom@gmail.com');
     setEnvoi(true);
-    const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true, emailRedirectTo: `${location.origin}/auth/retour${suite ? `?suite=${encodeURIComponent(suite)}` : ''}` } });
+    const bon = await demanderCode();
     setEnvoi(false);
-    if (error) return setErr(error.message.includes('rate') ? 'Trop de demandes d’affilée. Patientez une minute puis réessayez.' : error.message);
-    setEtape('code');
+    if (bon) setEtape('code');
+  };
+  const renvoyer = async () => {
+    setErr(''); setInfo(''); setEnvoi(true);
+    if (await demanderCode()) setInfo('Un nouveau code vient de partir. Utilisez le plus récent.');
+    setEnvoi(false);
   };
   const verifier = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr('');
+    e.preventDefault(); setErr(''); setInfo('');
     const t = code.replace(/\D/g, '');
-    if (t.length < 6) return setErr('Le code contient 6 chiffres.');
+    if (t.length < 6) return setErr('Le code contient 6 chiffres. Vérifiez l’e-mail reçu.');
     setEnvoi(true);
-    const { error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: t, type: 'email' });
-    setEnvoi(false);
-    if (error) return setErr('Ce code ne correspond pas ou a expiré. Demandez-en un nouveau.');
+    const { error } = await sb.auth.verifyOtp({ email: adresse(), token: t, type: 'email' });
+    if (error) { setEnvoi(false); return setErr('Ce code ne correspond pas ou a expiré. Demandez-en un nouveau ci-dessous.'); }
     const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').single();
     router.replace(!data?.charte_signee_le || !data?.fiche_complete ? '/bienvenue' : suite || '/espace');
   };
 
   return (
-    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 22, background: 'radial-gradient(90% 70% at 80% 0%, rgba(194,158,120,.25), transparent 60%), var(--creme)' }}>
-      <div className="panneau" style={{ width: 'min(480px, 100%)', padding: 34, display: 'grid', gap: 18 }}>
-        <Link href="/" className="marque" style={{ display: 'flex', alignItems: 'center', gap: 10, textDecoration: 'none' }}>
-          <img src="/img/monogramme.png" alt="" width={44} height={44} style={{ borderRadius: 9 }} /><b style={{ font: '900 22px var(--titre)' }}>Diémé Kunda</b></Link>
-        {etape === 'email' ? (
-          <form onSubmit={envoyer} style={{ display: 'grid', gap: 16 }} noValidate>
-            <h1 style={{ fontSize: 38 }}>Entrer dans la maison</h1>
-            <p className="muted" style={{ margin: 0 }}>Kasumay. Indiquez votre e-mail : vous recevez un code à 6 chiffres. Pas de mot de passe à retenir. Que vous soyez nouveau ou déjà membre, c’est la même porte.</p>
-            <label className="champ"><span>Adresse e-mail</span><input className="input" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></label>
-            <p className="erreur" role="alert">{err}</p>
-            <button className="btn" disabled={envoi}>{envoi ? 'Envoi…' : 'Recevoir mon code'}</button>
-          </form>
-        ) : (
-          <form onSubmit={verifier} style={{ display: 'grid', gap: 16 }} noValidate>
-            <h1 style={{ fontSize: 38 }}>Votre code</h1>
-            <p className="muted" style={{ margin: 0 }}>Un e-mail vient de partir vers <b>{email}</b>. Tapez le code à 6 chiffres qu’il contient, ou cliquez sur le lien de l’e-mail. Pensez à regarder dans les indésirables.</p>
-            <label className="champ"><span>Code reçu</span><input className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)} autoFocus style={{ fontSize: 30, letterSpacing: '.3em', textAlign: 'center' }} /></label>
-            <p className="erreur" role="alert">{err}</p>
-            <button className="btn" disabled={envoi}>{envoi ? 'Vérification…' : 'Entrer'}</button>
-            <button type="button" className="btn o" onClick={() => { setEtape('email'); setCode(''); }}>Changer d’adresse ou renvoyer un code</button>
-          </form>
-        )}
+    <main className="cx">
+      <aside className="cx-visuel" style={{ backgroundImage: 'url(/img/hutte.webp)' }}>
+        <span className="lab" style={{ color: 'var(--sable)' }}>Kunda, c’est la maison</span>
+        <h2>Les gens qui la tiennent debout.</h2>
+        <p>S’entraider, transmettre, bâtir : ici en France et en Casamance.</p>
+      </aside>
+
+      <div className="cx-zone">
+        <div className="cx-boite">
+          <Link href="/" className="cx-marque"><img src="/img/monogramme.png" alt="" /><b>Diémé Kunda</b></Link>
+
+          {etape === 'email' ? (
+            <form onSubmit={envoyer} style={{ display: 'grid', gap: 20 }} noValidate>
+              <h1>Entrer dans <em>la maison</em></h1>
+              <ul className="cx-rassure">
+                <li>{ok(P.cle)}<span><b>Pas de mot de passe.</b> Vous recevez un code à 6 chiffres par e-mail, ou un lien sur lequel toucher.</span></li>
+                <li>{ok(P.porte)}<span><b>Nouveau ou déjà membre, c’est la même porte.</b> Si vous êtes nouveau, votre compte se crée tout seul.</span></li>
+                <li>{ok(P.enveloppe)}<span>Votre adresse ne sert qu’à la maison. Personne d’autre ne la voit.</span></li>
+              </ul>
+              <label className="champ"><span>Votre adresse e-mail</span>
+                <input className="input" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false}
+                  placeholder="prenom.nom@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus aria-invalid={!!err} aria-describedby="err-email" /></label>
+              <p className="erreur" role="alert" id="err-email">{err}</p>
+              <button className="btn xl plein" disabled={envoi}>{envoi ? 'Envoi…' : 'Recevoir mon code'}</button>
+
+              <details className="cx-proche">
+                <summary>{ok(P.coeur)}J’aide un proche</summary>
+                <div>
+                  <p>Vous inscrivez votre père, votre mère, un oncle ou une tante ? <b>Créez son compte avec sa propre adresse e-mail à lui</b>, pas la vôtre : chaque membre a son compte et sa carte à son nom.</p>
+                  <p>Le code arrive dans sa boîte : lisez-le ensemble, puis laissez-vous guider. À la fin, pensez à le déconnecter de votre téléphone, ou faites-le sur le sien.</p>
+                  <p><b>Pas d’e-mail ?</b> Pas de souci. Demandez au bureau : au forum ou à la maison, une personne de l’équipe fait l’inscription avec lui. Écrivez-nous à <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a>.</p>
+                </div>
+              </details>
+
+              <div>
+                <p className="es-lab">Si vous êtes nouveau</p>
+                <ol className="cx-etapes">
+                  <li>Je reçois mon code et j’entre.</li>
+                  <li>Je signe la charte.</li>
+                  <li>Je présente ma famille, en touchant des cases.</li>
+                  <li>Je reçois ma carte. Elle s’active avec 30 € par an, réglés au forum en espèces.</li>
+                </ol>
+                <p className="muted" style={{ margin: '10px 0 0' }}>Comptez dix minutes. Rien à payer en ligne aujourd’hui.</p>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={verifier} style={{ display: 'grid', gap: 18 }} noValidate>
+              <h1>Votre <em>code</em></h1>
+              <p style={{ margin: 0 }}>Un e-mail vient de partir vers <b style={{ overflowWrap: 'anywhere' }}>{adresse()}</b>. Tapez le code à 6 chiffres qu’il contient, ou touchez le lien de l’e-mail.</p>
+              <p className="muted" style={{ margin: 0 }}>Rien reçu après une minute ? Regardez dans les « indésirables » ou « spams ».</p>
+              <label className="champ"><span>Code reçu</span>
+                <input className="input cx-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))} autoFocus aria-invalid={!!err} aria-describedby="err-code" /></label>
+              <p className="erreur" role="alert" id="err-code">{err}</p>
+              {info && <p className="succes" role="status">{info}</p>}
+              <button className="btn xl plein" disabled={envoi}>{envoi ? 'Vérification…' : 'Entrer'}</button>
+              <div className="es-actions" style={{ justifyContent: 'space-between' }}>
+                <button type="button" className="lien" disabled={attente > 0 || envoi} onClick={renvoyer}>
+                  {attente > 0 ? `Renvoyer un code (dans ${attente} s)` : 'Renvoyer un code'}</button>
+                <button type="button" className="lien" onClick={() => { setEtape('email'); setCode(''); setErr(''); setInfo(''); }}>Changer d’adresse</button>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
     </main>
   );

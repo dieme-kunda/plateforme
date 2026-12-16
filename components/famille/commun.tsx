@@ -1,0 +1,510 @@
+'use client';
+/* =====================================================================
+   Diémé Kunda — briques communes « famille »
+   (utilisées par app/bienvenue, Famille, Arbre, Repertoire)
+   Toutes les écritures passent par les RPC de la migration famille.
+   ===================================================================== */
+import { ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import ChoixVillage from '@/components/ChoixVillage';
+import './famille.css';
+
+/* ---------- Types renvoyés par ma_fiche_famille() / arbre() ---------- */
+export type Personne = {
+  id: string;
+  prenom?: string | null; nom?: string | null; sexe?: 'F' | 'M' | null;
+  date_naissance?: string | null; annee_naissance?: number | null;
+  village_id?: number | null; village?: string | null;
+  pays_residence?: string | null; annee_arrivee_france?: number | null;
+  decede?: boolean; date_deces?: string | null; annee_deces?: number | null;
+  origine?: 'joola' | 'autre' | null; origine_precision?: string | null;
+  visibilite?: 'foyer' | 'membres'; est_membre?: boolean; mineur?: boolean; modifiable?: boolean;
+  niveau?: 'complet' | 'defunt' | 'membres' | 'mineur' | 'masque'; generation?: number; masque?: boolean;
+  qualite?: string | null; lien_id?: string; demi?: boolean; role?: string; enfant_id?: string;
+};
+export type Rattachement = { id: string; de?: string; vers?: string; relation: string; message?: string | null; statut: string; le: string };
+export type Fiche = {
+  moi: Personne; parents: Personne[]; grands_parents: Personne[]; conjoints: Personne[];
+  enfants: Personne[]; fratrie: Personne[];
+  foyer: { id: string; membres: Personne[] } | null;
+  rattachements: { recues: Rattachement[]; envoyees: Rattachement[] };
+};
+
+export const sbClient = () => createClient();
+
+/* ---------- Messages d'erreur lisibles ---------- */
+export function messageErreur(e: any): string {
+  const m = String(e?.message ?? e ?? '');
+  if (!m) return 'Une erreur est survenue. Réessayez dans un instant.';
+  if (/Failed to fetch|NetworkError|network|fetch failed/i.test(m))
+    return 'Nous n’avons pas pu enregistrer, la connexion a dû couper. Vos réponses sont gardées : touchez « Réessayer ».';
+  if (/departement_chk/.test(m)) return 'Choisissez votre département dans la liste.';
+  if (/metier_chk/.test(m)) return 'Le métier doit tenir en 80 caractères.';
+  if (/check constraint|invalid input syntax/i.test(m)) return 'Une information n’a pas le bon format. Vérifiez les champs.';
+  if (/JWT|not authenticated|Non connecté/i.test(m)) return 'Votre session a expiré. Reconnectez-vous, vos réponses déjà enregistrées sont gardées.';
+  return m;
+}
+
+/* ---------- Petites aides ---------- */
+export const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+export const anneeCourante = () => new Date().getFullYear();
+export const nomComplet = (p?: Partial<Personne> | null) => [p?.prenom, p?.nom].filter(Boolean).join(' ');
+export const initiales = (prenom?: string | null, nom?: string | null) =>
+  ((prenom?.trim()[0] ?? '') + (nom?.trim()[0] ?? '')).toUpperCase() || '·';
+export function ageDe(dateIso?: string | null, annee?: number | null): number | null {
+  if (dateIso) {
+    const d = new Date(dateIso); if (isNaN(+d)) return null;
+    const n = new Date(); let a = n.getFullYear() - d.getFullYear();
+    if (n.getMonth() < d.getMonth() || (n.getMonth() === d.getMonth() && n.getDate() < d.getDate())) a--;
+    return a;
+  }
+  return annee ? anneeCourante() - annee : null;
+}
+export const estMineurDate = (dateIso?: string | null) => { const a = ageDe(dateIso); return a !== null && a < 18; };
+/** « 1920 – 1990 », « née en 1955 », « 9 ans » */
+export function datesTexte(p: Partial<Personne>): string {
+  const n = p.annee_naissance ?? (p.date_naissance ? new Date(p.date_naissance).getFullYear() : null);
+  const d = p.annee_deces ?? (p.date_deces ? new Date(p.date_deces).getFullYear() : null);
+  if (p.decede) return `${n ?? '?'} – ${d ?? '?'}`;
+  if (p.date_naissance) { const a = ageDe(p.date_naissance); return a !== null ? `${a} an${a > 1 ? 's' : ''}` : ''; }
+  if (n) return `${p.sexe === 'F' ? 'née' : 'né'} en ${n}`;
+  return '';
+}
+export const QUALITES_ENFANT: Record<string, string> = { naissance: 'Né(e) de nous', adoption: 'Adopté(e)', confie: 'Enfant confié(e)', tutelle: 'Sous ma tutelle' };
+export const QUALITES_COUPLE: Record<string, string> = { mariage: 'Mariés', union: 'En union', separes: 'Séparés', divorces: 'Divorcés' };
+export const RELATIONS: Record<string, string> = { parent: 'son parent', enfant: 'son enfant', conjoint: 'son conjoint', frere_soeur: 'son frère ou sa sœur' };
+export const RELATIONS_DEMANDE: Record<string, string> = { parent: 'Mon père ou ma mère', enfant: 'Mon fils ou ma fille', conjoint: 'Mon conjoint', frere_soeur: 'Mon frère ou ma sœur' };
+
+/* ---------- Départements (Île-de-France en tête, puis tous, puis hors de France) ---------- */
+export const DEPARTEMENTS_IDF: [string, string][] = [
+  ['75', 'Paris'], ['77', 'Seine-et-Marne'], ['78', 'Yvelines'], ['91', 'Essonne'], ['92', 'Hauts-de-Seine'],
+  ['93', 'Seine-Saint-Denis'], ['94', 'Val-de-Marne'], ['95', 'Val-d’Oise'],
+];
+export const DEPARTEMENTS_AUTRES: [string, string][] = [
+  ['01', 'Ain'], ['02', 'Aisne'], ['03', 'Allier'], ['04', 'Alpes-de-Haute-Provence'], ['05', 'Hautes-Alpes'], ['06', 'Alpes-Maritimes'],
+  ['07', 'Ardèche'], ['08', 'Ardennes'], ['09', 'Ariège'], ['10', 'Aube'], ['11', 'Aude'], ['12', 'Aveyron'], ['13', 'Bouches-du-Rhône'],
+  ['14', 'Calvados'], ['15', 'Cantal'], ['16', 'Charente'], ['17', 'Charente-Maritime'], ['18', 'Cher'], ['19', 'Corrèze'],
+  ['2A', 'Corse-du-Sud'], ['2B', 'Haute-Corse'], ['21', 'Côte-d’Or'], ['22', 'Côtes-d’Armor'], ['23', 'Creuse'], ['24', 'Dordogne'],
+  ['25', 'Doubs'], ['26', 'Drôme'], ['27', 'Eure'], ['28', 'Eure-et-Loir'], ['29', 'Finistère'], ['30', 'Gard'], ['31', 'Haute-Garonne'],
+  ['32', 'Gers'], ['33', 'Gironde'], ['34', 'Hérault'], ['35', 'Ille-et-Vilaine'], ['36', 'Indre'], ['37', 'Indre-et-Loire'], ['38', 'Isère'],
+  ['39', 'Jura'], ['40', 'Landes'], ['41', 'Loir-et-Cher'], ['42', 'Loire'], ['43', 'Haute-Loire'], ['44', 'Loire-Atlantique'], ['45', 'Loiret'],
+  ['46', 'Lot'], ['47', 'Lot-et-Garonne'], ['48', 'Lozère'], ['49', 'Maine-et-Loire'], ['50', 'Manche'], ['51', 'Marne'], ['52', 'Haute-Marne'],
+  ['53', 'Mayenne'], ['54', 'Meurthe-et-Moselle'], ['55', 'Meuse'], ['56', 'Morbihan'], ['57', 'Moselle'], ['58', 'Nièvre'], ['59', 'Nord'],
+  ['60', 'Oise'], ['61', 'Orne'], ['62', 'Pas-de-Calais'], ['63', 'Puy-de-Dôme'], ['64', 'Pyrénées-Atlantiques'], ['65', 'Hautes-Pyrénées'],
+  ['66', 'Pyrénées-Orientales'], ['67', 'Bas-Rhin'], ['68', 'Haut-Rhin'], ['69', 'Rhône'], ['70', 'Haute-Saône'], ['71', 'Saône-et-Loire'],
+  ['72', 'Sarthe'], ['73', 'Savoie'], ['74', 'Haute-Savoie'], ['76', 'Seine-Maritime'], ['79', 'Deux-Sèvres'], ['80', 'Somme'], ['81', 'Tarn'],
+  ['82', 'Tarn-et-Garonne'], ['83', 'Var'], ['84', 'Vaucluse'], ['85', 'Vendée'], ['86', 'Vienne'], ['87', 'Haute-Vienne'], ['88', 'Vosges'],
+  ['89', 'Yonne'], ['90', 'Territoire de Belfort'], ['971', 'Guadeloupe'], ['972', 'Martinique'], ['973', 'Guyane'], ['974', 'La Réunion'],
+  ['975', 'Saint-Pierre-et-Miquelon'], ['976', 'Mayotte'],
+];
+export const DEPT_HORS_FRANCE: [string, string] = ['99', 'Hors de France'];
+export const nomDepartement = (c?: string | null) =>
+  c ? ([...DEPARTEMENTS_IDF, ...DEPARTEMENTS_AUTRES, DEPT_HORS_FRANCE].find(([k]) => k === c)?.[1] ?? c) : '';
+
+export const DISPONIBILITES: [string, string][] = [
+  ['soir_semaine', 'Soirs de semaine'], ['weekend', 'Week-ends'], ['vacances', 'Vacances'], ['ponctuel', 'Ponctuellement'], ['a_distance', 'À distance'],
+];
+export const APPORTS: [string, string, string][] = [
+  ['temps', 'Du temps', 'Une après-midi, une visite, un coup de main'],
+  ['competence', 'Une compétence', 'Mon métier, mon savoir-faire'],
+  ['trajet', 'Un trajet', 'Ma voiture pour une sortie, une visite'],
+  ['materiel', 'Du matériel', 'Un local, des tables, une sono…'],
+  ['don', 'Un don', 'Selon mes moyens réels'],
+  ['reseau', 'Mon réseau', 'Des contacts utiles à la famille'],
+];
+export const PAYS_PROCHES = ['Sénégal', 'Gambie', 'France', 'Guinée-Bissau'];
+
+/* ---------- Listes de référence (ref_langues, ref_competences, villages) ---------- */
+export type RefLangue = { code: string; libelle: string; ordre: number };
+export type RefCompetence = { code: string; libelle: string; categorie: string; ordre: number };
+
+let cacheRefs: Promise<{ langues: RefLangue[]; competences: RefCompetence[] }> | null = null;
+export function chargerRefs() {
+  if (!cacheRefs) {
+    const sb = sbClient();
+    cacheRefs = Promise.all([
+      sb.from('ref_langues').select('code, libelle, ordre').order('ordre'),
+      sb.from('ref_competences').select('code, libelle, categorie, ordre').order('ordre'),
+    ]).then(([l, c]) => {
+      if (l.error || c.error) { cacheRefs = null; }
+      return { langues: (l.data ?? []) as RefLangue[], competences: (c.data ?? []) as RefCompetence[] };
+    });
+  }
+  return cacheRefs;
+}
+export function useRefs() {
+  const [refs, setRefs] = useState<{ langues: RefLangue[]; competences: RefCompetence[] }>({ langues: [], competences: [] });
+  useEffect(() => { let vif = true; chargerRefs().then((r) => vif && setRefs(r)); return () => { vif = false; }; }, []);
+  return refs;
+}
+/* ---------- Pictogrammes (trait bronze, aucun personnage) ---------- */
+export const PICTOS: Record<string, ReactNode> = {
+  maison: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 15 16 5l12 10" /><path d="M7 13v14h18V13" /><path d="M13 27v-8h6v8" /></svg>,
+  racines: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v16" /><path d="M16 9c-4 0-7-2-8-5M16 12c4 0 7-2 8-5" /><path d="M16 20c-2 3-6 4-9 4M16 20c2 3 6 4 9 4M16 20v8" /></svg>,
+  branche: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 27C10 18 16 12 27 6" /><path d="M12 19c-3-1-5-4-5-7 3 0 5 2 5 7ZM17 14c0-3 2-6 5-7 0 3-1 6-5 7ZM20 11c3 1 5 3 6 6-3 0-5-2-6-6Z" /></svg>,
+  anneaux: <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="18" r="7" /><circle cx="20" cy="18" r="7" /><path d="M10 8l2-3 2 3" /></svg>,
+  porte: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 28V5h16v23" /><path d="M8 28h16M4 28h24" /><circle cx="20" cy="17" r="1.2" /></svg>,
+  carte: <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="7" width="26" height="18" rx="3" /><path d="M3 12h26M8 20h6" /></svg>,
+  calendrier: <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="6" width="24" height="22" rx="3" /><path d="M4 12h24M10 3v6M22 3v6M10 18h4M18 18h4M10 23h4" /></svg>,
+  canne: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M14 29V11a5 5 0 0 1 10 0v2" /><path d="M10 29h8" /></svg>,
+  calebasse: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 4v4" /><path d="M11 10c0-1 2-2 5-2s5 1 5 2c4 2 7 6 7 10 0 5-5 8-12 8S4 25 4 20c0-4 3-8 7-10Z" /><path d="M8 18h16" /></svg>,
+  plus: <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" /><path d="M16 10v12M10 16h12" /></svg>,
+  bougie: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 13h8v15h-8z" /><path d="M16 13V9" /><path d="M16 3c2 2 2 4 0 6-2-2-2-4 0-6Z" /></svg>,
+  loupe: <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="14" cy="14" r="8" /><path d="M20 20l7 7" /></svg>,
+  lien: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 19l6-6" /><path d="M10 15l-3 3a4 4 0 0 0 6 6l3-3M22 17l3-3a4 4 0 0 0-6-6l-3 3" /></svg>,
+  lettre: <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="8" width="24" height="17" rx="2" /><path d="M4 9l12 9 12-9" /></svg>,
+  ecouter: <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 13h5l7-6v18l-7-6H5z" /><path d="M21 11c2 3 2 7 0 10M24 8c4 5 4 11 0 16" /></svg>,
+};
+
+/* ---------- Champ : étiquette, erreur à côté du champ, aide ---------- */
+export function Champ({ label, erreur, aide, children, id, facultatif }: { label: ReactNode; erreur?: string; aide?: ReactNode; children: ReactNode; id?: string; facultatif?: boolean }) {
+  return (
+    <div className={`champ fa-champ ${erreur ? 'fa-en-erreur' : ''}`} data-champ={id}>
+      <span id={id ? `${id}-l` : undefined}>{label}{facultatif && <em className="fa-facultatif"> · facultatif</em>}</span>
+      {erreur && <p className="erreur fa-erreur" id={id ? `${id}-e` : undefined} role="alert">{erreur}</p>}
+      {children}
+      {aide && <small>{aide}</small>}
+    </div>
+  );
+}
+
+/* ---------- Tuiles (un ou plusieurs choix) ---------- */
+export type OptionTuile = { v: string; t: string; d?: string; i?: ReactNode };
+export function Tuiles({ options, valeur, onChange, multiple, petites, label, id }: {
+  options: OptionTuile[]; valeur: string | string[] | null | undefined; onChange: (v: any) => void;
+  multiple?: boolean; petites?: boolean; label: string; id?: string;
+}) {
+  const sel = (v: string) => multiple ? (Array.isArray(valeur) && valeur.includes(v)) : valeur === v;
+  const toucher = (v: string) => {
+    if (multiple) { const a = Array.isArray(valeur) ? valeur : []; onChange(a.includes(v) ? a.filter((x) => x !== v) : [...a, v]); }
+    else onChange(v);
+  };
+  return (
+    <div className={`tuiles fa-tuiles ${petites ? 'petites' : ''}`} role="group" aria-label={label} id={id}>
+      {options.map((o) => (
+        <button key={o.v} type="button" className="tuile" aria-pressed={sel(o.v)} onClick={() => toucher(o.v)}>
+          {o.i}<b>{o.t}</b>{o.d && <span>{o.d}</span>}
+        </button>))}
+    </div>
+  );
+}
+export function Puces({ options, valeur, onChange, multiple = true, label, id }: {
+  options: [string, string][]; valeur: string | string[] | null | undefined; onChange: (v: any) => void; multiple?: boolean; label: string; id?: string;
+}) {
+  const sel = (v: string) => multiple ? (Array.isArray(valeur) && valeur.includes(v)) : valeur === v;
+  const toucher = (v: string) => {
+    if (multiple) { const a = Array.isArray(valeur) ? valeur : []; onChange(a.includes(v) ? a.filter((x) => x !== v) : [...a, v]); }
+    else onChange(valeur === v ? '' : v);
+  };
+  return (
+    <div className="puces" role="group" aria-label={label} id={id}>
+      {options.map(([v, t]) => <button key={v} type="button" className="puce-choix" aria-pressed={sel(v)} onClick={() => toucher(v)}>{t}</button>)}
+    </div>
+  );
+}
+
+/* ---------- Date en trois listes (jour, mois, année) : simple pour les anciens ---------- */
+const decoupe = (iso?: string | null) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '');
+  return m ? { a: m[1], m: String(+m[2]), j: String(+m[3]) } : { a: '', m: '', j: '' };
+};
+export function DateTrois({ valeur, onChange, id, anneeMin = 1920, invalide, label = 'Date' }: {
+  valeur?: string | null; onChange: (iso: string) => void; id?: string; anneeMin?: number; invalide?: boolean; label?: string;
+}) {
+  const [p, setP] = useState(() => decoupe(valeur));
+  const compose = (x: { a: string; m: string; j: string }) => {
+    if (!x.a || !x.m || !x.j) return '';
+    const d = new Date(+x.a, +x.m - 1, +x.j);
+    if (d.getMonth() !== +x.m - 1) return '';
+    return `${x.a}-${x.m.padStart(2, '0')}-${x.j.padStart(2, '0')}`;
+  };
+  useEffect(() => { if (valeur && valeur !== compose(p)) setP(decoupe(valeur)); /* eslint-disable-next-line */ }, [valeur]);
+  const maj = (k: 'a' | 'm' | 'j', v: string) => { const n = { ...p, [k]: v }; setP(n); onChange(compose(n)); };
+  const max = anneeCourante();
+  const annees = useMemo(() => Array.from({ length: max - anneeMin + 1 }, (_, k) => String(max - k)), [max, anneeMin]);
+  const jours = Array.from({ length: 31 }, (_, k) => String(k + 1));
+  return (
+    <div className="fa-date" role="group" aria-label={label} id={id}>
+      <label><span className="sr">Jour</span>
+        <select className="input" value={p.j} aria-invalid={invalide || undefined} onChange={(e) => maj('j', e.target.value)}>
+          <option value="">Jour</option>{jours.map((j) => <option key={j} value={j}>{j}</option>)}</select></label>
+      <label><span className="sr">Mois</span>
+        <select className="input" value={p.m} aria-invalid={invalide || undefined} onChange={(e) => maj('m', e.target.value)}>
+          <option value="">Mois</option>{MOIS.map((m, k) => <option key={m} value={String(k + 1)}>{m}</option>)}</select></label>
+      <label><span className="sr">Année</span>
+        <select className="input" value={p.a} aria-invalid={invalide || undefined} onChange={(e) => maj('a', e.target.value)}>
+          <option value="">Année</option>{annees.map((a) => <option key={a} value={a}>{a}</option>)}</select></label>
+    </div>
+  );
+}
+export function ChoixAnnee({ valeur, onChange, min = 1900, max = anneeCourante(), vide = 'Je ne sais pas', id, invalide, label }: {
+  valeur?: number | null; onChange: (a: number | null) => void; min?: number; max?: number; vide?: string; id?: string; invalide?: boolean; label: string;
+}) {
+  const annees = useMemo(() => Array.from({ length: max - min + 1 }, (_, k) => max - k), [min, max]);
+  return (
+    <select className="input fa-annee" id={id} aria-label={label} aria-invalid={invalide || undefined} value={valeur ?? ''}
+      onChange={(e) => onChange(e.target.value ? +e.target.value : null)}>
+      <option value="">{vide}</option>{annees.map((a) => <option key={a} value={a}>{a}</option>)}
+    </select>
+  );
+}
+
+/* ---------- Village d'une personne : saisie via components/ChoixVillage (villages qui apprennent),
+   puis résolution en village_id avec proposer_village(p_nom) au moment d'enregistrer ---------- */
+export async function resoudreVillage(nom: string, id: number | null): Promise<{ id: number | null; error?: any }> {
+  if (id) return { id };
+  const n = nom.trim();
+  if (!n) return { id: null };
+  const { data, error } = await sbClient().rpc('proposer_village', { p_nom: n });
+  return error ? { id: null, error } : { id: data as number };
+}
+
+/* ---------- Fiche d'une personne de la famille (création ou modification) ---------- */
+export type RolePersonne = 'pere' | 'mere' | 'conjoint' | 'enfant' | 'fratrie';
+const TITRES: Record<RolePersonne, string> = { pere: 'Mon père', mere: 'Ma mère', conjoint: 'Mon conjoint ou ma conjointe', enfant: 'Un enfant', fratrie: 'Un frère ou une sœur' };
+const RELATION_DE: Record<RolePersonne, string> = { pere: 'parent', mere: 'parent', conjoint: 'conjoint', enfant: 'enfant', fratrie: 'frere_soeur' };
+
+export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPere = true, aMere = true, nomDefaut = '', prefill, onFini, onAnnuler, libelleBouton }: {
+  role: RolePersonne; initial?: Personne | null; pour?: string | null; titre?: string;
+  conjoints?: Personne[]; aPere?: boolean; aMere?: boolean; nomDefaut?: string; prefill?: { prenom?: string; nom?: string };
+  onFini: (id: string | null) => void; onAnnuler?: () => void; libelleBouton?: string;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const estParent = role === 'pere' || role === 'mere';
+  const creation = !initial;
+  const lecture = !!initial && (initial.modifiable === false || initial.est_membre);
+  const [f, setF] = useState(() => ({
+    prenom: initial?.prenom ?? prefill?.prenom ?? '',
+    nom: initial?.nom ?? prefill?.nom ?? (role === 'enfant' || role === 'fratrie' ? nomDefaut : ''),
+    sexe: (initial?.sexe ?? '') as string,
+    decede: !!initial?.decede,
+    dateN: initial?.date_naissance ?? '',
+    anneeN: (initial?.annee_naissance ?? null) as number | null,
+    anneeD: (initial?.annee_deces ?? null) as number | null,
+    village: (initial?.village_id ?? null) as number | null,
+    villageNom: initial?.village ?? '',
+    arrivee: (initial?.annee_arrivee_france ?? null) as number | null,
+    jamaisVenu: false,
+    pays: initial?.pays_residence ?? '',
+    qualite: role === 'conjoint' ? 'mariage' : 'naissance',
+    autreParent: conjoints.length === 1 && !conjoints[0].decede ? conjoints[0].id : '',
+    auFoyer: false,
+    registre: initial ? initial.visibilite === 'membres' && !initial.decede : false,
+    garderPrive: initial ? initial.visibilite === 'foyer' && !!initial.decede : false,
+    accordOrigine: !!initial?.origine,
+    origine: (initial?.origine ?? '') as string,
+    originePrecision: initial?.origine_precision ?? '',
+    memePere: aPere, memeMere: aMere,
+    membre: false, numero: '',
+  }));
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const [errG, setErrG] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const boite = useRef<HTMLDivElement>(null);
+  const maj = (k: keyof typeof f, v: any) => { setF((x) => ({ ...x, [k]: v })); setErrs((e) => ({ ...e, [k]: '' })); };
+  const majeur = role === 'enfant' && f.dateN && !estMineurDate(f.dateN);
+  const pron = role === 'pere' ? 'il' : role === 'mere' ? 'elle' : 'cette personne';
+
+  if (lecture) return (
+    <div className="panneau fa-fiche">
+      <p className="lab">{titre ?? TITRES[role]}</p>
+      <h3>{nomComplet(initial) || 'Membre de la maison'}</h3>
+      <p className="small" style={{ margin: 0 }}>{initial?.est_membre ? 'Cette personne est membre : elle tient elle-même sa fiche.' : 'Vous ne pouvez pas modifier cette fiche.'}</p>
+      {onAnnuler && <button type="button" className="btn o sm" onClick={onAnnuler}>Fermer</button>}
+    </div>
+  );
+
+  const valider = () => {
+    const e: Record<string, string> = {};
+    const avecRattachement = f.membre && !initial;
+    if (f.membre && !/^DK-\d{4}-\d{3,5}$/i.test(f.numero.trim())) e.numero = 'Le numéro de membre ressemble à DK-2027-0042.';
+    if (!f.prenom.trim() && !(avecRattachement && f.numero.trim())) e.prenom = 'Il nous manque le prénom.';
+    if (role === 'enfant' && !f.dateN) e.dateN = 'Choisissez le jour, le mois et l’année : la date protège les mineurs.';
+    if (f.decede && f.anneeD && f.anneeN && f.anneeD < f.anneeN) e.anneeD = 'L’année du décès est avant l’année de naissance.';
+    if (role === 'fratrie' && creation && !f.memePere && !f.memeMere) e.parents = 'Choisissez au moins un parent en commun.';
+    if (f.accordOrigine && !f.origine) e.origine = 'Choisissez Joola ou Autre, ou décochez l’accord.';
+    return e;
+  };
+
+  const enregistrer = async () => {
+    setErrG('');
+    const e = valider(); setErrs(e);
+    if (Object.keys(e).length) {
+      requestAnimationFrame(() => boite.current?.querySelector<HTMLElement>('.fa-en-erreur')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      return;
+    }
+    const sb = sbClient();
+    const d: Record<string, any> = { prenom: f.prenom.trim(), nom: f.nom.trim() };
+    if (!estParent && f.sexe) d.sexe = f.sexe;
+    if (estParent || role === 'fratrie') d.annee_naissance = f.anneeN;
+    if (role === 'enfant' || role === 'conjoint') d.date_naissance = f.dateN || '';
+    const v = await resoudreVillage(f.villageNom, f.village);
+    if (v.error) return setErrG(messageErreur(v.error));
+    d.village_id = v.id;
+    if (estParent) { d.annee_arrivee_france = f.jamaisVenu ? null : f.arrivee; d.pays_residence = f.decede ? null : (f.pays.trim() || null); }
+    d.decede = f.decede;
+    d.annee_deces = f.decede ? f.anneeD : null;
+    if (f.decede) d.visibilite = f.garderPrive ? 'foyer' : 'membres';
+    else { d.visibilite = f.registre ? 'membres' : 'foyer'; if (f.registre) d.consentement_personne = true; }
+    if (role === 'conjoint') {
+      if (f.accordOrigine && f.origine) { d.origine = f.origine; d.origine_precision = f.origine === 'autre' ? f.originePrecision.trim() : ''; d.consentement_origine = true; }
+      else if (initial?.origine) { d.origine = ''; d.origine_precision = ''; } // accord retiré : on efface tout
+    }
+    setEnvoi(true);
+    let id: string | null = initial?.id ?? null;
+    let res: { data: any; error: any } = { data: null, error: null };
+    if (initial) res = await sb.rpc('modifier_personne', { p_id: initial.id, p_donnees: d });
+    else if (d.prenom) {
+      if (estParent) res = await sb.rpc('ajouter_parent', { p_pour: pour ?? null, p_sexe: role === 'pere' ? 'M' : 'F', p_donnees: d });
+      else if (role === 'conjoint') res = await sb.rpc('ajouter_conjoint', { p_donnees: d, p_qualite: f.qualite });
+      else if (role === 'enfant') res = await sb.rpc('ajouter_enfant', { p_donnees: majeur ? { ...d, au_foyer: f.auFoyer } : d, p_autre_parent: f.autreParent || null, p_qualite: f.qualite });
+      else res = await sb.rpc('ajouter_frere_soeur', { p_donnees: d, p_meme_pere: f.memePere, p_meme_mere: f.memeMere });
+      if (!res.error) id = res.data as string;
+    }
+    if (res.error) { setEnvoi(false); return setErrG(messageErreur(res.error)); }
+    if (f.membre && f.numero.trim() && !initial && !pour) {
+      const r = await sb.rpc('demander_rattachement', { p_relation: RELATION_DE[role], p_numero_membre: f.numero.trim().toUpperCase(), p_personne_locale: id });
+      if (r.error) { setEnvoi(false); return setErrG(`La fiche est enregistrée, mais la demande de rattachement n’a pas pu partir : ${messageErreur(r.error)}`); }
+    }
+    setEnvoi(false);
+    onFini(id);
+  };
+
+  const etatTuiles: OptionTuile[] = role === 'mere'
+    ? [{ v: 'vivant', t: 'En vie' }, { v: 'decede', t: 'Décédée' }]
+    : role === 'pere' ? [{ v: 'vivant', t: 'En vie' }, { v: 'decede', t: 'Décédé' }]
+      : [{ v: 'vivant', t: 'En vie' }, { v: 'decede', t: 'Décédé(e)' }];
+
+  return (
+    <div className="panneau fa-fiche" ref={boite}>
+      <p className="lab">{titre ?? TITRES[role]}</p>
+
+      {creation && !pour && role !== 'enfant' && (
+        <div className="fa-membre">
+          <label className="coche"><input type="checkbox" checked={f.membre} onChange={(e) => maj('membre', e.target.checked)} />
+            <span>{role === 'pere' ? 'Mon père est' : role === 'mere' ? 'Ma mère est' : 'Cette personne est'} déjà membre de Diémé Kunda</span></label>
+          {f.membre && (
+            <Champ id={`${uid}-num`} label="Son numéro de membre" erreur={errs.numero} aide="Il figure sur sa carte. Nous lui demandons de confirmer depuis son espace.">
+              <input className="input" value={f.numero} onChange={(e) => maj('numero', e.target.value)} placeholder="DK-2027-0042" autoCapitalize="characters" aria-invalid={!!errs.numero || undefined} />
+            </Champ>)}
+        </div>)}
+
+      <div className="grille2">
+        <Champ id={`${uid}-p`} label="Prénom" erreur={errs.prenom} facultatif={f.membre && creation}>
+          <input className="input" value={f.prenom} onChange={(e) => maj('prenom', e.target.value)} autoComplete="off" aria-invalid={!!errs.prenom || undefined} />
+        </Champ>
+        <Champ id={`${uid}-n`} label="Nom">
+          <input className="input" value={f.nom} onChange={(e) => maj('nom', e.target.value)} autoComplete="off" />
+        </Champ>
+      </div>
+
+      {!estParent && (
+        <Champ label={role === 'enfant' ? 'Fille ou garçon' : 'Une femme ou un homme'} facultatif aide="Pour dire « fils », « fille », « sœur »… dans l’arbre.">
+          <Tuiles petites label="Sexe" valeur={f.sexe} onChange={(v) => maj('sexe', f.sexe === v ? '' : v)}
+            options={role === 'enfant' ? [{ v: 'F', t: 'Une fille' }, { v: 'M', t: 'Un garçon' }] : [{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} />
+        </Champ>)}
+
+      {(role === 'enfant' || role === 'conjoint') && (
+        <Champ id={`${uid}-d`} label="Date de naissance" erreur={errs.dateN} facultatif={role === 'conjoint'}
+          aide={role === 'enfant' ? 'Obligatoire : elle protège les mineurs (sorties, autorisations, prix).' : undefined}>
+          <DateTrois valeur={f.dateN} onChange={(v) => maj('dateN', v)} anneeMin={role === 'enfant' ? 1930 : 1920} invalide={!!errs.dateN} label="Date de naissance" />
+        </Champ>)}
+
+      {(estParent || role === 'fratrie') && (
+        <Champ id={`${uid}-an`} label="Année de naissance" facultatif aide={estParent ? 'Une année suffit, même approximative.' : undefined}>
+          <ChoixAnnee label="Année de naissance" valeur={f.anneeN} onChange={(v) => maj('anneeN', v)} min={1880} />
+        </Champ>)}
+
+      {estParent ? (
+        <Champ label={role === 'pere' ? 'Il est' : 'Elle est'}>
+          <Tuiles petites label="En vie ou décédé" valeur={f.decede ? 'decede' : 'vivant'} onChange={(v) => maj('decede', v === 'decede')} options={etatTuiles} />
+        </Champ>
+      ) : (
+        <label className="coche"><input type="checkbox" checked={f.decede} onChange={(e) => maj('decede', e.target.checked)} /><span>Cette personne nous a quittés</span></label>
+      )}
+      {f.decede && (
+        <Champ id={`${uid}-ad`} label="Année du décès" facultatif erreur={errs.anneeD}>
+          <ChoixAnnee label="Année du décès" valeur={f.anneeD} onChange={(v) => maj('anneeD', v)} min={1880} invalide={!!errs.anneeD} />
+        </Champ>)}
+
+      {role === 'conjoint' && creation && (
+        <Champ label="Nous sommes">
+          <Tuiles petites label="Situation du couple" valeur={f.qualite} onChange={(v) => maj('qualite', v)}
+            options={Object.entries(QUALITES_COUPLE).map(([v, t]) => ({ v, t }))} />
+        </Champ>)}
+
+      {role === 'enfant' && creation && (
+        <>
+          <Champ label="Son autre parent" facultatif>
+            <Tuiles petites label="Autre parent" valeur={f.autreParent || 'aucun'} onChange={(v) => maj('autreParent', v === 'aucun' ? '' : v)}
+              options={[...conjoints.map((c) => ({ v: c.id, t: nomComplet(c) || 'Mon conjoint' })), { v: 'aucun', t: 'Autre / non renseigné' }]} />
+          </Champ>
+          <Champ label="Lien">
+            <Tuiles petites label="Lien avec l’enfant" valeur={f.qualite} onChange={(v) => maj('qualite', v)}
+              options={Object.entries(QUALITES_ENFANT).map(([v, t]) => ({ v, t }))} />
+          </Champ>
+          {majeur && <label className="coche"><input type="checkbox" checked={f.auFoyer} onChange={(e) => maj('auFoyer', e.target.checked)} /><span>Il ou elle vit avec moi</span></label>}
+        </>)}
+
+      {role === 'fratrie' && creation && (
+        <Champ label="Nos parents en commun" erreur={errs.parents} aide="Un seul parent en commun : demi-frère ou demi-sœur.">
+          <div className="puces" role="group" aria-label="Parents en commun">
+            <button type="button" className="puce-choix" aria-pressed={f.memePere} disabled={!aPere} onClick={() => maj('memePere', !f.memePere)}>Même père</button>
+            <button type="button" className="puce-choix" aria-pressed={f.memeMere} disabled={!aMere} onClick={() => maj('memeMere', !f.memeMere)}>Même mère</button>
+          </div>
+        </Champ>)}
+
+      <div className="fa-village-perso">
+        <ChoixVillage valeur={f.villageNom} label="Son village (facultatif)" aide="Tapez les premières lettres, puis touchez le bon village. Un village nouveau est ajouté à la liste."
+          onChange={(nom, id) => { setF((x) => ({ ...x, villageNom: nom, village: id })); }} />
+      </div>
+
+      {estParent && (
+        <>
+          <Champ label="Année d’arrivée en France" facultatif aide="Elle aide à préparer les dossiers de retraite. « Je ne sais pas » est une bonne réponse.">
+            {!f.jamaisVenu && <ChoixAnnee label="Année d’arrivée en France" valeur={f.arrivee} onChange={(v) => maj('arrivee', v)} min={1940} />}
+            <label className="coche"><input type="checkbox" checked={f.jamaisVenu} onChange={(e) => maj('jamaisVenu', e.target.checked)} />
+              <span>{role === 'pere' ? 'Il' : 'Elle'} n’est jamais venu{role === 'mere' ? 'e' : ''} en France</span></label>
+          </Champ>
+          {!f.decede && (
+            <Champ label={`Pays où ${pron} vit`} facultatif>
+              <div className="puces" role="group" aria-label="Pays de résidence">
+                {PAYS_PROCHES.map((p) => <button key={p} type="button" className="puce-choix" aria-pressed={f.pays === p} onClick={() => maj('pays', f.pays === p ? '' : p)}>{p}</button>)}
+              </div>
+              <input className="input" value={PAYS_PROCHES.includes(f.pays) ? '' : f.pays} onChange={(e) => maj('pays', e.target.value)} placeholder="Autre pays" aria-label="Autre pays" />
+            </Champ>)}
+        </>)}
+
+      {role === 'conjoint' && (
+        <details className="fa-origine" open={f.accordOrigine}>
+          <summary>Son origine (facultatif)</summary>
+          <p className="small">Seulement si votre conjoint est d’accord. Cette information reste dans votre foyer : elle n’apparaît jamais dans l’arbre partagé ni dans le répertoire.</p>
+          <label className="coche"><input type="checkbox" checked={f.accordOrigine} onChange={(e) => maj('accordOrigine', e.target.checked)} />
+            <span>Mon conjoint est d’accord pour que son origine soit enregistrée</span></label>
+          {f.accordOrigine && (
+            <Champ label="Son origine" erreur={errs.origine}>
+              <Tuiles petites label="Origine" valeur={f.origine} onChange={(v) => maj('origine', v)} options={[{ v: 'joola', t: 'Joola' }, { v: 'autre', t: 'Autre' }]} />
+              {f.origine === 'autre' && <input className="input" value={f.originePrecision} maxLength={60} onChange={(e) => maj('originePrecision', e.target.value)} placeholder="Pays ou communauté" aria-label="Pays ou communauté" />}
+            </Champ>)}
+        </details>)}
+
+      {f.decede ? (
+        <label className="coche"><input type="checkbox" checked={f.garderPrive} onChange={(e) => maj('garderPrive', e.target.checked)} />
+          <span>Garder sa fiche privée (sinon, la famille voit son nom, ses dates et son village dans l’arbre, pour honorer sa mémoire)</span></label>
+      ) : (
+        <label className="coche"><input type="checkbox" checked={f.registre} onChange={(e) => maj('registre', e.target.checked)} />
+          <span>{role === 'enfant'
+            ? 'Montrer cet enfant dans le registre de la famille. J’en suis d’accord en tant que parent (la famille ne voit que son prénom s’il est mineur).'
+            : 'Cette personne est d’accord pour apparaître dans le registre de la famille.'}</span></label>
+      )}
+
+      {errG && <p className="erreur" role="alert">{errG}</p>}
+      <div className="fa-actions">
+        <button type="button" className="btn" disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : libelleBouton ?? (initial ? 'Enregistrer' : 'Ajouter')}</button>
+        {onAnnuler && <button type="button" className="lien" onClick={onAnnuler}>Annuler</button>}
+      </div>
+    </div>
+  );
+}
+
+export const TEXTE_PROCHES = 'Vous nous confiez des informations sur vos proches. Elles restent visibles de votre foyer et du gouvernement seulement. Prévenez-les, et demandez leur accord avant de les montrer à la famille.';

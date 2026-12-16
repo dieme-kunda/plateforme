@@ -1,224 +1,1053 @@
 'use client';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import CarteMembre from '@/components/CarteMembre';
 import EnTete from '@/components/EnTete';
 import QR from '@/components/QR';
-import { FORMULES, STATUTS_CARTE, STATUTS_DEMANDE, LIENS, OBJETS_PAIEMENT, MOYENS, fmtDate } from '@/lib/donnees';
+import Famille from '@/components/famille/Famille';
+import Arbre from '@/components/famille/Arbre';
+import Repertoire from '@/components/famille/Repertoire';
+import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
+import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure } from '@/lib/donnees';
 import '../espace.css';
 
 type R = Record<string, any>;
-const ONGLETS = [
-  ['accueil', 'Accueil', '<path d="M4 11l8-7 8 7v9H4z"/>'],
-  ['carte', 'Ma carte', '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h5"/>'],
-  ['agenda', 'Agenda', '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'],
-  ['demandes', 'Demandes', '<path d="M5 4h14v12H9l-4 4z"/>'],
-  ['messages', 'Messages', '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>'],
-  ['fiche', 'Ma fiche', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>'],
-];
+type Aller = (k: string, extra?: R) => void;
 
+const URGENCE = '06 52 35 89 60';
+const URGENCE_TEL = 'tel:+33652358960';
+const CONTACT = REGLAGES_DEFAUT.email_contact;
+const auj = () => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+
+/* ---------------------------------------------------------------- Pictogrammes (trait bronze, aucun personnage) */
+const I: Record<string, string> = {
+  accueil: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+  famille: '<circle cx="12" cy="8.5" r="5"/><path d="M12 13.5V21M8 21h8M12 17l-3-2M12 16l3-2"/>',
+  carte: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><rect x="13.5" y="9" width="5" height="5" rx="1"/><path d="M6 10h4.5M6 14h3"/>',
+  agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3"/>',
+  demandes: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  messages: '<path d="M3 5h12v8H7l-4 3z"/><path d="M9 16h8l4 3v-9h-3"/>',
+  repertoire: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7M9 12h7M9 16h4M3 7h3M3 12h3M3 17h3"/>',
+  fiche: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+  accompagne: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  aide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>',
+  tel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3"/>',
+  partager: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v9h14v-9"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  // Les neuf services
+  demarches: '<path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
+  sante: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M12 9v5M9.5 11.5h5"/>',
+  emploi: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 12h18M11 12v2h2v-2"/>',
+  projet: '<path d="M4 20h16"/><path d="M6 16l4-4 3 3 5-6"/><path d="M14 9h4v4"/>',
+  jeunesse: '<path d="M3 6c3-1 6-1 9 1 3-2 6-2 9-1v13c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 7v13"/>',
+  'famille-s': '<path d="M3 11l9-7 9 7v9H3z"/><path d="M12 17.5s-3-1.8-3-4a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.2-3 4-3 4z"/>',
+  culture: '<path d="M6 4h12l-2.5 7h-7z"/><path d="M8.5 11l1 9h5l1-9M6 4c2 1.2 10 1.2 12 0M9.5 15h5"/>',
+  village: '<path d="M2.5 12L12 4l9.5 8"/><path d="M5 10.5V20h14v-9.5M10 20v-5h4v5"/>',
+  adhesion: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+};
+const Picto = ({ n, ...r }: { n: string } & React.SVGProps<SVGSVGElement>) =>
+  <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: I[n] ?? I.aide }} {...r} />;
+const pictoService = (id: string) => (id === 'famille' ? 'famille-s' : id);
+
+/* ---------------------------------------------------------------- Rubriques */
+const RUB: { k: string; l: string; court?: string; d: string }[] = [
+  { k: 'accueil', l: 'Accueil', d: 'Où j’en suis, ce qui se passe' },
+  { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Présenter ma carte, mes reçus' },
+  { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, mes racines, mon arbre' },
+  { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
+  { k: 'demandes', l: 'Mes demandes', court: 'Demandes', d: 'Demander un accompagnement' },
+  { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
+  { k: 'repertoire', l: 'Répertoire', d: 'Retrouver la famille' },
+  { k: 'fiche', l: 'Ma fiche', d: 'Mes informations, mes choix' },
+  { k: 'accompagne', l: 'Comment on vous accompagne', d: 'Ce qui se passe après une demande' },
+  { k: 'aide', l: 'Aide', d: 'Questions fréquentes, installer l’application' },
+];
+const BAS = ['accueil', 'famille', 'carte', 'agenda', 'demandes'];
+const lib = (k: string) => RUB.find((r) => r.k === k)!;
+
+/* ================================================================ Page */
 export default function Espace() {
   const sb = createClient();
   const router = useRouter();
   const [p, setP] = useState<R | null>(null);
-  const [gouv, setGouv] = useState(false);
+  const [horsLigne, setHorsLigne] = useState(false);
   const [onglet, setOnglet] = useState('accueil');
+  const [sens, setSens] = useState<'d' | 'g'>('d');
+  const [extra, setExtra] = useState<R>({});
+  const [menu, setMenu] = useState(false);
+  const [installEvt, setInstallEvt] = useState<any>(null);
 
   const charger = useCallback(async () => {
-    const { data } = await sb.from('profils').select('*').single();
-    if (!data) return;
-    if (!data.charte_signee_le || !data.fiche_complete) { router.replace('/bienvenue'); return; }
-    setP(data); setGouv(data.role === 'gouvernement' || data.role === 'admin');
+    try {
+      const { data, error } = await sb.from('profils').select('*').single();
+      if (error && !data) { if (!navigator.onLine) setHorsLigne(true); return; }
+      if (!data) return;
+      if (!data.charte_signee_le || !data.fiche_complete) { router.replace('/bienvenue'); return; }
+      setP(data);
+      ecrireCarte(carteDepuisProfil(data));
+      // Billets à venir gardés sur le téléphone pour /carte hors ligne
+      const { data: ins } = await sb.from('inscriptions').select('code, evenements(slug,titre,debut,lieu)').eq('profil_id', data.id);
+      const limite = Date.now() - 12 * 3600e3;
+      const billets: BilletCache[] = (ins ?? []).map((i: any) => ({ code: i.code, ...(Array.isArray(i.evenements) ? i.evenements[0] : i.evenements) }))
+        .filter((b: any) => b.slug && new Date(b.debut).getTime() >= limite).sort((a: any, b: any) => +new Date(a.debut) - +new Date(b.debut)).slice(0, 3);
+      ecrireCarte({ billets });
+    } catch { setHorsLigne(true); }
   }, [sb, router]);
-  useEffect(() => { charger(); }, [charger]);
-  useEffect(() => { const h = location.hash.slice(1); if (ONGLETS.some(([k]) => k === h)) setOnglet(h); }, []);
-  const aller = (k: string) => { setOnglet(k); history.replaceState(null, '', `#${k}`); window.scrollTo({ top: 0 }); };
 
-  if (!p) return <><EnTete /><main className="w app-corps"><p className="muted">Chargement…</p></main></>;
+  useEffect(() => { charger(); enregistrerSW(); }, [charger]);
+  useEffect(() => {
+    const lireHash = () => { const h = location.hash.slice(1); if (RUB.some((r) => r.k === h)) setOnglet(h); };
+    lireHash();
+    // Lien « Faire une demande » du site public : /espace?service=xxx#demandes ouvre le formulaire sur le bon service
+    const service = new URLSearchParams(location.search).get('service');
+    if (service && SERVICES.some((s: R) => s.id === service)) {
+      setOnglet('demandes'); setExtra({ service });
+      history.replaceState(null, '', '/espace#demandes');
+    }
+    addEventListener('hashchange', lireHash);
+    // « Écrire » depuis le répertoire : ouvrir Messages directement sur la conversation créée
+    const versMessages = (e: Event) => { setExtra({ canal: (e as CustomEvent).detail?.canal ?? null }); setOnglet('messages'); history.replaceState(null, '', '#messages'); window.scrollTo({ top: 0 }); };
+    addEventListener('dk:conversation', versMessages);
+    const garder = (e: Event) => { e.preventDefault(); setInstallEvt(e); };
+    addEventListener('beforeinstallprompt', garder);
+    return () => { removeEventListener('dk:conversation', versMessages); removeEventListener('hashchange', lireHash); removeEventListener('beforeinstallprompt', garder); };
+  }, []);
+
+  const aller: Aller = useCallback((k, x = {}) => {
+    setOnglet((avant) => {
+      const i = RUB.findIndex((r) => r.k === k), j = RUB.findIndex((r) => r.k === avant);
+      setSens(i < j ? 'g' : 'd');
+      return k;
+    });
+    setExtra(x); setMenu(false);
+    history.replaceState(null, '', `#${k}`);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+
+  const sortir = async () => { effacerCarte(); await sb.auth.signOut(); router.replace('/'); };
+
+  if (!p) return (
+    <>
+      <EnTete />
+      <main className="w app-corps">
+        {horsLigne ? (
+          <div className="es-vide" style={{ maxWidth: 620 }}>
+            <h2 style={{ fontSize: 32 }}>Pas de réseau pour le moment</h2>
+            <p>Votre espace a besoin d’internet. Votre carte, elle, reste disponible sur ce téléphone.</p>
+            <a className="btn xl" href="/carte">Présenter ma carte</a>
+          </div>
+        ) : <p className="muted" aria-live="polite">Ouverture de votre espace…</p>}
+      </main>
+    </>
+  );
+
   const valide = p.statut === 'active';
+  const gouv = p.role === 'gouvernement' || p.role === 'admin';
+
   return (
     <>
-      <EnTete prenom={p.prenom} gouvernement={gouv} ici="espace" />
+      <EnTete prenom={p.prenom} gouvernement={gouv} ici="espace" onMenu={() => setMenu(true)} />
       <main className="w app-corps">
-        <nav className="onglets" aria-label="Mon espace">{ONGLETS.map(([k, l]) => <button key={k} aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>{l}</button>)}</nav>
-        {onglet === 'accueil' && <Accueil p={p} aller={aller} />}
-        {onglet === 'carte' && <MaCarte p={p} />}
-        {onglet === 'agenda' && <Agenda p={p} />}
-        {onglet === 'demandes' && <Demandes valide={valide} aller={aller} />}
-        {onglet === 'messages' && <Messages valide={valide} />}
-        {onglet === 'fiche' && <Fiche p={p} />}
+        <div className="es">
+          <nav className="es-cote" aria-label="Mon espace">
+            {RUB.map((r) => (
+              <button key={r.k} className={r.k === 'carte' ? '' : undefined} aria-current={onglet === r.k ? 'page' : undefined} onClick={() => aller(r.k)}>
+                <Picto n={r.k} />{r.l}</button>))}
+            <a className="btn es-cote-carte" href="/carte" style={{ marginTop: 10 }}><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
+            <hr />
+            <a className="es-urgence compact es-urg" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit' }}>
+              <span><b>Décès, hospitalisation</b>{URGENCE}</span></a>
+          </nav>
+
+          <div key={onglet} className="es-vue" data-sens={sens}>
+            {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} />}
+            {onglet === 'famille' && <OngletFamille p={p} />}
+            {onglet === 'carte' && <MaCarte p={p} installEvt={installEvt} />}
+            {onglet === 'agenda' && <Agenda p={p} aller={aller} />}
+            {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
+            {onglet === 'messages' && <Messages p={p} valide={valide} canalInitial={extra.canal} />}
+            {onglet === 'repertoire' && <OngletRepertoire valide={valide} />}
+            {onglet === 'fiche' && <Fiche p={p} />}
+            {onglet === 'accompagne' && <Accompagne aller={aller} />}
+            {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
+          </div>
+        </div>
       </main>
-      <nav className="barre-bas" aria-label="Mon espace">{ONGLETS.slice(0, 5).map(([k, l, i]) => (
-        <button key={k} aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}><svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: i }} />{l}</button>))}</nav>
+
+      <nav className="es-bas" aria-label="Navigation principale">
+        {BAS.map((k) => k === 'carte' ? (
+          <button key={k} className="es-bas-carte" aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>
+            <i><Picto n="carte" /></i><span>Ma carte</span></button>
+        ) : (
+          <button key={k} aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>
+            <Picto n={k} />{lib(k).court ?? lib(k).l}</button>))}
+      </nav>
+
+      {menu && <Feuille onglet={onglet} aller={aller} fermer={() => setMenu(false)} gouv={gouv} sortir={sortir} />}
     </>
   );
 }
 
-function Accueil({ p, aller }: { p: R; aller: (k: string) => void }) {
-  const sb = createClient();
-  const [annonces, setAnnonces] = useState<R[]>([]);
-  const [billet, setBillet] = useState<string | null>(null);
+/* ---------------------------------------------------------------- Feuille « Toutes les rubriques » */
+function Feuille({ onglet, aller, fermer, gouv, sortir }: { onglet: string; aller: Aller; fermer: () => void; gouv: boolean; sortir: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    sb.from('publications').select('id,titre,resume,publie_le').eq('publie', true).order('publie_le', { ascending: false }).limit(3).then(({ data }) => setAnnonces(data ?? []));
-    sb.rpc('mon_billet', { ev_slug: 'forum-2027' }).then(({ data }) => setBillet(data ?? null));
-  }, [sb]);
-  const valide = p.statut === 'active';
-  const actions = [
-    !valide && ['Activer ma carte', 'Réglez 30 € au forum en espèces ; le paiement en ligne ouvre bientôt.', 'carte'],
-    !billet && ['M’inscrire au forum du 10 janvier', 'Recevez votre billet QR en un clic.', 'agenda'],
-  ].filter(Boolean) as string[][];
+    ref.current?.querySelector<HTMLElement>('button')?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
+    addEventListener('keydown', esc);
+    const avant = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { removeEventListener('keydown', esc); document.body.style.overflow = avant; };
+  }, [fermer]);
   return (
-    <div style={{ display: 'grid', gap: 26 }}>
-      <h1 style={{ fontSize: 'clamp(34px,5vw,52px)' }}>Kasumay, {p.prenom}.</h1>
-      <div className="cartes">
-        <div className="panneau etat"><span className="lab">Suis-je à jour ?</span><b>{STATUTS_CARTE[p.statut]}</b>
-          <span className="muted">{valide ? `${FORMULES[p.formule]} · valable jusqu’au ${fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' })}` : `Formule choisie : ${FORMULES[p.formule_souhaitee] ?? '—'}`}</span></div>
-        <div className="panneau etat"><span className="lab">Que se passe-t-il ?</span><b>Forum des familles</b><span className="muted">Dimanche 10 janvier 2027, 12 h – 17 h, Paris 19e.{billet ? ' Vous êtes inscrit.' : ''}</span></div>
-        <div className="panneau etat"><span className="lab">Qu’ai-je à faire ?</span><b>{actions.length ? `${actions.length} action${actions.length > 1 ? 's' : ''}` : 'Rien pour l’instant'}</b>
-          {actions.map(([t, d, o]) => <button key={t} className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => aller(o)} title={d}>{t}</button>)}</div>
+    <>
+      <div className="es-voile" onClick={fermer} />
+      <div className="es-feuille" role="dialog" aria-modal="true" aria-label="Toutes les rubriques" ref={ref}>
+        <div className="poignee" />
+        <div className="es-feuille-tete"><h2>Mon espace</h2><button className="es-fermer" onClick={fermer} aria-label="Fermer">×</button></div>
+        <ul>
+          <li><a href="/carte"><Picto n="qr" /><span>Présenter ma carte<small>En plein écran, même sans réseau</small></span></a></li>
+          {RUB.map((r) => (
+            <li key={r.k}><button aria-current={onglet === r.k ? 'page' : undefined} onClick={() => aller(r.k)}>
+              <Picto n={r.k} /><span>{r.l}<small>{r.d}</small></span></button></li>))}
+          {gouv && <li><a href="/admin"><Picto n="fiche" /><span>Back-office<small>Espace du gouvernement</small></span></a></li>}
+        </ul>
+        <a className="es-urgence compact" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit', display: 'block', marginBottom: 16 }}>
+          <b>En cas de décès ou d’hospitalisation</b>Appelez le {URGENCE}</a>
+        <button className="btn o plein" onClick={sortir}>Se déconnecter</button>
       </div>
-      <div><p className="lab">Annonces</p>
-        {annonces.length ? annonces.map((a) => <div key={a.id} className="panneau" style={{ marginBottom: 12 }}><h3>{a.titre}</h3><p className="muted" style={{ margin: '6px 0 0' }}>{a.resume}</p></div>) : <p className="muted">Aucune annonce.</p>}</div>
-    </div>
+    </>
   );
 }
 
-function MaCarte({ p }: { p: R }) {
-  const sb = createClient();
-  const [recus, setRecus] = useState<R[]>([]);
-  useEffect(() => { sb.from('paiements').select('*').order('created_at', { ascending: false }).then(({ data }) => setRecus(data ?? [])); }, [sb]);
+/* ---------------------------------------------------------------- Blocs communs */
+function Urgence({ compact }: { compact?: boolean }) {
   return (
-    <div style={{ display: 'grid', gap: 26 }}>
-      <h2>Ma carte</h2>
-      <CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.formule, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton }} />
-      <p className="muted" style={{ textAlign: 'center', margin: 0 }}>Montrez cette carte à l’entrée des événements et chez les partenaires. Le QR permet à l’équipe de vérifier qu’elle est valide.</p>
-      {p.statut !== 'active' && <div className="panneau"><p className="lab">Activer ma carte</p><p style={{ margin: 0 }}>Au forum du 10 janvier, réglez 30 € en espèces à l’accueil : un reçu numéroté vous est remis et la carte s’active tout de suite. Le paiement en ligne ouvre bientôt.</p></div>}
-      <div><p className="lab">Mes reçus</p>
-        {recus.length ? <table className="table"><thead><tr><th>Reçu</th><th>Objet</th><th>Montant</th><th>Moyen</th><th>Date</th></tr></thead><tbody>
-          {recus.map((r) => <tr key={r.id}><td>{r.numero_recu}</td><td>{OBJETS_PAIEMENT[r.objet]}</td><td>{Number(r.montant).toFixed(2)} €</td><td>{MOYENS[r.moyen]}</td><td>{fmtDate(r.created_at, { dateStyle: 'short' })}</td></tr>)}</tbody></table>
-          : <p className="muted">Aucun reçu pour l’instant.</p>}</div>
+    <div className={`es-urgence${compact ? ' compact' : ''}`} role="note">
+      <div><b>En cas de décès ou d’hospitalisation</b>
+        <p>N’attendez pas : appelez directement la cellule de la maison, de jour comme de nuit.</p></div>
+      <a className="btn xl" href={URGENCE_TEL}><Picto n="tel" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />{URGENCE}</a>
     </div>
   );
 }
 
-function Agenda({ p }: { p: R }) {
+const ETAPES_ACCOMP: [string, string][] = [
+  ['Vous nous dites ce qui se passe.', 'Depuis votre espace, vous touchez le sujet qui vous concerne parmi nos neuf services. Quelques questions suffisent. Vous ne savez pas écrire votre demande ? Appelez-nous, ou demandez à un proche ou à un intervenant de la faire avec vous.'],
+  ['Une personne de la maison vous recontacte.', 'Votre demande arrive au pôle concerné. Un référent la prend en charge et vous recontacte comme vous l’avez choisi : appel, message ou e-mail. Vous voyez l’avancement dans votre espace.'],
+  ['Nous cherchons la solution avec vous.', 'Nous vous expliquons vos droits, nous vous aidons à remplir un dossier, nous vous orientons vers le bon organisme ou nous vous mettons en relation avec un professionnel de confiance, comme l’avocate de l’organisation. Nous ne faisons pas à votre place ce que seuls les professionnels peuvent faire.'],
+  ['Nous faisons le point ensemble.', 'Quand la demande est terminée, nous vous demandons si cette aide vous a servi. Votre réponse nous aide à mieux accompagner la famille suivante.'],
+];
+const ETAPES_COURTES = ['Vous nous dites ce qui se passe.', 'Une personne de la maison vous recontacte.', 'Nous cherchons la solution avec vous.', 'Nous faisons le point ensemble.'];
+
+function Installer({ evt, toujours }: { evt: any; toujours?: boolean }) {
+  const [etat, setEtat] = useState<{ installe: boolean; ios: boolean; masque: boolean } | null>(null);
+  const [fait, setFait] = useState(false);
+  useEffect(() => {
+    const installe = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let masque = false; try { masque = localStorage.getItem('dk-install-masque') === '1'; } catch { /* rien */ }
+    setEtat({ installe, ios, masque });
+  }, []);
+  if (!etat) return null;
+  if (etat.installe || fait) return toujours ? <div className="es-installer"><b>L’application est installée</b><p style={{ margin: 0 }}>Retrouvez Diémé Kunda sur l’écran d’accueil de votre téléphone. Un appui long sur l’icône ouvre directement « Ma carte ».</p></div> : null;
+  if (etat.masque && !toujours) return null;
+  const masquer = () => { try { localStorage.setItem('dk-install-masque', '1'); } catch { /* rien */ } setEtat({ ...etat, masque: true }); };
+  const installer = async () => { try { evt.prompt(); const r = await evt.userChoice; if (r?.outcome === 'accepted') setFait(true); } catch { /* rien */ } };
+  return (
+    <div className="es-installer">
+      <b>Ajouter Diémé Kunda à l’écran d’accueil</b>
+      <p style={{ margin: 0 }}>Votre carte et votre espace en un geste, comme une application. La carte s’ouvre même sans réseau.</p>
+      {evt ? <button className="btn" style={{ justifySelf: 'start' }} onClick={installer}>Installer l’application</button>
+        : etat.ios ? (
+          <ol>
+            <li>Dans Safari, touchez le bouton <b>Partager</b> <Picto n="partager" /> en bas de l’écran.</li>
+            <li>Faites défiler et touchez <b>« Sur l’écran d’accueil »</b>.</li>
+            <li>Touchez <b>« Ajouter »</b> en haut à droite. C’est fait.</li>
+          </ol>
+        ) : <p style={{ margin: 0 }}>Ouvrez le menu de votre navigateur (les trois points), puis choisissez <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b>.</p>}
+      {!toujours && <button className="lien" style={{ justifySelf: 'start' }} onClick={masquer}>Plus tard</button>}
+    </div>
+  );
+}
+
+/* ================================================================ Accueil */
+function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any }) {
   const sb = createClient();
-  const [evs, setEvs] = useState<R[]>([]);
-  const [codes, setCodes] = useState<Record<string, string>>({});
-  const [err, setErr] = useState('');
+  const [annonces, setAnnonces] = useState<R[] | null>(null);
+  const [prochain, setProchain] = useState<R | null | undefined>(undefined);
+  const [inscrit, setInscrit] = useState<Set<string>>(new Set());
+  const [enCours, setEnCours] = useState<R[]>([]);
+  const [lues, setLues] = useState<string[]>([]);
+  useEffect(() => {
+    try { setLues(JSON.parse(localStorage.getItem('dk-lues') || '[]')); } catch { /* rien */ }
+    sb.from('publications').select('id,titre,resume,contenu,publie_le,action,action_libelle,action_url').eq('publie', true).order('publie_le', { ascending: false }).limit(4)
+      .then(({ data }) => setAnnonces(data ?? []));
+    sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(1)
+      .then(({ data }) => setProchain((data ?? [])[0] ?? null));
+    sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
+    sb.from('demandes').select('id,objet,statut,service_id').eq('auteur_id', p.id).in('statut', ['nouvelle', 'prise_en_charge', 'en_cours']).order('updated_at', { ascending: false })
+      .then(({ data }) => setEnCours(data ?? []));
+  }, [sb, p.id]);
+  const lire = (id: string) => { const n = [...new Set([...lues, id])]; setLues(n); try { localStorage.setItem('dk-lues', JSON.stringify(n)); } catch { /* rien */ } };
+
+  const valide = p.statut === 'active';
+  const cotisant = ['cotisant', 'senior'].includes(p.formule);
+  const cotisationAJour = cotisant && p.cotisation_a_jour_jusquau && p.cotisation_a_jour_jusquau >= auj();
+  const estInscrit = prochain && inscrit.has(prochain.id);
+
+  const actions: { t: string; d: string; b: string; f: () => void }[] = [];
+  if (!p.formule_souhaitee) actions.push({ t: 'Choisir ma participation', d: 'Carte seule, cotisation ou senior : choisissez ce qui vous convient, en deux touchers.', b: 'Choisir', f: () => { location.href = '/bienvenue?etape=participation'; } });
+  if (!p.fiche_complete) actions.push({ t: 'Terminer ma fiche', d: 'Il reste quelques questions. Tout ce que vous avez déjà rempli est gardé.', b: 'Reprendre', f: () => { location.href = '/bienvenue'; } });
+  if (!valide) actions.push({ t: 'Activer ma carte', d: 'Votre carte s’active dès que vos 30 € sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu.', b: 'Voir comment', f: () => aller('carte') });
+  if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Voir ma carte', f: () => aller('carte') });
+  if (prochain && !estInscrit && prochain.inscriptions_ouvertes) actions.push({ t: `M’inscrire : ${prochain.titre}`, d: 'Un toucher, et votre billet QR arrive dans votre espace.', b: 'M’inscrire', f: () => aller('agenda') });
+  enCours.slice(0, 2).forEach((d) => actions.push({ t: `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
+  actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre arbre se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
+
+  return (
+    <div className="es-pile">
+      <section className="es-bonjour" aria-label="Bienvenue">
+        <div>
+          <h1><span>Kasumay,</span><em>{p.prenom}.</em></h1>
+          <p>Bienvenue chez vous, dans la maison Diémé Kunda.</p>
+        </div>
+        <div className="es-mini">
+          <div className="es-mini-haut"><img src="/img/monogramme.png" alt="" />
+            <div><b>{p.prenom} {p.nom}</b><span>{p.numero_membre} · {valide ? 'carte active' : 'en attente de paiement'}</span></div></div>
+          <a className="btn plein" href="/carte"><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
+        </div>
+      </section>
+
+      <section className="es-trois" aria-label="Où j’en suis">
+        <div className={`es-q ${valide ? 'ok' : 'att'}`}>
+          <span className="es-lab">Suis-je à jour ?</span>
+          <b>{valide ? 'Oui, votre carte est active' : 'Pas encore'}</b>
+          {valide ? <p>{FORMULES[p.formule]} · valable jusqu’au {fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' })}.
+            {cotisant && (cotisationAJour ? ` Cotisation réglée jusqu’au ${fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}.` : ' Cotisation à régler.')}</p>
+            : <p>Votre carte s’active dès que vos 30 € sont réglés. En attendant, vous lisez les annonces et vous vous inscrivez aux événements ouverts.</p>}
+          <button className="btn o" onClick={() => aller('carte')}>{valide ? 'Voir ma carte' : 'Activer ma carte'}</button>
+        </div>
+        <div className="es-q">
+          <span className="es-lab">Que se passe-t-il ?</span>
+          {prochain === undefined ? <p>…</p> : prochain ? (<>
+            <b>{prochain.titre}</b>
+            <p>{fmtDate(prochain.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(prochain.debut)}{prochain.lieu ? ` · ${prochain.lieu}` : ''}.{estInscrit ? ' Vous êtes inscrit, votre billet vous attend.' : ''}</p>
+            <button className="btn o" onClick={() => aller('agenda')}>{estInscrit ? 'Voir mon billet' : 'Voir l’agenda'}</button>
+          </>) : (<><b>Rien de prévu pour l’instant</b><p>Les prochains rendez-vous de la maison apparaîtront ici.</p></>)}
+        </div>
+        <div className="es-q">
+          <span className="es-lab">Qu’ai-je à faire ?</span>
+          <b>{actions.length > 1 ? `${actions.length} choses` : actions.length ? 'Une chose' : 'Rien pour l’instant'}</b>
+          <ul className="es-a-faire">
+            {actions.slice(0, 3).map((a) => (
+              <li key={a.t}><b>{a.t}</b>{a.d && <span>{a.d}</span>}<button className="btn sm" style={{ justifySelf: 'start' }} onClick={a.f}>{a.b}</button></li>))}
+          </ul>
+        </div>
+      </section>
+
+      <Urgence />
+
+      <section aria-labelledby="t-services">
+        <p className="es-lab" id="t-services">La maison peut vous aider pour…</p>
+        <div className="es-defile">
+          {SERVICES.map((s) => (
+            <button key={s.id} className="tuile es-service" onClick={() => aller('demandes', { service: s.id })}>
+              <Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span></button>))}
+        </div>
+      </section>
+
+      <section className="es-accomp" aria-labelledby="t-accomp">
+        <div className="es-accomp-img" style={{ backgroundImage: 'url(/img/solidarite.webp)' }} role="img" aria-label="Silhouettes de dos, réunies" />
+        <div className="es-accomp-corps">
+          <span className="lab" style={{ color: 'var(--sable)' }}>Accompagner & informer</span>
+          <h2 id="t-accomp">Comment la maison vous accompagne</h2>
+          <ol className="es-etapes4">{ETAPES_COURTES.map((e) => <li key={e}><div><b>{e}</b></div></li>)}</ol>
+          <p style={{ margin: 0, opacity: .92 }}>Nous informons, orientons, mettons en relation et accompagnons. Nous ne promettons pas d’aide financière : chaque aide du fonds d’avenir est décidée sur dossier, dans la limite des fonds disponibles.</p>
+          <div className="es-actions">
+            <button className="btn cr" onClick={() => aller('demandes', { nouvelle: true })}>Faire une demande</button>
+            <button className="btn o" style={{ color: 'var(--creme)', borderColor: 'var(--sable)' }} onClick={() => aller('accompagne')}>Tout lire</button>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="t-annonces">
+        <p className="es-lab" id="t-annonces">Annonces</p>
+        <div style={{ display: 'grid', gap: 12 }}>
+          {annonces === null ? <p className="muted">…</p> : annonces.length ? annonces.map((a) => (
+            <article key={a.id} className={`es-annonce${lues.includes(a.id) ? ' lue' : ''}`}>
+              {a.publie_le && <span className="es-lab" style={{ margin: 0 }}>{fmtDate(a.publie_le, { day: 'numeric', month: 'long' })} · Gouvernement</span>}
+              <h3>{a.titre}</h3>
+              {a.resume && <p>{a.resume}</p>}
+              <div className="es-actions">
+                {a.action_url && a.action_libelle && <a className="btn sm" href={a.action_url}>{a.action_libelle}</a>}
+                {!a.action_url && a.action === 'inscription' && <button className="btn sm" onClick={() => aller('agenda')}>{a.action_libelle || 'Je m’inscris'}</button>}
+                {lues.includes(a.id) ? <span className="pastille ok">Lu ✓</span> : <button className="btn o sm" onClick={() => lire(a.id)}>J’ai lu</button>}
+              </div>
+            </article>)) : <div className="es-vide"><p>Pas d’annonce pour le moment. Les nouvelles de la maison arrivent ici et dans les groupes WhatsApp.</p></div>}
+        </div>
+      </section>
+
+      <section aria-labelledby="t-tout">
+        <p className="es-lab" id="t-tout">Toutes les rubriques</p>
+        <div className="es-raccourcis">
+          {['messages', 'repertoire', 'fiche', 'accompagne', 'aide', 'agenda'].map((k) => (
+            <button key={k} onClick={() => aller(k)}><Picto n={k} />{lib(k).l}</button>))}
+        </div>
+      </section>
+
+      <Installer evt={installEvt} />
+    </div>
+  );
+}
+
+/* ================================================================ Ma famille, répertoire */
+function OngletFamille({ p }: { p: R }) {
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Ma famille</h2>
+        <p>Votre foyer, vos racines et votre arbre. Plus vous complétez, plus l’arbre grandit. Les membres inscrits sont reliés entre eux s’ils l’acceptent.</p></div>
+      <Famille profil={p} />
+      <section aria-labelledby="t-arbre" className="es-pile" style={{ gap: 14 }}>
+        <p className="es-lab" id="t-arbre">Mon arbre</p>
+        <Arbre />
+      </section>
+    </div>
+  );
+}
+
+function OngletRepertoire({ valide }: { valide: boolean }) {
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Répertoire</h2>
+        <p>Retrouvez la famille par ville, par village ou par métier. N’y figurent que les porteurs de la carte qui l’ont accepté.</p></div>
+      <Repertoire porteCarte={valide} />
+    </div>
+  );
+}
+
+/* ================================================================ Ma carte */
+function MaCarte({ p, installEvt }: { p: R; installEvt: any }) {
+  const sb = createClient();
+  const [recus, setRecus] = useState<R[] | null>(null);
+  useEffect(() => { sb.from('paiements').select('id,numero_recu,objet,montant,moyen,created_at').eq('profil_id', p.id).order('created_at', { ascending: false }).then(({ data }) => setRecus(data ?? [])); }, [sb, p.id]);
+  const valide = p.statut === 'active';
+  const cotisant = ['cotisant', 'senior'].includes(p.formule);
+  const presenter = () => { location.href = '/carte'; };
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Ma carte</h2><p>Montrez-la à l’entrée des événements et chez les partenaires. Le QR permet à l’équipe de vérifier qu’elle est valide.</p></div>
+      <div className="es-carte-zone">
+        <CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.formule, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton }} onPresenter={presenter} />
+        <a className="btn xl es-presenter" href="/carte"><Picto n="qr" />Présenter ma carte</a>
+        <p className="muted" style={{ margin: 0, textAlign: 'center' }}>Plein écran, QR géant, écran maintenu allumé. Fonctionne même sans réseau.</p>
+      </div>
+
+      {!valide && (
+        <div className="panneau" style={{ display: 'grid', gap: 10, borderLeft: '6px solid var(--bronze)' }}>
+          <h3>Activer ma carte</h3>
+          <p style={{ margin: 0 }}>Votre carte s’active dès que vos 30 € sont réglés. Au forum du 10 janvier, payez en espèces à l’accueil : un reçu numéroté vous est remis et la carte s’active tout de suite. Le paiement en ligne ouvre bientôt.</p>
+          <p style={{ margin: 0 }} className="muted">En attendant, vous lisez les annonces et vous vous inscrivez aux événements ouverts.</p>
+        </div>
+      )}
+
+      <div className="es-infos">
+        <div className="es-info"><span>Ma formule</span><b>{FORMULES[valide ? p.formule : p.formule_souhaitee] ?? FORMULES.carte_seule}</b>
+          <p>{cotisant ? 'Votre cotisation vous donne des prix réduits, pour vous et vos enfants mineurs. Elle ne donne pas de droit à une aide du fonds : chaque aide est décidée sur dossier.' : 'Carte 30 € par an : elle ouvre les services. La cotisation (30 € par mois, 10 € pour les seniors) est facultative et donne des prix réduits.'}</p></div>
+        <div className="es-info"><span>Validité</span><b>{valide && p.carte_valide_jusquau ? fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' }) : 'Non active'}</b>
+          {cotisant && p.cotisation_a_jour_jusquau && <p>Cotisation réglée jusqu’au {fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}.</p>}</div>
+        <div className="es-info"><span>Payer pour un parent</span><b>C’est possible</b>
+          <p>Vous pouvez régler la carte ou la cotisation de votre père, de votre mère, d’un oncle ou d’une tante. Ils reçoivent leur carte à leur nom. Parlez-en à la trésorerie.</p></div>
+      </div>
+
+      <section aria-labelledby="t-recus">
+        <p className="es-lab" id="t-recus">Mes reçus</p>
+        {recus === null ? <p className="muted">…</p> : recus.length ? (
+          <div className="es-recus">{recus.map((r) => (
+            <div className="es-recu" key={r.id}>
+              <b>{OBJETS_PAIEMENT[r.objet] ?? r.objet}</b><strong>{Number(r.montant).toFixed(2).replace('.', ',')} €</strong>
+              <span>Reçu {r.numero_recu} · {MOYENS[r.moyen] ?? r.moyen} · {fmtDate(r.created_at, { dateStyle: 'long' })}</span>
+            </div>))}</div>
+        ) : <div className="es-vide"><p>Aucun reçu pour l’instant. Chaque paiement vous donne un reçu numéroté, qui s’affiche ici.</p></div>}
+      </section>
+
+      <div className="es-info"><span>Avantages chez les partenaires</span><b>Bientôt</b><p>Les commerces et partenaires de la maison arrivent : vous présenterez simplement votre carte.</p></div>
+
+      <Installer evt={installEvt} />
+    </div>
+  );
+}
+
+/* ================================================================ Agenda */
+function Agenda({ p, aller }: { p: R; aller: Aller }) {
+  const sb = createClient();
+  const [evs, setEvs] = useState<R[] | null>(null);
+  const [ins, setIns] = useState<Record<string, R>>({});
+  const [tarifs, setTarifs] = useState<R[]>([]);
+  const [prixCotisant, setPrixCotisant] = useState<boolean>(false);
+  const [ouvert, setOuvert] = useState<string | null>(null);
+  const [nb, setNb] = useState(1);
+  const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
+  const valide = p.statut === 'active';
+
   const charger = useCallback(async () => {
-    const { data } = await sb.from('evenements').select('*').gte('debut', new Date(Date.now() - 864e5).toISOString()).order('debut');
-    setEvs(data ?? []);
-    const c: Record<string, string> = {};
-    for (const e of data ?? []) { const { data: code } = await sb.rpc('mon_billet', { ev_slug: e.slug }); if (code) c[e.slug] = code; }
-    setCodes(c);
-  }, [sb]);
+    const [{ data: e }, { data: i }, { data: t }] = await Promise.all([
+      sb.from('evenements').select('*').gte('debut', new Date(Date.now() - 864e5).toISOString()).order('debut'),
+      sb.from('inscriptions').select('evenement_id,code,nb_personnes,prix_applique').eq('profil_id', p.id),
+      sb.from('tarifs').select('*').eq('actif', true).order('ordre'),
+    ]);
+    setEvs(e ?? []);
+    const m: Record<string, R> = {}; (i ?? []).forEach((x: R) => { m[x.evenement_id] = x; }); setIns(m);
+    // Prix selon ma formule : la base décide (rpc mon_prix)
+    const lignes = await Promise.all((t ?? []).map(async (x: R) => {
+      const { data } = await sb.rpc('mon_prix', { p_tarif: x.id });
+      const r = Array.isArray(data) ? data[0] : data;
+      return { ...x, prix: r?.prix ?? x.prix_carte, economie: r?.economie ?? 0, formule: r?.formule };
+    }));
+    setTarifs(lignes);
+    setPrixCotisant(lignes.some((l) => l.formule === 'cotisant'));
+    // Billets gardés sur le téléphone pour la carte hors ligne
+    const billets: BilletCache[] = (e ?? []).filter((x: R) => m[x.id]).slice(0, 3).map((x: R) => ({ slug: x.slug, titre: x.titre, debut: x.debut, lieu: x.lieu, code: m[x.id].code }));
+    ecrireCarte({ billets });
+  }, [sb, p.id]);
   useEffect(() => { charger(); }, [charger]);
+
+  const prixPour = (e: R) => {
+    if (e.prix_carte == null) return null;
+    const plein = Number(e.prix_carte);
+    const reduit = e.prix_cotisant != null ? Number(e.prix_cotisant) : plein;
+    return { plein, reduit, mien: prixCotisant ? reduit : plein };
+  };
+  const euros = (n: number) => `${Number(n).toFixed(n % 1 ? 2 : 0).replace('.', ',')} €`;
+
   const inscrire = async (e: R) => {
-    setErr('');
-    const { error } = await sb.rpc('inscrire_evenement', { ev_slug: e.slug, p_nom: `${p.prenom} ${p.nom}`, p_tel: p.telephone, p_email: p.email, p_nb: 1 });
+    setErr(''); setEnvoi(true);
+    const { error } = await sb.rpc('inscrire_evenement', { ev_slug: e.slug, p_nom: `${p.prenom} ${p.nom}`, p_tel: p.telephone, p_email: p.email, p_nb: nb });
+    setEnvoi(false);
     if (error) return setErr(error.message);
-    charger();
+    setOuvert(null); setNb(1); charger();
   };
+
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <h2>Agenda</h2>
+    <div className="es-pile">
+      <div className="es-titre"><h2>Agenda</h2><p>Les rendez-vous de la maison. Vos prix s’affichent selon votre formule.</p></div>
       <p className="erreur" role="alert">{err}</p>
-      {evs.map((e) => (
-        <div key={e.id} className="panneau" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 20, alignItems: 'center' }}>
-          <div><span className="lab">{fmtDate(e.debut, { dateStyle: 'full', timeStyle: 'short' })}</span><h3 style={{ margin: '6px 0' }}>{e.titre}</h3><p className="muted" style={{ margin: 0 }}>{e.lieu} · {e.tarif || (e.prix_carte ? `${e.prix_carte} €` : 'Entrée libre')}</p>
-            {!codes[e.slug] && <button className="btn" style={{ marginTop: 14 }} onClick={() => inscrire(e)}>Je m’inscris</button>}</div>
-          {codes[e.slug] && <div className="billet" style={{ padding: 16 }}><QR valeur={codes[e.slug]} taille={140} /><div className="code" style={{ fontSize: 24 }}>{codes[e.slug]}</div></div>}
-        </div>))}
-      {!evs.length && <p className="muted">Aucun événement à venir.</p>}
+
+      {evs === null ? <p className="muted">…</p> : evs.length ? evs.map((e) => {
+        const billet = ins[e.id];
+        const px = prixPour(e);
+        const ferme = e.reserve_porteurs && !valide;
+        return (
+          <article key={e.id} className="es-ev">
+            <div className="es-ev-date"><b>{fmtDate(e.debut, { day: 'numeric' })}</b><span>{fmtDate(e.debut, { month: 'short' })}</span><span>{fmtDate(e.debut, { weekday: 'short' })}</span></div>
+            <div className="es-ev-corps">
+              <span className="es-lab" style={{ margin: 0 }}>{fmtDate(e.debut, { weekday: 'long' })} · {fmtHeure(e.debut)}{e.fin ? ` – ${fmtHeure(e.fin)}` : ''}</span>
+              <h3>{e.titre}</h3>
+              {e.accroche && <p>{e.accroche}</p>}
+              {(e.lieu || e.adresse) && <p className="muted">{[e.lieu, e.adresse].filter(Boolean).join(', ')}</p>}
+              <div className="es-prix">
+                {px ? (<>
+                  <b>{euros(px.mien)}</b>
+                  {prixCotisant && px.reduit < px.plein && <><s>{euros(px.plein)}</s><span className="pastille ok">Vous économisez {euros(px.plein - px.reduit)}</span></>}
+                  {!prixCotisant && px.reduit < px.plein && <span className="muted">Avec la cotisation : {euros(px.reduit)}</span>}
+                </>) : <b style={{ fontSize: 26 }}>{e.tarif || 'Entrée libre'}</b>}
+              </div>
+
+              {billet ? (
+                <div className="es-billet">
+                  <span className="pastille ok">Vous êtes inscrit{billet.nb_personnes > 1 ? ` · ${billet.nb_personnes} personnes` : ''}</span>
+                  <div className="qr-blanc"><QR valeur={billet.code} taille={300} alt={`QR du billet ${billet.code}`} /></div>
+                  <div className="code">{billet.code}</div>
+                  <div className="es-actions" style={{ justifyContent: 'center' }}>
+                    <a className="btn" href={`/carte?billet=${encodeURIComponent(e.slug)}`}>Présenter mon billet</a>
+                    <button className="btn o" onClick={() => telechargerIcs(e as any)}>Ajouter à mon calendrier</button>
+                  </div>
+                </div>
+              ) : ferme ? (
+                <div className="es-actions"><span className="pastille att">Réservé aux porteurs de la carte</span><button className="btn o sm" onClick={() => aller('carte')}>Activer ma carte</button></div>
+              ) : !e.inscriptions_ouvertes ? (
+                <div className="es-actions"><span className="pastille">Inscriptions closes</span><button className="btn o sm" onClick={() => telechargerIcs(e as any)}>Ajouter à mon calendrier</button></div>
+              ) : ouvert === e.id ? (
+                <div className="es-confirme">
+                  <b style={{ font: '900 22px var(--titre)' }}>Je confirme mon inscription</b>
+                  <span>Combien serez-vous ?</span>
+                  <div className="puces">{[1, 2, 3, 4, 5, 6].map((n) => <button key={n} type="button" className="puce-choix" aria-pressed={nb === n} onClick={() => setNb(n)}>{n === 1 ? 'Moi seul' : `${n} personnes`}</button>)}</div>
+                  {px && <p style={{ margin: 0 }}>Prix pour vous : <b>{euros(px.mien)}</b> par personne{nb > 1 ? `, soit ${euros(px.mien * nb)}` : ''}.</p>}
+                  <div className="es-actions">
+                    <button className="btn" disabled={envoi} onClick={() => inscrire(e)}>{envoi ? 'Inscription…' : 'Confirmer'}</button>
+                    <button className="btn o" onClick={() => setOuvert(null)}>Annuler</button>
+                  </div>
+                </div>
+              ) : (
+                <div className="es-actions">
+                  <button className="btn" onClick={() => { setOuvert(e.id); setNb(1); }}>Je m’inscris</button>
+                  <button className="btn o" onClick={() => telechargerIcs(e as any)}>Ajouter à mon calendrier</button>
+                </div>
+              )}
+            </div>
+          </article>);
+      }) : <div className="es-vide"><p>Aucun événement à venir pour l’instant. Les prochains rendez-vous apparaîtront ici.</p></div>}
+
+      {!!tarifs.length && (
+        <section aria-labelledby="t-tarifs">
+          <p className="es-lab" id="t-tarifs">Mes prix pour les activités</p>
+          <div className="es-tarifs">{tarifs.map((t) => (
+            <div className="es-info" key={t.id}><span>{t.libelle}</span>
+              <b>{euros(Number(t.prix))} <small style={{ font: '400 18px var(--serif)', color: 'var(--soft)' }}>{t.unite}</small></b>
+              {Number(t.economie) > 0 ? <p>Au lieu de {euros(Number(t.prix_carte))} : vous économisez {euros(Number(t.economie))}.</p>
+                : Number(t.prix_cotisant) < Number(t.prix_carte) ? <p>Avec la cotisation : {euros(Number(t.prix_cotisant))}.</p> : null}
+            </div>))}</div>
+        </section>
+      )}
     </div>
   );
 }
 
-function Demandes({ valide, aller }: { valide: boolean; aller: (k: string) => void }) {
+/* ================================================================ Demandes */
+const MOTIFS: Record<string, string[]> = {
+  demarches: ['Retraite', 'CAF', 'Impôts', 'Banque', 'Assurance', 'Courrier à comprendre', 'Papiers', 'Autre chose'],
+  sante: ['Hospitalisation', 'Maladie', 'Deuil', 'Besoin de présence', 'Visite à un parent', 'Autre chose'],
+  emploi: ['Trouver un stage', 'Trouver un emploi', 'Préparer un entretien', 'Faire mon CV', 'Autre chose'],
+  projet: ['Créer mon entreprise', 'Choisir un statut', 'Monter un dossier de financement', 'Autre chose'],
+  jeunesse: ['Orientation', 'Cours du soir', 'Aide aux devoirs', 'Sorties', 'Autre chose'],
+  famille: ['Naissance', 'Baptême', 'Mariage', 'Célébration', 'Autre chose'],
+  culture: ['Apprendre le joola', 'Histoire de ma famille', 'Récits des anciens', 'Autre chose'],
+  village: ['Séjour au pays', 'Projet au village', 'Autre chose'],
+  adhesion: ['Ma carte', 'Ma cotisation', 'Payer pour un parent', 'Une question', 'Autre chose'],
+};
+const MODES = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)'], ['email', 'Par e-mail']];
+const CRENEAUX = ['Le matin', 'L’après-midi', 'Le soir', 'Le week-end'];
+const FRISE = ['nouvelle', 'prise_en_charge', 'en_cours', 'resolue'];
+const nomPole = (id?: string | null) => POLES.find((x) => x.id === id)?.nom ?? 'concerné';
+
+function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: Aller; extra: R }) {
   const sb = createClient();
-  const [services, setServices] = useState<R[]>([]);
-  const [liste, setListe] = useState<R[]>([]);
-  const [f, setF] = useState({ service_id: '', objet: '', description: '', urgente: false });
-  const [msg, setMsg] = useState(''); const [err, setErr] = useState('');
+  const [services, setServices] = useState<R[]>(SERVICES as R[]);
+  const [liste, setListe] = useState<R[] | null>(null);
+  const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail'>(extra.service || extra.nouvelle ? 'nouvelle' : extra.voir ? 'detail' : 'liste');
+  const [voir, setVoir] = useState<string | null>(extra.voir ?? null);
   const charger = useCallback(() => {
-    sb.from('services').select('*').order('ordre').then(({ data }) => setServices(data ?? []));
-    sb.from('demandes').select('*, services(nom)').order('created_at', { ascending: false }).then(({ data }) => setListe(data ?? []));
-  }, [sb]);
+    sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
+    sb.from('demandes').select('id,service_id,pole_id,objet,description,statut,urgente,sante,referent_id,created_at,updated_at').eq('auteur_id', p.id).order('created_at', { ascending: false })
+      .then(({ data }) => setListe(data ?? []));
+  }, [sb, p.id]);
   useEffect(() => { charger(); }, [charger]);
-  const envoyer = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr(''); setMsg('');
-    if (!f.service_id || !f.objet.trim()) return setErr('Choisissez un service et décrivez l’objet de votre demande.');
-    const { error } = await sb.from('demandes').insert(f);
-    if (error) return setErr(error.message);
-    setMsg('Demande envoyée au pôle concerné. Vous suivez son avancement ci-dessous.'); setF({ service_id: '', objet: '', description: '', urgente: false }); charger();
-  };
-  if (!valide) return (<div className="panneau" style={{ display: 'grid', gap: 12 }}><h2>Demandes d’accompagnement</h2><p style={{ margin: 0 }}>Les demandes dans les neuf services sont ouvertes aux porteurs de la carte. Une fois votre carte active, vous choisissez un service et la demande part directement au pôle concerné.</p><button className="btn" style={{ justifySelf: 'start' }} onClick={() => aller('carte')}>Activer ma carte</button></div>);
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [vue]);
+
+  if (!valide) return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Demandes d’accompagnement</h2></div>
+      <Urgence compact />
+      <div className="panneau" style={{ display: 'grid', gap: 14 }}>
+        <span className="es-lab" style={{ margin: 0 }}><Picto n="cadenas" style={{ width: 22, height: 22, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.9 }} />Avec la carte</span>
+        <p style={{ margin: 0 }}>Avec la carte, vous pouvez demander un accompagnement dans nos neuf services, écrire dans les salons de la maison, profiter des prix membres et retrouver la famille dans le répertoire. 30 € par an.</p>
+        <div className="es-actions"><button className="btn" onClick={() => aller('carte')}>Activer ma carte</button><button className="btn o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></div>
+      </div>
+      <div className="es-services" aria-label="Les neuf services">{services.map((s) => (
+        <div key={s.id} className="tuile es-service" style={{ cursor: 'default' }}><Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span></div>))}</div>
+    </div>
+  );
+
+  if (vue === 'nouvelle') return <NouvelleDemande p={p} services={services} depart={extra.service} annuler={() => setVue('liste')}
+    fini={(id) => { charger(); setVoir(id); setVue('detail'); }} />;
+
+  const d = liste?.find((x) => x.id === voir);
+  if (vue === 'detail' && d) return <DetailDemande p={p} d={d} services={services} retour={() => { setVue('liste'); charger(); }} />;
+
   return (
-    <div style={{ display: 'grid', gap: 26 }}>
-      <h2>Demandes d’accompagnement</h2>
-      <form onSubmit={envoyer} className="panneau" style={{ display: 'grid', gap: 14 }} noValidate>
-        <label className="champ"><span>Service</span><select className="input" value={f.service_id} onChange={(e) => setF({ ...f, service_id: e.target.value })}><option value="">Choisir…</option>{services.map((s) => <option key={s.id} value={s.id}>{s.nom} — {s.description}</option>)}</select>
-          {services.find((s) => s.id === f.service_id)?.confidentiel && <small>Demande confidentielle : seul le référent du pôle Solidarité la lit.</small>}</label>
-        <label className="champ"><span>Objet</span><input className="input" value={f.objet} onChange={(e) => setF({ ...f, objet: e.target.value })} /></label>
-        <label className="champ"><span>Précisions</span><textarea className="input" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></label>
-        <label className="coche"><input type="checkbox" checked={f.urgente} onChange={(e) => setF({ ...f, urgente: e.target.checked })} /><span>C’est urgent</span></label>
-        <p className="erreur" role="alert">{err}</p>{msg && <p className="succes">{msg}</p>}
-        <button className="btn" style={{ justifySelf: 'start' }}>Envoyer ma demande</button>
-      </form>
-      <div><p className="lab">Mes demandes</p>
-        {liste.length ? <table className="table"><thead><tr><th>Service</th><th>Objet</th><th>Statut</th><th>Date</th></tr></thead><tbody>
-          {liste.map((d) => <tr key={d.id}><td>{d.services?.nom}</td><td>{d.objet}</td><td><span className="pastille">{STATUTS_DEMANDE[d.statut]}</span></td><td>{fmtDate(d.created_at, { dateStyle: 'short' })}</td></tr>)}</tbody></table>
-          : <p className="muted">Aucune demande.</p>}</div>
+    <div className="es-pile">
+      <div className="es-titre"><h2>Mes demandes</h2><p>Une question, un courrier, un projet, une épreuve : dites-le-nous, une personne de la maison vous recontacte.</p></div>
+      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => setVue('nouvelle')}><Picto n="plus" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 2.2 }} />Faire une demande</button>
+      <Urgence compact />
+      {liste === null ? <p className="muted">…</p> : liste.length ? (
+        <div style={{ display: 'grid', gap: 12 }}>
+          {liste.map((x) => {
+            const s = services.find((y) => y.id === x.service_id);
+            return (
+              <button key={x.id} className="es-dem" onClick={() => { setVoir(x.id); setVue('detail'); }}>
+                <div className="es-dem-tete"><Picto n={pictoService(x.service_id)} /><div><b>{x.objet}</b><span>{s?.nom ?? 'Demande'} · envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}{x.urgente ? ' · urgente' : ''}</span></div></div>
+                <Frise statut={x.statut} />
+              </button>);
+          })}
+        </div>
+      ) : (
+        <div className="es-vide"><p>Vous n’avez pas encore fait de demande. Un courrier à comprendre, une question de retraite, un enfant qui cherche un stage ? Nous sommes là.</p>
+          <button className="btn" onClick={() => setVue('nouvelle')}>Faire une demande</button></div>
+      )}
+      <button className="lien" style={{ justifySelf: 'start' }} onClick={() => aller('accompagne')}>Comment on vous accompagne →</button>
     </div>
   );
 }
 
-function Messages({ valide }: { valide: boolean }) {
+function Frise({ statut }: { statut: string }) {
+  const i = statut === 'close' ? 3 : Math.max(0, FRISE.indexOf(statut));
+  return (
+    <ol className="es-frise" aria-label={`Étape : ${STATUTS_DEMANDE[statut] ?? statut}`}>
+      {FRISE.map((s, j) => (
+        <li key={s} className={j < i ? 'fait' : j === i ? (i === 3 ? 'fait' : 'ici') : ''} aria-current={j === i ? 'step' : undefined}>
+          <i>{j < i || (j === 3 && i === 3) ? '✓' : ''}</i>{STATUTS_DEMANDE[s]}</li>))}
+    </ol>
+  );
+}
+
+function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; services: R[]; depart?: string; annuler: () => void; fini: (id: string) => void }) {
   const sb = createClient();
-  const [canaux, setCanaux] = useState<R[]>([]);
+  const [etape, setEtape] = useState(depart ? 2 : 1);
+  const [sens, setSens] = useState<'d' | 'g'>('d');
+  const [f, setF] = useState({ service_id: depart ?? '', objet: '', precisions: '', urgente: false as boolean | null,
+    mode: p.telephone ? 'appel' : 'email', tel: p.telephone ?? '', email: p.email ?? '', creneaux: [] as string[] });
+  const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
+  const [envoyee, setEnvoyee] = useState<string | null>(null);
+  const objetRef = useRef<HTMLInputElement>(null);
+  const s = services.find((x) => x.id === f.service_id);
+  const confidentiel = !!s?.confidentiel || f.service_id === 'sante';
+  const pas = (n: number) => { setErr(''); setSens(n > etape ? 'd' : 'g'); setEtape(n); window.scrollTo({ top: 0 }); };
+
+  const suite2 = () => {
+    if (!f.objet.trim()) { setErr('Dites-nous en quelques mots de quoi il s’agit (touchez un motif ou écrivez).'); objetRef.current?.focus(); return; }
+    pas(3);
+  };
+  const suite3 = () => {
+    if ((f.mode === 'appel' || f.mode === 'message') && f.tel.replace(/\D/g, '').length < 9) return setErr('Indiquez un numéro de téléphone pour qu’on vous rappelle.');
+    if (f.mode === 'email' && !/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErr('Indiquez une adresse e-mail valide.');
+    pas(4);
+  };
+  const joindre = `${MODES.find((m) => m[0] === f.mode)?.[1]}${f.mode === 'email' ? ` : ${f.email.trim()}` : ` : ${f.tel.trim()}`}${f.creneaux.length ? `, de préférence ${f.creneaux.join(', ').toLowerCase()}` : ''}`;
+
+  const envoyer = async () => {
+    setErr(''); setEnvoi(true);
+    const description = [f.precisions.trim(), `— Pour me recontacter : ${joindre}.`].filter(Boolean).join('\n\n');
+    const { data, error } = await sb.from('demandes').insert({ service_id: f.service_id, objet: f.objet.trim().slice(0, 200), description, urgente: !!f.urgente }).select('id').single();
+    setEnvoi(false);
+    if (error) return setErr('La demande n’est pas partie. Vérifiez votre connexion et réessayez. Si cela continue, appelez-nous.');
+    setEnvoyee(data?.id ?? '');
+  };
+
+  if (envoyee !== null) return (
+    <div className="es-pile">
+      <div className="es-envoye">
+        <svg viewBox="0 0 120 120" aria-hidden="true"><g className="env"><rect x="22" y="34" width="76" height="52" rx="6" /><path d="M22 40l38 26 38-26" /></g><path d="M38 100h44" /></svg>
+        <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Votre demande est bien partie</h2>
+        <p style={{ margin: 0, maxWidth: '52ch' }}>Elle est arrivée au pôle {nomPole(s?.pole_id)}. Une personne de la maison vous recontacte {f.mode === 'email' ? 'par e-mail' : f.mode === 'message' ? 'par message' : 'par téléphone'}. Vous suivez tout ici.</p>
+        {f.urgente && <p style={{ margin: 0 }}><b>C’est urgent ?</b> Pour un décès ou une hospitalisation, appelez aussi le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>}
+      </div>
+      <Frise statut="nouvelle" />
+      <div className="panneau"><p className="es-lab">Ce qui va se passer</p><ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol></div>
+      <div className="es-actions"><button className="btn xl" onClick={() => fini(envoyee)}>Suivre ma demande</button></div>
+    </div>
+  );
+
+  return (
+    <div className="es-pile es-assistant">
+      <div className="es-assistant-tete">
+        <div className="haut"><button className="lien" onClick={() => (etape === 1 ? annuler() : pas(etape - 1))}>← {etape === 1 ? 'Mes demandes' : 'Revenir'}</button><span>Étape {etape} sur 4</span></div>
+        <div className="es-progres" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={etape}><i style={{ width: `${etape * 25}%` }} /></div>
+      </div>
+
+      <div key={etape} className="es-vue es-pile" data-sens={sens}>
+        {etape === 1 && (<>
+          <Urgence compact />
+          <h2>Pour quoi avez-vous besoin de nous ?</h2>
+          <div className="es-services" role="radiogroup" aria-label="Le service">
+            {services.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={f.service_id === x.id} className="tuile es-service"
+                onClick={() => { setF({ ...f, service_id: x.id, objet: f.service_id === x.id ? f.objet : '' }); setSens('d'); setEtape(2); window.scrollTo({ top: 0 }); }}>
+                <Picto n={pictoService(x.id)} /><b>{x.nom}</b><span>{x.description}</span>
+                {(x.confidentiel || x.id === 'sante') && <span className="conf">Confidentiel</span>}</button>))}
+          </div>
+          <p className="muted" style={{ margin: 0 }}>Pas sûr ? Choisissez le plus proche, nous transmettrons au bon pôle.</p>
+        </>)}
+
+        {etape === 2 && (<>
+          <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
+          {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle : seul le référent du pôle Solidarité la lit.</div>}
+          <div className="champ"><span>De quoi s’agit-il ?</span>
+            <div className="puces">{(MOTIFS[f.service_id] ?? ['Autre chose']).map((m) => (
+              <button key={m} type="button" className="puce-choix" aria-pressed={f.objet === m}
+                onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: m }); }}>{m}</button>))}</div></div>
+          <label className="champ"><span>En une phrase</span>
+            <input ref={objetRef} className="input" value={f.objet} maxLength={200} onChange={(e) => setF({ ...f, objet: e.target.value })} placeholder="Exemple : je n’ai pas reçu ma retraite de mars" aria-invalid={!!err && !f.objet.trim()} /></label>
+          <label className="champ"><span>Précisions (facultatif)</span>
+            <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })} placeholder="Ce qui s’est passé, les dates, ce que vous avez déjà essayé…" />
+            <small>Sur téléphone, vous pouvez dicter avec le micro du clavier.</small></label>
+          <div className="champ"><span>Est-ce urgent ?</span>
+            <div className="tuiles petites" role="radiogroup">
+              <button type="button" role="radio" className="tuile" aria-checked={f.urgente === true} onClick={() => setF({ ...f, urgente: true })}><b>Oui, c’est urgent</b><span>Ça ne peut pas attendre quelques jours</span></button>
+              <button type="button" role="radio" className="tuile" aria-checked={f.urgente === false} onClick={() => setF({ ...f, urgente: false })}><b>Ça peut attendre</b><span>Quelques jours, c’est possible</span></button>
+            </div>
+            {f.urgente && <small>Pour un décès ou une hospitalisation, appelez tout de suite le <a href={URGENCE_TEL}>{URGENCE}</a>.</small>}</div>
+        </>)}
+
+        {etape === 3 && (<>
+          <div className="es-titre"><h2>Comment vous joindre ?</h2><p>Nous avons repris vos coordonnées : vérifiez-les.</p></div>
+          <div className="champ"><span>Je préfère être recontacté…</span>
+            <div className="tuiles petites" role="radiogroup">{MODES.map(([k, l]) => (
+              <button key={k} type="button" role="radio" className="tuile" aria-checked={f.mode === k} onClick={() => setF({ ...f, mode: k })}><b>{l}</b></button>))}</div></div>
+          {f.mode !== 'email'
+            ? <label className="champ"><span>Mon numéro de téléphone</span><input className="input" type="tel" inputMode="tel" autoComplete="tel" value={f.tel} onChange={(e) => setF({ ...f, tel: e.target.value })} /></label>
+            : <label className="champ"><span>Mon adresse e-mail</span><input className="input" type="email" inputMode="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>}
+          <div className="champ"><span>Plutôt… (facultatif)</span>
+            <div className="puces">{CRENEAUX.map((c) => (
+              <button key={c} type="button" className="puce-choix" aria-pressed={f.creneaux.includes(c)}
+                onClick={() => setF({ ...f, creneaux: f.creneaux.includes(c) ? f.creneaux.filter((x) => x !== c) : [...f.creneaux, c] })}>{c}</button>))}</div></div>
+        </>)}
+
+        {etape === 4 && (<>
+          <div className="es-titre"><h2>Vérifiez et envoyez</h2></div>
+          <div className="es-recap">
+            <div><span>Service</span>{s?.nom}{confidentiel ? ' · confidentiel' : ''}</div>
+            <div><span>Objet</span>{f.objet}</div>
+            {f.precisions.trim() && <div><span>Précisions</span><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{f.precisions.trim()}</p></div>}
+            <div><span>Urgent</span>{f.urgente ? 'Oui' : 'Non'}</div>
+            <div><span>Pour me recontacter</span>{joindre}</div>
+          </div>
+          <div className="panneau"><p className="es-lab">Ce qui va se passer</p>
+            <ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
+            <p className="muted" style={{ margin: '14px 0 0' }}>Nous informons, orientons, mettons en relation et accompagnons. Une demande d’accompagnement est un service, pas une aide financière.</p></div>
+        </>)}
+      </div>
+
+      <p className="erreur" role="alert">{err}</p>
+      {etape > 1 && (
+        <div className="es-pied colle">
+          <button className="btn o" onClick={() => pas(etape - 1)}>Revenir</button>
+          {etape === 2 && <button className="btn" onClick={suite2}>Continuer</button>}
+          {etape === 3 && <button className="btn" onClick={suite3}>Continuer</button>}
+          {etape === 4 && <button className="btn" disabled={envoi} onClick={envoyer}>{envoi ? 'Envoi…' : 'Envoyer ma demande'}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; retour: () => void }) {
+  const sb = createClient();
+  const [msgs, setMsgs] = useState<R[]>([]);
+  const [texte, setTexte] = useState(''); const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
+  const [avis, setAvis] = useState(false);
+  const s = services.find((x) => x.id === d.service_id);
+  useEffect(() => {
+    sb.from('demande_messages').select('id,auteur_id,auteur_nom,contenu,created_at').eq('demande_id', d.id).eq('interne', false).order('created_at')
+      .then(({ data }) => setMsgs(data ?? []));
+    const ch = sb.channel(`dm-${d.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'demande_messages', filter: `demande_id=eq.${d.id}` },
+      (pl: any) => { if (!pl.new.interne) setMsgs((m) => (m.some((x) => x.id === pl.new.id) ? m : [...m, pl.new])); }).subscribe();
+    return () => { sb.removeChannel(ch); };
+  }, [sb, d.id]);
+  const ecrire = async (contenu: string) => {
+    setErr(''); if (!contenu.trim()) return false;
+    setEnvoi(true);
+    const { data, error } = await sb.from('demande_messages').insert({ demande_id: d.id, contenu: contenu.trim() }).select('id,auteur_id,auteur_nom,contenu,created_at').single();
+    setEnvoi(false);
+    if (error) { setErr('Le message n’est pas parti. Réessayez.'); return false; }
+    if (data) setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]));
+    return true;
+  };
+  const referent = d.referent_id ? msgs.find((m) => m.auteur_id === d.referent_id)?.auteur_nom : null;
+  const aide: Record<string, string> = {
+    nouvelle: `Votre demande est bien arrivée au pôle ${nomPole(d.pole_id ?? s?.pole_id)}. Une personne va la prendre en charge.`,
+    prise_en_charge: `${referent ? referent.split(' ')[0] : 'Votre référent'} s’occupe de votre demande et va vous recontacter.`,
+    en_cours: 'Nous avançons avec vous. Les échanges apparaissent ci-dessous.',
+    resolue: 'Cette demande est terminée. Cette aide vous a-t-elle servi ? Votre réponse compte.',
+    close: 'Cette demande est terminée.',
+  };
+  const fini = d.statut === 'resolue' || d.statut === 'close';
+  const dejaAvis = avis || msgs.some((m) => m.auteur_id === p.id && m.contenu.startsWith('Mon retour :'));
+  return (
+    <div className="es-pile">
+      <button className="lien" style={{ justifySelf: 'start' }} onClick={retour}>← Mes demandes</button>
+      <div className="es-dem-tete" style={{ display: 'flex', gap: 14 }}><Picto n={pictoService(d.service_id)} style={{ width: 44, height: 44, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.8 }} />
+        <div className="es-titre" style={{ gap: 4 }}><span className="es-lab" style={{ margin: 0 }}>{s?.nom}{d.urgente ? ' · urgente' : ''}</span><h2 style={{ fontSize: 'clamp(28px,4vw,38px)' }}>{d.objet}</h2>
+          <p>Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{referent ? ` · Référent : ${referent}` : ''}</p></div></div>
+      {d.sante && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle : seul le référent du pôle Solidarité la lit.</div>}
+      <div className="panneau" style={{ display: 'grid', gap: 18 }}>
+        <Frise statut={d.statut} />
+        <p style={{ margin: 0 }}>{aide[d.statut]}</p>
+        {fini && (dejaAvis ? <span className="pastille ok" style={{ justifySelf: 'start' }}>Merci pour votre retour</span> : (
+          <div className="es-actions">
+            {['Oui, cette aide m’a servi', 'Un peu', 'Pas vraiment'].map((r) => (
+              <button key={r} className="btn o sm" disabled={envoi} onClick={async () => { if (await ecrire(`Mon retour : ${r}.`)) setAvis(true); }}>{r}</button>))}
+          </div>))}
+      </div>
+      {d.description && <div className="panneau"><p className="es-lab">Ce que vous avez écrit</p><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p></div>}
+
+      <section aria-labelledby="t-echanges" style={{ display: 'grid', gap: 14 }}>
+        <p className="es-lab" id="t-echanges" style={{ margin: 0 }}>Échanges avec la maison</p>
+        <div className="es-fil" aria-live="polite">
+          {msgs.length ? msgs.map((m) => (
+            <div key={m.id} className={`es-bulle${m.auteur_id === p.id ? ' moi' : ''}`}>
+              <small>{m.auteur_id === p.id ? 'Vous' : m.auteur_nom || 'La maison'} · {fmtDate(m.created_at, { day: 'numeric', month: 'short' })} à {fmtHeure(m.created_at)}</small>
+              <p>{m.contenu}</p></div>))
+            : <p className="muted" style={{ margin: 0 }}>Pas encore d’échange. La personne qui prend votre demande en charge vous écrira ici ou vous recontactera directement.</p>}
+        </div>
+        {d.statut !== 'close' && (
+          <form className="es-ecrire" onSubmit={async (e) => { e.preventDefault(); if (await ecrire(texte)) setTexte(''); }}>
+            <label className="sr" htmlFor="dm-texte">Votre message</label>
+            <textarea id="dm-texte" className="input" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire à la maison…" maxLength={4000} />
+            <button className="btn" disabled={envoi || !texte.trim()}>Envoyer</button>
+          </form>)}
+        <p className="erreur" role="alert">{err}</p>
+      </section>
+    </div>
+  );
+}
+
+/* ================================================================ Messages */
+function Messages({ p, valide, canalInitial }: { p: R; valide: boolean; canalInitial?: string | null }) {
+  const sb = createClient();
+  const [canaux, setCanaux] = useState<R[] | null>(null);
   const [canal, setCanal] = useState<R | null>(null);
   const [msgs, setMsgs] = useState<R[]>([]);
   const [texte, setTexte] = useState(''); const [err, setErr] = useState('');
-  const bas = useRef<HTMLDivElement>(null);
-  useEffect(() => { sb.from('canaux').select('*').order('ordre').then(({ data }) => { setCanaux(data ?? []); setCanal((data ?? [])[0] ?? null); }); }, [sb]);
+  const defil = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    sb.from('canaux').select('*').order('ordre').then(({ data }) => {
+      const l = data ?? []; setCanaux(l);
+      setCanal(l.find((c: R) => c.id === canalInitial) ?? l[0] ?? null);
+    });
+  }, [sb, canalInitial]);
   useEffect(() => {
     if (!canal) return;
-    sb.from('messages').select('*').eq('canal_id', canal.id).order('created_at').limit(200).then(({ data }) => setMsgs(data ?? []));
-    const ch = sb.channel(`c-${canal.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `canal_id=eq.${canal.id}` }, (pl: any) => setMsgs((m) => [...m, pl.new])).subscribe();
+    setMsgs([]);
+    sb.from('messages').select('*').eq('canal_id', canal.id).order('created_at', { ascending: false }).limit(200).then(({ data }) => setMsgs((data ?? []).reverse()));
+    const ch = sb.channel(`c-${canal.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `canal_id=eq.${canal.id}` },
+      (pl: any) => setMsgs((m) => (m.some((x) => x.id === pl.new.id) ? m : [...m, pl.new]))).subscribe();
     return () => { sb.removeChannel(ch); };
   }, [sb, canal]);
-  useEffect(() => { bas.current?.scrollIntoView({ block: 'end' }); }, [msgs]);
+  useEffect(() => { const el = defil.current; if (el) el.scrollTop = el.scrollHeight; }, [msgs]);
   const envoyer = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); if (!texte.trim() || !canal) return;
     const { error } = await sb.from('messages').insert({ canal_id: canal.id, contenu: texte.trim() });
-    if (error) return setErr(canal.lecture_seule ? 'Seul le gouvernement écrit dans les annonces.' : error.message);
+    if (error) return setErr(canal.lecture_seule ? 'Seul le gouvernement écrit dans les annonces.' : 'Le message n’est pas parti. Réessayez.');
     setTexte('');
   };
+  const groupes = useMemo(() => {
+    const g: { jour: string; m: R[] }[] = [];
+    msgs.forEach((m) => {
+      const j = fmtDate(m.created_at, { weekday: 'long', day: 'numeric', month: 'long' });
+      if (g.length && g[g.length - 1].jour === j) g[g.length - 1].m.push(m); else g.push({ jour: j, m: [m] });
+    });
+    return g;
+  }, [msgs]);
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <h2>Messages</h2>
-      {!valide && <p className="muted" style={{ margin: 0 }}>Sans carte, vous lisez les annonces officielles. Les salons de la maison s’ouvrent avec la carte.</p>}
-      <div className="onglets" style={{ display: 'flex', marginBottom: 0 }}>{canaux.map((c) => <button key={c.id} aria-current={canal?.id === c.id ? 'page' : undefined} onClick={() => setCanal(c)}>{c.nom}</button>)}</div>
-      <div className="panneau" style={{ maxHeight: 460, overflow: 'auto', display: 'grid', gap: 12 }}>
-        {msgs.map((m) => <div key={m.id}><span className="lab">{m.auteur_nom} · {fmtDate(m.created_at, { dateStyle: 'short', timeStyle: 'short' })}</span><p style={{ margin: '2px 0 0' }}>{m.contenu}</p></div>)}
-        {!msgs.length && <p className="muted" style={{ margin: 0 }}>Pas encore de message dans ce salon.</p>}<div ref={bas} />
+    <div className="es-messagerie">
+      <div style={{ display: 'grid', gap: 10 }}>
+        <div className="es-titre"><h2>Messages</h2>
+          {!valide && <p>Sans carte, vous lisez les annonces officielles. Les salons de la maison s’ouvrent avec la carte.</p>}</div>
+        <div className="es-salons" role="tablist" aria-label="Salons">{(canaux ?? []).map((c) => (
+          <button key={c.id} role="tab" className="puce-choix" aria-pressed={canal?.id === c.id} aria-selected={canal?.id === c.id} onClick={() => setCanal(c)}>{c.nom}</button>))}</div>
+        {canal?.description && <p className="muted" style={{ margin: 0 }}>{canal.description}</p>}
       </div>
-      {canal && !canal.lecture_seule && <form onSubmit={envoyer} style={{ display: 'flex', gap: 10 }}><input className="input" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message…" /><button className="btn">Envoyer</button></form>}
-      <p className="erreur" role="alert">{err}</p>
+      <div className="es-defil" ref={defil} aria-live="polite">
+        <div className="es-fil">
+          {groupes.map((g) => (
+            <div key={g.jour} className="es-fil">
+              <span className="es-jour">{g.jour}</span>
+              {g.m.map((m) => (
+                <div key={m.id} className={`es-bulle${m.auteur_id === p.id ? ' moi' : ''}`}>
+                  <small>{m.auteur_id === p.id ? 'Vous' : m.auteur_nom} · {fmtHeure(m.created_at)}</small><p>{m.contenu}</p></div>))}
+            </div>))}
+          {canaux !== null && !msgs.length && <p className="muted" style={{ margin: 0 }}>{canaux.length ? 'Pas encore de message dans ce salon. Lancez la conversation !' : 'Aucun salon ouvert pour vous pour le moment.'}</p>}
+        </div>
+      </div>
+      <div>
+        {canal && !canal.lecture_seule ? (
+          <form onSubmit={envoyer} className="es-ecrire">
+            <label className="sr" htmlFor="msg-texte">Votre message</label>
+            <textarea id="msg-texte" className="input" value={texte} maxLength={4000} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message…"
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 900) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement).requestSubmit(); } }} />
+            <button className="btn" disabled={!texte.trim()}>Envoyer</button>
+          </form>
+        ) : canal ? <p className="muted" style={{ margin: 0 }}>Salon en lecture seule : le gouvernement y publie les informations officielles.</p> : null}
+        <p className="erreur" role="alert">{err}</p>
+      </div>
     </div>
   );
 }
 
+/* ================================================================ Ma fiche */
+const DISPOS: Record<string, string> = { soir_semaine: 'Les soirs de semaine', weekend: 'Le week-end', vacances: 'Pendant les vacances', ponctuel: 'De temps en temps', a_distance: 'À distance' };
+const APPORTS: Record<string, string> = { temps: 'Du temps', competence: 'Une compétence', trajet: 'Des trajets en voiture', materiel: 'Du matériel', don: 'Un don', reseau: 'Mon réseau' };
+
 function Fiche({ p }: { p: R }) {
-  const lignes: [string, any][] = [['Numéro de membre', p.numero_membre], ['Nom', `${p.prenom ?? ''} ${p.nom ?? ''}`], ['E-mail', p.email], ['Téléphone', p.telephone], ['Date de naissance', p.date_naissance && fmtDate(p.date_naissance, { dateStyle: 'long' })], ['Ville', `${p.ville ?? ''}${p.pays ? `, ${p.pays}` : ''}`], ['Lien avec la maison', LIENS[p.lien]], ['Présenté par', p.parrain], ['Père', p.pere], ['Mère', p.mere], ['Village', p.village], ['Arrivée des parents', p.annee_arrivee_parents], ['Conjoint', p.conjoint], ['Enfants', p.enfants], ['Fratrie', p.fratrie], ['Langues', p.langues], ['Compétences', p.competences], ['Disponibilités', p.disponibilites], ['Ce que j’apporte', p.apport], ['Annuaire', p.visible_annuaire ? 'Oui' : 'Non'], ['Photos et vidéos', p.consentement_image ? 'Oui' : 'Non'], ['Nouvelles par e-mail', p.consentement_nouvelles ? 'Oui' : 'Non'], ['Charte signée le', p.charte_signee_le && fmtDate(p.charte_signee_le, { dateStyle: 'long' })]];
+  const sb = createClient();
+  const [langues, setLangues] = useState<Record<string, string>>({});
+  const [comp, setComp] = useState<Record<string, string>>({});
+  const [village, setVillage] = useState<string | null>(null);
+  useEffect(() => {
+    sb.from('ref_langues').select('code,libelle').then(({ data }) => setLangues(Object.fromEntries((data ?? []).map((x: R) => [x.code, x.libelle]))));
+    sb.from('ref_competences').select('code,libelle').then(({ data }) => setComp(Object.fromEntries((data ?? []).map((x: R) => [x.code, x.libelle]))));
+    if (p.village_id) sb.from('villages').select('nom').eq('id', p.village_id).maybeSingle().then(({ data }) => setVillage(data?.nom ?? null));
+  }, [sb, p.village_id]);
+  const liste = (codes: string[] | null | undefined, m: Record<string, string>, ancien?: string | null) =>
+    codes?.length ? codes.map((c) => m[c] ?? c).join(', ') : ancien || '';
+  const oui = (b: boolean) => (b ? 'Oui' : 'Non');
+  const blocs: [string, [string, any][]][] = [
+    ['Mes coordonnées', [['Numéro de membre', p.numero_membre], ['Nom', `${p.prenom ?? ''} ${p.nom ?? ''}`], ['E-mail', p.email], ['Téléphone', p.telephone],
+      ['Date de naissance', p.date_naissance && fmtDate(p.date_naissance, { dateStyle: 'long' })], ['Ville', [p.ville, p.departement && `(${p.departement})`, p.pays].filter(Boolean).join(' ')]]],
+    ['Mes racines', [['Lien avec la maison', LIENS[p.lien]], ['Village d’origine', village || p.village], ['Présenté par', p.parrain]]],
+    ['Ce que j’apporte', [['Langues', liste(p.langues_codes, langues, p.langues)], ['Métier', p.metier], ['Compétences', liste(p.competences_codes, comp, p.competences)],
+      ['Disponibilités', liste(p.disponibilites_codes, DISPOS, p.disponibilites)], ['Je peux apporter', liste(p.apport_codes, APPORTS, p.apport)]]],
+    ['Mes choix', [['Apparaître dans le répertoire', oui(p.visible_annuaire)], ['Photos et vidéos', oui(p.consentement_image)], ['Nouvelles par e-mail', oui(p.consentement_nouvelles)],
+      ['Charte signée le', p.charte_signee_le && fmtDate(p.charte_signee_le, { dateStyle: 'long' })]]],
+  ];
   return (
-    <div style={{ display: 'grid', gap: 18 }}>
-      <h2>Ma fiche famille</h2>
-      <div className="panneau">{lignes.filter(([, v]) => v).map(([k, v]) => <div className="fiche-ligne" key={k}><span>{k}</span><div>{v}</div></div>)}</div>
-      {p.charte_signature && <div><p className="lab">Ma signature de la charte</p><img src={p.charte_signature} alt="Signature" style={{ maxWidth: 320, background: '#fff', borderRadius: 12, border: '1px solid var(--line)' }} /></div>}
-      <a className="btn o" style={{ justifySelf: 'start' }} href="/bienvenue?modifier=1">Modifier ma fiche</a>
+    <div className="es-pile">
+      <div className="es-titre"><h2>Ma fiche</h2><p>Ce que la maison sait de vous. Vous pouvez tout modifier, à tout moment.</p></div>
+      <a className="btn xl" style={{ justifySelf: 'start' }} href="/bienvenue?modifier=1">Modifier ma fiche</a>
+      <div className="es-fiche">
+        {blocs.map(([t, lignes]) => (
+          <div className="panneau" key={t}><h3>{t}</h3>
+            {lignes.filter(([, v]) => v).map(([k, v]) => <div className="es-ligne" key={k}><span>{k}</span><div>{v}</div></div>)}
+            {!lignes.some(([, v]) => v) && <p className="muted" style={{ margin: 0 }}>Rien pour l’instant.</p>}
+          </div>))}
+      </div>
+      {p.charte_signature && <div className="panneau" style={{ display: 'grid', gap: 10 }}><h3>Ma signature de la charte</h3>
+        <img src={p.charte_signature} alt="Ma signature de la charte" style={{ maxWidth: 320, background: '#fff', borderRadius: 12, border: '1px solid var(--line)' }} /></div>}
+      <p className="muted" style={{ margin: 0 }}>Votre foyer, vos parents et vos enfants se trouvent dans <b>Ma famille</b>.</p>
+    </div>
+  );
+}
+
+/* ================================================================ Comment on vous accompagne */
+function Accompagne({ aller }: { aller: Aller }) {
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Comment on vous accompagne</h2>
+        <p className="es-lead">Une retraite qui tarde, un courrier qu’on ne comprend pas, un enfant qui cherche un stage, un deuil… Voici comment la maison avance avec vous.</p></div>
+      <div className="es-accomp-img" style={{ backgroundImage: 'url(/img/solidarite.webp)', borderRadius: 'var(--r-l)', minHeight: 240 }} role="img" aria-label="Silhouettes de dos, réunies" />
+      <ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
+      <div className="es-infos">
+        <div className="es-info"><span>Ce que vous pouvez attendre de nous</span><b>Écoute, discrétion, sérieux</b><p>Les demandes de santé ne sont lues que par le référent du pôle Solidarité.</p></div>
+        <div className="es-info"><span>Et l’argent ?</span><b>Un service, pas une aide financière</b><p>Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, selon des critères écrits et dans la limite des fonds disponibles. Cotiser donne des prix réduits, pas un droit à une aide.</p></div>
+        <div className="es-info"><span>Ce que nous ne sommes pas</span><b>Ni avocat, ni notaire</b><p>Nous ne remplaçons ni l’avocat, ni le notaire, ni l’assistante sociale. Nous informons, expliquons, orientons, mettons en relation et accompagnons.</p></div>
+      </div>
+      <Urgence />
+      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => aller('demandes', { nouvelle: true })}>Faire une demande</button>
+    </div>
+  );
+}
+
+/* ================================================================ Aide */
+function Aide({ aller, installEvt }: { aller: Aller; installEvt: any }) {
+  const Q: [string, React.ReactNode][] = [
+    ['Comment présenter ma carte à l’entrée ?', <><p>Touchez le gros bouton <b>« Ma carte »</b> au centre, en bas de l’écran, puis <b>« Présenter ma carte »</b>. Le QR s’affiche en grand : l’équipe le scanne. Montez la luminosité si on vous le demande.</p><a className="btn sm" href="/carte">Présenter ma carte</a></>],
+    ['Ma carte marche-t-elle sans réseau ?', <p>Oui. Après une première ouverture avec internet, votre carte reste enregistrée sur ce téléphone. Dans une salle sans réseau, ouvrez simplement « Ma carte ».</p>],
+    ['Comment activer ma carte ?', <p>Votre carte s’active dès que vos 30 € par an sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu numéroté. Le paiement en ligne ouvre bientôt.</p>],
+    ['Combien ça coûte ?', <p>La carte : 30 € par an, obligatoire pour les services. La cotisation mensuelle (30 € par mois, ou 10 € pour les plus de 60 ans à la retraite) est facultative : elle donne des prix réduits pour vous et vos enfants mineurs. Sorties : 10 € (5 € pour les cotisants). Cours du soir : 10 € la séance (3 € pour les cotisants).</p>],
+    ['Qui voit mes informations ?', <p>Vos informations servent à la maison et à personne d’autre. Le répertoire ne montre que les porteurs de la carte qui l’ont accepté, et jamais les mineurs. Les demandes de santé ne sont lues que par le référent du pôle Solidarité. Vous pouvez modifier vos choix dans « Ma fiche ».</p>],
+    ['Je veux aider un parent à s’inscrire', <p>Créez son compte avec <b>sa propre adresse e-mail</b> : le code arrive dans sa boîte, vous le lisez ensemble. Il n’a pas d’e-mail ? Au forum ou à la maison, une personne de l’équipe fait l’inscription avec lui. Vous pouvez aussi régler sa carte pour lui.</p>],
+    ['Que se passe-t-il après une demande ?', <><p>Une personne du pôle concerné la prend en charge et vous recontacte comme vous l’avez choisi. Vous suivez chaque étape dans « Mes demandes », comme un colis.</p><button className="btn sm o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></>],
+    ['Comment modifier ma fiche ?', <><p>Allez dans « Ma fiche » et touchez « Modifier ma fiche ».</p><button className="btn sm o" onClick={() => aller('fiche')}>Ma fiche</button></>],
+  ];
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Aide</h2><p>Les questions qu’on nous pose le plus souvent.</p></div>
+      <div className="es-faq">{Q.map(([q, r]) => <details key={q}><summary>{q}</summary><div>{r}</div></details>)}</div>
+      <Installer evt={installEvt} toujours />
+      <div className="panneau" style={{ display: 'grid', gap: 8 }}><h3>Nous écrire</h3>
+        <p style={{ margin: 0 }}>Une question qui n’est pas ici ? Écrivez-nous à <a href={`mailto:${CONTACT}`}>{CONTACT}</a>, ou faites une demande « Adhésion & carte ».</p></div>
+      <Urgence />
     </div>
   );
 }

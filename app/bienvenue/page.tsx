@@ -1,186 +1,606 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+/* =====================================================================
+   Entrer dans la maison — parcours guidé, une question par écran.
+   Sauvegarde à chaque écran ; reprise là où l'on s'est arrêté.
+   Écrit : profils (champs structurés), RPC signer_charte, ma_fiche_famille,
+   modifier_personne, ajouter_parent / _conjoint / _enfant / _frere_soeur.
+   N'écrit plus les anciens textes : pere, mere, conjoint, enfants, fratrie, langues, apport.
+   ===================================================================== */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { createClient } from '@/lib/supabase/client';
 import { DECALOGUE, ENGAGEMENT, RUPTURES } from '@/lib/charte';
 import Signature from '@/components/Signature';
 import CarteMembre from '@/components/CarteMembre';
 import EnTete from '@/components/EnTete';
+import ChoixVillage from '@/components/ChoixVillage';
+import {
+  APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
+  Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, nomComplet, nomDepartement, sbClient, useRefs,
+} from '@/components/famille/commun';
 import '../espace.css';
+import './bienvenue.css';
 
 type Profil = Record<string, any>;
-const ETAPES = ['La charte', 'Ma fiche famille', 'Ma participation', 'Ma carte'];
+const ETAPES = ['Bienvenue', 'La charte', 'Qui je suis', 'Mon lien', 'Mes parents', 'Mon foyer', 'Ce que j’apporte', 'Participation', 'Récapitulatif'];
+const ECRANS: { id: string; e: number }[] = [
+  { id: 'accueil', e: 0 },
+  { id: 'decalogue', e: 1 }, { id: 'engagement', e: 1 }, { id: 'donnees', e: 1 }, { id: 'signature', e: 1 },
+  { id: 'nom', e: 2 }, { id: 'naissance', e: 2 }, { id: 'contact', e: 2 }, { id: 'lieu', e: 2 }, { id: 'metier', e: 2 },
+  { id: 'lien', e: 3 }, { id: 'village', e: 3 },
+  { id: 'pere', e: 4 }, { id: 'mere', e: 4 },
+  { id: 'conjoint', e: 5 }, { id: 'enfants', e: 5 }, { id: 'fratrie', e: 5 },
+  { id: 'langues', e: 6 }, { id: 'competences', e: 6 }, { id: 'dispo', e: 6 }, { id: 'choix', e: 6 },
+  { id: 'participation', e: 7 },
+  { id: 'recap', e: 8 },
+];
+const IDX = (id: string) => Math.max(0, ECRANS.findIndex((x) => x.id === id));
+const SIGNATURE = IDX('signature');
+const ALIAS: Record<string, string> = { charte: 'decalogue', moi: 'nom', lien: 'lien', parents: 'pere', foyer: 'conjoint', apport: 'langues', choix: 'choix', participation: 'participation', recap: 'recap' };
+const ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const LIENS_TUILES = [
+  { v: 'pere', t: 'Diémé par mon père', d: 'Je porte le nom par mon père', i: PICTOS.racines },
+  { v: 'mere_asseumpoul', t: 'Diémé par ma mère', d: 'Asseumpoul : le nom me rattache par ma mère', i: PICTOS.branche },
+  { v: 'mariage', t: 'Par le mariage', d: 'Mon conjoint est de la famille', i: PICTOS.anneaux },
+  { v: 'ami', t: 'Ami de la maison', d: 'Un membre me présente', i: PICTOS.porte },
+];
 
 export default function Bienvenue() {
-  const sb = createClient();
+  const sb = sbClient();
   const router = useRouter();
+  const refs = useRefs();
   const [p, setP] = useState<Profil | null>(null);
-  const [etape, setEtape] = useState(0);
-  const [err, setErr] = useState('');
+  const [email, setEmail] = useState('');
+  const [fiche, setFiche] = useState<Fiche | null>(null);
+  const [idx, setIdx] = useState(0);
+  const [sens, setSens] = useState<1 | -1>(1);
+  const [errs, setErrs] = useState<Record<string, string>>({});
+  const [errG, setErrG] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  const [enregistre, setEnregistre] = useState(false);
   const [sig, setSig] = useState<string | null>(null);
   const [rgpd, setRgpd] = useState(false);
+  const [sexe, setSexe] = useState('');
+  const [registre, setRegistre] = useState(false);
+  const [aide, setAide] = useState(false);
+  const [form, setForm] = useState<{ role: RolePersonne; initial?: Personne | null } | null>(null);
+  const [lecture, setLecture] = useState(false);
+  const corps = useRef<HTMLDivElement>(null);
   const onSig = useCallback((d: string | null) => setSig(d), []);
+  const cle = p ? `dk-bienvenue-${p.id}` : '';
 
-  const charger = useCallback(async () => {
-    const { data } = await sb.from('profils').select('*').single();
-    if (!data) return;
-    setP(data);
-    const modifier = new URLSearchParams(location.search).has('modifier');
-    setEtape(!data.charte_signee_le ? 0 : (!data.fiche_complete || modifier) ? 1 : !data.formule_souhaitee ? 2 : 3);
-    if (modifier && data.fiche_complete) history.replaceState(null, '', '/bienvenue');
+  const chargerFiche = useCallback(async () => {
+    const { data, error } = await sb.rpc('ma_fiche_famille');
+    if (!error && data) {
+      const f = data as Fiche; setFiche(f);
+      setSexe((s) => s || f.moi?.sexe || ''); setRegistre(f.moi?.visibilite === 'membres');
+    }
   }, [sb]);
-  useEffect(() => { charger(); }, [charger]);
 
-  const maj = (k: string, v: any) => setP((x) => ({ ...x, [k]: v }));
+  /* ---------- Chargement et reprise ---------- */
+  useEffect(() => {
+    (async () => {
+      const [{ data }, u] = await Promise.all([sb.from('profils').select('*').single(), sb.auth.getUser()]);
+      if (!data) return;
+      setP(data); setEmail(u.data.user?.email ?? data.email ?? ''); setRgpd(!!data.consentement_rgpd);
+      try { setAide(localStorage.getItem(`dk-aide-${data.id}`) === '1'); } catch { /* stockage indisponible */ }
+      if (data.charte_signee_le) await chargerFiche();
+      const qs = new URLSearchParams(location.search);
+      let depart = 'accueil';
+      let garde = '';
+      try { garde = localStorage.getItem(`dk-bienvenue-${data.id}`) ?? ''; } catch { /* rien */ }
+      if (!garde && data.etape_onboarding) garde = data.etape_onboarding;
+      const voulu = qs.get('etape');
+      if (!data.charte_signee_le) depart = garde && IDX(garde) <= SIGNATURE && ECRANS.some((x) => x.id === garde) ? garde : 'accueil';
+      else if (voulu && (ALIAS[voulu] || ECRANS.some((x) => x.id === voulu))) depart = ALIAS[voulu] ?? voulu;
+      else if (qs.has('modifier')) depart = 'nom';
+      else if (!data.fiche_complete) depart = garde && IDX(garde) > SIGNATURE ? garde : 'nom';
+      else if (!data.formule_souhaitee) depart = 'participation';
+      else depart = 'recap';
+      setIdx(IDX(depart));
+    })();
+  }, [sb, chargerFiche]);
 
-  const signer = async () => {
-    setErr('');
-    if (!rgpd) return setErr('Cochez l’accord sur vos données pour continuer.');
-    if (!sig) return setErr('Signez dans le cadre avec le doigt ou la souris.');
-    setEnvoi(true);
-    await sb.from('profils').update({ consentement_rgpd: true }).eq('id', p!.id);
-    const { error } = await sb.rpc('signer_charte', { signature: sig });
+  useEffect(() => {
+    if (!cle) return;
+    try { localStorage.setItem(cle, ECRANS[idx].id); } catch { /* rien */ }
+    const t = setTimeout(() => { if (p?.charte_signee_le) sb.from('profils').update({ etape_onboarding: ECRANS[idx].id }).eq('id', p.id).then(() => {}); }, 800);
+    return () => clearTimeout(t);
+  }, [cle, idx]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setErrs({}); setErrG(''); setForm(null); setEnregistre(false); corps.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0, behavior: 'smooth' }); }, [idx]);
+  useEffect(() => () => { try { speechSynthesis.cancel(); } catch { /* rien */ } }, []);
+
+  const maj = (k: string, v: any) => { setP((x) => ({ ...x, [k]: v })); setErrs((e) => ({ ...e, [k]: '' })); setEnregistre(false); };
+  const ecran = ECRANS[idx].id;
+  const etape = ECRANS[idx].e;
+  const signe = !!p?.charte_signee_le;
+  const mineur = estMineurDate(p?.date_naissance);
+  const age = ageDe(p?.date_naissance);
+  const ecransEtape = ECRANS.filter((x) => x.e === etape);
+  const rang = ecransEtape.findIndex((x) => x.id === ecran);
+
+  const aller = (n: number) => { setSens(n >= idx ? 1 : -1); setIdx(Math.min(Math.max(n, 0), ECRANS.length - 1)); };
+  const suivant = () => aller(idx + 1);
+  const retour = () => aller(idx - 1);
+  const montrerErreurs = (e: Record<string, string>) => {
+    setErrs(e);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.fa-en-erreur')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    return false;
+  };
+  const ecrire = async (champs: Profil) => {
+    setEnvoi(true); setErrG('');
+    const { error } = await sb.from('profils').update(champs).eq('id', p!.id);
     setEnvoi(false);
-    if (error) return setErr(error.message);
-    await charger();
+    if (error) { setErrG(messageErreur(error)); return false; }
+    setP((x) => ({ ...x, ...champs })); setEnregistre(true);
+    return true;
   };
 
-  const enregistrerFiche = async (e: React.FormEvent) => {
-    e.preventDefault(); setErr('');
-    const manque = [['prenom', 'votre prénom'], ['nom', 'votre nom'], ['telephone', 'votre téléphone'], ['ville', 'votre ville'], ['lien', 'votre lien avec la maison']].find(([k]) => !String(p?.[k] ?? '').trim());
-    if (manque) return setErr(`Il manque ${manque[1]}.`);
-    if (p!.lien === 'ami' && !String(p!.parrain ?? '').trim()) return setErr('Un ami de la maison indique qui le présente.');
-    setEnvoi(true);
-    const champs = ['prenom', 'nom', 'date_naissance', 'telephone', 'ville', 'pays', 'village', 'lien', 'parrain', 'pere', 'mere', 'annee_arrivee_parents', 'conjoint', 'enfants', 'fratrie', 'langues', 'competences', 'disponibilites', 'apport', 'consentement_image', 'visible_annuaire', 'consentement_nouvelles'];
-    const maj: Profil = { fiche_complete: true };
-    champs.forEach((k) => { maj[k] = p![k] === '' ? null : p![k]; });
-    if (maj.annee_arrivee_parents) maj.annee_arrivee_parents = parseInt(maj.annee_arrivee_parents, 10) || null;
-    const { error } = await sb.from('profils').update(maj).eq('id', p!.id);
-    setEnvoi(false);
-    if (error) return setErr(error.message);
-    await charger();
+  /* ---------- Validation et enregistrement de chaque écran ---------- */
+  const valider = async (): Promise<boolean> => {
+    if (!p) return false;
+    const t = (k: string) => String(p[k] ?? '').trim();
+    switch (ecran) {
+      case 'donnees':
+        if (!rgpd) return montrerErreurs({ rgpd: 'Cochez cette case pour continuer : sans elle, nous ne pouvons pas garder votre fiche.' });
+        return signe ? true : ecrire({ consentement_rgpd: true });
+      case 'signature': {
+        if (signe) return true;
+        if (!sig) return montrerErreurs({ sig: 'Votre signature est un peu courte. Recommencez en entier, comme sur un papier.' });
+        setEnvoi(true); setErrG('');
+        const { error } = await sb.rpc('signer_charte', { signature: sig });
+        if (error) { setEnvoi(false); setErrG(messageErreur(error)); return false; }
+        const { data } = await sb.from('profils').select('*').single();
+        setEnvoi(false);
+        if (data) setP(data);
+        await chargerFiche();
+        return false; // on reste sur l'écran pour révéler le numéro de membre
+      }
+      case 'nom': {
+        const e: Record<string, string> = {};
+        if (!t('prenom')) e.prenom = 'Il nous manque votre prénom.';
+        if (!t('nom')) e.nom = 'Il nous manque votre nom.';
+        if (Object.keys(e).length) return montrerErreurs(e);
+        if (!(await ecrire({ prenom: t('prenom'), nom: t('nom') }))) return false;
+        if (fiche?.moi?.id && (sexe || '') !== (fiche.moi.sexe || '')) {
+          const { error } = await sb.rpc('modifier_personne', { p_id: fiche.moi.id, p_donnees: { sexe } });
+          if (error) { setErrG(messageErreur(error)); return false; }
+          await chargerFiche();
+        }
+        return true;
+      }
+      case 'naissance':
+        if (!p.date_naissance) return montrerErreurs({ date_naissance: 'Choisissez le jour, le mois et l’année.' });
+        if (new Date(p.date_naissance) > new Date()) return montrerErreurs({ date_naissance: 'Cette date est dans le futur.' });
+        return ecrire({ date_naissance: p.date_naissance });
+      case 'contact': {
+        const tel = t('telephone');
+        if (tel.replace(/\D/g, '').length < 9) return montrerErreurs({ telephone: 'Il nous manque votre numéro de téléphone, avec au moins 9 chiffres.' });
+        return ecrire({ telephone: tel });
+      }
+      case 'lieu': {
+        const e: Record<string, string> = {};
+        if (!t('ville')) e.ville = 'Il nous manque votre ville. Écrivez-la ici.';
+        if (p.departement === '99' && !t('pays')) e.pays = 'Dans quel pays vivez-vous ?';
+        if (Object.keys(e).length) return montrerErreurs(e);
+        return ecrire({ ville: t('ville'), departement: p.departement || null, pays: p.departement === '99' ? t('pays') : 'France' });
+      }
+      case 'metier':
+        if (t('metier').length > 80) return montrerErreurs({ metier: 'Faites court : 80 caractères au plus.' });
+        return ecrire({ metier: t('metier') || null });
+      case 'lien': {
+        if (!p.lien) return montrerErreurs({ lien: 'Touchez la réponse qui vous correspond.' });
+        if (p.lien === 'ami' && !t('parrain')) return montrerErreurs({ parrain: 'Un ami de la maison indique qui le présente.' });
+        return ecrire({ lien: p.lien, parrain: p.lien === 'ami' ? t('parrain') : (t('parrain') || null) });
+      }
+      case 'village':
+        return ecrire({ village: t('village') || null });
+      case 'langues':
+        return ecrire({ langues_codes: p.langues_codes ?? [] });
+      case 'competences':
+        return ecrire({ competences_codes: p.competences_codes ?? [], competences: t('competences') || null });
+      case 'dispo':
+        return ecrire({ disponibilites_codes: p.disponibilites_codes ?? [], apport_codes: p.apport_codes ?? [] });
+      case 'choix': {
+        if (!(await ecrire({ visible_annuaire: !!p.visible_annuaire, consentement_image: !!p.consentement_image, consentement_nouvelles: !!p.consentement_nouvelles, fiche_complete: true }))) return false;
+        if (fiche?.moi?.id && (fiche.moi.visibilite === 'membres') !== registre) {
+          const { error } = await sb.rpc('modifier_personne', { p_id: fiche.moi.id, p_donnees: { visibilite: registre ? 'membres' : 'foyer' } });
+          if (error) { setErrG(messageErreur(error)); return false; }
+          await chargerFiche();
+        }
+        return true;
+      }
+      case 'participation':
+        if (!p.formule_souhaitee) return montrerErreurs({ formule: 'Touchez la formule qui vous convient.' });
+        if (p.formule_souhaitee === 'senior' && !p.declare_senior) return montrerErreurs({ senior: 'Cochez la déclaration « plus de 60 ans et à la retraite ».' });
+        return ecrire({ formule_souhaitee: p.formule_souhaitee, declare_senior: p.formule_souhaitee === 'senior', ...(p.fiche_complete ? {} : { fiche_complete: true }) });
+      default:
+        return true;
+    }
   };
+  const continuer = async () => { if (await valider()) suivant(); };
 
-  const choisir = async () => {
-    setErr('');
-    if (!p?.formule_souhaitee) return setErr('Choisissez votre participation.');
-    if (p.formule_souhaitee === 'senior' && !p.declare_senior) return setErr('Cochez la case « plus de 60 ans et à la retraite ».');
-    setEnvoi(true);
-    const { error } = await sb.from('profils').update({ formule_souhaitee: p.formule_souhaitee, declare_senior: p.formule_souhaitee === 'senior' }).eq('id', p.id);
-    setEnvoi(false);
-    if (error) return setErr(error.message);
-    await charger();
+  const ecouter = () => {
+    try {
+      if (lecture) { speechSynthesis.cancel(); setLecture(false); return; }
+      const u = new SpeechSynthesisUtterance(DECALOGUE.map(([a, b], k) => `${k + 1}. ${a} ${b}`).join(' '));
+      u.lang = 'fr-FR'; u.rate = 0.92; u.onend = () => setLecture(false);
+      speechSynthesis.cancel(); speechSynthesis.speak(u); setLecture(true);
+    } catch { setLecture(false); }
   };
+  const basculerAide = (v: boolean) => { setAide(v); try { localStorage.setItem(`dk-aide-${p!.id}`, v ? '1' : '0'); } catch { /* rien */ } };
 
-  if (!p) return <><EnTete /><main className="w app-corps"><p className="muted">Chargement…</p></main></>;
+  /* ---------- Pré-remplissage depuis les anciens textes de la fiche ---------- */
+  const decoupeNom = (s?: string | null) => { const m = (s ?? '').trim().split(/\s+/); return m[0] ? { prenom: m[0], nom: m.slice(1).join(' ') } : undefined; };
+  const pere = fiche?.parents.find((x) => x.sexe === 'M');
+  const mere = fiche?.parents.find((x) => x.sexe === 'F');
+  const conjointsVisibles = useMemo(() => (fiche?.conjoints ?? []).filter((c) => c.niveau !== 'masque'), [fiche]);
+
+  if (!p) return <><EnTete /><main className="w app-corps"><p className="muted" aria-live="polite">Chargement…</p></main></>;
+
+  /* ---------- Barre du bas : retour + bouton principal ---------- */
+  const familleEcran = ['pere', 'mere', 'conjoint', 'enfants', 'fratrie'].includes(ecran);
+  const vide = (ecran === 'pere' && !pere) || (ecran === 'mere' && !mere) || (ecran === 'conjoint' && !fiche?.conjoints.length)
+    || (ecran === 'enfants' && !fiche?.enfants.length) || (ecran === 'fratrie' && !fiche?.fratrie.length);
+  const libelle = ecran === 'accueil' ? 'Commencer' : ecran === 'decalogue' ? 'J’ai lu, continuer' : ecran === 'donnees' ? 'J’accepte et je continue'
+    : ecran === 'signature' ? (signe ? 'Continuer' : 'Je signe la charte') : ecran === 'choix' ? 'Enregistrer mes choix'
+      : ecran === 'participation' ? 'Je choisis cette formule' : familleEcran && (vide || mineur) ? 'Je le ferai plus tard' : 'Continuer';
+  const bloque = idx > SIGNATURE && !signe;
+
+  const carteFamille = (x: Personne, role: RolePersonne, lib: string) => (
+    <article className="fa-carte" key={x.id}>
+      <span className="fa-role">{lib}</span>
+      <b className="fa-nom">{x.niveau === 'masque' ? 'Fiche privée' : nomComplet(x) || '—'}{x.decede && ' †'}</b>
+      <span className="fa-detail">{[datesTexte(x), x.village].filter(Boolean).join(' · ')}</span>
+      {x.modifiable !== false && !x.est_membre && x.niveau !== 'masque' && form?.initial?.id !== x.id && (
+        <div className="fa-boutons"><button className="btn o sm" onClick={() => setForm({ role, initial: x })}>Modifier</button></div>)}
+      {x.est_membre && <span className="pastille ok" style={{ justifySelf: 'start' }}>Membre</span>}
+    </article>
+  );
+  const formulaire = (role: RolePersonne, prefill?: { prenom?: string; nom?: string }, toujours = false) => {
+    const ouvert = form?.role === role || toujours;
+    if (!ouvert) return null;
+    const initial = form?.role === role ? form.initial : null;
+    return (
+      <FichePersonne key={`${role}-${initial?.id ?? 'n'}`} role={role} initial={initial} prefill={initial ? undefined : prefill}
+        conjoints={conjointsVisibles} aPere={!!pere} aMere={!!mere} nomDefaut={p.nom ?? ''}
+        libelleBouton={initial ? 'Enregistrer' : (role === 'pere' || role === 'mere') ? 'Enregistrer et continuer' : 'Ajouter'}
+        onAnnuler={form ? () => setForm(null) : undefined}
+        onFini={async () => {
+          await chargerFiche(); setForm(null); setEnregistre(true);
+          if (!initial && (role === 'pere' || role === 'mere')) suivant();
+        }} />
+    );
+  };
+  const mineurFamille = mineur && (
+    <div className="panneau"><p style={{ margin: 0 }}>Vous avez moins de 18 ans : c’est votre parent qui ajoute la famille depuis son espace. Passez simplement cette étape.</p></div>);
+
   return (
     <>
       <EnTete prenom={p.prenom} />
-      <main className="w app-corps" style={{ maxWidth: 860 }}>
-        <div className="pas-a-pas">{ETAPES.map((e, k) => <span key={e} className={k < etape ? 'fait' : k === etape ? 'ici' : ''}>{k + 1}. {e}</span>)}</div>
+      <main className="w app-corps bv">
+        {aide && (
+          <div className="bv-aide" role="note">{PICTOS.maison}
+            <p><b>Vous aidez un proche.</b> Il est assis à côté de vous : lisez-lui chaque question et remplissez avec lui. C’est lui qui signe la charte avec son doigt. Ce compte est le sien.
+              {' '}<button className="lien" onClick={() => basculerAide(false)}>Je remplis pour moi</button></p>
+          </div>)}
 
-        {etape === 0 && (
-          <div style={{ display: 'grid', gap: 22 }}>
-            <h1 style={{ fontSize: 'clamp(34px,5vw,50px)' }}>Kasumay. On commence par la charte.</h1>
-            <p className="muted" style={{ margin: 0 }}>Chaque membre lit et signe la charte le jour où il entre. Rien ne s’ouvre avant.</p>
-            <div className="charte-texte">
-              <p className="lab">Le Décalogue</p>
-              <ol>{DECALOGUE.map(([a, b]) => <li key={a}><b>{a}</b> {b}</li>)}</ol>
-              <p className="lab" style={{ marginTop: 18 }}>Mon engagement</p><p>{ENGAGEMENT}</p>
-              <p className="lab">Ce qui met fin à l’appartenance</p><ul>{RUPTURES.map((r) => <li key={r}>{r}</li>)}</ul>
+        <nav aria-label="Étapes de l’inscription">
+          <ol className="etapes bv-etapes">
+            {ETAPES.map((nom, k) => {
+              const premier = ECRANS.findIndex((x) => x.e === k);
+              const accessible = k !== etape && (premier <= SIGNATURE || signe) && (k < etape || (signe && !!p.fiche_complete));
+              return (
+                <li key={nom} className={k < etape ? 'fait' : k === etape ? 'ici' : ''}>
+                  {accessible ? <button type="button" onClick={() => aller(premier)} aria-label={`Revenir à l’étape ${k + 1} : ${nom}`}><span>{nom}</span></button>
+                    : <span aria-current={k === etape ? 'step' : undefined}>{nom}</span>}
+                </li>);
+            })}
+          </ol>
+          <p className="bv-ou"><b>Étape {etape + 1} sur {ETAPES.length}</b> · {ETAPES[etape]}{ecransEtape.length > 1 && ` · question ${rang + 1} sur ${ecransEtape.length}`}</p>
+        </nav>
+
+        <div ref={corps} tabIndex={-1} key={ecran} className={`bv-ecran ${sens > 0 ? 'avance' : 'recule'}`} aria-live="polite">
+
+          {/* ===== 1. Bienvenue ===== */}
+          {ecran === 'accueil' && (<>
+            <h1 className="bv-titre">Kasumay, bienvenue dans la maison</h1>
+            <p className="bv-lead">Quatre temps, une dizaine de minutes. Tout est enregistré au fur et à mesure : vous pouvez vous arrêter et reprendre plus tard.</p>
+            <div className="bv-minute panneau">
+              <p className="lab">La maison en 1 minute</p>
+              <div className="bv-minute-grille">
+                <div><b>Qui sommes-nous ?</b><p>L’organisation familiale des Diémé et de leurs amis, en France et en Casamance. « Kunda », en joola, c’est la maison : les gens qui la tiennent debout.</p></div>
+                <div><b>Pourquoi nous organiser ?</b><p>Nos parents vieillissent, nos enfants grandissent loin du village. Ensemble, nous nous entraidons, nous transmettons et nous bâtissons.</p></div>
+                <div><b>Qui la fait vivre ?</b><p>Un gouvernement élu, huit pôles avec chacun son responsable de pôle, des intervenants, des bénévoles et les jeunes de la relève.</p></div>
+                <div><b>Ce que nous ne sommes pas</b><p>Nous ne remplaçons ni l’avocat, ni le notaire, ni l’assistante sociale. Nous informons, orientons, mettons en relation et accompagnons.</p></div>
+              </div>
             </div>
-            <label className="coche"><input type="checkbox" checked={rgpd} onChange={(e) => setRgpd(e.target.checked)} />
-              <span>J’accepte que Diémé Kunda conserve les informations de ma fiche pour gérer mon adhésion et m’accompagner. Elles ne sont jamais vendues ni transmises, et je peux les modifier ou les supprimer à tout moment.</span></label>
-            <div><p className="lab">Ma signature</p><Signature onChange={onSig} /></div>
-            <p className="erreur" role="alert">{err}</p>
-            <button className="btn" onClick={signer} disabled={envoi} style={{ justifySelf: 'start' }}>{envoi ? 'Enregistrement…' : 'Je signe la charte'}</button>
-          </div>
-        )}
+            <ol className="bv-suite">
+              <li><span>1</span><div><b>Je signe la charte</b><p>Je lis ou j’écoute le Décalogue, puis je signe avec le doigt. Je reçois mon numéro de membre.</p></div></li>
+              <li><span>2</span><div><b>Je me présente</b><p>Qui je suis, mon lien avec la maison, mon village.</p></div></li>
+              <li><span>3</span><div><b>Je présente ma famille</b><p>Mes parents, mon foyer. Presque tout se fait en touchant des cases, et je peux compléter plus tard.</p></div></li>
+              <li><span>4</span><div><b>Je reçois ma carte</b><p>Elle s’active quand mes 30 € sont réglés : en espèces au forum, ou en ligne dès que le paiement sera ouvert. Rien à payer aujourd’hui.</p></div></li>
+            </ol>
+            <div className="bv-pour-qui">
+              <p className="lab">Qui remplit ?</p>
+              <Tuiles label="Qui remplit le parcours" valeur={aide ? 'proche' : 'moi'} onChange={(v) => basculerAide(v === 'proche')}
+                options={[{ v: 'moi', t: 'Je remplis pour moi', i: PICTOS.maison },
+                  { v: 'proche', t: 'J’aide un proche', d: 'Il est assis à côté de moi, sur son compte. Je lis les questions avec lui.', i: PICTOS.calebasse }]} />
+            </div>
+          </>)}
 
-        {etape === 1 && (
-          <form onSubmit={enregistrerFiche} style={{ display: 'grid', gap: 18 }} noValidate>
-            <h1 style={{ fontSize: 'clamp(34px,5vw,50px)' }}>Ma fiche famille</h1>
-            <p className="muted" style={{ margin: 0 }}>Charte signée : votre numéro de membre est <b>{p.numero_membre}</b>. Ces informations permettent de vous accueillir, de vous retrouver dans le registre des familles et de vous accompagner. Aucun champ ne porte sur la religion.</p>
+          {/* ===== 2. La charte ===== */}
+          {ecran === 'decalogue' && (<>
+            <h1 className="bv-titre">Dix phrases pour vivre ensemble</h1>
+            <p className="bv-lead">Nous les lisons à voix haute à chaque assemblée. Prenez le temps, ou touchez « Écouter ».</p>
+            <button type="button" className="btn o bv-ecouter" onClick={ecouter} aria-pressed={lecture}>{PICTOS.ecouter}{lecture ? 'Arrêter la lecture' : 'Écouter le Décalogue'}</button>
+            <ol className="bv-decalogue">
+              {DECALOGUE.map(([a, b], k) => <li key={a} style={{ ['--i' as any]: k }}><span aria-hidden="true">{ROMAINS[k]}</span><div><b>{a}</b><p>{b}</p></div></li>)}
+            </ol>
+          </>)}
+          {ecran === 'engagement' && (<>
+            <h1 className="bv-titre">Mon engagement</h1>
+            <p className="bv-lead">C’est la promesse que chacun de nous a faite en entrant.</p>
+            <blockquote className="bv-engagement">{ENGAGEMENT}</blockquote>
+            <div className="panneau"><p className="lab">Ce qui met fin à l’appartenance</p><ul className="bv-ruptures">{RUPTURES.map((r) => <li key={r}>{r}</li>)}</ul></div>
+          </>)}
+          {ecran === 'donnees' && (<>
+            <h1 className="bv-titre">Vos informations sont en sécurité</h1>
+            <p className="bv-lead">Elles servent à vous accueillir et à vous accompagner. Elles ne sont jamais vendues ni transmises. Vous pouvez les modifier ou les supprimer quand vous voulez.</p>
+            <ul className="bv-points">
+              <li>Votre téléphone, votre e-mail et votre date de naissance ne sont jamais montrés aux autres membres.</li>
+              <li>Ce que vous dites de vos proches reste dans votre foyer, sauf si vous choisissez de le montrer, avec leur accord.</li>
+              <li>Aucune question sur la religion, la nationalité ou la situation administrative.</li>
+            </ul>
+            <Champ id="rgpd" label="Mon accord" erreur={errs.rgpd}>
+              <label className="coche bv-coche-forte"><input type="checkbox" checked={rgpd} disabled={signe} onChange={(e) => { setRgpd(e.target.checked); setErrs({}); }} />
+                <span>J’accepte que Diémé Kunda conserve les informations de ma fiche pour gérer mon adhésion et m’accompagner.</span></label>
+            </Champ>
+          </>)}
+          {ecran === 'signature' && (signe ? (
+            <div className="bv-signee">
+              <div className="bv-tampon" aria-hidden="true"><img src="/img/monogramme.png" alt="" /></div>
+              <h1 className="bv-titre">Bienvenue dans la maison{p.prenom ? `, ${p.prenom}` : ''}</h1>
+              <p className="bv-lead">Votre numéro de membre :</p>
+              <p className="bv-numero">{String(p.numero_membre ?? '').split('').map((c, k) => <span key={k} style={{ ['--i' as any]: k }}>{c}</span>)}</p>
+              <p className="muted">Gardez-le, c’est le vôtre pour toujours. Charte signée le {new Date(p.charte_signee_le).toLocaleDateString('fr-FR', { dateStyle: 'long' })}.</p>
+            </div>
+          ) : (<>
+            <h1 className="bv-titre">Signez avec le doigt</h1>
+            <p className="bv-lead">Comme sur un papier. Vous pouvez recommencer autant de fois que vous voulez.</p>
+            {aide && <p className="fa-note">{PICTOS.maison}<span>Tendez le téléphone à votre proche : c’est lui qui signe.</span></p>}
+            <Champ id="sig" label="Ma signature" erreur={errs.sig}><div className="bv-signature"><Signature onChange={(d) => { onSig(d); setErrs({}); }} /></div></Champ>
+          </>))}
+
+          {/* ===== 3. Qui je suis ===== */}
+          {ecran === 'nom' && (<>
+            <h1 className="bv-titre">Faisons connaissance</h1>
+            <p className="bv-lead">Nous avons déjà rempli ce que nous savions. Vérifiez simplement.</p>
             <div className="grille2">
-              <Champ l="Prénom *" k="prenom" p={p} maj={maj} auto="given-name" />
-              <Champ l="Nom *" k="nom" p={p} maj={maj} auto="family-name" />
-              <Champ l="Téléphone *" k="telephone" p={p} maj={maj} type="tel" auto="tel" />
-              <Champ l="Date de naissance" k="date_naissance" p={p} maj={maj} type="date" />
-              <Champ l="Ville de résidence *" k="ville" p={p} maj={maj} auto="address-level2" />
-              <Champ l="Pays" k="pays" p={p} maj={maj} />
+              <Champ id="prenom" label="Prénom" erreur={errs.prenom}><input className="input" autoComplete="given-name" value={p.prenom ?? ''} aria-invalid={!!errs.prenom || undefined} onChange={(e) => maj('prenom', e.target.value)} /></Champ>
+              <Champ id="nom" label="Nom" erreur={errs.nom}><input className="input" autoComplete="family-name" value={p.nom ?? ''} aria-invalid={!!errs.nom || undefined} onChange={(e) => maj('nom', e.target.value)} /></Champ>
             </div>
-            <label className="champ"><span>Mon lien avec la maison *</span>
-              <select className="input" value={p.lien ?? ''} onChange={(e) => maj('lien', e.target.value)}>
-                <option value="">Choisir…</option><option value="pere">Diémé par le père</option><option value="mere_asseumpoul">Diémé par la mère (asseumpoul)</option>
-                <option value="mariage">Par le mariage</option><option value="ami">Ami de la maison</option></select></label>
-            {p.lien === 'ami' && <Champ l="Qui vous présente ? *" k="parrain" p={p} maj={maj} aide="Cette personne confirmera depuis son espace." />}
-            <div className="grille2">
-              <Champ l="Nom du père" k="pere" p={p} maj={maj} />
-              <Champ l="Nom de la mère" k="mere" p={p} maj={maj} />
-              <Champ l="Village d’origine" k="village" p={p} maj={maj} />
-              <Champ l="Année d’arrivée des parents en France" k="annee_arrivee_parents" p={p} maj={maj} type="number" />
-              <Champ l="Conjoint" k="conjoint" p={p} maj={maj} />
-              <Champ l="Langues parlées" k="langues" p={p} maj={maj} aide="Par exemple : joola, wolof, français" />
-            </div>
-            <Champ l="Enfants (prénoms et années de naissance)" k="enfants" p={p} maj={maj} zone />
-            <Champ l="Frères et sœurs" k="fratrie" p={p} maj={maj} zone />
-            <Champ l="Mes compétences, mon métier" k="competences" p={p} maj={maj} zone />
-            <div className="grille2">
-              <Champ l="Mes disponibilités" k="disponibilites" p={p} maj={maj} aide="Soirs, week-ends, vacances…" />
-              <Champ l="Ce que je peux apporter" k="apport" p={p} maj={maj} aide="Du temps, un réseau, du matériel…" />
-            </div>
-            <fieldset className="panneau" style={{ display: 'grid', gap: 12 }}><legend className="lab">Mes choix (jamais cochés d’avance)</legend>
-              <label className="coche"><input type="checkbox" checked={!!p.visible_annuaire} onChange={(e) => maj('visible_annuaire', e.target.checked)} /><span>Apparaître dans l’annuaire des membres</span></label>
-              <label className="coche"><input type="checkbox" checked={!!p.consentement_image} onChange={(e) => maj('consentement_image', e.target.checked)} /><span>Accepter d’apparaître sur les photos et vidéos de la maison</span></label>
-              <label className="coche"><input type="checkbox" checked={!!p.consentement_nouvelles} onChange={(e) => maj('consentement_nouvelles', e.target.checked)} /><span>Recevoir les nouvelles de la maison par e-mail</span></label>
-            </fieldset>
-            <p className="erreur" role="alert">{err}</p>
-            <button className="btn" disabled={envoi} style={{ justifySelf: 'start' }}>{envoi ? 'Enregistrement…' : 'Enregistrer ma fiche'}</button>
-          </form>
-        )}
+            <Champ label="Je suis" facultatif aide="Pour l’arbre de la famille : « père » ou « mère », « fils » ou « fille ».">
+              <Tuiles petites label="Je suis" valeur={sexe || 'nr'} onChange={(v) => { setSexe(v === 'nr' ? '' : v); setEnregistre(false); }}
+                options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }, { v: 'nr', t: 'Je préfère ne pas répondre' }]} />
+            </Champ>
+          </>)}
+          {ecran === 'naissance' && (<>
+            <h1 className="bv-titre">Votre date de naissance</h1>
+            <p className="bv-lead">Elle nous sert à vous proposer les bonnes activités, et la cotisation senior à partir de 60 ans. Elle n’est jamais montrée aux autres membres.</p>
+            <Champ id="date_naissance" label="Je suis né(e) le" erreur={errs.date_naissance}>
+              <DateTrois valeur={p.date_naissance} onChange={(v) => maj('date_naissance', v || null)} invalide={!!errs.date_naissance} label="Date de naissance" />
+            </Champ>
+          </>)}
+          {ecran === 'contact' && (<>
+            <h1 className="bv-titre">Comment vous joindre ?</h1>
+            <p className="bv-lead">Pour vous rappeler après une demande, ou vous prévenir d’un événement.</p>
+            <Champ label="Vous êtes connecté avec"><p className="bv-email">{email || '—'}</p></Champ>
+            <Champ id="telephone" label="Mon téléphone" erreur={errs.telephone} aide="Avec l’indicatif si vous n’êtes pas en France : +221, +220…">
+              <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={p.telephone ?? ''} placeholder="06 12 34 56 78" aria-invalid={!!errs.telephone || undefined} onChange={(e) => maj('telephone', e.target.value)} />
+            </Champ>
+          </>)}
+          {ecran === 'lieu' && (<>
+            <h1 className="bv-titre">Où vivez-vous ?</h1>
+            <p className="bv-lead">Pour les visites, les permanences et les sorties près de chez vous.</p>
+            <Champ id="ville" label="Ma ville" erreur={errs.ville}>
+              <input className="input" autoComplete="address-level2" value={p.ville ?? ''} placeholder="Par exemple : Montreuil" aria-invalid={!!errs.ville || undefined} onChange={(e) => maj('ville', e.target.value)} />
+            </Champ>
+            <Champ label="Mon département" facultatif>
+              <Puces multiple={false} label="Département en Île-de-France" valeur={DEPARTEMENTS_IDF.some(([c]) => c === p.departement) ? p.departement : ''} onChange={(v) => maj('departement', v || null)}
+                options={DEPARTEMENTS_IDF.map(([c, n]) => [c, `${c} · ${n}`])} />
+              <select className="input" aria-label="Autre département" value={DEPARTEMENTS_IDF.some(([c]) => c === p.departement) ? '' : (p.departement ?? '')} onChange={(e) => maj('departement', e.target.value || null)}>
+                <option value="">Un autre département…</option>
+                {DEPARTEMENTS_AUTRES.map(([c, n]) => <option key={c} value={c}>{c} · {n}</option>)}
+                <option value={DEPT_HORS_FRANCE[0]}>{DEPT_HORS_FRANCE[1]}</option>
+              </select>
+            </Champ>
+            {p.departement === '99' && (
+              <Champ id="pays" label="Le pays où je vis" erreur={errs.pays}>
+                <input className="input" value={p.pays === 'France' ? '' : (p.pays ?? '')} aria-invalid={!!errs.pays || undefined} onChange={(e) => maj('pays', e.target.value)} placeholder="Sénégal, Gambie…" />
+              </Champ>)}
+          </>)}
+          {ecran === 'metier' && (<>
+            <h1 className="bv-titre">Votre métier</h1>
+            <p className="bv-lead">Pour trouver un professionnel de la famille, ou un stage pour un jeune. Facultatif.</p>
+            <Champ id="metier" label="Mon métier" facultatif erreur={errs.metier} aide="Montré au répertoire seulement si vous le choisissez plus loin.">
+              <input className="input" maxLength={80} value={p.metier ?? ''} placeholder="Par exemple : électricien, infirmière, retraitée" onChange={(e) => maj('metier', e.target.value)} />
+            </Champ>
+          </>)}
 
-        {etape === 2 && (
-          <div style={{ display: 'grid', gap: 18 }}>
-            <h1 style={{ fontSize: 'clamp(34px,5vw,50px)' }}>Ma participation</h1>
-            <p className="muted" style={{ margin: 0 }}>La carte d’adhésion (30 € par an) ouvre les services. La cotisation est facultative : elle rend les services accessibles à 3 ou 5 €, pour vous et vos enfants mineurs.</p>
-            <div className="choix" role="radiogroup">
-              {[['carte_seule', 'Carte seule', '30 € par an', 'Les services au prix plein : 10 € la sortie, 10 € le cours du soir.'],
-                ['cotisant', 'Carte et cotisation mensuelle', '30 € par an + 30 € par mois', 'Sortie à 5 €, cours du soir à 3 €, pour vous et vos enfants mineurs.'],
-                ['senior', 'Carte et cotisation senior', '30 € par an + 10 € par mois', 'Pour les parents de plus de 60 ans à la retraite : les mêmes prix réduits.']].map(([v, t, px, d]) => (
-                <label key={v}><input type="radio" name="formule" checked={p.formule_souhaitee === v} onChange={() => maj('formule_souhaitee', v)} />
-                  <span><b style={{ font: '900 20px var(--titre)' }}>{t}</b><br /><span className="small">{d}</span></span><b style={{ font: '600 17px var(--cond)', color: 'var(--bronze)', textAlign: 'right' }}>{px}</b></label>))}
-            </div>
-            {p.formule_souhaitee === 'senior' && <label className="coche"><input type="checkbox" checked={!!p.declare_senior} onChange={(e) => maj('declare_senior', e.target.checked)} /><span>J’ai plus de 60 ans et je suis à la retraite. Aucun justificatif n’est demandé, la parole suffit.</span></label>}
-            <p className="small" style={{ margin: 0 }}>Pour devenir intervenant, bénévole ou rejoindre un pôle, une candidature séparée vous attend dans votre espace.</p>
-            <p className="erreur" role="alert">{err}</p>
-            <button className="btn" onClick={choisir} disabled={envoi} style={{ justifySelf: 'start' }}>{envoi ? 'Enregistrement…' : 'Valider mon choix'}</button>
-          </div>
-        )}
+          {/* ===== 4. Mon lien ===== */}
+          {ecran === 'lien' && (<>
+            <h1 className="bv-titre">Comment êtes-vous lié à la maison ?</h1>
+            <p className="bv-lead">Cela nous aide à vous placer dans le registre des familles.</p>
+            <Champ id="lien" label="Mon lien" erreur={errs.lien}>
+              <Tuiles label="Mon lien avec la maison" valeur={p.lien} onChange={(v) => maj('lien', v)} options={LIENS_TUILES} />
+            </Champ>
+            {p.lien === 'ami' && (
+              <Champ id="parrain" label="Qui vous présente ?" erreur={errs.parrain} aide="Son prénom et son nom, ou son numéro de membre (DK-…). Il confirmera depuis son espace.">
+                <input className="input" value={p.parrain ?? ''} aria-invalid={!!errs.parrain || undefined} onChange={(e) => maj('parrain', e.target.value)} />
+              </Champ>)}
+          </>)}
+          {ecran === 'village' && (<>
+            <h1 className="bv-titre">Votre village d’origine</h1>
+            <p className="bv-lead">Celui de votre père, ou celui auquel vous vous rattachez. Le registre joola est d’abord une affaire de villages.</p>
+            <ChoixVillage valeur={p.village ?? ''} onChange={(nom) => maj('village', nom)} aide="Tapez les premières lettres. S’il n’est pas dans la liste, gardez ce que vous avez écrit : il sera ajouté." />
+          </>)}
 
-        {etape === 3 && (
-          <div style={{ display: 'grid', gap: 22 }}>
-            <h1 style={{ fontSize: 'clamp(34px,5vw,50px)' }}>{p.statut === 'active' ? 'Votre carte est active' : 'Votre carte vous attend'}</h1>
-            <CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.formule, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton }} />
+          {/* ===== 5. Mes parents ===== */}
+          {(ecran === 'pere' || ecran === 'mere') && (() => {
+            const role = ecran as 'pere' | 'mere';
+            const x = role === 'pere' ? pere : mere;
+            const ancien = role === 'pere' ? p.pere : p.mere;
+            return (<>
+              <h1 className="bv-titre">{role === 'pere' ? 'Votre père' : 'Votre mère'}</h1>
+              <p className="bv-lead">Pour vous retrouver dans le registre et l’arbre de la famille. S’{role === 'pere' ? 'il' : 'elle'} est déjà membre, indiquez son numéro.</p>
+              {mineurFamille || (<>
+                {x ? (<div className="fa-grille">{carteFamille(x, role, role === 'pere' ? 'Mon père' : 'Ma mère')}</div>) : null}
+                {x ? formulaire(role) : formulaire(role, decoupeNom(ancien), true)}
+                {!x && ancien && <p className="small">Vous aviez noté : « {ancien} ». Nous l’avons repris, vérifiez.</p>}
+                <p className="fa-note">{PICTOS.lettre}<span>{TEXTE_PROCHES}</span></p>
+              </>)}
+            </>);
+          })()}
+
+          {/* ===== 6. Mon foyer ===== */}
+          {ecran === 'conjoint' && (<>
+            <h1 className="bv-titre">Avez-vous un conjoint ?</h1>
+            <p className="bv-lead">Votre conjoint fait partie de la maison, d’où qu’il vienne.</p>
+            {mineurFamille || (<>
+              {!!fiche?.conjoints.length && <div className="fa-grille">{fiche.conjoints.map((c) => carteFamille(c, 'conjoint', `${c.sexe === 'F' ? 'Conjointe' : 'Conjoint'}${c.qualite ? ` · ${QUALITES_COUPLE[c.qualite]?.toLowerCase()}` : ''}`))}</div>}
+              {form ? formulaire('conjoint', decoupeNom(p.conjoint)) : <button className="fa-ajout bv-ajout" onClick={() => setForm({ role: 'conjoint' })}>{PICTOS.anneaux}{fiche?.conjoints.length ? 'Ajouter un autre conjoint' : 'Oui, j’ajoute mon conjoint'}</button>}
+              {!fiche?.conjoints.length && p.conjoint && <p className="small">Vous aviez noté : « {p.conjoint} ».</p>}
+            </>)}
+          </>)}
+          {ecran === 'enfants' && (<>
+            <h1 className="bv-titre">Vos enfants</h1>
+            <p className="bv-lead">Ajoutez-les un par un. Les enfants mineurs sont couverts par votre carte et profitent de vos prix réduits.</p>
+            {mineurFamille || (<>
+              {!!fiche?.enfants.length && <div className="fa-grille">{fiche.enfants.map((e) => carteFamille(e, 'enfant', `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}`))}</div>}
+              {form ? formulaire('enfant') : <button className="fa-ajout bv-ajout" onClick={() => setForm({ role: 'enfant' })}>{PICTOS.plus}{fiche?.enfants.length ? 'Ajouter un autre enfant' : 'Ajouter un enfant'}</button>}
+              {!fiche?.enfants.length && p.enfants && <p className="small">Vous aviez noté : « {p.enfants} ».</p>}
+            </>)}
+          </>)}
+          {ecran === 'fratrie' && (<>
+            <h1 className="bv-titre">Vos frères et sœurs</h1>
+            <p className="bv-lead">Facultatif. Cela fait grandir l’arbre de la famille.</p>
+            {mineurFamille || (!pere && !mere ? (
+              <div className="panneau"><p style={{ margin: 0 }}>La fratrie se rattache à vos parents. Renseignez d’abord votre père ou votre mère.</p>
+                <button className="lien" onClick={() => aller(IDX('pere'))}>Revenir à mes parents</button></div>
+            ) : (<>
+              {!!fiche?.fratrie.length && <div className="fa-grille">{fiche.fratrie.map((s) => carteFamille(s, 'fratrie', `${s.sexe === 'F' ? 'Sœur' : s.sexe === 'M' ? 'Frère' : 'Frère ou sœur'}${s.demi ? ' (demi)' : ''}`))}</div>}
+              {form ? formulaire('fratrie') : <button className="fa-ajout bv-ajout" onClick={() => setForm({ role: 'fratrie' })}>{PICTOS.plus}Ajouter un frère ou une sœur</button>}
+              {!fiche?.fratrie.length && p.fratrie && <p className="small">Vous aviez noté : « {p.fratrie} ».</p>}
+            </>))}
+          </>)}
+
+          {/* ===== 7. Ce que j'apporte ===== */}
+          {ecran === 'langues' && (<>
+            <h1 className="bv-titre">Quelles langues parlez-vous ?</h1>
+            <p className="bv-lead">Touchez toutes celles qui comptent. Cela nous aide pour les cours de joola et pour accompagner nos anciens dans leur langue.</p>
+            <Tuiles petites multiple label="Langues parlées" valeur={p.langues_codes ?? []} onChange={(v) => maj('langues_codes', v)}
+              options={refs.langues.map((l) => ({ v: l.code, t: l.libelle }))} />
+            {p.langues && !(p.langues_codes ?? []).length && <p className="small">Vous aviez noté : « {p.langues} ».</p>}
+          </>)}
+          {ecran === 'competences' && (<>
+            <h1 className="bv-titre">Vos compétences</h1>
+            <p className="bv-lead">Chacun donne selon ses moyens réels. Rien n’est obligatoire.</p>
+            {[...new Set(refs.competences.map((c) => c.categorie))].map((cat) => (
+              <Champ key={cat} label={cat}>
+                <Puces label={cat} valeur={p.competences_codes ?? []} onChange={(v) => maj('competences_codes', v)}
+                  options={refs.competences.filter((c) => c.categorie === cat).map((c) => [c.code, c.libelle])} />
+              </Champ>))}
+            <Champ label="Des précisions" facultatif>
+              <textarea className="input" value={p.competences ?? ''} onChange={(e) => maj('competences', e.target.value)} placeholder="Par exemple : je fais les déclarations d’impôts, je répare les téléphones" />
+            </Champ>
+          </>)}
+          {ecran === 'dispo' && (<>
+            <h1 className="bv-titre">Ce que vous pouvez apporter</h1>
+            <p className="bv-lead">Du temps, un savoir-faire, un réseau… Rien n’est obligatoire.</p>
+            <Champ label="Je peux apporter">
+              <Tuiles petites multiple label="Ce que je peux apporter" valeur={p.apport_codes ?? []} onChange={(v) => maj('apport_codes', v)}
+                options={APPORTS.map(([v, t, d]) => ({ v, t, d }))} />
+            </Champ>
+            <Champ label="Je suis plutôt disponible">
+              <Puces label="Disponibilités" valeur={p.disponibilites_codes ?? []} onChange={(v) => maj('disponibilites_codes', v)} options={DISPONIBILITES} />
+            </Champ>
+          </>)}
+          {ecran === 'choix' && (<>
+            <h1 className="bv-titre">Vos choix</h1>
+            <p className="bv-lead">Rien n’est activé sans votre accord. Vous pouvez changer d’avis à tout moment.</p>
+            <div className="bv-choix">
+              <label className="coche"><input type="checkbox" checked={!!p.visible_annuaire} onChange={(e) => maj('visible_annuaire', e.target.checked)} />
+                <span><b>Apparaître dans le répertoire des membres.</b> La famille voit mon prénom, mon nom, ma ville, mon département, mon village, mon métier, mes compétences et mes langues. Jamais mon téléphone, mon e-mail ni ma date de naissance.</span></label>
+              <label className="coche"><input type="checkbox" checked={registre} onChange={(e) => { setRegistre(e.target.checked); setEnregistre(false); }} />
+                <span><b>Montrer ma fiche dans le registre de la famille</b> (l’arbre que voient les autres membres).</span></label>
+              <label className="coche"><input type="checkbox" checked={!!p.consentement_image} onChange={(e) => maj('consentement_image', e.target.checked)} />
+                <span><b>Apparaître sur les photos et vidéos</b> de la maison.</span></label>
+              <label className="coche"><input type="checkbox" checked={!!p.consentement_nouvelles} onChange={(e) => maj('consentement_nouvelles', e.target.checked)} />
+                <span><b>Recevoir les nouvelles de la maison</b> par e-mail.</span></label>
+            </div>
+          </>)}
+
+          {/* ===== 8. Participation ===== */}
+          {ecran === 'participation' && (<>
+            <h1 className="bv-titre">Comment voulez-vous participer ?</h1>
+            <p className="bv-lead">La carte (30 € par an) ouvre les services. La cotisation, facultative, rend les services moins chers pour vous et vos enfants mineurs.</p>
+            <Champ id="formule" label="Ma formule" erreur={errs.formule}>
+              <div className="bv-formules">
+                <Tuiles label="Formule" valeur={p.formule_souhaitee} onChange={(v) => maj('formule_souhaitee', v)} options={[
+                  { v: 'carte_seule', t: 'Carte seule', d: '30 € par an · sortie à 10 €, cours du soir à 10 €', i: PICTOS.carte },
+                  { v: 'cotisant', t: 'Carte + cotisation', d: '30 € par an + 30 € par mois · sortie à 5 €, cours du soir à 3 €, pour vous et vos enfants mineurs', i: PICTOS.calendrier },
+                  { v: 'senior', t: 'Carte + cotisation senior', d: '30 € par an + 10 € par mois · pour les plus de 60 ans à la retraite : sortie à 5 €, cours du soir à 3 €', i: PICTOS.canne },
+                ]} />
+              </div>
+            </Champ>
+            {p.formule_souhaitee === 'senior' && (
+              <Champ id="senior" label="Ma déclaration" erreur={errs.senior}>
+                <label className="coche bv-coche-forte"><input type="checkbox" checked={!!p.declare_senior} onChange={(e) => maj('declare_senior', e.target.checked)} />
+                  <span>Je déclare avoir plus de 60 ans et être à la retraite. Aucun justificatif n’est demandé : la parole suffit.</span></label>
+                {age !== null && age < 60 && <small>Selon votre date de naissance, vous avez {age} ans : cette formule est réservée aux plus de 60 ans.</small>}
+              </Champ>)}
+            <p className="small">La cotisation donne des prix réduits, pas un droit à une aide : chaque aide du fonds est décidée sur dossier, dans la limite des fonds disponibles. Vous pourrez changer de formule plus tard.</p>
+          </>)}
+
+          {/* ===== 9. Récapitulatif ===== */}
+          {ecran === 'recap' && (<>
+            <h1 className="bv-titre">Votre carte est prête</h1>
+            <p className="bv-lead">Elle s’active dès que vos 30 € sont réglés. En attendant, votre espace est ouvert.</p>
+            <div className="bv-carte"><CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.statut === 'active' ? p.formule : p.formule_souhaitee, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton }} /></div>
             {p.statut !== 'active' && (
-              <div className="panneau" style={{ display: 'grid', gap: 10 }}>
-                <p className="lab">Pour activer votre carte</p>
-                <p style={{ margin: 0 }}><b>Au forum du 10 janvier :</b> réglez en espèces à l’accueil. Vous recevez un reçu numéroté et la carte s’active sur-le-champ.</p>
-                <p style={{ margin: 0 }}><b>En ligne :</b> le paiement par carte bancaire et par prélèvement ouvre bientôt. Vous serez prévenu ici.</p>
+              <div className="panneau bv-activer">
+                <p className="lab">Comment activer ma carte</p>
+                <p><b>Au forum du 10 janvier :</b> réglez en espèces à l’accueil. Vous recevez un reçu numéroté et la carte s’active sur-le-champ.</p>
+                <p><b>En ligne :</b> le paiement par carte bancaire et par prélèvement ouvre bientôt. Nous vous préviendrons dans votre espace.</p>
+                <p className="small" style={{ margin: 0 }}>Un décès, une hospitalisation ? Appelez tout de suite le <a href="tel:+33652358960">06 52 35 89 60</a>.</p>
               </div>)}
-            <button className="btn" style={{ justifySelf: 'start' }} onClick={() => router.push('/espace')}>Aller à mon espace</button>
-          </div>
-        )}
+            <div className="bv-recap">
+              {([
+                ['Qui je suis', `${nomComplet(p)}${p.date_naissance ? ` · ${age} ans` : ''}${p.ville ? ` · ${p.ville}` : ''}${p.departement ? ` (${nomDepartement(p.departement)})` : ''}`, 'nom'],
+                ['Mon lien', `${LIENS_TUILES.find((l) => l.v === p.lien)?.t ?? '—'}${p.village ? ` · ${p.village}` : ''}`, 'lien'],
+                ['Mes parents', [pere && nomComplet(pere), mere && nomComplet(mere)].filter(Boolean).join(' et ') || 'À compléter', 'pere'],
+                ['Mon foyer', `${fiche?.conjoints.length ?? 0} conjoint · ${fiche?.enfants.length ?? 0} enfant${(fiche?.enfants.length ?? 0) > 1 ? 's' : ''} · ${fiche?.fratrie.length ?? 0} frère${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''} ou sœur${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''}`, 'conjoint'],
+                ['Ce que j’apporte', (p.langues_codes ?? []).map((c: string) => refs.langues.find((l) => l.code === c)?.libelle ?? c).join(', ') || 'À compléter', 'langues'],
+                ['Mes choix', [p.visible_annuaire && 'répertoire', registre && 'registre', p.consentement_image && 'photos', p.consentement_nouvelles && 'nouvelles'].filter(Boolean).join(', ') || 'Aucun partage', 'choix'],
+                ['Ma formule', { carte_seule: 'Carte seule', cotisant: 'Carte + cotisation', senior: 'Carte + cotisation senior' }[p.formule_souhaitee as string] ?? '—', 'participation'],
+              ] as [string, string, string][]).map(([t, v, e]) => (
+                <div key={t}><span className="lab">{t}</span><p>{v}</p><button className="lien" onClick={() => aller(IDX(e))}>Modifier</button></div>))}
+            </div>
+          </>)}
+        </div>
+
+        {errG && <p className="erreur bv-erreur" role="alert">{errG}</p>}
+        {enregistre && !errG && <p className="succes bv-ok" role="status">✓ Enregistré</p>}
+        {bloque && <p className="erreur" role="alert">Signez d’abord la charte : rien ne s’ouvre avant.</p>}
+
+        <div className="bv-barre">
+          {idx > 0 ? <button type="button" className="btn o" onClick={retour}>← Retour</button> : <span />}
+          {ecran === 'recap'
+            ? <button type="button" className="btn" onClick={() => { try { localStorage.removeItem(cle); } catch { /* rien */ } router.push('/espace'); }}>Aller à mon espace</button>
+            : <button type="button" className="btn" disabled={envoi || bloque || (familleEcran && !!form)} onClick={continuer}>{envoi ? 'Enregistrement…' : `${libelle} →`}</button>}
+        </div>
+        {familleEcran && !!form && <p className="small bv-indice">Terminez ou annulez la fiche en cours pour continuer.</p>}
       </main>
     </>
-  );
-}
-
-function Champ({ l, k, p, maj, type = 'text', auto, aide, zone }: { l: string; k: string; p: Profil; maj: (k: string, v: any) => void; type?: string; auto?: string; aide?: string; zone?: boolean }) {
-  return (
-    <label className="champ"><span>{l}</span>
-      {zone ? <textarea className="input" value={p[k] ?? ''} onChange={(e) => maj(k, e.target.value)} />
-        : <input className="input" type={type} autoComplete={auto} value={p[k] ?? ''} onChange={(e) => maj(k, e.target.value)} />}
-      {aide && <small>{aide}</small>}</label>
   );
 }
