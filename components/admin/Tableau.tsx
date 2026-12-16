@@ -20,7 +20,7 @@ export default function Tableau() {
     sb.rpc('suivi_demandes').then(({ data }) => setDemandes((data as R[]) ?? []));
     sb.rpc('fiches_a_reprendre').then(({ data, error }) => setReprendre(error ? null : ((data as R[]) ?? []).filter((f) => !f.parents_saisis || !f.foyer_saisi).length));
     sb.rpc('liste_villages').then(({ data, error }) => setVillages(error ? null : ((data as R[]) ?? []).filter((v) => !v.valide).length));
-    sb.from('paiements').select('created_at').eq('moyen', 'especes').is('depose_en_banque_le', null).order('created_at').limit(1)
+    sb.from('paiements').select('created_at').eq('moyen', 'especes').eq('sens', 'encaissement').is('depose_en_banque_le', null).order('created_at').limit(1)
       .then(({ data }) => setPlusVieuxEsp(data?.[0]?.created_at ?? null));
   }, [sb]);
 
@@ -34,7 +34,7 @@ export default function Tableau() {
   const aTraiter: { ton: 'err' | 'att' | ''; texte: string; bouton: string; faire: () => void }[] = [];
   for (const d of urgentes) aTraiter.push({ ton: 'err', texte: `Urgent · ${d.service} · ${fmtDate(d.created_at, { dateStyle: 'short', timeStyle: 'short' })}`, bouton: 'Ouvrir', faire: () => aller('demandes', d.id) });
   if (nouvelles.length) aTraiter.push({ ton: 'att', texte: `${nouvelles.length} nouvelle${nouvelles.length > 1 ? 's' : ''} demande${nouvelles.length > 1 ? 's' : ''} à prendre en charge`, bouton: 'Voir', faire: () => aller('demandes') });
-  if (s && Number(s.especes_a_deposer) > 0) aTraiter.push({ ton: joursEsp > 7 ? 'err' : 'att', texte: `${eur(s.especes_a_deposer)} d’espèces à déposer${joursEsp ? ` (depuis ${joursEsp} jour${joursEsp > 1 ? 's' : ''})` : ''}`, bouton: 'Préparer le dépôt', faire: () => aller('caisse', 'depot') });
+  if (s && Number(s.especes_a_deposer) > 0) aTraiter.push({ ton: joursEsp > 7 ? 'err' : 'att', texte: `${eur(s.especes_a_deposer)} d’espèces à déposer${joursEsp ? ` (depuis ${joursEsp} jour${joursEsp > 1 ? 's' : ''})` : ''}`, bouton: 'Préparer le dépôt', faire: () => aller('finances', 'depots') });
   if (echeance) aTraiter.push({ ton: '', texte: `${echeance} carte${echeance > 1 ? 's' : ''} arrive${echeance > 1 ? 'nt' : ''} à échéance dans 30 jours`, bouton: 'Voir', faire: () => aller('membres') });
   if (villages) aTraiter.push({ ton: '', texte: `${villages} village${villages > 1 ? 's' : ''} proposé${villages > 1 ? 's' : ''} à valider`, bouton: 'Valider', faire: () => aller('villages') });
   if (reprendre) aTraiter.push({ ton: '', texte: `${reprendre} fiche${reprendre > 1 ? 's' : ''} famille à reprendre avec le membre`, bouton: 'Voir', faire: () => aller('membres', 'reprendre') });
@@ -83,7 +83,7 @@ export default function Tableau() {
               <button className="ad-chiffre" onClick={() => aller('membres')}><b>{s.inscrits}</b><span>membres inscrits</span></button>
               <button className="ad-chiffre" onClick={() => aller('membres')}><b>{s.cartes_valides}</b><span>cartes valides</span></button>
               <button className="ad-chiffre" onClick={() => aller('membres')}><b>{Number(s.cotisants) + Number(s.seniors)}</b><span>cotisants (dont {s.seniors} seniors)</span></button>
-              <button className="ad-chiffre" onClick={() => aller('caisse')}><b>{eur(s.encaisse_mois)}</b><span>encaissé ce mois</span></button>
+              <button className="ad-chiffre" onClick={() => aller('finances', 'registre')}><b>{eur(s.encaisse_mois)}</b><span>encaissé ce mois</span></button>
             </div>
             <button className="lien" aria-expanded={tout} onClick={() => setTout(!tout)}>{tout ? 'Masquer les autres indicateurs' : 'Voir tous les indicateurs'}</button>
             {tout && (
@@ -92,7 +92,7 @@ export default function Tableau() {
                 <button className="ad-chiffre" onClick={() => aller('demandes')}><b>{s.demandes_ouvertes}</b><span>demandes ouvertes</span></button>
                 <button className="ad-chiffre" onClick={() => aller('demandes')}><b>{s.demandes_nouvelles}</b><span>nouvelles demandes</span></button>
                 <button className="ad-chiffre" onClick={() => aller('communication', 'evenements')}><b>{s.inscrits_evenements}</b><span>inscrits aux événements</span></button>
-                <button className="ad-chiffre" onClick={() => aller('caisse', 'depot')}><b>{eur(s.especes_a_deposer)}</b><span>espèces à déposer</span></button>
+                <button className="ad-chiffre" onClick={() => aller('finances', 'depots')}><b>{eur(s.especes_a_deposer)}</b><span>espèces à déposer</span></button>
                 <div className="ad-chiffre"><b>{s.messages_7j}</b><span>messages (7 jours)</span></div>
               </div>
             )}

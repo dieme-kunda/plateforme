@@ -285,8 +285,8 @@ function PaiementsMembre({ id }: { id: string }) {
     <ul className="ad-liste">
       {l.map((p) => (
         <li key={p.id} className="ad-item">
-          <div className="ad-item-txt"><b>{OBJETS_PAIEMENT[p.objet]}</b><span>Reçu {p.numero_recu} · {MOYENS[p.moyen]} · {fmtDate(p.created_at, { dateStyle: 'medium' })}</span></div>
-          <b className="ad-montant">{eur(p.montant)}</b>
+          <div className="ad-item-txt"><b>{p.sens === 'remboursement' ? 'Remboursement · ' : ''}{OBJETS_PAIEMENT[p.objet]}</b><span>Reçu {p.numero_recu} · {MOYENS[p.moyen] ?? p.moyen} · {fmtDate(p.created_at, { dateStyle: 'medium' })}{p.sens === 'remboursement' && p.note ? ` · ${p.note}` : ''}</span></div>
+          <b className={`ad-montant${p.sens === 'remboursement' ? ' negatif' : ''}`}>{p.sens === 'remboursement' ? '− ' : ''}{eur(p.montant)}</b>
         </li>
       ))}
     </ul>

@@ -264,3 +264,6 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
   .vols, .lueur, .anneau { display: none; }
   .pole-c .f, .pole-c .b { transition: none; }
 }
+
+/* Connecté sans carte active : avis visible avant le clic */
+.avis-carte { margin: 0 0 18px; padding: 14px 18px; border-radius: var(--r, 16px); background: var(--att-bg, #f3e6d3); color: var(--ink); border: 1.5px solid var(--bronze); border-left-width: 6px; font-size: 20px; line-height: 1.45; max-width: 860px; }

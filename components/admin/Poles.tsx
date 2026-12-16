@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { POLES, FONCTIONS } from '@/lib/donnees';
 import { ACTIVITES, BESOINS, LOGEMENTS } from '@/components/famille/commun';
 import Demandes from './Demandes';
+import { DepensesPole } from './finances/Depenses';
 import Activites, { OngletsPole, useCouleurPole } from './Activites';
 import { Chargement, Ico, Puces, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 
@@ -163,7 +164,7 @@ function PageActivitesPole({ pole, vue, sous, retourListe }: { pole: string; vue
 /* ---------------------------------------------------------------- Tableau d'un pôle */
 function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demande?: string; vue: Vue; retourListe?: boolean }) {
   const sb = createClient();
-  const { aller, gouv, poles } = useAdmin();
+  const { aller, gouv, poles, tresorerie } = useAdmin();
   const noms = useNomsPoles();
   const [v, setV] = useState<R | null>(null);
   const [err, setErr] = useState('');
@@ -270,6 +271,8 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
           </section>
         )}
         {!cols.length && !v.noms && <p className="muted">Les noms sont visibles par le responsable et l’adjoint du pôle.</p>}
+
+        {(gouv || tresorerie || moi?.dirige) && <DepensesPole pole={pole} />}
 
         <Demandes dans={dans} />
       </>)}

@@ -468,7 +468,7 @@ export default function Bienvenue() {
             const ancien = role === 'pere' ? p.pere : p.mere;
             return (<>
               <h1 className="bv-titre">{role === 'pere' ? 'Votre père' : 'Votre mère'}</h1>
-              <p className="bv-lead">Pour vous retrouver dans le registre et l’arbre de la famille. S’{role === 'pere' ? 'il' : 'elle'} est déjà membre, indiquez son numéro.</p>
+              <p className="bv-lead">Pour vous retrouver dans le registre et l’arbre de la famille. S’{role === 'pere' ? 'il' : 'elle'} est déjà membre, cochez la case et tapez son prénom et son nom : nous {role === 'pere' ? 'le' : 'la'} retrouvons parmi les membres.</p>
               {mineurFamille || (<>
                 {x ? (<div className="fa-grille">{carteFamille(x, role, role === 'pere' ? 'Mon père' : 'Ma mère')}</div>) : null}
                 {x ? formulaire(role) : formulaire(role, decoupeNom(ancien), true)}

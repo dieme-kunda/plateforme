@@ -10,6 +10,8 @@ import {
   lienWhatsApp, nomCourt, prochaineDate, stylePole, texteWhatsApp, usePolesCouleurs, versIso, versLocal, type PoleInfo,
 } from '@/components/activites/commun';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
+import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
+import { FeuilleRembourser } from './finances/Registre';
 
 /* ---------------------------------------------------------------- Onglets d'un pôle : Tableau / Activités */
 export function OngletsPole({ actif, vers, couleur }: { actif: 'tableau' | 'activites'; vers: (o: 'tableau' | 'activites') => void; couleur?: string }) {
@@ -408,7 +410,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
             <button type="button" className="tuile" onClick={() => setF((x) => ({ ...x!, prix_carte: '10', prix_cotisant: '3' }))}><b>Cours du soir</b><span>10 € · 3 € cotisant</span></button>
           </div>
           <label className="champ"><span>Lien de paiement (facultatif)</span><input className="input" type="url" inputMode="url" value={f.lien_paiement} onChange={(e) => ch('lien_paiement', e.target.value)} placeholder="https://www.helloasso.com/…" aria-invalid={!https(f.lien_paiement)} />
-            <small>Les inscrits verront un bouton « Payer maintenant ». Vous cochez ensuite « Payé » dans la liste.</small></label>
+            <small>Les inscrits verront un bouton « Payer maintenant ». Vous enregistrez ensuite le paiement avec « Encaisser » dans la liste (un reçu est créé).</small></label>
         </section>
       )}
 
@@ -445,8 +447,10 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
 /* ---------------------------------------------------------------- Fiche organisateur */
 function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; vers: (s?: string) => void }) {
   const sb = createClient();
-  const { moi, aller, peutPointer, gouv, inscrire } = useAdmin();
+  const { moi, aller, peutPointer, gouv, inscrire, tresorerie, poles: mesPoles } = useAdmin();
   const { peutCreer, peutPublier } = useDroits();
+  const [aEncaisser, setAEncaisser] = useState<R | null>(null);
+  const [aRembourser, setARembourser] = useState<{ p: R; reste: number } | null>(null);
   const [e, setE] = useState<R | null>(null);
   const [parts, setParts] = useState<R[] | null>(null);
   const [errParts, setErrParts] = useState('');
@@ -470,7 +474,10 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
   const chargerParts = useCallback(async () => {
     const { data, error } = await sb.rpc('participants', { p_evenement: id });
     if (error) { setErrParts(messageErreur(error)); setParts([]); return; }
-    setErrParts(''); setParts((data as R[]) ?? []);
+    // Numéro du reçu (paye_note) : lisible par les organisateurs sur les inscriptions
+    const { data: notes } = await sb.from('inscriptions').select('id,paye_note').eq('evenement_id', id);
+    const recus = new Map(((notes as R[]) ?? []).map((n) => [n.id, n.paye_note]));
+    setErrParts(''); setParts(((data as R[]) ?? []).map((i) => ({ ...i, paye_note: recus.get(i.id) ?? null })));
   }, [sb, id]);
   const chargerMsgs = useCallback(async () => {
     const { data } = await sb.from('evenement_messages').select('*').eq('evenement_id', id).order('created_at', { ascending: false });
@@ -504,14 +511,24 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
     const { error } = await sb.from('inscriptions').update(champs).eq('id', i.id);
     if (error) { setErr(messageErreur(error)); chargerParts(); } else flash(libelle);
   };
-  const basculerPaye = (i: R) => majInscription(i, { paye_le: i.paye_le ? null : new Date().toISOString() }, i.paye_le ? `${i.nom} : paiement retiré.` : `${i.nom} : payé.`);
+  // Rembourser : trésorerie, ou responsable / adjoint du pôle (la base vérifie)
+  const peutRembourser = tresorerie || mesPoles.some((p) => p.id === e.pole_id && p.dirige);
+  const ouvrirRemboursement = async (i: R) => {
+    setErr('');
+    const { data } = await sb.from('paiements').select('*').eq('inscription_id', i.id).eq('sens', 'encaissement').order('created_at', { ascending: false }).limit(1);
+    const pmt = (data as R[] | null)?.[0];
+    if (!pmt) { setErr(`Le reçu ${i.paye_note ?? ''} n’est visible que par la trésorerie : demandez au pôle Finances de faire le remboursement.`.replace('  ', ' ')); return; }
+    const { data: r } = await sb.from('paiements').select('montant').eq('origine_id', pmt.id).eq('sens', 'remboursement');
+    const deja = ((r as R[]) ?? []).reduce((s, x) => s + Number(x.montant), 0);
+    setARembourser({ p: pmt, reste: Math.round((Number(pmt.montant) - deja) * 100) / 100 });
+  };
   const basculerPresent = (i: R) => majInscription(i, i.pointe_le ? { pointe_le: null, pointe_par: null } : { pointe_le: new Date().toISOString(), pointe_par: moi.id },
     i.pointe_le ? `${i.nom} : présence retirée.` : `${i.nom} : présent.`);
 
   const exporter = () => exporterCsv(`activite-${e.slug}-${aujourdhui()}.csv`,
-    ['Nom', 'Personnes', 'Téléphone', 'E-mail', 'Contact d’urgence', 'Téléphone d’urgence', 'Remarque', 'Prix par personne', 'Payé le', 'Présent', 'Membre', 'Carte active', 'Inscrit le'],
+    ['Nom', 'Personnes', 'Téléphone', 'E-mail', 'Contact d’urgence', 'Téléphone d’urgence', 'Remarque', 'Prix par personne', 'Payé le', 'Reçu', 'Présent', 'Membre', 'Carte active', 'Inscrit le'],
     l.map((i) => [i.nom, i.nb_personnes, i.telephone, i.email, i.contact_urgence_nom, i.contact_urgence_tel, i.remarque, i.prix ?? '',
-      i.paye_le ? fmtDate(i.paye_le, { dateStyle: 'short' }) : '', i.pointe_le ? `oui (${fmtHeure(i.pointe_le)})` : '', i.membre ? 'oui' : 'non',
+      i.paye_le ? fmtDate(i.paye_le, { dateStyle: 'short' }) : '', i.paye_le ? i.paye_note ?? '' : '', i.pointe_le ? `oui (${fmtHeure(i.pointe_le)})` : '', i.membre ? 'oui' : 'non',
       i.carte_active ? 'oui' : 'non', fmtDate(i.inscrit_le, { dateStyle: 'short', timeStyle: 'short' })]));
 
   const majEv = async (champs: R, libelle: string) => {
@@ -607,7 +624,12 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
                     <span>{Number(i.prix ?? 0) > 0 ? `${euros(Number(i.prix))} par personne${i.nb_personnes > 1 ? ` · ${euros(Number(i.prix) * i.nb_personnes)} au total` : ''}` : 'Sans frais'}{!i.membre ? ' · non membre' : i.carte_active ? '' : ' · carte pas active'}</span>
                   </div>
                   <div className="act-part-actions">
-                    {Number(i.prix ?? 0) > 0 && <button className="act-bascule" aria-pressed={!!i.paye_le} disabled={!gere} onClick={() => basculerPaye(i)}>{i.paye_le ? `Payé le ${fmtDate(i.paye_le, { day: 'numeric', month: 'short' })}` : 'Payé'}</button>}
+                    {Number(i.prix ?? 0) > 0 && (i.paye_le ? (<>
+                      <span className="act-bascule act-paye">Payé le {fmtDate(i.paye_le, { day: 'numeric', month: 'short' })}{i.paye_note ? ` · ${i.paye_note}` : ''}</span>
+                      {peutRembourser && <button className="btn o sm ad-danger-o" onClick={() => ouvrirRemboursement(i)}>Rembourser</button>}
+                    </>) : (
+                      <>{i.paye_note && <span className="pastille att">{i.paye_note}</span>}<button className="btn act-p sm" disabled={!(gere || tresorerie)} onClick={() => setAEncaisser(i)}><Ico n="caisse" taille={22} /> Encaisser</button></>
+                    ))}
                     <button className="act-bascule" aria-pressed={!!i.pointe_le} disabled={!gere} onClick={() => basculerPresent(i)}>{i.pointe_le ? `Présent (${fmtHeure(i.pointe_le)})` : 'Présent'}</button>
                   </div>
                 </li>
@@ -652,6 +674,10 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
         <CarteActivite e={e} pole={info} restantes={restantes} />
       </section>
 
+      {aEncaisser && <FeuilleEncaisserInscription ins={aEncaisser} titre={e.titre} fermer={() => setAEncaisser(null)}
+        fait={(n) => { flash(`${aEncaisser.nom} : payé, reçu ${n}.`); setAEncaisser(null); chargerParts(); }} />}
+      {aRembourser && <FeuilleRembourser paiement={aRembourser.p} reste={aRembourser.reste} fermer={() => setARembourser(null)}
+        fait={(n) => { flash(`Remboursement enregistré : reçu ${n}.`); setARembourser(null); chargerParts(); }} />}
       <Feuille titre="Annuler l’activité" ouverte={annuler} fermer={() => setAnnuler(false)}
         pied={<button className="btn xl plein danger" onClick={async () => {
           const fait = await majEv({ statut: 'annule', inscriptions_ouvertes: false }, 'Activité annulée.');

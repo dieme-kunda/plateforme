@@ -2,7 +2,8 @@
 // Encaissement en 2 gestes : (1) choisir le membre, (2) confirmer dans la feuille → reçu en grand.
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { FORMULES, OBJETS_PAIEMENT, MOYENS, fmtDate } from '@/lib/donnees';
+import { FORMULES, OBJETS_PAIEMENT, fmtDate } from '@/lib/donnees';
+import { libMoyen } from './finances/commun';
 import { Feuille, Ico, correspond, etatCarte, eur, initiales, messageErreur, nomDe, copier, vibrer, useAdmin, type R } from './outils';
 
 type Ligne = { objet: 'carte' | 'cotisation_mensuelle' | 'cotisation_senior' | 'don'; montant: number; numero?: string };
@@ -57,14 +58,15 @@ function preRemplir(m: R | null): Set<Ligne['objet']> {
 
 export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte: boolean; membreDepart: R | null; fermer: () => void }) {
   const sb = createClient();
-  const { rechargerMembres, gouv, moi } = useAdmin();
+  const { rechargerMembres, tresorerie, moi } = useAdmin();
   const [membre, setMembre] = useState<R | null>(membreDepart);
   const [sansCompte, setSansCompte] = useState(false);
   const [payeur, setPayeur] = useState('');
   const [objets, setObjets] = useState<Set<Ligne['objet']>>(new Set());
   const [mois, setMois] = useState(1);
   const [don, setDon] = useState('');
-  const [moyen, setMoyen] = useState<'especes' | 'cheque' | 'virement'>('especes');
+  const [moyen, setMoyen] = useState<'especes' | 'cheque' | 'virement' | 'carte_bancaire'>('especes');
+  const [reference, setReference] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const [recu, setRecu] = useState<Recu | null>(null);
@@ -72,7 +74,7 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
   useEffect(() => {
     if (!ouverte) return;
     setMembre(membreDepart); setSansCompte(false); setPayeur(''); setObjets(preRemplir(membreDepart));
-    setMois(1); setDon(''); setMoyen('especes'); setErr(''); setRecu(null); setEnvoi(false);
+    setMois(1); setDon(''); setMoyen('especes'); setReference(''); setErr(''); setRecu(null); setEnvoi(false);
   }, [ouverte, membreDepart]);
 
   const choisirMembre = (m: R) => { setMembre(m); setObjets(preRemplir(m)); setErr(''); };
@@ -94,7 +96,7 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
   if ((sansCompte || objets.has('don')) && montantDon > 0) lignes.push({ objet: 'don', montant: montantDon });
   const total = lignes.reduce((s, l) => s + l.montant, 0);
   const cotis = objets.has('cotisation_mensuelle') || objets.has('cotisation_senior');
-  const pret = gouv && lignes.length > 0 && (sansCompte ? payeur.trim().length > 1 : !!membre) && !envoi;
+  const pret = tresorerie && lignes.length > 0 && (sansCompte ? payeur.trim().length > 1 : !!membre) && !envoi;
 
   const valider = async () => {
     if (!pret) return;
@@ -102,10 +104,14 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
     const faits: Ligne[] = [];
     try {
       for (const l of lignes) {
-        const { data, error } = await sb.rpc('encaisser', {
-          p_profil: sansCompte ? null : membre!.id, p_objet: l.objet, p_montant: l.montant, p_moyen: moyen,
-          p_note: sansCompte ? payeur.trim() : null,
-        });
+        // Sans compte, la note porte le nom du donateur. La référence (n° de chèque, de transaction) a sa propre colonne.
+        const ref = moyen !== 'especes' ? reference.trim() : '';
+        const args = { p_profil: sansCompte ? null : membre!.id, p_objet: l.objet, p_montant: l.montant, p_moyen: moyen, p_note: sansCompte ? payeur.trim() : null };
+        let { data, error } = await sb.rpc('encaisser', { ...args, p_reference: ref || null });
+        // Base pas encore à jour (encaisser sans p_reference) : la référence passe dans la note
+        if (error && (error.code === 'PGRST202' || /p_reference/.test(error.message ?? ''))) {
+          ({ data, error } = await sb.rpc('encaisser', { ...args, p_note: args.p_note ?? (ref ? `Réf. ${ref}` : null) }));
+        }
         if (error) throw error;
         faits.push({ ...l, numero: String(data) });
       }
@@ -126,7 +132,7 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
 
   if (recu && ouverte) return <EcranRecu recu={recu} avertissement={err} parQui={nomDe(moi)} fermer={fermer} />;
 
-  const libelleMoyen = moyen === 'especes' ? 'en espèces' : moyen === 'cheque' ? 'par chèque' : 'par virement';
+  const libelleMoyen = moyen === 'especes' ? 'en espèces' : moyen === 'cheque' ? 'par chèque' : moyen === 'carte_bancaire' ? 'par carte bancaire' : 'par virement';
   return (
     <Feuille titre={membre && !sansCompte ? `Encaisser pour ${nomDe(membre)}` : 'Encaisser'} ouverte={ouverte} fermer={fermer}
       pied={(membre || sansCompte) ? (
@@ -137,7 +143,7 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
           </button>
         </>
       ) : null}>
-      {!gouv && <p className="erreur">L’encaissement est réservé à la trésorerie et au gouvernement.</p>}
+      {!tresorerie && <p className="erreur">L’encaissement est réservé à la trésorerie et au gouvernement.</p>}
       {!membre && !sansCompte ? (
         <div className="ad-pile">
           <RechercheMembre choisir={choisirMembre} />
@@ -191,11 +197,17 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
           <fieldset className="ad-fs">
             <legend className="lab">Moyen de paiement</legend>
             <div className="puces">
-              {(['especes', 'cheque', 'virement'] as const).map((k) => (
-                <button key={k} type="button" className="puce-choix" aria-pressed={moyen === k} onClick={() => setMoyen(k)}>{MOYENS[k]}</button>
+              {(['especes', 'cheque', 'virement', 'carte_bancaire'] as const).map((k) => (
+                <button key={k} type="button" className="puce-choix" aria-pressed={moyen === k} onClick={() => setMoyen(k)}>{libMoyen(k)}</button>
               ))}
             </div>
           </fieldset>
+          {moyen !== 'especes' && (
+            <label className="champ"><span>Référence (facultatif)</span>
+              <input className="input" value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} placeholder={moyen === 'cheque' ? 'N° du chèque' : 'N° de transaction'} autoComplete="off" />
+              <small>Elle figure sur le reçu, pour retrouver le paiement sur le relevé.</small>
+            </label>
+          )}
           {lignes.length > 0 && (
             <ul className="ad-detail-total">
               {groupe(lignes).map(([o, n, m]) => <li key={o}><span>{OBJETS_PAIEMENT[o]}{n > 1 ? ` × ${n}` : ''}</span><b>{eur(m)}</b></li>)}
@@ -219,7 +231,7 @@ export function EcranRecu({ recu, avertissement, parQui, fermer }: { recu: Recu;
   const [copie, setCopie] = useState(false);
   const total = recu.lignes.reduce((s, l) => s + l.montant, 0);
   const numeros = recu.lignes.map((l) => l.numero).filter(Boolean) as string[];
-  const texte = `Diémé Kunda — reçu ${numeros.join(', ')}\n${recu.nom}\n${groupe(recu.lignes).map(([o, n, m]) => `${OBJETS_PAIEMENT[o]}${n > 1 ? ` × ${n}` : ''} : ${eur(m)}`).join('\n')}\nTotal : ${eur(total)} (${MOYENS[recu.moyen]})\nLe ${fmtDate(recu.le, { dateStyle: 'long', timeStyle: 'short' })}. Merci !`;
+  const texte = `Diémé Kunda — reçu ${numeros.join(', ')}\n${recu.nom}\n${groupe(recu.lignes).map(([o, n, m]) => `${OBJETS_PAIEMENT[o]}${n > 1 ? ` × ${n}` : ''} : ${eur(m)}`).join('\n')}\nTotal : ${eur(total)} (${libMoyen(recu.moyen)})\nLe ${fmtDate(recu.le, { dateStyle: 'long', timeStyle: 'short' })}. Merci !`;
   const sms = recu.telephone ? `sms:${recu.telephone.replace(/\s/g, '')}?&body=${encodeURIComponent(texte)}` : null;
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
@@ -235,7 +247,7 @@ export function EcranRecu({ recu, avertissement, parQui, fermer }: { recu: Recu;
         <p className="recu-nom">{recu.nom}</p>
         <ul className="ad-detail-total">
           {groupe(recu.lignes).map(([o, n, m]) => <li key={o}><span>{OBJETS_PAIEMENT[o]}{n > 1 ? ` × ${n}` : ''}</span><b>{eur(m)}</b></li>)}
-          <li><span>Moyen</span><b>{MOYENS[recu.moyen]}</b></li>
+          <li><span>Moyen</span><b>{libMoyen(recu.moyen)}</b></li>
           <li><span>Encaissé par</span><b>{parQui}</b></li>
           <li><span>Le</span><b>{fmtDate(recu.le, { dateStyle: 'medium', timeStyle: 'short' })}</b></li>
         </ul>

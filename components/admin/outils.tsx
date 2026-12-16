@@ -5,7 +5,7 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'tableau' | 'forum' | 'caisse' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole';
+export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole';
 
 /** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
 export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };
@@ -22,6 +22,7 @@ export type Ctx = {
   enLigne: boolean;
   poles: PoleAcces[];      // pôles de la personne (mes_acces)
   peutPointer: boolean;    // accès au scanner d'accueil (peut_pointer() en base)
+  tresorerie: boolean;     // est_tresorerie() : bureau ou pôle Finances (hors jeune relève)
 };
 export const AdminCtx = createContext<Ctx | null>(null);
 export const useAdmin = () => {
@@ -42,7 +43,8 @@ export const COLONNES_PROFIL = [
 
 export const nomDe = (m?: R | null) => (m ? `${m.prenom ?? ''} ${m.nom ?? ''}`.trim() || m.email || 'Membre' : '—');
 export const initiales = (m?: R | null) => (`${(m?.prenom ?? '').trim()[0] ?? ''}${(m?.nom ?? '').trim()[0] ?? ''}`.toUpperCase() || 'DK');
-export const eur = (n: any) => `${Number(n ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
+/** Montant en euros : « 30 € » pour un compte rond, sinon toujours deux décimales (« 12,50 € », jamais « 12,5 € »). */
+export const eur = (n: any) => { const x = Math.round(Number(n ?? 0) * 100) / 100; return `${x.toLocaleString('fr-FR', Number.isInteger(x) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€`; };
 export const aujourdhui = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' }); // AAAA-MM-JJ
 export const jourDe = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 export const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -131,6 +133,14 @@ const P: Record<string, ReactNode> = {
   sortie: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
   pole: <><circle cx="12" cy="12" r="3" /><circle cx="5" cy="6" r="2" /><circle cx="19" cy="6" r="2" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="18" r="2" /><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3" /></>,
   whatsapp: <><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z" /></>,
+  graphique: <><path d="M3 3v18h18" /><path d="M7 15l4-4 3 3 6-6" /></>,
+  donut: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3.5" /><path d="M12 4v4.5M19.5 14.5l-4.2-1.4" /></>,
+  banque: <><path d="M3 10l9-6 9 6" /><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" /></>,
+  recu: <><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></>,
+  balance: <><path d="M12 4v16M7 20h10M4 8h16" /><path d="M4 8l-2 6h6zM20 8l-2 6h6z" /></>,
+  imprimer: <><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></>,
+  piece: <><path d="M14 3H6v18h12V7z" /><path d="M14 3v4h4" /><path d="M9 13l2 2 4-4" /></>,
+  rembourser: <><path d="M4 9h11a5 5 0 0 1 0 10H9" /><path d="M8 5L4 9l4 4" /></>,
   cadenas: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
 };
 export function Ico({ n, taille = 26, className }: { n: keyof typeof P | string; taille?: number; className?: string }) {

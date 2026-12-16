@@ -452,3 +452,7 @@ grant execute on function est_tresorerie(), encaisser_inscription(uuid,moyen_pai
 -- La trésorerie lit tous les paiements
 drop policy if exists r_paiements on paiements;
 create policy r_paiements on paiements for select using (profil_id = auth.uid() or est_tresorerie());
+
+-- Responsable/adjoint d'un pôle : lecture des reçus de son pôle (pour rembourser une activité)
+drop policy if exists r_paiements_pole on paiements;
+create policy r_paiements_pole on paiements for select using (pole_id is not null and dirige_le_pole(pole_id));

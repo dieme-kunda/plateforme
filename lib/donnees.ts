@@ -71,7 +71,7 @@ export const OBJETS_PAIEMENT: Record<string, string> = {
   carte: "Carte d'adhésion", cotisation_mensuelle: 'Cotisation mensuelle', cotisation_senior: 'Cotisation senior',
   evenement: 'Événement', service: 'Service', don: 'Don', cagnotte: 'Cagnotte',
 };
-export const MOYENS: Record<string, string> = { especes: 'Espèces', helloasso: 'HelloAsso', prelevement: 'Prélèvement', virement: 'Virement', cheque: 'Chèque' };
+export const MOYENS: Record<string, string> = { especes: 'Espèces', helloasso: 'HelloAsso', prelevement: 'Prélèvement', virement: 'Virement', cheque: 'Chèque', carte_bancaire: 'Carte bancaire' };
 
 export const fmtDate = (d: string | Date, opts: Intl.DateTimeFormatOptions = { dateStyle: 'full' }) =>
   new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...opts }).format(new Date(d));

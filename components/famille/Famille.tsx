@@ -4,11 +4,11 @@
    retirer_du_foyer, demander_rattachement, repondre_rattachement, annuler_rattachement. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Champ, Fiche, FichePersonne, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
+  ChercherProche, Champ, Fiche, FichePersonne, type Proche, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
   datesTexte, estMineurDate, initiales, libActivite, manquesPersonne, messageErreur, neeTexte, nomComplet, sbClient,
 } from './commun';
 
-type Editeur = { zone: 'foyer' | 'racines' | 'fratrie'; role: RolePersonne; initial?: Personne | null; pour?: string | null; titre?: string } | null;
+type Editeur = { zone: 'foyer' | 'racines' | 'fratrie'; role: RolePersonne; initial?: Personne | null; pour?: string | null; titre?: string; prefill?: { prenom?: string; nom?: string } } | null;
 
 const INVERSE: Record<string, string> = { parent: 'votre enfant', enfant: 'votre père ou votre mère', conjoint: 'votre conjoint', frere_soeur: 'votre frère ou votre sœur' };
 const STATUTS: Record<string, [string, string]> = { en_attente: ['En attente', 'att'], acceptee: ['Confirmée', 'ok'], refusee: ['Refusée', 'err'], annulee: ['Annulée', ''] };
@@ -22,7 +22,8 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
   const [aRetirer, setARetirer] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   const [occupe, setOccupe] = useState(false);
-  const [demande, setDemande] = useState({ ouvert: false, numero: '', relation: '', message: '' });
+  const VIDE = { ouvert: false, numero: '', cible: null as Proche | null, relation: '', message: '' };
+  const [demande, setDemande] = useState(VIDE);
   const [errDemande, setErrDemande] = useState<Record<string, string>>({});
   const zoneEditeur = useRef<HTMLDivElement>(null);
   const mineur = estMineurDate(profil?.date_naissance);
@@ -67,12 +68,16 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
 
   const envoyerDemande = async () => {
     const e: Record<string, string> = {};
-    if (!/^DK-\d{4}-\d{3,5}$/i.test(demande.numero.trim())) e.numero = 'Le numéro ressemble à DK-2027-0042 : il est écrit sur sa carte.';
     if (!demande.relation) e.relation = 'Dites-nous qui est cette personne pour vous.';
+    if (!demande.cible && !demande.numero.trim()) e.numero = 'Tapez son prénom et son nom, puis touchez la bonne personne dans la liste.';
+    else if (!demande.cible && !/^DK-\d{4}-\d{3,5}$/i.test(demande.numero.trim())) e.numero = 'Le numéro ressemble à DK-2027-0042 : il est écrit sur sa carte.';
     setErrDemande(e); if (Object.keys(e).length) return;
-    const bon = await action(() => sb.rpc('demander_rattachement', { p_relation: demande.relation, p_numero_membre: demande.numero.trim().toUpperCase(), p_message: demande.message.trim() || null }),
+    const message = demande.message.trim() || null;
+    const bon = await action(() => sb.rpc('demander_rattachement', demande.cible
+      ? { p_relation: demande.relation, p_cible: demande.cible.id, p_message: message }
+      : { p_relation: demande.relation, p_numero_membre: demande.numero.trim().toUpperCase(), p_message: message }),
       'Demande envoyée. La personne la confirmera depuis son espace.');
-    if (bon) setDemande({ ouvert: false, numero: '', relation: '', message: '' }); // en cas d'erreur, on garde la saisie
+    if (bon) setDemande(VIDE); // en cas d'erreur, on garde la saisie
   };
 
   const exporter = () => {
@@ -97,7 +102,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
     <div ref={zoneEditeur}>
       <FichePersonne key={`${editeur.role}-${editeur.initial?.id ?? 'n'}-${editeur.pour ?? ''}`} role={editeur.role} initial={editeur.initial} pour={editeur.pour} titre={editeur.titre}
         conjoints={fiche.conjoints.filter((c) => c.niveau !== 'masque')} aPere={!!pere} aMere={!!mere} nomDefaut={monNom}
-        onAnnuler={() => setEditeur(null)}
+        prefill={editeur.prefill} onAnnuler={() => setEditeur(null)}
         onFini={() => fini(editeur.initial ? 'Fiche mise à jour.' : 'C’est enregistré : la famille s’agrandit.')} />
     </div>) : null;
 
@@ -233,19 +238,31 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
           <header><div><h2 id="fa-t-relier">Relier ma fiche à un membre</h2><p>Votre père, votre sœur ou votre conjoint a déjà sa carte ? Reliez vos deux fiches.</p></div></header>
           {!demande.ouvert ? <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => setDemande({ ...demande, ouvert: true })}>{PICTOS.lien}Demander un rattachement</button> : (
             <div className="panneau fa-fiche">
-              <Champ id="fa-ratt-num" label="Son numéro de membre" erreur={errDemande.numero} aide="Il est écrit sur sa carte, sous son nom.">
-                <input className="input" value={demande.numero} onChange={(e) => setDemande({ ...demande, numero: e.target.value })} placeholder="DK-2027-0042" autoCapitalize="characters" aria-invalid={!!errDemande.numero || undefined} />
-              </Champ>
               <Champ id="fa-ratt-rel" label="Cette personne est" erreur={errDemande.relation}>
-                <Tuiles petites label="Relation" valeur={demande.relation} onChange={(v) => setDemande({ ...demande, relation: v })}
+                <Tuiles petites label="Relation" valeur={demande.relation} onChange={(v) => { setDemande({ ...demande, relation: v }); setErrDemande((e) => ({ ...e, relation: '' })); }}
                   options={Object.entries(RELATIONS_DEMANDE).map(([v, t]) => ({ v, t }))} />
               </Champ>
+              <ChercherProche valeur={{ cible: demande.cible, numero: demande.numero }} erreur={errDemande.numero}
+                onChange={(v) => { setDemande({ ...demande, cible: v.cible, numero: v.numero }); setErrDemande((e) => ({ ...e, numero: '' })); }}
+                libellePasInscrit={demande.relation ? 'L’ajouter moi-même' : 'Choisissez d’abord qui c’est, puis ajoutez-le'}
+                onPasInscrit={(saisie) => {
+                  if (!demande.relation) { setErrDemande((e) => ({ ...e, relation: 'Dites-nous d’abord qui est cette personne pour vous : nous ouvrons la bonne fiche.' })); return; }
+                  const [pr, ...rest] = saisie.split(/\s+/);
+                  const prefill = { prenom: pr ?? '', nom: rest.join(' ') };
+                  const r = demande.relation;
+                  const e: Editeur = r === 'conjoint' ? { zone: 'foyer', role: 'conjoint', prefill }
+                    : r === 'enfant' ? { zone: 'foyer', role: 'enfant', prefill }
+                    : r === 'frere_soeur' && (pere || mere) ? { zone: 'fratrie', role: 'fratrie', prefill }
+                    : { zone: 'racines', role: !pere ? 'pere' : !mere ? 'mere' : 'pere', prefill };
+                  if (r === 'parent' && pere && mere) { setErrDemande((x) => ({ ...x, numero: 'Votre père et votre mère sont déjà dans vos racines : modifiez leur fiche dans « Mes racines ».' })); return; }
+                  setDemande(VIDE); setErrDemande({}); ouvrir(e);
+                }} />
               <Champ label="Un mot pour elle" facultatif>
                 <textarea className="input" maxLength={300} value={demande.message} onChange={(e) => setDemande({ ...demande, message: e.target.value })} placeholder="Par exemple : « C’est Awa, ta fille aînée »" />
               </Champ>
               <div className="fa-actions">
                 <button className="btn" disabled={occupe} onClick={envoyerDemande}>{occupe ? 'Envoi…' : 'Envoyer la demande'}</button>
-                <button className="lien" onClick={() => { setDemande({ ouvert: false, numero: '', relation: '', message: '' }); setErrDemande({}); }}>Annuler</button>
+                <button className="lien" onClick={() => { setDemande(VIDE); setErrDemande({}); }}>Annuler</button>
               </div>
             </div>)}
         </section>)}

@@ -86,6 +86,7 @@ function useRevele() {
 export default function Site() {
   const sb = createClient();
   const [connecte, setConnecte] = useState(false);
+  const [carteActive, setCarteActive] = useState<boolean | null>(null); // null : inconnu ou non connecté
   const [inscrits, setInscrits] = useState<number | null>(null);
   const [filtre, setFiltre] = useState('tous');
   const [formule, setFormule] = useState<'carte' | 'coti'>('carte');
@@ -99,7 +100,11 @@ export default function Site() {
   useRevele();
 
   useEffect(() => {
-    sb.auth.getUser().then(({ data }) => setConnecte(!!data.user)).catch(() => {});
+    sb.auth.getUser().then(({ data }) => {
+      setConnecte(!!data.user);
+      if (data.user) sb.from('profils').select('statut').eq('id', data.user.id).maybeSingle()
+        .then(({ data: pr }: { data: { statut?: string } | null }) => { if (pr) setCarteActive(pr.statut === 'active'); });
+    }).catch(() => {});
     sb.rpc('compteur_forum').then(({ data }) => { if (typeof data === 'number') setInscrits(data); });
   }, [sb]);
 
@@ -120,6 +125,9 @@ export default function Site() {
   const ouvrir = () => fen.current?.showModal();
   const entrer = connecte ? '/espace' : '/connexion';
   const demande = (s: string) => (connecte ? `/espace?service=${s}#demandes` : `/connexion?suite=${encodeURIComponent(`/espace?service=${s}#demandes`)}`);
+  // Connecté sans carte active : on le dit AVANT le clic (la demande s'ouvre dès que la carte est activée)
+  const sansCarte = connecte && carteActive === false;
+  const AVIS_CARTE = 'Votre carte est en attente : les demandes s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau). Vous pouvez déjà découvrir chaque service.';
   const NAV = [['#maison', 'La maison'], ['#accompagne', 'Comment on vous accompagne'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#questions', 'Questions']];
 
   return (
@@ -188,18 +196,20 @@ export default function Site() {
             <p className="lab">Et l’argent ?</p><p style={{ margin: 0 }}>Une demande d’accompagnement est un service, pas une aide financière. Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, dans la limite des fonds disponibles.</p></div>
           <a className="urgence revele" href={`tel:${URGENCE_TEL}`}><span className="lab">En cas de décès ou d’hospitalisation</span><b>{URGENCE}</b><span>N’attendez pas : appelez directement la cellule de la maison.</span></a>
         </div>
-        <div className="revele" style={{ marginTop: 30 }}><Link className="btn" href={demande('demarches')}>Faire une demande</Link></div>
+        {sansCarte && <p className="avis-carte" role="note">{AVIS_CARTE}</p>}
+        <div className="revele" style={{ marginTop: sansCarte ? 14 : 30 }}><Link className="btn" href={sansCarte ? '/espace#demandes' : demande('demarches')}>{sansCarte ? 'Découvrir les services' : 'Faire une demande'}</Link></div>
       </div></section>
 
       <section id="poles"><div className="w">
         <div className="tete"><h2 className="revele">Huit pôles, une seule maison</h2><p className="revele">Chaque pôle a sa mission, son équipe et ce qu’il propose aux familles. Touchez une carte pour voir ce qu’il fait pour vous.</p></div>
+        {sansCarte && <p className="avis-carte" role="note">{AVIS_CARTE}</p>}
         <div className="pg">{POLES.map((p, k) => (
           <div key={p.n} className={`pole-c revele ${retourne.includes(k) ? 'on' : ''}`} style={{ transitionDelay: `${(k % 4) * 70}ms` }}>
             <div className="pole-c-in">
               <button className="f" inert={retourne.includes(k)} aria-expanded={retourne.includes(k)} aria-label={`${p.n} : voir ce que propose le pôle`} onClick={(e) => { const carte = e.currentTarget.closest('.pole-c'); setRetourne((r) => [...r, k]); requestAnimationFrame(() => carte?.querySelector<HTMLElement>('.b a')?.focus({ preventScroll: true })); }}>
                 <svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.i }} /><h3>{p.n}</h3><p>{p.t}</p><span className="voir">Voir ce qu’il propose</span></button>
               <div className="b" inert={!retourne.includes(k)}><div className="lab">Ce que le pôle propose</div><ul>{p.o.map((x) => <li key={x}>{x}</li>)}</ul>
-                <div className="b-actions"><Link className="btn cr sm" href={demande(p.s)}>Faire une demande</Link><button className="lien clair" onClick={(e) => { const carte = e.currentTarget.closest('.pole-c'); setRetourne((r) => r.filter((x) => x !== k)); requestAnimationFrame(() => carte?.querySelector<HTMLElement>('.f')?.focus({ preventScroll: true })); }}>Retourner</button></div></div>
+                <div className="b-actions">{sansCarte && <span className="pastille att">Carte requise</span>}<Link className="btn cr sm" href={demande(p.s)}>{sansCarte ? 'Découvrir ce service' : 'Faire une demande'}</Link><button className="lien clair" onClick={(e) => { const carte = e.currentTarget.closest('.pole-c'); setRetourne((r) => r.filter((x) => x !== k)); requestAnimationFrame(() => carte?.querySelector<HTMLElement>('.f')?.focus({ preventScroll: true })); }}>Retourner</button></div></div>
             </div>
           </div>))}
         </div>

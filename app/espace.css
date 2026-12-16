@@ -414,3 +414,22 @@
 .es-lignee { display: grid; gap: 10px; }
 .es-lignee > b { font: 900 clamp(24px, 4vw, 30px)/1.15 var(--titre); }
 @media (prefers-reduced-motion: reduce) { .es-jauge i { transition: none; } }
+
+/* Carte en attente : bandeau visible avant le clic, pastille « Carte requise », feuille explicative d'un service */
+.es-bandeau-carte { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: start; padding: 16px 18px; border-radius: var(--r); background: var(--att-bg); border: 1.5px solid var(--bronze); border-left-width: 6px; color: var(--ink); margin-bottom: 12px; }
+.es-bandeau-carte svg { width: 28px; height: 28px; stroke: var(--bronze-t); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
+.es-bandeau-carte p { margin: 0; font-size: var(--t-corps); line-height: 1.45; }
+.es-bandeau-carte .btn { grid-column: 2; justify-self: start; min-height: 48px; }
+.tuile.es-service.verrou { border-style: dashed; }
+.tuile.es-service.verrou svg { opacity: .8; }
+.tuile .es-requise { justify-self: start; margin-top: 4px; font: 600 17px/1 var(--cond); color: var(--att); padding: 7px 11px; }
+.es-feuille-service { display: grid; gap: 14px; align-content: start; }
+.es-feuille-service .es-feuille-tete { margin-bottom: 0; }
+.es-feuille-service h2 { font-size: clamp(28px, 6vw, 34px); margin: 0; }
+.es-fs-picto svg { width: 52px; height: 52px; stroke: var(--bronze); fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.es-fs-sous { margin: 0; font: 600 18px var(--cond); letter-spacing: .04em; color: var(--bronze-t); text-transform: uppercase; }
+.es-fs-carte { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); }
+.es-fs-carte .pastille { justify-self: start; }
+.es-payer { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--r); background: var(--creme2); }
+.es-payer p { margin: 0; }
+.es-feuille-service .es-actions .btn { min-height: 52px; }

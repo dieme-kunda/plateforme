@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
 import CarteMembre from '@/components/CarteMembre';
 import EnTete from '@/components/EnTete';
@@ -91,6 +92,8 @@ export default function Espace() {
   const [onglet, setOnglet] = useState('accueil');
   const [sens, setSens] = useState<'d' | 'g'>('d');
   const [extra, setExtra] = useState<R>({});
+  // Compteur de navigation : revenir sur la rubrique déjà ouverte (avec un autre service, ou depuis la barre du bas) la remonte à neuf
+  const [nav, setNav] = useState(0);
   const [menu, setMenu] = useState(false);
   const [installEvt, setInstallEvt] = useState<any>(null);
   const [lignee, setLignee] = useState<Lignee | null>(null);
@@ -124,8 +127,10 @@ export default function Espace() {
 
   useEffect(() => { charger(); enregistrerSW(); }, [charger]);
   useEffect(() => {
-    const lireHash = () => { const h = location.hash.slice(1); if (RUB.some((r) => r.k === h)) setOnglet(h); };
+    const lireHash = () => { const h = location.hash.slice(1); if (RUB.some((r) => r.k === h)) { setOnglet(h); return true; } return false; };
     lireHash();
+    // Changement d'ancre ensuite (lien #demandes, bouton retour) : rubrique remontée à neuf, sans reliquat d'un autre service
+    const surHash = () => { if (lireHash()) { setExtra({}); setNav((n) => n + 1); } };
     // Lien d'invitation d'une activité : /espace?activite=<slug> ouvre l'Agenda sur cette activité
     if (new URLSearchParams(location.search).get('activite')) setOnglet('agenda');
     // Lien « Faire une demande » du site public : /espace?service=xxx#demandes ouvre le formulaire sur le bon service
@@ -134,13 +139,13 @@ export default function Espace() {
       setOnglet('demandes'); setExtra({ service });
       history.replaceState(null, '', '/espace#demandes');
     }
-    addEventListener('hashchange', lireHash);
+    addEventListener('hashchange', surHash);
     // « Écrire » depuis le répertoire : ouvrir Messages directement sur la conversation créée
-    const versMessages = (e: Event) => { setExtra({ canal: (e as CustomEvent).detail?.canal ?? null }); setOnglet('messages'); history.replaceState(null, '', '#messages'); window.scrollTo({ top: 0 }); };
+    const versMessages = (e: Event) => { setExtra({ canal: (e as CustomEvent).detail?.canal ?? null }); setOnglet('messages'); setNav((n) => n + 1); history.replaceState(null, '', '#messages'); window.scrollTo({ top: 0 }); };
     addEventListener('dk:conversation', versMessages);
     const garder = (e: Event) => { e.preventDefault(); setInstallEvt(e); };
     addEventListener('beforeinstallprompt', garder);
-    return () => { removeEventListener('dk:conversation', versMessages); removeEventListener('hashchange', lireHash); removeEventListener('beforeinstallprompt', garder); };
+    return () => { removeEventListener('dk:conversation', versMessages); removeEventListener('hashchange', surHash); removeEventListener('beforeinstallprompt', garder); };
   }, []);
 
   const aller: Aller = useCallback((k, x = {}) => {
@@ -149,7 +154,7 @@ export default function Espace() {
       setSens(i < j ? 'g' : 'd');
       return k;
     });
-    setExtra(x); setMenu(false);
+    setExtra(x); setNav((n) => n + 1); setMenu(false);
     history.replaceState(null, '', `#${k}`);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
@@ -193,18 +198,18 @@ export default function Espace() {
               <span><b>Décès, hospitalisation</b>{URGENCE}</span></a>
           </nav>
 
-          <div key={onglet} className="es-vue" data-sens={sens}>
+          <div key={`${onglet}:${nav}`} className="es-vue" data-sens={sens}>
             {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} />}
             {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} />}
             {onglet === 'oncles' && <OngletOncles valide={valide} aller={aller} />}
             {onglet === 'carte' && <MaCarte p={p} installEvt={installEvt} lignee={texteLignee(lignee)} />}
             {onglet === 'agenda' && <Agenda p={p} aller={aller} />}
             {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
-            {onglet === 'messages' && <Messages p={p} valide={valide} canalInitial={extra.canal} />}
-            {onglet === 'repertoire' && <OngletRepertoire valide={valide} />}
+            {onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
+            {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} />}
             {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
             {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles et aux membres des pôles.</p>)}
-            {onglet === 'accompagne' && <Accompagne aller={aller} />}
+            {onglet === 'accompagne' && <Accompagne aller={aller} valide={valide} />}
             {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
           </div>
         </div>
@@ -256,6 +261,81 @@ function Feuille({ onglet, aller, fermer, gouv, backOffice, rubs, sortir }: { on
 }
 
 /* ---------------------------------------------------------------- Blocs communs */
+const TEXTE_CARTE_ATTENTE = 'Votre carte est en attente : les demandes s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau). Vous pouvez déjà découvrir chaque service.';
+
+/** Bandeau visible AVANT le clic, partout où l'on montre les services à quelqu'un sans carte active. */
+function BandeauCarte({ aller, texte = TEXTE_CARTE_ATTENTE }: { aller: Aller; texte?: string }) {
+  return (
+    <div className="es-bandeau-carte" role="note">
+      <Picto n="cadenas" />
+      <p>{texte}</p>
+      <button type="button" className="btn sm o" onClick={() => aller('carte')}>Activer ma carte</button>
+    </div>
+  );
+}
+
+/** Comment payer la carte : même texte partout. */
+function CommentPayer() {
+  return (
+    <div className="es-payer">
+      <p><b>Au forum du 10 janvier</b> : payez 30 € en espèces à l’accueil. Un reçu numéroté vous est remis et votre carte s’active tout de suite.</p>
+      <p><b>Toute l’année</b> : réglez auprès du bureau (la trésorerie de la maison), qui vous remet un reçu et active votre carte.</p>
+      <p className="muted">Le paiement en ligne ouvre bientôt.</p>
+    </div>
+  );
+}
+
+/** Feuille qui explique un service à quelqu'un sans carte active : jamais un toucher qui ne fait rien. */
+function FeuilleService({ s, aller, fermer }: { s: R; aller: Aller; fermer: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [payer, setPayer] = useState(false);
+  const fermerRef = useRef(fermer); fermerRef.current = fermer;
+  useEffect(() => {
+    const fermer = () => fermerRef.current();
+    const avantFocus = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('.es-fermer')?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
+    addEventListener('keydown', esc);
+    const avant = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { removeEventListener('keydown', esc); document.body.style.overflow = avant; avantFocus?.focus?.({ preventScroll: true }); };
+  }, []);
+  const exemples = (MOTIFS[s.id] ?? []).filter((m) => m !== 'Autre chose');
+  const pole = POLES.find((x) => x.id === s.pole_id)?.nom;
+  // Rendue dans <body> : la vue animée (transform) ne doit pas la piéger sous la barre du bas
+  return createPortal(
+    <>
+      <div className="es-voile" onClick={fermer} />
+      <div className="es-feuille es-feuille-service" role="dialog" aria-modal="true" aria-labelledby="fs-titre" ref={ref}>
+        <div className="poignee" />
+        <div className="es-feuille-tete">
+          <span className="es-fs-picto"><Picto n={pictoService(s.id)} /></span>
+          <button type="button" className="es-fermer" onClick={fermer} aria-label="Fermer">×</button>
+        </div>
+        <h2 id="fs-titre">{s.nom}</h2>
+        {pole && <p className="es-lab" style={{ margin: 0 }}>Pôle {pole}</p>}
+        <p style={{ margin: 0 }}>{s.description}.</p>
+        {exemples.length > 0 && (<>
+          <p className="es-fs-sous">Par exemple</p>
+          <p style={{ margin: 0 }}>{exemples.join(' · ')}</p>
+        </>)}
+        <p style={{ margin: 0 }}>Vous expliquez votre besoin en quelques mots ; une personne du pôle vous recontacte et vous accompagne. {(s.confidentiel || s.id === 'sante') ? 'Cette demande reste confidentielle.' : ''}</p>
+        <div className="es-fs-carte">
+          <span className="pastille att">Carte requise</span>
+          <p style={{ margin: 0 }}>Ce service s’ouvre dès que votre carte est activée : 30 € par an.</p>
+        </div>
+        <div className="es-actions">
+          <button type="button" className="btn" onClick={() => { fermer(); aller('carte'); }}>Activer ma carte</button>
+          <button type="button" className="btn o" aria-expanded={payer} onClick={() => setPayer((v) => !v)}>Comment payer ?</button>
+        </div>
+        {payer && <CommentPayer />}
+        <a className="es-urgence compact" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit', display: 'block' }}>
+          <b>En cas de décès ou d’hospitalisation</b>Appelez le {URGENCE}, de jour comme de nuit</a>
+      </div>
+    </>,
+    document.body,
+  );
+}
+
 function Urgence({ compact }: { compact?: boolean }) {
   return (
     <div className={`es-urgence${compact ? ' compact' : ''}`} role="note">
@@ -313,6 +393,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   const [inscrit, setInscrit] = useState<Set<string>>(new Set());
   const [enCours, setEnCours] = useState<R[]>([]);
   const [lues, setLues] = useState<string[]>([]);
+  const [decouvrir, setDecouvrir] = useState<R | null>(null);
   useEffect(() => {
     try { setLues(JSON.parse(localStorage.getItem('dk-lues') || '[]')); } catch { /* rien */ }
     sb.from('publications').select('id,titre,resume,contenu,publie_le,action,action_libelle,action_url').eq('publie', true).order('publie_le', { ascending: false }).limit(4)
@@ -387,11 +468,15 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
 
       <section aria-labelledby="t-services">
         <p className="es-lab" id="t-services">La maison peut vous aider pour…</p>
+        {!valide && <BandeauCarte aller={aller} />}
         <div className="es-defile">
           {SERVICES.map((s) => (
-            <button key={s.id} className="tuile es-service" onClick={() => aller('demandes', { service: s.id })}>
-              <Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span></button>))}
+            <button key={s.id} type="button" className={`tuile es-service${valide ? '' : ' verrou'}`} aria-haspopup={valide ? undefined : 'dialog'}
+              onClick={() => (valide ? aller('demandes', { service: s.id }) : setDecouvrir(s))}>
+              <Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span>
+              {!valide && <span className="pastille att es-requise">Carte requise</span>}</button>))}
         </div>
+        {decouvrir && <FeuilleService s={decouvrir} aller={aller} fermer={() => setDecouvrir(null)} />}
       </section>
 
       <section className="es-accomp" aria-labelledby="t-accomp">
@@ -402,7 +487,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
           <ol className="es-etapes4">{ETAPES_COURTES.map((e) => <li key={e}><div><b>{e}</b></div></li>)}</ol>
           <p style={{ margin: 0, opacity: .92 }}>Nous informons, orientons, mettons en relation et accompagnons. Nous ne promettons pas d’aide financière : chaque aide du fonds d’avenir est décidée sur dossier, dans la limite des fonds disponibles.</p>
           <div className="es-actions">
-            <button className="btn cr" onClick={() => aller('demandes', { nouvelle: true })}>Faire une demande</button>
+            <button className="btn cr" onClick={() => aller('demandes', { nouvelle: true })}>{valide ? 'Faire une demande' : 'Découvrir les services'}</button>
             <button className="btn o" style={{ color: 'var(--creme)', borderColor: 'var(--sable)' }} onClick={() => aller('accompagne')}>Tout lire</button>
           </div>
         </div>
@@ -453,12 +538,13 @@ function OngletFamille({ p, ouvrir }: { p: R; ouvrir?: string | null }) {
   );
 }
 
-function OngletRepertoire({ valide }: { valide: boolean }) {
+function OngletRepertoire({ valide, aller }: { valide: boolean; aller: Aller }) {
   return (
     <div className="es-pile">
       <div className="es-titre"><h2>Répertoire</h2>
         <p>Retrouvez la famille par ville, par village ou par métier. N’y figurent que les porteurs de la carte qui l’ont accepté.</p></div>
       <Repertoire porteCarte={valide} />
+      {!valide && <div className="es-actions"><button className="btn" onClick={() => aller('carte')}>Activer ma carte</button></div>}
     </div>
   );
 }
@@ -652,7 +738,7 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
 function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: string | null }) {
   const sb = createClient();
   const [recus, setRecus] = useState<R[] | null>(null);
-  useEffect(() => { sb.from('paiements').select('id,numero_recu,objet,montant,moyen,created_at').eq('profil_id', p.id).order('created_at', { ascending: false }).then(({ data }) => setRecus(data ?? [])); }, [sb, p.id]);
+  useEffect(() => { sb.from('paiements').select('id,numero_recu,objet,montant,moyen,sens,note,created_at').eq('profil_id', p.id).order('created_at', { ascending: false }).then(({ data }) => setRecus(data ?? [])); }, [sb, p.id]);
   const valide = p.statut === 'active';
   const cotisant = ['cotisant', 'senior'].includes(p.formule);
   const presenter = () => { location.href = '/carte'; };
@@ -687,8 +773,8 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
         {recus === null ? <p className="muted">…</p> : recus.length ? (
           <div className="es-recus">{recus.map((r) => (
             <div className="es-recu" key={r.id}>
-              <b>{OBJETS_PAIEMENT[r.objet] ?? r.objet}</b><strong>{Number(r.montant).toFixed(2).replace('.', ',')} €</strong>
-              <span>Reçu {r.numero_recu} · {MOYENS[r.moyen] ?? r.moyen} · {fmtDate(r.created_at, { dateStyle: 'long' })}</span>
+              <b>{r.sens === 'remboursement' ? 'Remboursement · ' : ''}{OBJETS_PAIEMENT[r.objet] ?? r.objet}</b><strong>{r.sens === 'remboursement' ? '− ' : ''}{Number(r.montant).toFixed(2).replace('.', ',')} €</strong>
+              <span>Reçu {r.numero_recu} · {MOYENS[r.moyen] ?? r.moyen} · {fmtDate(r.created_at, { dateStyle: 'long' })}{r.sens === 'remboursement' && r.note ? ` · ${r.note}` : ''}</span>
             </div>))}</div>
         ) : <div className="es-vide"><p>Aucun reçu pour l’instant. Chaque paiement vous donne un reçu numéroté, qui s’affiche ici.</p></div>}
       </section>
@@ -728,6 +814,8 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
   const [liste, setListe] = useState<R[] | null>(null);
   const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail'>(extra.service || extra.nouvelle ? 'nouvelle' : extra.voir ? 'detail' : 'liste');
   const [voir, setVoir] = useState<string | null>(extra.voir ?? null);
+  // Sans carte : le service demandé (tuile de l'accueil, lien du site public) s'ouvre en feuille explicative
+  const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
     sb.from('demandes').select('id,service_id,pole_id,objet,description,statut,urgente,sante,referent_id,created_at,updated_at').eq('auteur_id', p.id).order('created_at', { ascending: false })
@@ -739,14 +827,20 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
   if (!valide) return (
     <div className="es-pile">
       <div className="es-titre"><h2>Demandes d’accompagnement</h2></div>
+      <BandeauCarte aller={aller} />
       <Urgence compact />
+      <p className="es-lab" style={{ margin: 0 }}>Touchez un service pour savoir ce qu’il fait pour vous</p>
+      <div className="es-services" aria-label="Les neuf services">{services.map((s) => (
+        <button key={s.id} type="button" className="tuile es-service verrou" aria-haspopup="dialog" onClick={() => setDecouvrir(s)}>
+          <Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span>
+          <span className="pastille att es-requise">Carte requise</span></button>))}</div>
       <div className="panneau" style={{ display: 'grid', gap: 14 }}>
         <span className="es-lab" style={{ margin: 0 }}><Picto n="cadenas" style={{ width: 22, height: 22, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.9 }} />Avec la carte</span>
         <p style={{ margin: 0 }}>Avec la carte, vous pouvez demander un accompagnement dans nos neuf services, écrire dans les salons de la maison, profiter des prix membres et retrouver la famille dans le répertoire. 30 € par an.</p>
+        <CommentPayer />
         <div className="es-actions"><button className="btn" onClick={() => aller('carte')}>Activer ma carte</button><button className="btn o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></div>
       </div>
-      <div className="es-services" aria-label="Les neuf services">{services.map((s) => (
-        <div key={s.id} className="tuile es-service" style={{ cursor: 'default' }}><Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span></div>))}</div>
+      {decouvrir && <FeuilleService s={decouvrir} aller={aller} fermer={() => setDecouvrir(null)} />}
     </div>
   );
 
@@ -994,7 +1088,7 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
 }
 
 /* ================================================================ Messages */
-function Messages({ p, valide, canalInitial }: { p: R; valide: boolean; canalInitial?: string | null }) {
+function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boolean; aller: Aller; canalInitial?: string | null }) {
   const sb = createClient();
   const [canaux, setCanaux] = useState<R[] | null>(null);
   const [canal, setCanal] = useState<R | null>(null);
@@ -1034,7 +1128,8 @@ function Messages({ p, valide, canalInitial }: { p: R; valide: boolean; canalIni
     <div className="es-messagerie">
       <div style={{ display: 'grid', gap: 10 }}>
         <div className="es-titre"><h2>Messages</h2>
-          {!valide && <p>Sans carte, vous lisez les annonces officielles. Les salons de la maison s’ouvrent avec la carte.</p>}</div>
+        </div>
+        {!valide && <BandeauCarte aller={aller} texte="Votre carte est en attente : vous lisez déjà les annonces officielles. Les salons de la maison, pour écrire à la famille, s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau)." />}
         <div className="es-salons" role="tablist" aria-label="Salons">{(canaux ?? []).map((c) => (
           <button key={c.id} role="tab" className="puce-choix" aria-pressed={canal?.id === c.id} aria-selected={canal?.id === c.id} onClick={() => setCanal(c)}>{c.nom}</button>))}</div>
         {canal?.description && <p className="muted" style={{ margin: 0 }}>{canal.description}</p>}
@@ -1052,7 +1147,9 @@ function Messages({ p, valide, canalInitial }: { p: R; valide: boolean; canalIni
         </div>
       </div>
       <div>
-        {canal && !canal.lecture_seule ? (
+        {canal && !canal.lecture_seule && !valide ? (
+          <div className="es-actions"><p className="muted" style={{ margin: 0 }}>Pour écrire dans ce salon, votre carte doit être active.</p><button className="btn sm" onClick={() => aller('carte')}>Activer ma carte</button></div>
+        ) : canal && !canal.lecture_seule ? (
           <form onSubmit={envoyer} className="es-ecrire">
             <label className="sr" htmlFor="msg-texte">Votre message</label>
             <textarea id="msg-texte" className="input" value={texte} maxLength={4000} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message…"
@@ -1262,7 +1359,7 @@ function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | null; re
 }
 
 /* ================================================================ Comment on vous accompagne */
-function Accompagne({ aller }: { aller: Aller }) {
+function Accompagne({ aller, valide }: { aller: Aller; valide: boolean }) {
   return (
     <div className="es-pile">
       <div className="es-titre"><h2>Comment on vous accompagne</h2>
@@ -1275,7 +1372,8 @@ function Accompagne({ aller }: { aller: Aller }) {
         <div className="es-info"><span>Ce que nous ne sommes pas</span><b>Ni avocat, ni notaire</b><p>Nous ne remplaçons ni l’avocat, ni le notaire, ni l’assistante sociale. Nous informons, expliquons, orientons, mettons en relation et accompagnons.</p></div>
       </div>
       <Urgence />
-      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => aller('demandes', { nouvelle: true })}>Faire une demande</button>
+      {!valide && <BandeauCarte aller={aller} />}
+      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => aller('demandes', { nouvelle: true })}>{valide ? 'Faire une demande' : 'Découvrir les neuf services'}</button>
     </div>
   );
 }

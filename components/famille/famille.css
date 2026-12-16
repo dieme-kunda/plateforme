@@ -145,3 +145,19 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 @media (prefers-reduced-motion: reduce) { .fa-bloc-corps { animation: none; } }
 /* Deux champs côte à côte : une aide sous l'un n'étire pas la case de l'autre */
 .fa-fiche .grille2 { align-items: start; }
+
+/* Retrouver un proche déjà membre par son nom (ChercherProche) */
+.fa-proche { gap: 10px; }
+.fa-proche-liste { display: grid; gap: 4px; padding: 6px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); box-shadow: 0 18px 40px -26px rgba(27,40,59,.45); }
+.fa-proche-liste button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 48px 1fr; gap: 14px; align-items: center; min-height: 64px; padding: 10px 12px; border-radius: 12px; cursor: pointer; }
+.fa-proche-liste button:hover, .fa-proche-liste button.actif { background: var(--creme2); }
+.fa-proche-liste button:focus-visible { outline: 3px solid var(--bronze); }
+.fa-proche-liste b, .fa-proche-choisi b { display: block; font: 900 20px/1.25 var(--titre); color: var(--ink); }
+.fa-proche-liste small, .fa-proche-choisi div > span { display: block; font-size: var(--t-mini); color: var(--soft); line-height: 1.4; }
+.fa-proche .fa-initiales, .fa-proche-choisi .fa-initiales { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 600 19px var(--cond); }
+.fa-proche-aucun { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--att-bg); border-left: 5px solid var(--bronze); }
+.fa-proche-aucun .btn { justify-self: start; }
+.fa-proche-numero summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font: 600 19px var(--cond); color: var(--bronze-t); letter-spacing: .02em; }
+.fa-proche-choisi { display: grid; grid-template-columns: 48px 1fr; gap: 8px 14px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 2px solid var(--navy); }
+.fa-proche-choisi p, .fa-proche-choisi .lien { grid-column: 1 / -1; margin: 0; }
+.fa-proche-choisi .lien { justify-self: start; min-height: 48px; }

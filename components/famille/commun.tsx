@@ -297,6 +297,104 @@ export async function resoudreVillage(nom: string, id: number | null): Promise<{
   return error ? { id: null, error } : { id: data as number };
 }
 
+/* ---------- Retrouver un proche déjà membre par son nom (chercher_proche) ---------- */
+export type Proche = { id: string; prenom: string | null; nom: string | null; nom_usage: string | null; ville: string | null; village: string | null; annee_naissance: number | null };
+export type ChoixProche = { cible: Proche | null; numero: string };
+export const nomProche = (p: Proche) =>
+  p.nom_usage && p.nom && p.nom_usage.trim().toLowerCase() !== p.nom.trim().toLowerCase()
+    ? `${p.prenom ?? ''} ${p.nom_usage} (née ${p.nom})`.trim() : [p.prenom, p.nom].filter(Boolean).join(' ');
+export const detailProche = (p: Proche) =>
+  [p.village, p.ville, p.annee_naissance ? `né(e) en ${p.annee_naissance}` : null].filter(Boolean).join(' · ');
+export const TEXTE_DEMANDE_A_ACCEPTER = 'La personne recevra une demande à accepter dans son espace : vos fiches ne sont reliées qu’une fois qu’elle a dit oui.';
+
+/** Champ « Tapez son prénom et son nom » avec suggestions pendant la frappe (liste, clavier, toucher).
+ *  Le numéro de membre reste possible, replié. Si personne ne correspond : `onPasInscrit(saisie)`. */
+export function ChercherProche({ valeur, onChange, erreur, onPasInscrit, libellePasInscrit = 'L’ajouter moi-même', pron = 'il' }: {
+  valeur: ChoixProche; onChange: (v: ChoixProche) => void; erreur?: string;
+  onPasInscrit?: (saisie: string) => void; libellePasInscrit?: string; pron?: 'il' | 'elle' | 'cette personne';
+}) {
+  const sb = useRef(sbClient()).current;
+  const uid = useId().replace(/:/g, '');
+  const [q, setQ] = useState('');
+  const [liste, setListe] = useState<Proche[] | null>(null); // null : pas encore cherché
+  const [cherche, setCherche] = useState(false);
+  const [errRech, setErrRech] = useState('');
+  const [actif, setActif] = useState(-1);
+  const [numeroOuvert, setNumeroOuvert] = useState(!!valeur.numero);
+  const tour = useRef(0);
+  const saisie = q.trim();
+
+  useEffect(() => {
+    if (valeur.cible || saisie.length < 3) { setListe(null); setCherche(false); setErrRech(''); return; }
+    const n = ++tour.current;
+    setCherche(true);
+    const t = setTimeout(async () => {
+      const { data, error } = await sb.rpc('chercher_proche', { q: saisie });
+      if (n !== tour.current) return;
+      setCherche(false);
+      if (error) { setErrRech('La recherche ne répond pas pour le moment. Réessayez dans un instant, ou utilisez son numéro de membre.'); setListe(null); return; }
+      setErrRech(''); setListe(((data as Proche[]) ?? []).slice(0, 8)); setActif(-1);
+    }, 250);
+    return () => clearTimeout(t);
+  }, [saisie, valeur.cible, sb]);
+
+  const prendre = (p: Proche) => { onChange({ cible: p, numero: '' }); setListe(null); };
+  const il = pron === 'elle' ? 'elle' : 'il';
+  const inscrit = pron === 'elle' ? 'inscrite' : 'inscrit';
+
+  if (valeur.cible) return (
+    <div className="fa-proche-choisi" role="status">
+      <span className="fa-initiales" aria-hidden="true">{initiales(valeur.cible.prenom, valeur.cible.nom_usage || valeur.cible.nom)}</span>
+      <div><b>{nomProche(valeur.cible)}</b>{detailProche(valeur.cible) && <span>{detailProche(valeur.cible)}</span>}</div>
+      <p className="small">{TEXTE_DEMANDE_A_ACCEPTER}</p>
+      <button type="button" className="lien" onClick={() => { onChange({ cible: null, numero: '' }); setTimeout(() => document.getElementById(`${uid}-q`)?.focus(), 30); }}>Ce n’est pas la bonne personne</button>
+    </div>
+  );
+
+  return (
+    <div className={`champ fa-champ fa-proche ${erreur ? 'fa-en-erreur' : ''}`} data-champ="numero">
+      <label htmlFor={`${uid}-q`}><span>Tapez son prénom et son nom</span></label>
+      {erreur && <p className="erreur fa-erreur" role="alert">{erreur}</p>}
+      <input id={`${uid}-q`} className="input" type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
+        role="combobox" aria-expanded={!!liste?.length} aria-controls={`${uid}-l`} aria-autocomplete="list"
+        aria-activedescendant={actif >= 0 ? `${uid}-o${actif}` : undefined} aria-describedby={`${uid}-a`}
+        value={q} placeholder="Par exemple : Lamine Diémé" aria-invalid={!!erreur || undefined}
+        onChange={(e) => setQ(e.target.value)}
+        onKeyDown={(e) => {
+          if (!liste?.length) return;
+          if (e.key === 'ArrowDown') { e.preventDefault(); setActif((a) => Math.min(a + 1, liste.length - 1)); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); setActif((a) => Math.max(a - 1, 0)); }
+          if (e.key === 'Enter' && actif >= 0) { e.preventDefault(); prendre(liste[actif]); }
+          if (e.key === 'Escape') setListe(null);
+        }} />
+      <p className="sr" aria-live="polite">{cherche ? 'Recherche…' : liste ? `${liste.length} personne${liste.length > 1 ? 's' : ''} trouvée${liste.length > 1 ? 's' : ''}` : ''}</p>
+      {cherche && !liste && <p className="muted" style={{ margin: 0 }}>Recherche…</p>}
+      {errRech && <p className="erreur" role="alert" style={{ margin: 0 }}>{errRech}</p>}
+      {liste && liste.length > 0 && (
+        <div className="fa-proche-liste" id={`${uid}-l`} role="listbox" aria-label="Membres qui correspondent">
+          {liste.map((p, i) => (
+            <button type="button" role="option" id={`${uid}-o${i}`} aria-selected={actif === i} key={p.id} className={actif === i ? 'actif' : ''}
+              onMouseDown={(e) => e.preventDefault()} onClick={() => prendre(p)}>
+              <span className="fa-initiales" aria-hidden="true">{initiales(p.prenom, p.nom_usage || p.nom)}</span>
+              <span><b>{nomProche(p)}</b>{detailProche(p) && <small>{detailProche(p)}</small>}</span>
+            </button>))}
+        </div>)}
+      {liste && liste.length === 0 && (
+        <div className="fa-proche-aucun" role="status">
+          <p style={{ margin: 0 }}><b>Personne ne correspond à « {saisie} ».</b> Pas encore {inscrit} ? Ajoutez-{pron === 'elle' ? 'la' : 'le'} vous-même : sa fiche sera prête quand {il} s’inscrira.</p>
+          {onPasInscrit && <button type="button" className="btn o sm" onClick={() => onPasInscrit(saisie)}>{libellePasInscrit}</button>}
+        </div>)}
+      <small id={`${uid}-a`}>Trois lettres suffisent. Vérifiez le village et l’année avant de toucher la bonne personne. {TEXTE_DEMANDE_A_ACCEPTER}</small>
+      <details className="fa-proche-numero" open={numeroOuvert} onToggle={(e) => setNumeroOuvert((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>J’ai son numéro de membre</summary>
+        <label className="champ" htmlFor={`${uid}-n`} style={{ marginTop: 10 }}><span>Son numéro de membre</span>
+          <input id={`${uid}-n`} className="input" value={valeur.numero} onChange={(e) => onChange({ cible: null, numero: e.target.value })} placeholder="DK-2027-0042" autoCapitalize="characters" autoComplete="off" />
+          <small>Il est écrit sur sa carte, sous son nom.</small></label>
+      </details>
+    </div>
+  );
+}
+
 /* ---------- Fiche d'une personne de la famille (création ou modification) ---------- */
 export type RolePersonne = 'pere' | 'mere' | 'conjoint' | 'enfant' | 'fratrie';
 const TITRES: Record<RolePersonne, string> = { pere: 'Mon père', mere: 'Ma mère', conjoint: 'Mon conjoint ou ma conjointe', enfant: 'Un enfant', fratrie: 'Un frère ou une sœur' };
@@ -348,7 +446,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     origine: (initial?.origine ?? '') as string,
     originePrecision: initial?.origine_precision ?? '',
     memePere: aPere, memeMere: aMere,
-    membre: false, numero: '',
+    membre: false, numero: '', cible: null as Proche | null,
   }));
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [errG, setErrG] = useState('');
@@ -384,8 +482,9 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
   const valider = () => {
     const e: Record<string, string> = {};
     const avecRattachement = f.membre && !initial;
-    if (f.membre && !/^DK-\d{4}-\d{3,5}$/i.test(f.numero.trim())) e.numero = 'Le numéro de membre ressemble à DK-2027-0042.';
-    if (!f.prenom.trim() && !(avecRattachement && f.numero.trim())) e.prenom = 'Il nous manque le prénom.';
+    if (avecRattachement && !f.cible && !f.numero.trim()) e.numero = 'Tapez son prénom et son nom, puis touchez la bonne personne dans la liste.';
+    else if (avecRattachement && !f.cible && !/^DK-\d{4}-\d{3,5}$/i.test(f.numero.trim())) e.numero = 'Le numéro de membre ressemble à DK-2027-0042.';
+    if (!f.prenom.trim() && !(avecRattachement && (f.cible || f.numero.trim()))) e.prenom = 'Il nous manque le prénom.';
     if (role === 'enfant' && !f.dateN) e.dateN = 'Choisissez le jour, le mois et l’année : la date protège les mineurs.';
     if (f.decede && f.anneeD && f.anneeN && f.anneeD < f.anneeN) e.anneeD = 'L’année du décès est avant l’année de naissance.';
     if (role === 'fratrie' && creation && !f.memePere && !f.memeMere) e.parents = 'Choisissez au moins un parent en commun.';
@@ -450,8 +549,10 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       if (!res.error) id = res.data as string;
     }
     if (res.error) { setEnvoi(false); return setErrG(messageErreur(res.error)); }
-    if (f.membre && f.numero.trim() && !initial && !pour) {
-      const r = await sb.rpc('demander_rattachement', { p_relation: RELATION_DE[role], p_numero_membre: f.numero.trim().toUpperCase(), p_personne_locale: id });
+    if (f.membre && (f.cible || f.numero.trim()) && !initial && !pour) {
+      const r = await sb.rpc('demander_rattachement', f.cible
+        ? { p_relation: RELATION_DE[role], p_cible: f.cible.id, p_personne_locale: id }
+        : { p_relation: RELATION_DE[role], p_numero_membre: f.numero.trim().toUpperCase(), p_personne_locale: id });
       if (r.error) { setEnvoi(false); return setErrG(`La fiche est enregistrée, mais la demande de rattachement n’a pas pu partir : ${messageErreur(r.error)}`); }
     }
     setEnvoi(false);
@@ -477,9 +578,21 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
           <label className="coche"><input type="checkbox" checked={f.membre} onChange={(e) => maj('membre', e.target.checked)} />
             <span>{role === 'pere' ? 'Mon père est' : role === 'mere' ? 'Ma mère est' : 'Cette personne est'} déjà membre de Diémé Kunda</span></label>
           {f.membre && (
-            <Champ id={`${uid}-num`} label="Son numéro de membre" erreur={errs.numero} aide="Il figure sur sa carte. Nous lui demandons de confirmer depuis son espace.">
-              <input className="input" value={f.numero} onChange={(e) => maj('numero', e.target.value)} placeholder="DK-2027-0042" autoCapitalize="characters" aria-invalid={!!errs.numero || undefined} />
-            </Champ>)}
+            <ChercherProche valeur={{ cible: f.cible, numero: f.numero }} erreur={errs.numero} pron={role === 'mere' ? 'elle' : role === 'pere' ? 'il' : 'cette personne'}
+              onChange={(v) => {
+                setErrs((e) => ({ ...e, numero: '', prenom: '' }));
+                setF((x) => ({ ...x, cible: v.cible, numero: v.numero,
+                  // la fiche locale prend le nom de la personne choisie (modifiable ensuite)
+                  ...(v.cible ? { prenom: x.prenom || v.cible.prenom || '', nom: x.nom || v.cible.nom || '', nomUsage: x.nomUsage || v.cible.nom_usage || '',
+                    anneeN: x.anneeN ?? v.cible.annee_naissance ?? null } : {}) }));
+              }}
+              libellePasInscrit="L’ajouter moi-même ci-dessous"
+              onPasInscrit={(saisie) => {
+                const [pr, ...rest] = saisie.split(/\s+/);
+                setF((x) => ({ ...x, membre: false, cible: null, numero: '', prenom: x.prenom || pr || '', nom: x.nom || rest.join(' ') }));
+                setErrs((e) => ({ ...e, numero: '' }));
+                setTimeout(() => boite.current?.querySelector<HTMLInputElement>('section input.input')?.focus(), 50);
+              }} />)}
         </div>)}
 
       {/* ---------- Identité (toujours visible) ---------- */}
