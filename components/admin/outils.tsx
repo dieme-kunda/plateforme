@@ -5,7 +5,7 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole';
+export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides';
 
 /** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
 export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };
@@ -141,6 +141,11 @@ const P: Record<string, ReactNode> = {
   imprimer: <><path d="M7 9V3h10v6" /><rect x="3" y="9" width="18" height="8" rx="2" /><path d="M7 14h10v7H7z" /></>,
   piece: <><path d="M14 3H6v18h12V7z" /><path d="M14 3v4h4" /><path d="M9 13l2 2 4-4" /></>,
   rembourser: <><path d="M4 9h11a5 5 0 0 1 0 10H9" /><path d="M8 5L4 9l4 4" /></>,
+  guide: <><path d="M4 4h6a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z" /><path d="M20 4h-6a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z" /></>,
+  crayon: <><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 6l3 3" /></>,
+  haut: <path d="M5 15l7-7 7 7" />,
+  bas: <path d="M5 9l7 7 7-7" />,
+  corbeille: <><path d="M4 7h16M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13" /></>,
   cadenas: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
 };
 export function Ico({ n, taille = 26, className }: { n: keyof typeof P | string; taille?: number; className?: string }) {

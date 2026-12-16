@@ -2,9 +2,11 @@
 // Demandes : file de traitement par pôle, référent, statut, échanges avec le membre et notes internes.
 // Confidentialité santé : le bureau ne voit que catégorie et statut (suivi_demandes) ; le détail n'est lu
 // dans la table demandes que si la base l'autorise (référent ou direction du pôle).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { SERVICES, STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
+import FicheAide from './FicheAide';
+import { COLONNES_GUIDE, lireFiche, lireGuide, memeMotif, pairesReponses, type FicheEquipe, type Guide } from '@/components/guides/guides';
 import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 
 /** Demandes vues depuis le tableau d'un pôle : filtrées sur ce pôle, navigation #<vue>/<pôle>/<demande>. */
@@ -24,7 +26,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const [err, setErr] = useState('');
   const charger = useCallback(async () => {
-    let q = sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,description,urgente,statut,referent_id,created_at,updated_at');
+    let q = sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,motif,reponses,description,urgente,statut,referent_id,created_at,updated_at');
     if (dans) q = q.eq('pole_id', dans.pole);
     if (gouv) {
       // Bureau : suivi_demandes (santé : catégorie et statut seulement) + détail lisible
@@ -138,6 +140,33 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState(''); const [ok, setOk] = useState('');
   const [equipe, setEquipe] = useState<R[]>([]);
+  const zoneMessage = useRef<HTMLTextAreaElement>(null);
+  // Guide du motif (questions posées à la famille) et fiche d'aide de l'équipe ; sans guide, la fiche reste comme avant
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const [ficheAide, setFicheAide] = useState<FicheEquipe | null>(null);
+  const [aideOuverte, setAideOuverte] = useState(false);
+  const motifD = (d?.motif as string | undefined) || (d?.objet as string | undefined) || '';
+  useEffect(() => {
+    setGuide(null); setFicheAide(null);
+    if (!d?.service_id || !motifD) return;
+    let fini = false;
+    (async () => {
+      const { data } = await sb.from('guides').select(COLONNES_GUIDE).eq('service_id', d.service_id);
+      const g = ((data as R[] | null) ?? []).map(lireGuide).find((x) => memeMotif(x.motif, motifD));
+      if (fini || !g) return;
+      setGuide(g);
+      const { data: fe } = await sb.from('guides_equipe').select('*').eq('cle', g.cle).maybeSingle();
+      if (!fini) setFicheAide(lireFiche(fe ?? {}, g.cle));
+    })();
+    return () => { fini = true; };
+  }, [sb, d?.service_id, motifD]);
+  const paires = d ? pairesReponses(d.reponses, guide ?? undefined) : [];
+  const peutModifierGuide = !!guide && (gouv || maFonction === 'responsable' || maFonction === 'adjoint');
+  const inserer = (t: string) => {
+    setInterne(false);
+    setTexte((x) => (x.trim() ? `${x.trimEnd()}\n\n${t}` : t));
+    setTimeout(() => { const z = zoneMessage.current; if (!z) return; z.scrollIntoView({ behavior: 'smooth', block: 'center' }); z.focus({ preventScroll: true }); z.setSelectionRange(z.value.length, z.value.length); }, 60);
+  };
   const fiche = d && gouv ? membres.find((m) => m.id === d.auteur_id) : undefined; // bureau : lien vers la fiche
   const nomAuteur = (contact?.nom as string | undefined)?.trim() || '';
   const prenomAuteur = nomAuteur.split(' ')[0] || '';
@@ -208,10 +237,11 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
           {s.urgente && <p>En cas d’urgence (décès, hospitalisation), le numéro de la maison est le <a href="tel:0652358960"><b>06 52 35 89 60</b></a>.</p>}
         </div>
       ) : (
-        <div className="ad-grille-demande">
-          <section className="panneau ad-pile">
+        <div className={`ad-dem-mise${guide ? ' avec-aide' : ''}`}>
+        <div className="ad-grille-demande ad-dem-gauche">
+          <section className="panneau ad-pile ad-o1">
             <h2 className="ad-h2">La demande</h2>
-            <p className="small">Reçue le {fmtDate(d.created_at, { dateStyle: 'long', timeStyle: 'short' })}</p>
+            <p className="small">Reçue le {fmtDate(d.created_at, { dateStyle: 'long', timeStyle: 'short' })}{d.motif ? <> · motif : <b>{d.motif}</b></> : null}</p>
             {d.description ? <p className="ad-texte">{d.description}</p> : <p className="muted">Pas de description.</p>}
             {contact && (
               <div className="ad-qui ad-contact">
@@ -226,7 +256,18 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             )}
           </section>
 
-          <section className="panneau ad-pile">
+          {(paires.length > 0 || (guide && guide.questions.length > 0)) && (
+            <section className="panneau ad-pile ad-o2 ad-reponses">
+              <h2 className="ad-h2">Ce que la famille a répondu</h2>
+              {paires.length ? (
+                <dl className="ad-rep-liste">
+                  {paires.map(([q, r]) => <div key={q}><dt>{q}</dt><dd>{r}</dd></div>)}
+                </dl>
+              ) : <p className="muted">La famille n’a répondu à aucune des questions. Posez-les à l’appel (voir la fiche d’aide).</p>}
+            </section>
+          )}
+
+          <section className="panneau ad-pile ad-o4">
             <h2 className="ad-h2">Suivi</h2>
             <div className="ad-qui"><div><b>Référent</b><span>{referent ? nomDe(referent) : 'Personne pour le moment'}</span></div></div>
             {peutTraiter ? <>
@@ -254,7 +295,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             <p className="erreur" role="alert">{err}</p>
           </section>
 
-          <section className="panneau ad-pile ad-fil-zone">
+          <section className="panneau ad-pile ad-fil-zone ad-o5">
             <h2 className="ad-h2">Échanges</h2>
             {!peutTraiter ? <p className="muted">Les échanges avec la famille sont réservés au responsable, à l’adjoint et aux chargés de mission du pôle.</p>
               : !msgs.length ? <p className="muted">Aucun message. Écrivez au membre pour lui dire que sa demande est prise en charge.</p> : (
@@ -273,10 +314,23 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
               <button type="button" className="puce-choix" aria-pressed={interne} onClick={() => setInterne(true)}>Note interne</button>
             </div>
             <label className="champ"><span>{interne ? 'Note interne (invisible du membre)' : `Message à ${prenomAuteur || 'la personne'}`}</span>
-              <textarea className="input" value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={4000} /></label>
+              <textarea ref={zoneMessage} className="input" value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={4000} /></label>
             <button className="btn" disabled={envoi || !texte.trim()} onClick={envoyer}>{envoi ? 'Envoi…' : interne ? 'Ajouter la note' : 'Envoyer au membre'}</button>
             </>}
           </section>
+        </div>
+        {guide && (
+          <aside className="panneau ad-aide ad-o3" aria-label="Fiche d’aide">
+            <button type="button" className="ad-aide-bascule" aria-expanded={aideOuverte} aria-controls="ad-aide-corps" onClick={() => setAideOuverte((o) => !o)}>
+              <Ico n="lampe" /><span><b>Fiche d’aide</b><em>{guide.motif} : quoi demander, où orienter</em></span><Ico n="suite" className="ad-aide-fleche" />
+            </button>
+            <h2 className="ad-h2 ad-aide-titre"><Ico n="lampe" /> Fiche d’aide</h2>
+            <div id="ad-aide-corps" className="ad-aide-corps" data-ouvert={aideOuverte}>
+              {ficheAide ? <FicheAide fiche={ficheAide} motif={guide.motif} prenom={prenomAuteur || undefined} inserer={peutTraiter ? inserer : undefined} /> : <Chargement />}
+              {peutModifierGuide && <button type="button" className="lien" onClick={() => aller('guides', guide.cle)}>Modifier ce guide</button>}
+            </div>
+          </aside>
+        )}
         </div>
       )}
     </div>

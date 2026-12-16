@@ -12,6 +12,7 @@ import Forum, { InscriptionSurPlace } from '@/components/admin/Forum';
 import Finances from '@/components/admin/finances/Finances';
 import Membres from '@/components/admin/Membres';
 import Demandes from '@/components/admin/Demandes';
+import Guides from '@/components/admin/Guides';
 import Communication from '@/components/admin/Communication';
 import Villages from '@/components/admin/Villages';
 import Journal from '@/components/admin/Journal';
@@ -29,6 +30,7 @@ const NAV_GOUV: [Vue, string, string][] = [
   ['finances', 'Finances', 'caisse'],
   ['membres', 'Membres', 'carnet'],
   ['demandes', 'Demandes', 'demande'],
+  ['guides', 'Guides d’accompagnement', 'guide'],
   ['poles', 'Pôles', 'pole'],
   ['communication', 'Annonces et événements', 'annonce'],
   ['villages', 'Villages', 'maison'],
@@ -39,7 +41,7 @@ const BAS_GOUV: [Vue, string, string][] = [['tableau', 'Tableau', 'tableau'], ['
 function navDe(niveau: Niveau, nbPoles: number, peutPointer: boolean, tresorerie: boolean): [Vue, string, string][] {
   if (niveau === 'gouv') return NAV_GOUV;
   const n: [Vue, string, string][] = [];
-  if (niveau === 'pole') n.push(['pole', nbPoles > 1 ? 'Mes pôles' : 'Mon pôle', 'pole']);
+  if (niveau === 'pole') n.push(['pole', nbPoles > 1 ? 'Mes pôles' : 'Mon pôle', 'pole'], ['guides', 'Guides d’accompagnement', 'guide']);
   if (tresorerie) n.push(['finances', 'Finances', 'caisse']);
   if (peutPointer) n.push(['forum', 'Accueil et scan', 'scan']);
   return n;
@@ -166,13 +168,15 @@ export default function Admin() {
           {vue === 'journal' && gouv && <Journal />}
           {vue === 'poles' && gouv && <Poles param={param} />}
           {vue === 'pole' && niveau === 'pole' && <MonPole param={param} />}
+          {vue === 'guides' && (gouv || niveau === 'pole') && <Guides param={param} />}
         </main>
 
         {vue === 'forum' && vueOk && <Forum evDepart={param} fermer={() => (gouv ? aller('tableau') : niveau === 'pole' ? aller('pole') : router.push('/espace'))} />}
 
         {niveau === 'pole' && vue !== 'forum' && (
-          <nav className={`ad-bas ad-bas-pole${tresorerie ? ' quatre' : ''}`} aria-label="Navigation principale">
+          <nav className={`ad-bas ad-bas-pole${tresorerie ? ' quatre' : ''}`} aria-label="Navigation principale" style={{ gridTemplateColumns: `repeat(${3 + (peutPointer ? 1 : 0) + (tresorerie ? 1 : 0)}, 1fr)` }}>
             <button aria-current={vue === 'pole' ? 'page' : undefined} onClick={() => aller('pole')}><Ico n="pole" /><span>{poles.length > 1 ? 'Mes pôles' : 'Mon pôle'}</span></button>
+            <button aria-current={vue === 'guides' ? 'page' : undefined} onClick={() => aller('guides')}><Ico n="guide" /><span>Guides</span></button>
             {peutPointer && <button onClick={() => aller('forum')}><Ico n="scan" /><span>Scanner</span></button>}
             {tresorerie && <button aria-current={vue === 'finances' ? 'page' : undefined} onClick={() => aller('finances')}><Ico n="caisse" /><span>Finances</span></button>}
             <Link href="/espace" className="ad-bas-lien"><Ico n="maison" /><span>Mon espace</span></Link>
@@ -184,7 +188,7 @@ export default function Admin() {
             {BAS_GOUV.map(([k, l, i]) => (
               <button key={k} aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span>{l}</span></button>
             ))}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'poles', 'communication', 'villages', 'journal'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
+            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>
         )}
 

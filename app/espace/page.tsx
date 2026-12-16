@@ -11,6 +11,8 @@ import Arbre from '@/components/famille/Arbre';
 import Repertoire from '@/components/famille/Repertoire';
 import ChoixVillage from '@/components/ChoixVillage';
 import AgendaActivites from '@/components/activites/AgendaActivites';
+import QuestionsGuide from '@/components/guides/QuestionsGuide';
+import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure } from '@/lib/donnees';
@@ -793,7 +795,7 @@ function Agenda({ p, aller }: { p: R; aller: Aller }) {
 
 /* ================================================================ Demandes */
 const MOTIFS: Record<string, string[]> = {
-  demarches: ['Retraite', 'CAF', 'Impôts', 'Banque', 'Assurance', 'Courrier à comprendre', 'Papiers', 'Autre chose'],
+  demarches: ['Retraite', 'CAF', 'Logement', 'Impôts', 'Banque', 'Assurance', 'Courrier à comprendre', 'Papiers', 'Autre chose'],
   sante: ['Hospitalisation', 'Maladie', 'Deuil', 'Besoin de présence', 'Visite à un parent', 'Autre chose'],
   emploi: ['Trouver un stage', 'Trouver un emploi', 'Préparer un entretien', 'Faire mon CV', 'Autre chose'],
   projet: ['Créer mon entreprise', 'Choisir un statut', 'Monter un dossier de financement', 'Autre chose'],
@@ -818,7 +820,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
   const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
-    sb.from('demandes').select('id,service_id,pole_id,objet,description,statut,urgente,sante,referent_id,created_at,updated_at').eq('auteur_id', p.id).order('created_at', { ascending: false })
+    sb.from('demandes').select('id,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at').eq('auteur_id', p.id).order('created_at', { ascending: false })
       .then(({ data }) => setListe(data ?? []));
   }, [sb, p.id]);
   useEffect(() => { charger(); }, [charger]);
@@ -890,11 +892,22 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
   const sb = createClient();
   const [etape, setEtape] = useState(depart ? 2 : 1);
   const [sens, setSens] = useState<'d' | 'g'>('d');
-  const [f, setF] = useState({ service_id: depart ?? '', objet: '', precisions: '', urgente: false as boolean | null,
+  const [f, setF] = useState({ service_id: depart ?? '', objet: '', motif: '', precisions: '', urgente: false as boolean | null,
     mode: p.telephone ? 'appel' : 'email', tel: p.telephone ?? '', email: p.email ?? '', creneaux: [] as string[] });
   const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [envoyee, setEnvoyee] = useState<string | null>(null);
   const objetRef = useRef<HTMLInputElement>(null);
+  // Guides d'accompagnement : motifs proposés et questions posées tout de suite à la famille (sans guide : comme avant)
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const [valeurs, setValeurs] = useState<Valeurs>({});
+  useEffect(() => {
+    let fini = false;
+    sb.from('guides').select(COLONNES_GUIDE).eq('actif', true).order('ordre').then(({ data, error }) => { if (!fini && !error && Array.isArray(data)) setGuides(data.map(lireGuide)); });
+    return () => { fini = true; };
+  }, [sb]);
+  const guide = guidePour(guides, f.service_id, f.motif);
+  const reponses = reponsesLisibles(guide, valeurs);
+  const paires = pairesReponses(reponses, guide);
   const s = services.find((x) => x.id === f.service_id);
   const confidentiel = !!s?.confidentiel || f.service_id === 'sante';
   const pas = (n: number) => { setErr(''); setSens(n > etape ? 'd' : 'g'); setEtape(n); window.scrollTo({ top: 0 }); };
@@ -913,7 +926,10 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
   const envoyer = async () => {
     setErr(''); setEnvoi(true);
     const description = [f.precisions.trim(), `— Pour me recontacter : ${joindre}.`].filter(Boolean).join('\n\n');
-    const { data, error } = await sb.from('demandes').insert({ service_id: f.service_id, objet: f.objet.trim().slice(0, 200), description, urgente: !!f.urgente }).select('id').single();
+    const ligne: R = { service_id: f.service_id, objet: f.objet.trim().slice(0, 200), description, urgente: !!f.urgente };
+    if (f.motif) ligne.motif = f.motif.slice(0, 80);
+    if (guide && Object.keys(reponses).length) ligne.reponses = reponses;
+    const { data, error } = await sb.from('demandes').insert(ligne).select('id').single();
     setEnvoi(false);
     if (error) return setErr('La demande n’est pas partie. Vérifiez votre connexion et réessayez. Si cela continue, appelez-nous.');
     setEnvoyee(data?.id ?? '');
@@ -947,7 +963,7 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
           <div className="es-services" role="radiogroup" aria-label="Le service">
             {services.map((x) => (
               <button key={x.id} type="button" role="radio" aria-checked={f.service_id === x.id} className="tuile es-service"
-                onClick={() => { setF({ ...f, service_id: x.id, objet: f.service_id === x.id ? f.objet : '' }); setSens('d'); setEtape(2); window.scrollTo({ top: 0 }); }}>
+                onClick={() => { if (f.service_id !== x.id) setValeurs({}); setF({ ...f, service_id: x.id, objet: f.service_id === x.id ? f.objet : '', motif: f.service_id === x.id ? f.motif : '' }); setSens('d'); setEtape(2); window.scrollTo({ top: 0 }); }}>
                 <Picto n={pictoService(x.id)} /><b>{x.nom}</b><span>{x.description}</span>
                 {(x.confidentiel || x.id === 'sante') && <span className="conf">Confidentiel</span>}</button>))}
           </div>
@@ -958,11 +974,12 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
           <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
           {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle : seul le référent du pôle Solidarité la lit.</div>}
           <div className="champ"><span>De quoi s’agit-il ?</span>
-            <div className="puces">{(MOTIFS[f.service_id] ?? ['Autre chose']).map((m) => (
-              <button key={m} type="button" className="puce-choix" aria-pressed={f.objet === m}
-                onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: m }); }}>{m}</button>))}</div></div>
+            <div className="puces">{motifsDuService(guides, f.service_id, MOTIFS[f.service_id] ?? []).map((m) => (
+              <button key={m} type="button" className="puce-choix" aria-pressed={m !== 'Autre chose' && f.motif === m}
+                onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: '', motif: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: f.objet.trim() && f.objet !== f.motif ? f.objet : m, motif: m }); }}>{m}</button>))}</div></div>
           <label className="champ"><span>En une phrase</span>
             <input ref={objetRef} className="input" value={f.objet} maxLength={200} onChange={(e) => setF({ ...f, objet: e.target.value })} placeholder="Exemple : je n’ai pas reçu ma retraite de mars" aria-invalid={!!err && !f.objet.trim()} /></label>
+          {guide && <QuestionsGuide guide={guide} valeurs={valeurs} changer={setValeurs} />}
           <label className="champ"><span>Précisions (facultatif)</span>
             <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })} placeholder="Ce qui s’est passé, les dates, ce que vous avez déjà essayé…" />
             <small>Sur téléphone, vous pouvez dicter avec le micro du clavier.</small></label>
@@ -993,6 +1010,7 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
           <div className="es-recap">
             <div><span>Service</span>{s?.nom}{confidentiel ? ' · confidentiel' : ''}</div>
             <div><span>Objet</span>{f.objet}</div>
+            {paires.length > 0 && <div><span>Vos réponses</span><ul className="gd-recap">{paires.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
             {f.precisions.trim() && <div><span>Précisions</span><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{f.precisions.trim()}</p></div>}
             <div><span>Urgent</span>{f.urgente ? 'Oui' : 'Non'}</div>
             <div><span>Pour me recontacter</span>{joindre}</div>
@@ -1022,6 +1040,18 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
   const [texte, setTexte] = useState(''); const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [avis, setAvis] = useState(false);
   const s = services.find((x) => x.id === d.service_id);
+  // Réponses aux questions du guide : libellés repris du guide quand il existe encore
+  const [guideD, setGuideD] = useState<Guide | undefined>();
+  const aReponses = !!d.reponses && typeof d.reponses === 'object' && Object.keys(d.reponses).length > 0;
+  useEffect(() => {
+    if (!aReponses || !d.motif) return;
+    let fini = false;
+    sb.from('guides').select(COLONNES_GUIDE).eq('service_id', d.service_id).then(({ data }) => {
+      if (!fini && Array.isArray(data)) setGuideD(data.map(lireGuide).find((g) => memeMotif(g.motif, d.motif)));
+    });
+    return () => { fini = true; };
+  }, [sb, aReponses, d.service_id, d.motif]);
+  const vosReponses = aReponses ? pairesReponses(d.reponses, guideD) : [];
   useEffect(() => {
     sb.from('demande_messages').select('id,auteur_id,auteur_nom,contenu,created_at').eq('demande_id', d.id).eq('interne', false).order('created_at')
       .then(({ data }) => setMsgs(data ?? []));
@@ -1065,6 +1095,7 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
           </div>))}
       </div>
       {d.description && <div className="panneau"><p className="es-lab">Ce que vous avez écrit</p><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p></div>}
+      {vosReponses.length > 0 && <div className="panneau"><p className="es-lab">Vos réponses{d.motif ? ` · ${d.motif}` : ''}</p><ul className="gd-recap">{vosReponses.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
 
       <section aria-labelledby="t-echanges" style={{ display: 'grid', gap: 14 }}>
         <p className="es-lab" id="t-echanges" style={{ margin: 0 }}>Échanges avec la maison</p>

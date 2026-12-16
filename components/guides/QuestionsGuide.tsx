@@ -1,0 +1,88 @@
+'use client';
+// Questions d'un guide, posées à la famille au moment de sa demande (et dans l'aperçu du back-office).
+// Toutes facultatives ; « Je ne sais pas » toujours possible. Puces à toucher pour les choix, champs courts sinon.
+import { Fragment, type ReactNode } from 'react';
+import { JE_NE_SAIS_PAS, type Guide, type Question, type Valeurs } from './guides';
+import './guides.css';
+
+export default function QuestionsGuide({ guide, valeurs, changer, titre = 'Pour bien vous orienter' }: {
+  guide: Guide; valeurs: Valeurs; changer: (v: Valeurs) => void; titre?: string;
+}) {
+  if (!guide.questions.length && !guide.intro.trim()) return null;
+  const n = guide.questions.filter((q) => { const x = valeurs[q.id]; return Array.isArray(x) ? x.length > 0 : !!x?.trim(); }).length;
+  return (
+    <section className="gd-questions" aria-labelledby={`gd-t-${guide.cle}`}>
+      <div className="gd-q-tete">
+        <h3 id={`gd-t-${guide.cle}`}>{titre}</h3>
+        {guide.intro.trim() && <p>{guide.intro.trim()}</p>}
+        {guide.questions.length > 0 && <p className="gd-facultatif">Toutes les questions sont facultatives : répondez à ce que vous savez{n ? ` (${n} sur ${guide.questions.length})` : ''}.</p>}
+      </div>
+      {guide.questions.length > 0 && (
+        <ol className="gd-q-liste">
+          {guide.questions.map((q, i) => (
+            <li key={q.id}><UneQuestion q={q} num={i + 1} valeur={valeurs[q.id]} changer={(x) => changer({ ...valeurs, [q.id]: x })} /></li>
+          ))}
+        </ol>
+      )}
+    </section>
+  );
+}
+
+function UneQuestion({ q, num, valeur, changer }: { q: Question; num: number; valeur: string | string[] | undefined; changer: (v: string | string[]) => void }) {
+  const idq = `gd-q-${q.id}`;
+  const entete: ReactNode = <><span className="gd-num" aria-hidden="true">{num}</span><span>{q.label}</span></>;
+  if (q.type === 'texte' || q.type === 'nombre') {
+    const v = typeof valeur === 'string' ? valeur : '';
+    return (
+      <div className="gd-q">
+        <label className="gd-q-label" htmlFor={idq}>{entete}</label>
+        {q.aide && <p className="gd-aide" id={`${idq}-aide`}>{q.aide}</p>}
+        <div className="gd-q-ligne">
+          <input id={idq} className="input" value={v === JE_NE_SAIS_PAS ? '' : v} maxLength={q.type === 'nombre' ? 12 : 200}
+            inputMode={q.type === 'nombre' ? 'decimal' : undefined} aria-describedby={q.aide ? `${idq}-aide` : undefined}
+            onChange={(e) => changer(q.type === 'nombre' ? e.target.value.replace(/[^\d.,\s]/g, '') : e.target.value)} />
+          <button type="button" className="puce-choix" aria-pressed={v === JE_NE_SAIS_PAS} onClick={() => changer(v === JE_NE_SAIS_PAS ? '' : JE_NE_SAIS_PAS)}>{JE_NE_SAIS_PAS}</button>
+        </div>
+      </div>
+    );
+  }
+  const multi = q.type === 'multi';
+  const options = q.type === 'oui_non' ? ['Oui', 'Non'] : q.options;
+  const choisis = Array.isArray(valeur) ? valeur : valeur ? [valeur] : [];
+  const basculer = (o: string) => {
+    if (o === JE_NE_SAIS_PAS) return changer(choisis.includes(o) ? [] : [o]);
+    if (!multi) return changer(choisis.includes(o) ? [] : [o]);
+    const sans = choisis.filter((x) => x !== JE_NE_SAIS_PAS);
+    changer(sans.includes(o) ? sans.filter((x) => x !== o) : [...sans, o]);
+  };
+  return (
+    <div className="gd-q" role="group" aria-labelledby={`${idq}-l`} aria-describedby={q.aide ? `${idq}-aide` : undefined}>
+      <p className="gd-q-label" id={`${idq}-l`}>{entete}{multi && <em className="gd-plusieurs">plusieurs réponses possibles</em>}</p>
+      {q.aide && <p className="gd-aide" id={`${idq}-aide`}>{q.aide}</p>}
+      <div className="puces gd-puces">
+        {[...options, JE_NE_SAIS_PAS].map((o) => (
+          <Fragment key={o}>
+            <button type="button" className={`puce-choix${o === JE_NE_SAIS_PAS ? ' gd-nsp' : ''}`} aria-pressed={choisis.includes(o)} onClick={() => basculer(o)}>{o}</button>
+          </Fragment>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Texte « markdown simple » (paragraphes, listes « - », **gras**) rendu sans HTML brut. */
+export function TexteSimple({ texte, className }: { texte: string; className?: string }) {
+  const blocs = texte.replace(/\r/g, '').split(/\n{2,}/).map((b) => b.split('\n').filter((l) => l.trim()));
+  const gras = (s: string) => s.split(/(\*\*[^*]+\*\*)/g).map((m, i) => (m.startsWith('**') && m.endsWith('**') ? <b key={i}>{m.slice(2, -2)}</b> : <Fragment key={i}>{m}</Fragment>));
+  return (
+    <div className={`gd-texte ${className ?? ''}`}>
+      {blocs.filter((b) => b.length).map((lignes, i) => {
+        const puces = lignes.every((l) => /^\s*[-*•]\s+/.test(l));
+        if (puces) return <ul key={i}>{lignes.map((l, j) => <li key={j}>{gras(l.replace(/^\s*[-*•]\s+/, ''))}</li>)}</ul>;
+        const titre = lignes.length === 1 && /^#{1,4}\s+/.test(lignes[0]);
+        if (titre) return <p key={i} className="gd-texte-titre">{gras(lignes[0].replace(/^#{1,4}\s+/, ''))}</p>;
+        return <p key={i}>{lignes.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{gras(l.replace(/^#{1,4}\s+/, ''))}</Fragment>)}</p>;
+      })}
+    </div>
+  );
+}
