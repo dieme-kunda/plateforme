@@ -1187,6 +1187,14 @@ function Fiche({ p, lignee, recharger, completer }: { p: R; lignee: Lignee | nul
     if (error) { setMontrerMere(!v); return setErrMere(messageErreur(error)); }
     await recharger();
   };
+  const [montrerTel, setMontrerTel] = useState<boolean>(!!p.telephone_visible);
+  const [errTel, setErrTel] = useState('');
+  const basculerTel = async () => {
+    const v = !montrerTel; setMontrerTel(v); setErrTel('');
+    const { error } = await sb.from('profils').update({ telephone_visible: v }).eq('id', p.id);
+    if (error) { setMontrerTel(!v); return setErrTel(messageErreur(error)); }
+    await recharger();
+  };
   const [langues, setLangues] = useState<Record<string, string>>({});
   const [comp, setComp] = useState<Record<string, string>>({});
   const [village, setVillage] = useState<string | null>(null);
@@ -1223,6 +1231,13 @@ function Fiche({ p, lignee, recharger, completer }: { p: R; lignee: Lignee | nul
         </>) : lignee ? (
           <p className="muted" style={{ margin: 0 }}>Votre côté mère vient du nom de jeune fille de votre mère : ajoutez-la dans « Ma famille ».</p>
         ) : null}
+      </div>
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Ce que les autres membres voient</span>
+        <p style={{ margin: 0 }}>Par défaut, vos coordonnées et celles de vos proches restent entre vous et votre foyer. Vous pouvez choisir de partager votre téléphone avec les membres du répertoire.</p>
+        <label className="coche"><input type="checkbox" role="switch" checked={montrerTel} onChange={basculerTel} disabled={!p.telephone} />
+          <span>{p.telephone ? `Montrer mon téléphone (${p.telephone}) dans le répertoire` : 'Ajoutez d’abord votre téléphone pour pouvoir le partager'}</span></label>
+        {errTel && <p className="erreur" role="alert">{errTel}</p>}
       </div>
       <a className="btn xl" style={{ justifySelf: 'start' }} href="/bienvenue?modifier=1">Modifier ma fiche</a>
       <CompleterMoi key={sexe ?? "?"} p={p} sexe={sexe} recharger={recharger} ouvert={completer} />

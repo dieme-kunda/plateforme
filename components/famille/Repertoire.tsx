@@ -5,7 +5,7 @@ import ChoixVillage from '@/components/ChoixVillage';
 import { DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, PICTOS, Puces, estMineurDate, initiales, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
 
 type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null;
-  cote_mere?: string | null; village2?: string | null };
+  cote_mere?: string | null; village2?: string | null; telephone?: string | null };
 const PAGE = 30;
 
 export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
@@ -144,7 +144,9 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
                   {(m.competences ?? []).map((c) => <span key={c} className="pastille">{refs.competences.find((x) => x.code === c)?.libelle ?? c}</span>)}
                   {(m.langues ?? []).map((l) => <span key={l} className="pastille ok">{refs.langues.find((x) => x.code === l)?.libelle ?? l}</span>)}
                 </div>)}
-              <div className="fa-boutons"><button className="btn o sm" onClick={() => ecrire(m)}>{PICTOS.lettre}Écrire</button></div>
+              <div className="fa-boutons"><button className="btn o sm" onClick={() => ecrire(m)}>{PICTOS.lettre}Écrire</button>
+                {m.telephone && <a className="btn o sm" href={`tel:${m.telephone.replace(/[^0-9+]/g, '')}`}>Appeler</a>}
+                {m.telephone && <a className="btn o sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${m.telephone.replace(/[^0-9]/g, '').replace(/^0/, '33')}`}>WhatsApp</a>}</div>
             </article>))}
         </div>)}
       {!fin && liste.length > 0 && <button className="btn o" style={{ justifySelf: 'center' }} disabled={chargement} onClick={() => chercher(liste.length)}>{chargement ? 'Chargement…' : 'Voir plus de membres'}</button>}
