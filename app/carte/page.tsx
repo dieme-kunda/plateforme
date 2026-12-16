@@ -40,11 +40,11 @@ export default function PresenterMaCarte() {
         if (!uid) { if (!enCache?.jeton) setEtat('aucune'); return; }
         const { data: p, error } = await sb.from('profils').select('prenom,nom,numero_membre,formule,statut,carte_valide_jusquau,carte_jeton').eq('id', uid).single();
         if (error || !p) { if (!enCache?.jeton) setEtat('aucune'); return; }
-        const { data: ins } = await sb.from('inscriptions').select('code, evenements(slug,titre,debut,lieu)').eq('profil_id', uid);
+        const { data: ins } = await sb.from('inscriptions').select('code, evenements(slug,titre,debut,lieu,statut)').eq('profil_id', uid).is('annulee_le', null);
         const limite = Date.now() - 12 * 3600e3;
         const billets: BilletCache[] = (ins ?? [])
           .map((i: any) => ({ code: i.code, ...(Array.isArray(i.evenements) ? i.evenements[0] : i.evenements) }))
-          .filter((b: any) => b.slug && new Date(b.debut).getTime() >= limite)
+          .filter((b: any) => b.slug && b.statut !== 'annule' && new Date(b.debut).getTime() >= limite)
           .sort((a: any, b: any) => +new Date(a.debut) - +new Date(b.debut))
           .slice(0, 3);
         // Lignée « Diémé Kunda · Assempoul X » (si la personne l'accepte), gardée pour le hors-ligne

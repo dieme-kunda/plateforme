@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import ActivitesPubliques from '@/components/activites/ActivitesPubliques';
 import CarteMembre from './CarteMembre';
 import QR from './QR';
 import { DECALOGUE } from '@/lib/charte';
@@ -235,6 +236,7 @@ export default function Site() {
             <p>École Plaisir d’Enfance, Paris 19e. Accueil, restauration, salles des pôles et parcours Culture, Jeunesse, Entrepreneuriat. On y découvre la maison, on y prend sa carte.</p>
             <div className="prix">Entrée libre · 150 places{inscrits !== null ? ` · ${inscrits} inscrits` : ''}</div>
             <button className="btn cr" onClick={ouvrir}>Je m’inscris</button></div></article>
+          <ActivitesPubliques connecte={connecte} />
           {SORTIES.filter((e) => filtre === 'tous' || e.p === filtre).map((e) => (
             <article className="e revele" key={e.t}><div className="lab">{e.d}</div><h3>{e.t}</h3><p>{e.x}</p><div className="prix">{e.pr}</div></article>))}
         </div>

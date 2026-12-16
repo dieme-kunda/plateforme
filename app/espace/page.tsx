@@ -9,6 +9,7 @@ import Famille from '@/components/famille/Famille';
 import Arbre from '@/components/famille/Arbre';
 import Repertoire from '@/components/famille/Repertoire';
 import ChoixVillage from '@/components/ChoixVillage';
+import AgendaActivites from '@/components/activites/AgendaActivites';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure } from '@/lib/donnees';
@@ -113,10 +114,10 @@ export default function Espace() {
       chargerLignee();
       sb.rpc('mes_acces').then(({ data: a, error: e }) => { if (!e && a) setAcces(a as Acces); });
       // Billets à venir gardés sur le téléphone pour /carte hors ligne
-      const { data: ins } = await sb.from('inscriptions').select('code, evenements(slug,titre,debut,lieu)').eq('profil_id', data.id);
+      const { data: ins } = await sb.from('inscriptions').select('code, evenements(slug,titre,debut,lieu,statut)').eq('profil_id', data.id).is('annulee_le', null);
       const limite = Date.now() - 12 * 3600e3;
       const billets: BilletCache[] = (ins ?? []).map((i: any) => ({ code: i.code, ...(Array.isArray(i.evenements) ? i.evenements[0] : i.evenements) }))
-        .filter((b: any) => b.slug && new Date(b.debut).getTime() >= limite).sort((a: any, b: any) => +new Date(a.debut) - +new Date(b.debut)).slice(0, 3);
+        .filter((b: any) => b.slug && b.statut !== 'annule' && new Date(b.debut).getTime() >= limite).sort((a: any, b: any) => +new Date(a.debut) - +new Date(b.debut)).slice(0, 3);
       ecrireCarte({ billets });
     } catch { setHorsLigne(true); }
   }, [sb, router, chargerLignee]);
@@ -125,6 +126,8 @@ export default function Espace() {
   useEffect(() => {
     const lireHash = () => { const h = location.hash.slice(1); if (RUB.some((r) => r.k === h)) setOnglet(h); };
     lireHash();
+    // Lien d'invitation d'une activité : /espace?activite=<slug> ouvre l'Agenda sur cette activité
+    if (new URLSearchParams(location.search).get('activite')) setOnglet('agenda');
     // Lien « Faire une demande » du site public : /espace?service=xxx#demandes ouvre le formulaire sur le bon service
     const service = new URLSearchParams(location.search).get('service');
     if (service && SERVICES.some((s: R) => s.id === service)) {
@@ -314,9 +317,9 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
     try { setLues(JSON.parse(localStorage.getItem('dk-lues') || '[]')); } catch { /* rien */ }
     sb.from('publications').select('id,titre,resume,contenu,publie_le,action,action_libelle,action_url').eq('publie', true).order('publie_le', { ascending: false }).limit(4)
       .then(({ data }) => setAnnonces(data ?? []));
-    sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(1)
+    sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(1)
       .then(({ data }) => setProchain((data ?? [])[0] ?? null));
-    sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
+    sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).is('annulee_le', null).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
     sb.from('demandes').select('id,objet,statut,service_id').eq('auteur_id', p.id).in('statut', ['nouvelle', 'prise_en_charge', 'en_cours']).order('updated_at', { ascending: false })
       .then(({ data }) => setEnCours(data ?? []));
   }, [sb, p.id]);
@@ -697,129 +700,9 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
   );
 }
 
-/* ================================================================ Agenda */
+/* ================================================================ Agenda : activités des pôles (components/activites/AgendaActivites.tsx) */
 function Agenda({ p, aller }: { p: R; aller: Aller }) {
-  const sb = createClient();
-  const [evs, setEvs] = useState<R[] | null>(null);
-  const [ins, setIns] = useState<Record<string, R>>({});
-  const [tarifs, setTarifs] = useState<R[]>([]);
-  const [prixCotisant, setPrixCotisant] = useState<boolean>(false);
-  const [ouvert, setOuvert] = useState<string | null>(null);
-  const [nb, setNb] = useState(1);
-  const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
-  const valide = p.statut === 'active';
-
-  const charger = useCallback(async () => {
-    const [{ data: e }, { data: i }, { data: t }] = await Promise.all([
-      sb.from('evenements').select('*').gte('debut', new Date(Date.now() - 864e5).toISOString()).order('debut'),
-      sb.from('inscriptions').select('evenement_id,code,nb_personnes,prix_applique').eq('profil_id', p.id),
-      sb.from('tarifs').select('*').eq('actif', true).order('ordre'),
-    ]);
-    setEvs(e ?? []);
-    const m: Record<string, R> = {}; (i ?? []).forEach((x: R) => { m[x.evenement_id] = x; }); setIns(m);
-    // Prix selon ma formule : la base décide (rpc mon_prix)
-    const lignes = await Promise.all((t ?? []).map(async (x: R) => {
-      const { data } = await sb.rpc('mon_prix', { p_tarif: x.id });
-      const r = Array.isArray(data) ? data[0] : data;
-      return { ...x, prix: r?.prix ?? x.prix_carte, economie: r?.economie ?? 0, formule: r?.formule };
-    }));
-    setTarifs(lignes);
-    setPrixCotisant(lignes.some((l) => l.formule === 'cotisant'));
-    // Billets gardés sur le téléphone pour la carte hors ligne
-    const billets: BilletCache[] = (e ?? []).filter((x: R) => m[x.id]).slice(0, 3).map((x: R) => ({ slug: x.slug, titre: x.titre, debut: x.debut, lieu: x.lieu, code: m[x.id].code }));
-    ecrireCarte({ billets });
-  }, [sb, p.id]);
-  useEffect(() => { charger(); }, [charger]);
-
-  const prixPour = (e: R) => {
-    if (e.prix_carte == null) return null;
-    const plein = Number(e.prix_carte);
-    const reduit = e.prix_cotisant != null ? Number(e.prix_cotisant) : plein;
-    return { plein, reduit, mien: prixCotisant ? reduit : plein };
-  };
-  const euros = (n: number) => `${Number(n).toFixed(n % 1 ? 2 : 0).replace('.', ',')} €`;
-
-  const inscrire = async (e: R) => {
-    setErr(''); setEnvoi(true);
-    const { error } = await sb.rpc('inscrire_evenement', { ev_slug: e.slug, p_nom: `${p.prenom} ${p.nom}`, p_tel: p.telephone, p_email: p.email, p_nb: nb });
-    setEnvoi(false);
-    if (error) return setErr(error.message);
-    setOuvert(null); setNb(1); charger();
-  };
-
-  return (
-    <div className="es-pile">
-      <div className="es-titre"><h2>Agenda</h2><p>Les rendez-vous de la maison. Vos prix s’affichent selon votre formule.</p></div>
-      <p className="erreur" role="alert">{err}</p>
-
-      {evs === null ? <p className="muted">…</p> : evs.length ? evs.map((e) => {
-        const billet = ins[e.id];
-        const px = prixPour(e);
-        const ferme = e.reserve_porteurs && !valide;
-        return (
-          <article key={e.id} className="es-ev">
-            <div className="es-ev-date"><b>{fmtDate(e.debut, { day: 'numeric' })}</b><span>{fmtDate(e.debut, { month: 'short' })}</span><span>{fmtDate(e.debut, { weekday: 'short' })}</span></div>
-            <div className="es-ev-corps">
-              <span className="es-lab" style={{ margin: 0 }}>{fmtDate(e.debut, { weekday: 'long' })} · {fmtHeure(e.debut)}{e.fin ? ` – ${fmtHeure(e.fin)}` : ''}</span>
-              <h3>{e.titre}</h3>
-              {e.accroche && <p>{e.accroche}</p>}
-              {(e.lieu || e.adresse) && <p className="muted">{[e.lieu, e.adresse].filter(Boolean).join(', ')}</p>}
-              <div className="es-prix">
-                {px ? (<>
-                  <b>{euros(px.mien)}</b>
-                  {prixCotisant && px.reduit < px.plein && <><s>{euros(px.plein)}</s><span className="pastille ok">Vous économisez {euros(px.plein - px.reduit)}</span></>}
-                  {!prixCotisant && px.reduit < px.plein && <span className="muted">Avec la cotisation : {euros(px.reduit)}</span>}
-                </>) : <b style={{ fontSize: 26 }}>{e.tarif || 'Entrée libre'}</b>}
-              </div>
-
-              {billet ? (
-                <div className="es-billet">
-                  <span className="pastille ok">Vous êtes inscrit{billet.nb_personnes > 1 ? ` · ${billet.nb_personnes} personnes` : ''}</span>
-                  <div className="qr-blanc"><QR valeur={billet.code} taille={300} alt={`QR du billet ${billet.code}`} /></div>
-                  <div className="code">{billet.code}</div>
-                  <div className="es-actions" style={{ justifyContent: 'center' }}>
-                    <a className="btn" href={`/carte?billet=${encodeURIComponent(e.slug)}`}>Présenter mon billet</a>
-                    <button className="btn o" onClick={() => telechargerIcs(e as any)}>Ajouter à mon calendrier</button>
-                  </div>
-                </div>
-              ) : ferme ? (
-                <div className="es-actions"><span className="pastille att">Réservé aux porteurs de la carte</span><button className="btn o sm" onClick={() => aller('carte')}>Activer ma carte</button></div>
-              ) : !e.inscriptions_ouvertes ? (
-                <div className="es-actions"><span className="pastille">Inscriptions closes</span><button className="btn o sm" onClick={() => telechargerIcs(e as any)}>Ajouter à mon calendrier</button></div>
-              ) : ouvert === e.id ? (
-                <div className="es-confirme">
-                  <b style={{ font: '900 22px var(--titre)' }}>Je confirme mon inscription</b>
-                  <span>Combien serez-vous ?</span>
-                  <div className="puces">{[1, 2, 3, 4, 5, 6].map((n) => <button key={n} type="button" className="puce-choix" aria-pressed={nb === n} onClick={() => setNb(n)}>{n === 1 ? 'Moi seul' : `${n} personnes`}</button>)}</div>
-                  {px && <p style={{ margin: 0 }}>Prix pour vous : <b>{euros(px.mien)}</b> par personne{nb > 1 ? `, soit ${euros(px.mien * nb)}` : ''}.</p>}
-                  <div className="es-actions">
-                    <button className="btn" disabled={envoi} onClick={() => inscrire(e)}>{envoi ? 'Inscription…' : 'Confirmer'}</button>
-                    <button className="btn o" onClick={() => setOuvert(null)}>Annuler</button>
-                  </div>
-                </div>
-              ) : (
-                <div className="es-actions">
-                  <button className="btn" onClick={() => { setOuvert(e.id); setNb(1); }}>Je m’inscris</button>
-                  <button className="btn o" onClick={() => telechargerIcs(e as any)}>Ajouter à mon calendrier</button>
-                </div>
-              )}
-            </div>
-          </article>);
-      }) : <div className="es-vide"><p>Aucun événement à venir pour l’instant. Les prochains rendez-vous apparaîtront ici.</p></div>}
-
-      {!!tarifs.length && (
-        <section aria-labelledby="t-tarifs">
-          <p className="es-lab" id="t-tarifs">Mes prix pour les activités</p>
-          <div className="es-tarifs">{tarifs.map((t) => (
-            <div className="es-info" key={t.id}><span>{t.libelle}</span>
-              <b>{euros(Number(t.prix))} <small style={{ font: '400 18px var(--serif)', color: 'var(--soft)' }}>{t.unite}</small></b>
-              {Number(t.economie) > 0 ? <p>Au lieu de {euros(Number(t.prix_carte))} : vous économisez {euros(Number(t.economie))}.</p>
-                : Number(t.prix_cotisant) < Number(t.prix_carte) ? <p>Avec la cotisation : {euros(Number(t.prix_cotisant))}.</p> : null}
-            </div>))}</div>
-        </section>
-      )}
-    </div>
-  );
+  return <AgendaActivites p={p} aller={aller} />;
 }
 
 /* ================================================================ Demandes */
@@ -1316,7 +1199,7 @@ function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | null; re
     // Événements du jour : le scanner d'accueil est mis en avant
     const debut = new Date(); debut.setHours(0, 0, 0, 0);
     const fin = new Date(debut); fin.setDate(fin.getDate() + 1);
-    sb.from('evenements').select('id,titre,debut,lieu').gte('debut', debut.toISOString()).lt('debut', fin.toISOString()).order('debut')
+    sb.from('evenements').select('id,titre,debut,lieu').eq('statut', 'publie').gte('debut', debut.toISOString()).lt('debut', fin.toISOString()).order('debut')
       .then(({ data }) => setEvtJour((data as R[]) ?? []));
   }, [sb]);
   const poles = acces?.poles ?? [];

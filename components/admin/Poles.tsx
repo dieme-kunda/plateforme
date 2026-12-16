@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { POLES, FONCTIONS } from '@/lib/donnees';
 import { ACTIVITES, BESOINS, LOGEMENTS } from '@/components/famille/commun';
 import Demandes from './Demandes';
+import Activites, { OngletsPole, useCouleurPole } from './Activites';
 import { Chargement, Ico, Puces, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 
 type Def = [string, string]; // clé, libellé
@@ -62,7 +63,8 @@ function useNomsPoles() {
 
 /* ---------------------------------------------------------------- Bureau : les 8 pôles */
 export default function Poles({ param }: { param?: string }) {
-  const [pole, sous] = (param ?? '').split('/');
+  const [pole, sous, ...reste] = (param ?? '').split('/');
+  if (pole && sous === 'activites') return <PageActivitesPole pole={pole} vue="poles" sous={reste.join('/') || undefined} retourListe />;
   if (pole) return <TableauPole pole={pole} demande={sous || undefined} vue="poles" retourListe />;
   return <ListePoles />;
 }
@@ -118,10 +120,21 @@ function ListePoles() {
 /* ---------------------------------------------------------------- Membre de pôle : « Mon pôle » */
 export function MonPole({ param }: { param?: string }) {
   const { poles, aller } = useAdmin();
-  const [id, sous] = (param ?? '').split('/');
-  const demande = sous || undefined;
+  const [id, sous, ...reste] = (param ?? '').split('/');
+  const activites = sous === 'activites';
+  const demande = activites ? undefined : sous || undefined;
   const actuel = poles.find((p) => p.id === id) ?? poles[0];
   if (!actuel) return <div className="ad-page"><p>Vous n’êtes rattaché à aucun pôle pour le moment.</p></div>;
+  if (activites) return (
+    <>
+      {poles.length > 1 && !reste.length && (
+        <div className="ad-page" style={{ paddingBottom: 0 }}>
+          <Puces label="Choisir un pôle" valeur={actuel.id} changer={(v) => aller('pole', `${v}/activites`)} options={poles.map((p) => [p.id, p.nom] as [string, string])} />
+        </div>
+      )}
+      <PageActivitesPole key={actuel.id} pole={actuel.id} vue="pole" sous={reste.join('/') || undefined} />
+    </>
+  );
   return (
     <>
       {poles.length > 1 && !demande && (
@@ -131,6 +144,19 @@ export function MonPole({ param }: { param?: string }) {
       )}
       <TableauPole key={actuel.id} pole={actuel.id} demande={demande} vue="pole" />
     </>
+  );
+}
+
+/* ---------------------------------------------------------------- Activités d'un pôle (onglet « Activités ») */
+function PageActivitesPole({ pole, vue, sous, retourListe }: { pole: string; vue: Vue; sous?: string; retourListe?: boolean }) {
+  const { aller } = useAdmin();
+  const couleur = useCouleurPole(pole);
+  return (
+    <div className="ad-page">
+      {retourListe && !sous && <button className="lien ad-retour" onClick={() => aller('poles')}><Ico n="retour" /> Tous les pôles</button>}
+      {!sous && <OngletsPole actif="activites" couleur={couleur} vers={(o) => aller(vue, o === 'activites' ? `${pole}/activites` : pole)} />}
+      <Activites pole={pole} vue={vue} prefixe={`${pole}/activites`} sous={sous} />
+    </div>
   );
 }
 
@@ -144,6 +170,7 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
   const [refs, setRefs] = useState<Record<string, string>>({});
   const nom = noms.find((p) => p.id === pole)?.nom ?? POLES.find((p) => p.id === pole)?.nom ?? pole;
   const moi = poles.find((p) => p.id === pole);
+  const couleur = useCouleurPole(pole);
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('vue_pole', { p_pole: pole });
     if (error) { setErr(messageErreur(error)); return; }
@@ -172,6 +199,7 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
   return (
     <div className="ad-page">
       {retourListe && <button className="lien ad-retour" onClick={() => aller('poles')}><Ico n="retour" /> Tous les pôles</button>}
+      <OngletsPole actif="tableau" couleur={couleur} vers={(o) => aller(vue, o === 'activites' ? `${pole}/activites` : pole)} />
       <header className="ad-titre">
         <div><p className="lab">{gouv && !moi ? 'Tableau du pôle' : moi ? FONCTIONS[moi.fonction] ?? 'Membre du pôle' : 'Tableau du pôle'}</p><h1>{nom}</h1></div>
         <button className="btn o sm" onClick={charger}>Actualiser</button>

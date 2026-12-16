@@ -28,12 +28,12 @@ export function useEvenements() {
   useEffect(() => {
     setEvs(lireLS<R[]>(CLE_EVS, []));
     sb.from('evenements').select('id,slug,titre,debut,fin,capacite,prix_carte,prix_cotisant,inscriptions_ouvertes,public,reserve_porteurs')
-      .order('debut', { ascending: false }).then(({ data }) => { if (data) { setEvs(data); ecrireLS(CLE_EVS, data); } });
+      .neq('statut', 'brouillon').order('debut', { ascending: false }).then(({ data }) => { if (data) { setEvs(data); ecrireLS(CLE_EVS, data); } });
   }, [sb]);
   return evs;
 }
 
-export default function Forum({ fermer }: { fermer: () => void }) {
+export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepart?: string }) {
   const sb = createClient();
   const { gouv, encaisser, inscrire, membres, enLigne } = useAdmin();
   const evs = useEvenements();
@@ -53,7 +53,12 @@ export default function Forum({ fermer }: { fermer: () => void }) {
   const minuteur = useRef<any>(null);
   const evRef = useRef(ev); evRef.current = ev;
 
-  useEffect(() => { if (!ev && evs.length) setEv(evenementParDefaut(evs)); }, [evs, ev]);
+  // « Scanner l'entrée » depuis une activité (#forum/<id>) : le scanner s'ouvre sur cette activité
+  const depart = useRef(evDepart);
+  useEffect(() => {
+    if (depart.current && evs.some((e) => e.id === depart.current)) { setEv(depart.current); depart.current = undefined; return; }
+    if (!ev && evs.length) setEv(evenementParDefaut(evs));
+  }, [evs, ev]);
   useEffect(() => { setFile(lireLS<EnAttente[]>(CLE_FILE, [])); }, []);
   const evActuel = evs.find((e) => e.id === ev);
 
@@ -63,7 +68,7 @@ export default function Forum({ fermer }: { fermer: () => void }) {
     const enCache = lireLS<R[]>(cleListe(ev), []);
     if (enCache.length) setInscrits((x) => (x.length ? x : enCache));
     try {
-      const { data, error } = await sb.from('inscriptions').select('id,code,nom,telephone,nb_personnes,profil_id,pointe_le').eq('evenement_id', ev).order('nom');
+      const { data, error } = await sb.from('inscriptions').select('id,code,nom,telephone,nb_personnes,profil_id,pointe_le').eq('evenement_id', ev).is('annulee_le', null).order('nom');
       if (error) throw error;
       setInscrits(data ?? []); ecrireLS(cleListe(ev), data ?? []);
     } catch { /* hors ligne : on garde la copie locale */ }
@@ -342,7 +347,7 @@ export function InscriptionSurPlace({ ouverte, evDepart, fermer }: { ouverte: bo
     try {
       // Capacité : vérifiée ici car l'inscription est faite directement (voir compte rendu)
       if (e?.capacite) {
-        const { data: l } = await sb.from('inscriptions').select('nb_personnes').eq('evenement_id', ev);
+        const { data: l } = await sb.from('inscriptions').select('nb_personnes').eq('evenement_id', ev).is('annulee_le', null);
         const total = (l ?? []).reduce((s: number, i: R) => s + (i.nb_personnes || 1), 0);
         if (total + nb > e.capacite) throw new Error(`Complet : ${e.capacite - total} place(s) restante(s).`);
       }

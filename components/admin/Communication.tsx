@@ -1,20 +1,24 @@
 'use client';
+import { COLS_EV } from '../activites/commun';
 // Communication : annonces (publications avec bouton d'action) et événements (tarifs, capacité, inscriptions), inscrits + export.
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, SITE, fmtDate, fmtHeure } from '@/lib/donnees';
+import Activites from './Activites';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, eur, exporterCsv, messageErreur, useAdmin, type R } from './outils';
 
-type Onglet = 'annonces' | 'evenements';
+type Onglet = 'annonces' | 'evenements' | 'activites';
 
 export default function Communication({ param }: { param?: string }) {
-  const [onglet, setOnglet] = useState<Onglet>(param?.startsWith('evenement') ? 'evenements' : 'annonces');
-  useEffect(() => { if (param?.startsWith('evenement')) setOnglet('evenements'); else if (param?.startsWith('annonce')) setOnglet('annonces'); }, [param]);
+  const [onglet, setOnglet] = useState<Onglet>(param?.startsWith('evenement') ? 'evenements' : param?.startsWith('activites') ? 'activites' : 'annonces');
+  useEffect(() => { if (param?.startsWith('evenement')) setOnglet('evenements'); else if (param?.startsWith('annonce')) setOnglet('annonces'); else if (param?.startsWith('activites')) setOnglet('activites'); }, [param]);
+  const sousActivite = param?.startsWith('activites/') ? param.slice('activites/'.length) : undefined;
+  if (onglet === 'activites' && sousActivite) return <div className="ad-page"><Activites vue="communication" prefixe="activites" sous={sousActivite} /></div>;
   return (
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Communication</p><h1>Annonces et événements</h1></div></header>
-      <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['evenements', 'Événements']]} />
-      {onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : <Evenements nouveau={param === 'evenement-nouveau'} />}
+      <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['evenements', 'Événements'], ['activites', 'Activités des pôles']]} />
+      {onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : <Activites vue="communication" prefixe="activites" />}
     </div>
   );
 }
@@ -148,7 +152,7 @@ function Evenements({ nouveau }: { nouveau: boolean }) {
   const [msg, setMsg] = useState('');
   const [quand, setQuand] = useState<'avenir' | 'passes'>('avenir');
   const charger = useCallback(async () => {
-    const [e, i] = await Promise.all([sb.from('evenements').select('*').order('debut'), sb.from('inscriptions').select('evenement_id,nb_personnes,pointe_le')]);
+    const [e, i] = await Promise.all([sb.from('evenements').select(COLS_EV).order('debut'), sb.from('inscriptions').select('evenement_id,nb_personnes,pointe_le').is('annulee_le', null)]);
     setL(e.data ?? []);
     const c: Record<string, { n: number; p: number; e: number }> = {};
     for (const x of (i.data as R[]) ?? []) { const k = (c[x.evenement_id] ??= { n: 0, p: 0, e: 0 }); k.n++; k.p += x.nb_personnes || 1; if (x.pointe_le) k.e += x.nb_personnes || 1; }

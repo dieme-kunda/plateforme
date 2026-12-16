@@ -1,0 +1,176 @@
+/* =====================================================================
+   Activités des pôles — complète globals.css (mêmes variables, mêmes boutons).
+   --pole : couleur du pôle déjà assombrie pour un texte blanc AA (voir couleurSure()).
+   Rien sous 17 px ; cibles ≥ 48 px.
+   ===================================================================== */
+.act-zone, .act-carte { --pole: var(--navy); --pole-clair: var(--creme2); --pole-trait: var(--line); }
+.act-zone { display: grid; gap: 22px; }
+
+/* ---------- En-tête coloré du pôle ---------- */
+.act-tete { background: var(--pole); color: #fff; border-radius: var(--r-l); padding: 22px 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: end; justify-content: space-between; position: relative; overflow: hidden; }
+.act-tete::after { content: ""; position: absolute; right: -40px; top: -40px; width: 200px; height: 200px; border-radius: 50%; border: 2px solid rgba(255,255,255,.18); box-shadow: 0 0 0 26px rgba(255,255,255,.05); pointer-events: none; }
+.act-tete .lab { color: #fff; opacity: .92; margin: 0 0 6px; text-transform: uppercase; letter-spacing: .08em; }
+.act-tete h1 { font-size: clamp(32px, 4.6vw, 46px); color: #fff; }
+.act-tete p { margin: 6px 0 0; font-size: 19px; color: #fff; opacity: .95; max-width: 60ch; }
+.act-tete .btn { background: #fff; color: var(--pole); border-color: #fff; position: relative; z-index: 1; }
+.act-tete .btn.o { background: transparent; color: #fff; border-color: rgba(255,255,255,.75); }
+
+/* ---------- Onglets « Tableau / Activités » d'un pôle ---------- */
+.act-onglets { display: flex; gap: 8px; flex-wrap: wrap; padding: 6px; background: var(--pole-clair); border: 1px solid var(--pole-trait); border-radius: 999px; justify-self: start; }
+.act-onglets button { min-height: 48px; padding: 10px 22px; border-radius: 999px; border: 0; background: transparent; color: var(--ink); font: 600 19px var(--cond); letter-spacing: .03em; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+.act-onglets button[aria-current=page] { background: var(--pole); color: #fff; }
+
+/* ---------- Boutons et pastilles à la couleur du pôle ---------- */
+.act-zone .btn.act-p, .act-carte .btn.act-p, .act-zone .puce-choix[aria-pressed=true] { background: var(--pole); border-color: var(--pole); color: #fff; }
+.act-zone .btn.o { border-color: var(--pole); }
+.act-zone .tuile[aria-pressed=true] { border-color: var(--pole); box-shadow: 0 0 0 2px var(--pole) inset; }
+.act-zone .tuile[aria-pressed=true]::after { background: var(--pole); }
+.act-zone .tuile svg, .act-zone .tuile .act-picto { stroke: var(--pole); }
+.act-zone .etapes li.fait::before, .act-zone .etapes li.ici::before { background: var(--pole); }
+.act-zone .input:focus { border-color: var(--pole); box-shadow: 0 0 0 4px var(--pole-trait); }
+.act-statut { display: inline-flex; align-items: center; gap: 6px; font: 600 17px/1 var(--cond); letter-spacing: .04em; padding: 8px 13px; border-radius: 999px; }
+.act-statut.publie { background: var(--ok-bg); color: var(--ok); }
+.act-statut.brouillon { background: var(--att-bg); color: var(--att); }
+.act-statut.annule { background: var(--err-bg); color: var(--err); }
+.act-statut.passe { background: var(--creme2); color: var(--soft); }
+
+/* ---------- Liste des activités (back-office) ---------- */
+.act-grille { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); }
+.act-item { display: grid; grid-template-rows: auto 1fr; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; text-align: left; font: inherit; color: inherit; cursor: pointer; padding: 0; width: 100%; height: 100%; transition: transform .15s var(--ease), box-shadow .2s, border-color .15s; }
+.act-item:hover { transform: translateY(-2px); box-shadow: var(--ombre); border-color: var(--pole); }
+.act-item-visuel { position: relative; aspect-ratio: 16 / 8; background: var(--pole-clair); }
+.act-item-visuel img { width: 100%; height: 100%; object-fit: cover; }
+.act-item-visuel .act-carte-sans { height: 100%; }
+.act-item-visuel .act-statut { position: absolute; top: 12px; left: 12px; box-shadow: 0 6px 16px -8px rgba(0,0,0,.4); }
+.act-item-corps { padding: 16px 18px 18px; display: grid; gap: 6px; align-content: start; }
+.act-item-corps b { font: 900 23px/1.2 var(--titre); }
+.act-item-corps span { font-size: 18px; color: var(--soft); }
+.act-item-chiffres { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.act-item-chiffres em { font: 600 17px var(--cond); font-style: normal; letter-spacing: .03em; background: var(--pole-clair); color: var(--ink); border-radius: 999px; padding: 5px 11px; }
+.act-nouvelle { display: grid; place-items: center; gap: 10px; min-height: 220px; border: 2px dashed var(--pole-trait); border-radius: var(--r-l); background: var(--pole-clair); color: var(--ink); font: 600 21px var(--cond); cursor: pointer; width: 100%; padding: 20px; }
+.act-nouvelle .act-picto { stroke: var(--pole); }
+
+/* ---------- Formulaire en étapes ---------- */
+.act-form { display: grid; gap: 22px; }
+.act-form .etapes { margin: 0; padding: 0; }
+.act-form .etapes li button { all: unset; box-sizing: border-box; display: block; width: 100%; min-height: 48px; cursor: pointer; }
+.act-form .etapes li button:focus-visible { outline: 3px solid var(--bronze); outline-offset: 2px; border-radius: 6px; }
+.act-etape { display: grid; gap: 18px; animation: monte .35s var(--ease) both; }
+.act-etape h2 { font-size: clamp(26px, 3vw, 34px); }
+.act-etape > p { margin: 0; color: var(--soft); }
+.act-photo { display: grid; gap: 12px; }
+.act-photo-apercu { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: var(--pole-clair); border: 1.5px dashed var(--pole-trait); display: grid; place-items: center; color: var(--soft); text-align: center; padding: 0; }
+.act-photo-apercu img { width: 100%; height: 100%; object-fit: cover; }
+.act-photo-apercu .act-picto { stroke: var(--pole); }
+.act-photo-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.act-photo-actions input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.act-seances-form { display: grid; gap: 10px; }
+.act-seance-ligne { display: flex; gap: 10px; align-items: center; }
+.act-seance-ligne .input { flex: 1; }
+.act-pied-form { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: var(--creme); border-top: 1px solid var(--line); padding: 14px 0 calc(14px + env(safe-area-inset-bottom)); }
+.act-pied-form .grp { display: flex; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 979px) { .act-pied-form { bottom: 76px; } }
+.act-note { display: flex; gap: 12px; align-items: flex-start; background: var(--pole-clair); border: 1px solid var(--pole-trait); border-radius: var(--r); padding: 14px 16px; font-size: 19px; }
+.act-note .act-picto { stroke: var(--pole); flex: none; margin-top: 2px; }
+.act-apercu-cadre { background: var(--creme2); border-radius: var(--r-l); padding: clamp(14px, 3vw, 28px); display: grid; gap: 12px; }
+.act-apercu-cadre > .lab { margin: 0; }
+
+/* ---------- Carte d'activité (vue famille) ---------- */
+.act-carte { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; display: grid; scroll-margin-top: 90px; }
+.act-cible > .act-carte { box-shadow: 0 0 0 3px var(--pole), var(--ombre); }
+@media (min-width: 900px) { .act-carte:not(.compacte) { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } .act-carte:not(.compacte) .act-carte-visuel { aspect-ratio: auto; min-height: 100%; } }
+.act-carte-visuel { position: relative; aspect-ratio: 16 / 9; background: var(--pole-clair); }
+.act-carte-visuel > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.act-carte-sans { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(120% 120% at 100% 0%, var(--pole-trait), var(--pole-clair)); color: var(--pole); }
+.act-carte-pastilles { position: absolute; left: 12px; right: 12px; bottom: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+.act-pastille-pole, .act-pastille-type { display: inline-flex; align-items: center; gap: 6px; font: 600 17px/1 var(--cond); letter-spacing: .04em; padding: 9px 13px; border-radius: 999px; }
+.act-pastille-pole { background: var(--pole); color: #fff; box-shadow: 0 6px 16px -8px rgba(0,0,0,.5); }
+.act-pastille-type { background: #fff; color: var(--ink); box-shadow: 0 6px 16px -8px rgba(0,0,0,.35); }
+.act-pastille-type .act-picto { stroke: var(--pole); }
+.act-carte-visuel > .act-statut { position: absolute; top: 12px; left: 12px; }
+.act-carte-corps { padding: 20px 22px 22px; display: grid; gap: 10px; align-content: start; }
+.act-carte-corps h3 { font-size: clamp(25px, 2.6vw, 30px); }
+.act-carte-corps p { margin: 0; }
+.act-carte-quand { display: flex; align-items: center; gap: 8px; font: 600 19px/1.3 var(--cond); letter-spacing: .03em; color: var(--pole); }
+.act-carte-quand::first-letter { text-transform: uppercase; }
+.act-carte-quand .act-picto { stroke: var(--pole); flex: none; }
+.act-carte-accroche { font-size: 20px; }
+.act-carte-desc { color: var(--soft); white-space: pre-line; }
+.act-seances { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.act-seances li { font: 600 17px var(--cond); letter-spacing: .02em; background: var(--pole-clair); border: 1px solid var(--pole-trait); border-radius: 999px; padding: 6px 12px; }
+.act-infos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.act-infos li { display: flex; gap: 10px; align-items: flex-start; font-size: 19px; }
+.act-infos .act-picto { stroke: var(--pole); flex: none; margin-top: 3px; }
+.act-infos li.act-complet { color: var(--err); font-weight: 700; }
+.act-infos li.act-complet .act-picto { stroke: var(--err); }
+.act-prix { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+.act-prix b { font: 900 30px/1 var(--titre); }
+.act-prix s { color: var(--soft); font-size: 20px; }
+.act-carte.annulee .act-carte-visuel { filter: grayscale(.8); }
+.act-annulee-msg { color: var(--err); font-weight: 600; }
+
+/* ---------- Inscription et billet (espace membre) ---------- */
+.act-inscrire { background: var(--pole-clair); border: 1px solid var(--pole-trait); border-radius: 18px; padding: 18px; display: grid; gap: 14px; }
+.act-inscrire > b { font: 900 23px var(--titre); }
+.act-billet { background: var(--navy); color: var(--creme); border-radius: 20px; padding: 22px; display: grid; gap: 14px; justify-items: center; text-align: center; }
+.act-billet .qr-blanc { background: #fff; border-radius: 16px; padding: 14px; width: min(300px, 100%); }
+.act-billet .qr-blanc img { width: 100%; height: auto; display: block; }
+.act-billet .code { font: 900 32px var(--titre); letter-spacing: .12em; color: var(--sable); }
+.act-billet .btn { background: var(--creme); color: var(--navy); border-color: var(--creme); }
+.act-billet .btn.o { background: transparent; color: var(--creme); border-color: var(--sable); }
+.act-billet .btn.act-payer { background: var(--sable); color: var(--navy); border-color: var(--sable); }
+.act-billet p { margin: 0; color: var(--creme); }
+.act-pratique { display: grid; gap: 10px; }
+.act-pratique > div { display: flex; gap: 12px; align-items: flex-start; background: var(--creme); border-radius: 14px; padding: 14px 16px; }
+.act-pratique .act-picto { stroke: var(--pole); flex: none; margin-top: 3px; }
+.act-pratique b { display: block; font: 600 18px var(--cond); letter-spacing: .04em; color: var(--pole); }
+.act-pratique p { white-space: pre-line; }
+.act-messages { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.act-message { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--pole-trait); border-radius: 14px; padding: 14px 16px; display: grid; gap: 6px; }
+.act-message.important { border-color: var(--err); border-left-color: var(--err); background: var(--err-bg); }
+.act-message p { margin: 0; white-space: pre-line; }
+.act-message small { font-size: 17px; color: var(--soft); }
+.act-message-tete { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.act-filtres { display: grid; gap: 10px; }
+.act-filtres .puce-choix.pole[aria-pressed=true] { background: var(--pc); border-color: var(--pc); color: #fff; }
+.act-filtres .puce-choix.pole i { width: 14px; height: 14px; border-radius: 50%; background: var(--pc); margin-right: 8px; flex: none; }
+.act-filtres .puce-choix.pole[aria-pressed=true] i { background: #fff; }
+
+/* ---------- Fiche organisateur ---------- */
+.act-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 46%), 1fr)); gap: 12px; }
+.act-chiffre { background: var(--card); border: 1px solid var(--line); border-top: 6px solid var(--pole); border-radius: var(--r); padding: 16px 18px; display: grid; gap: 4px; }
+.act-chiffre b { font: 900 clamp(38px, 4.4vw, 54px)/1 var(--titre); color: var(--pole); }
+.act-chiffre b small { font-size: .45em; color: var(--soft); }
+.act-chiffre span { font: 600 18px/1.25 var(--cond); letter-spacing: .03em; color: var(--soft); }
+.act-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.act-participants { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.act-part { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: grid; gap: 10px; }
+@media (min-width: 900px) { .act-part { grid-template-columns: minmax(0, 1fr) auto; align-items: center; } }
+.act-part-txt { display: grid; gap: 4px; }
+.act-part-txt b { font: 600 21px/1.25 var(--serif); }
+.act-part-txt span { font-size: 18px; color: var(--soft); }
+.act-part-txt a { color: var(--ink); font-weight: 600; }
+.act-part-urg { color: var(--err) !important; }
+.act-part-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.act-bascule { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 10px 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); font: 600 18px var(--cond); letter-spacing: .02em; cursor: pointer; color: var(--ink); }
+.act-bascule::before { content: ""; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--soft); flex: none; }
+.act-bascule[aria-pressed=true] { background: var(--ok-bg); border-color: var(--ok); color: var(--ok); }
+.act-bascule[aria-pressed=true]::before { background: var(--ok); border-color: var(--ok); box-shadow: inset 0 0 0 3px var(--ok-bg); }
+.act-ecrire { display: grid; gap: 12px; }
+
+/* ---------- Site public ---------- */
+.e.act-pub { padding: 0; overflow: hidden; gap: 0; }
+.e.act-pub .act-pub-visuel { position: relative; aspect-ratio: 16 / 9; background: var(--pole-clair); }
+.e.act-pub .act-pub-visuel img { width: 100%; height: 100%; object-fit: cover; }
+.e.act-pub .act-pub-visuel .act-carte-pastilles { bottom: 10px; }
+.e.act-pub .act-pub-txt { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.e.act-pub .act-pub-txt .lab { color: var(--pole); }
+.e.act-pub .act-pub-txt .btn { margin-top: auto; align-self: flex-start; background: var(--pole); border-color: var(--pole); color: #fff; }
+
+/* ---------- Projection (grand écran) ---------- */
+@media (min-width: 1600px) {
+  .act-carte-corps h3 { font-size: 34px; }
+  .act-infos li, .act-carte-accroche { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { .act-item:hover { transform: none; } }
+.act-item-chiffres em.act-em-complet { background: var(--err-bg); color: var(--err); }

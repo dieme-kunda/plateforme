@@ -163,7 +163,7 @@ export default function Admin() {
           {vue === 'pole' && niveau === 'pole' && <MonPole param={param} />}
         </main>
 
-        {vue === 'forum' && vueOk && <Forum fermer={() => (gouv ? aller('tableau') : niveau === 'pole' ? aller('pole') : router.push('/espace'))} />}
+        {vue === 'forum' && vueOk && <Forum evDepart={param} fermer={() => (gouv ? aller('tableau') : niveau === 'pole' ? aller('pole') : router.push('/espace'))} />}
 
         {niveau === 'pole' && vue !== 'forum' && (
           <nav className="ad-bas ad-bas-pole" aria-label="Navigation principale">
