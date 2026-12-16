@@ -68,7 +68,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     const enCache = lireLS<R[]>(cleListe(ev), []);
     if (enCache.length) setInscrits((x) => (x.length ? x : enCache));
     try {
-      const { data, error } = await sb.from('inscriptions').select('id,code,nom,telephone,nb_personnes,profil_id,pointe_le').eq('evenement_id', ev).is('annulee_le', null).order('nom');
+      const { data, error } = await sb.rpc('liste_accueil', { p_evenement: ev });
       if (error) throw error;
       setInscrits(data ?? []); ecrireLS(cleListe(ev), data ?? []);
     } catch { /* hors ligne : on garde la copie locale */ }
@@ -296,7 +296,7 @@ function SaisieManuelle({ ouverte, fermer, inscrits, valider }: { ouverte: boole
   const [code, setCode] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => { if (ouverte) { setCode(''); setQ(''); } }, [ouverte]);
-  const vus = useMemo(() => (q.trim().length < 2 ? [] : inscrits.filter((i) => correspond(q, i.nom, i.telephone, i.code)).slice(0, 8)), [q, inscrits]);
+  const vus = useMemo(() => (q.trim().length < 2 ? [] : inscrits.filter((i) => correspond(q, i.nom, i.code)).slice(0, 8)), [q, inscrits]);
   return (
     <Feuille titre="Taper un code ou chercher un nom" ouverte={ouverte} fermer={fermer}>
       <form className="ad-pile" onSubmit={(e) => { e.preventDefault(); if (code.trim()) valider(code); }}>
@@ -314,7 +314,7 @@ function SaisieManuelle({ ouverte, fermer, inscrits, valider }: { ouverte: boole
         {vus.map((i) => (
           <li key={i.id}>
             <button type="button" className="ad-ligne-membre" onClick={() => valider(i.code)} disabled={!!i.pointe_le}>
-              <span className="ad-lm-txt"><b>{i.nom}</b><span>{[i.telephone, `${i.nb_personnes} pers.`, i.code].filter(Boolean).join(' · ')}</span></span>
+              <span className="ad-lm-txt"><b>{i.nom}</b><span>{[`${i.nb_personnes} pers.`, i.code].filter(Boolean).join(' · ')}</span></span>
               {i.pointe_le ? <span className="pastille att">Entré à {fmtHeure(i.pointe_le)}</span> : <span className="pastille ok">Faire entrer</span>}
             </button>
           </li>
@@ -345,15 +345,8 @@ export function InscriptionSurPlace({ ouverte, evDepart, fermer }: { ouverte: bo
     if (!ev || nom.trim().length < 2) return;
     setEnvoi(true); setErr('');
     try {
-      // Capacité : vérifiée ici car l'inscription est faite directement (voir compte rendu)
-      if (e?.capacite) {
-        const { data: l } = await sb.from('inscriptions').select('nb_personnes').eq('evenement_id', ev).is('annulee_le', null);
-        const total = (l ?? []).reduce((s: number, i: R) => s + (i.nb_personnes || 1), 0);
-        if (total + nb > e.capacite) throw new Error(`Complet : ${e.capacite - total} place(s) restante(s).`);
-      }
-      const { data, error } = await sb.from('inscriptions')
-        .insert({ evenement_id: ev, nom: nom.trim(), telephone: tel.trim() || null, nb_personnes: nb, prix_applique: e?.prix_carte ?? 0 })
-        .select('code').single();
+      const { data: code, error } = await sb.rpc('inscrire_sur_place', { p_evenement: ev, p_nom: nom.trim(), p_tel: tel.trim() || null, p_nb: nb });
+      const data = { code: code as string };
       if (error) throw error;
       let entre = false;
       if (entrer) { const { data: p } = await sb.rpc('pointer', { ev, valeur: data.code }); entre = !!(p as R[])?.[0]?.ok; }
