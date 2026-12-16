@@ -32,7 +32,7 @@ const ETAPES = [
   ['Premiers pas', 'Travailler, entreprendre', 'Réseau, offres d’emploi, projet accompagné, bourse permis.', 'projet'],
   ['Vie de couple', 'Fonder un foyer', 'Mariage, protection du conjoint, droits de la famille.', 'demarches'],
   ['Projets', 'Bâtir', 'Logement, accès à la propriété, terrain au pays.', 'village'],
-  ['Après 60 ans', 'Vieillir entouré', 'Retraite en France et au pays, visites, sorties des parents.', 'demarches'],
+  ['À la retraite', 'Vieillir entouré', 'Retraite en France et au pays, visites, sorties des parents.', 'demarches'],
   ['Toujours', 'Transmettre', 'Témoignages, archives, succession préparée sereinement.', 'culture'],
 ];
 
@@ -64,7 +64,7 @@ const ACCOMPAGNE = [
 ];
 
 const ENTRER = [
-  ['Je crée mon compte', 'Mon e-mail, puis un code à six chiffres. Pas de mot de passe.'],
+  ['Je crée mon compte', 'Mon e-mail et un mot de passe, choisis une fois. Je reste connecté sur mon téléphone.'],
   ['Je signe la charte', 'Je lis ou j’écoute le Décalogue, puis je signe avec le doigt. Je reçois mon numéro de membre.'],
   ['Je présente ma famille', 'Mes parents, mon village, mon foyer. Presque tout se fait en touchant des cases, et je peux compléter plus tard.'],
   ['Je reçois ma carte', 'Elle s’active quand je règle mes 30 € : en espèces au forum, ou en ligne dès que le paiement sera ouvert.'],

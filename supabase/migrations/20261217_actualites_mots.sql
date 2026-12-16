@@ -15,7 +15,7 @@ create table if not exists mots_joola (
   reponse text,              -- la réponse attendue (pour une salutation)
   categorie text not null default 'salutations'
     check (categorie in ('salutations','famille','politesse','fetes','vie_quotidienne','proverbes')),
-  publie boolean not null default false,
+  publie boolean not null default false check (not publie or length(trim(coalesce(sens, ''))) > 0),
   ordre int not null default 100,
   cree_par uuid references profils(id) on delete set null default auth.uid(),
   created_at timestamptz not null default now(),

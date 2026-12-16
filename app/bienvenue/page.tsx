@@ -40,7 +40,7 @@ const ALIAS: Record<string, string> = { charte: 'decalogue', moi: 'nom', lien: '
 const ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const LIENS_TUILES = [
   { v: 'pere', t: 'Diémé par mon père', d: 'Je porte le nom par mon père', i: PICTOS.racines },
-  { v: 'mere_asseumpoul', t: 'Diémé par ma mère', d: 'Asseumpoul : le nom me rattache par ma mère', i: PICTOS.branche },
+  { v: 'mere_asseumpoul', t: 'Diémé par ma mère', d: 'Assempoul : le nom me rattache par ma mère', i: PICTOS.branche },
   { v: 'mariage', t: 'Par le mariage', d: 'Mon conjoint est de la famille', i: PICTOS.anneaux },
   { v: 'ami', t: 'Ami de la maison', d: 'Un membre me présente', i: PICTOS.porte },
 ];

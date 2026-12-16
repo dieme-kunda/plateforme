@@ -192,10 +192,10 @@ export default function Equipe() {
               <p className="muted">{d}</p>
               <ul className="eq-liste">
                 {(eq[cle] ?? []).map((m: R) => <Personne key={m.id} p={m}
-                  retirer={() => faire(sb.rpc('definir_acces', { p_profil: m.id, [param]: false }), `${nomDe(m)} n’est plus ${titre.toLowerCase().slice(0, -1)}.`)} />)}
+                  retirer={() => faire(sb.rpc('definir_acces', { p_profil: m.id, [param]: false }), `${nomDe(m)} n’est plus ${titre.toLowerCase().slice(0, -1)}(e).`)} />)}
               </ul>
               <button className="btn sm o" onClick={() => setChoix({ titre: `Ajouter aux ${titre.toLowerCase()}`,
-                valider: async (m) => { if (await faire(sb.rpc('definir_acces', { p_profil: m.id, [param]: true }), `${nomDe(m)} est ${titre.toLowerCase().slice(0, -1)}.`)) setChoix(null); } })}>
+                valider: async (m) => { if (await faire(sb.rpc('definir_acces', { p_profil: m.id, [param]: true }), `${nomDe(m)} est ${titre.toLowerCase().slice(0, -1)}(e).`)) setChoix(null); } })}>
                 <Ico n="ajout" taille={20} />Ajouter</button>
             </div>
           ))}

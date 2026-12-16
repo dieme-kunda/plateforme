@@ -23,6 +23,6 @@ export const RUPTURES = [
 
 export const MOTS = [
   ['Kunda', 'La maison, la famille — les gens, pas les murs.'],
-  ['Asseumpoul', 'Le neveu. Celui que le nom rattache à la maison.'],
+  ['Assempoul', 'Le neveu. Celui que le nom rattache à la maison.'],
   ['Ajamaat', 'Le nom que nous nous donnons à nous-mêmes. Il signifie : l’être humain.'],
 ];

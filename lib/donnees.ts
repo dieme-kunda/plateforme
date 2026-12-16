@@ -54,7 +54,7 @@ export const FORUM_APERCU = {
 
 export const LIENS: Record<string, string> = {
   pere: 'Diémé par le père',
-  mere_asseumpoul: 'Diémé par la mère (asseumpoul)',
+  mere_asseumpoul: 'Diémé par la mère (Assempoul)',
   mariage: 'Par le mariage',
   ami: 'Ami de la maison Diémé',
 };
