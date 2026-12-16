@@ -3,10 +3,11 @@ import { COLS_EV } from '../activites/commun';
 // Communication : annonces (publications avec bouton d'action) et événements (tarifs, capacité, inscriptions), inscrits + export.
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { deposerPhoto } from '@/components/activites/commun';
 import { POLES, SITE, fmtDate, fmtHeure } from '@/lib/donnees';
 import Activites from './Activites';
 import ReglagesTarifs from './ReglagesTarifs';
-import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, eur, exporterCsv, messageErreur, useAdmin, type R } from './outils';
+import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, eur, exporterCsv, messageErreur, RIEN_ENREGISTRE, useAdmin, type R } from './outils';
 
 type Onglet = 'annonces' | 'evenements' | 'activites' | 'reglages';
 
@@ -19,7 +20,7 @@ export default function Communication({ param }: { param?: string }) {
   return (
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Communication</p><h1>Annonces et événements</h1></div></header>
-      <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['evenements', 'Événements'], ['activites', 'Activités des pôles'], ...(gouv ? [['reglages', 'Remise et âge senior'] as [Onglet, string]] : [])]} />
+      <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['evenements', 'Événements (ancien formulaire)'], ...(gouv ? [['reglages', 'Remise et âge senior'] as [Onglet, string]] : [])]} />
       {onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <ReglagesTarifs /> : <Activites vue="communication" prefixe="activites" />}
     </div>
   );
@@ -27,7 +28,7 @@ export default function Communication({ param }: { param?: string }) {
 
 // ---------------- Annonces ----------------
 const ACTIONS: [string, string][] = [['aucune', 'Aucun bouton'], ['inscription', 'S’inscrire à un événement'], ['lien', 'Ouvrir un lien'], ['paiement', 'Payer'], ['formulaire', 'Répondre à un formulaire'], ['presence', 'Confirmer sa présence']];
-const VIDE_ANNONCE: R = { titre: '', resume: '', contenu: '', public: true, publie: true, pole_id: '', action: 'aucune', action_libelle: '', action_url: '', evenement_id: '' };
+const VIDE_ANNONCE: R = { titre: '', resume: '', contenu: '', public: true, publie: true, a_la_une: false, image_url: '', pole_id: '', action: 'aucune', action_libelle: '', action_url: '', evenement_id: '' };
 
 function Annonces({ nouvelle }: { nouvelle: boolean }) {
   const sb = createClient();
@@ -39,8 +40,8 @@ function Annonces({ nouvelle }: { nouvelle: boolean }) {
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { if (nouvelle) setEdit({ ...VIDE_ANNONCE }); }, [nouvelle]);
   const basculer = async (p: R) => {
-    const { error } = await sb.from('publications').update({ publie: !p.publie, publie_le: !p.publie ? new Date().toISOString() : p.publie_le }).eq('id', p.id);
-    setMsg(error ? messageErreur(error) : !p.publie ? 'Annonce publiée.' : 'Annonce retirée.'); charger();
+    const { data, error } = await sb.from('publications').update({ publie: !p.publie, publie_le: !p.publie ? new Date().toISOString() : p.publie_le }).eq('id', p.id).select('id');
+    setMsg(error ? messageErreur(error) : !data?.length ? RIEN_ENREGISTRE : !p.publie ? 'Annonce publiée.' : 'Annonce retirée.'); charger();
   };
   const whatsapp = (p: R) => `*${p.titre}*\n${p.resume ? `${p.resume}\n` : ''}${p.contenu ? `\n${p.contenu}\n` : ''}${p.action_url ? `\n${p.action_libelle || 'En savoir plus'} : ${p.action_url}` : `\n${SITE.url}`}\n\n— Diémé Kunda`;
   return (
@@ -104,10 +105,12 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
       action_libelle: a.action === 'aucune' ? null : (a.action_libelle.trim() || ACTIONS.find(([k]) => k === a.action)?.[1]),
       action_url: besoinUrl ? a.action_url.trim() : a.action === 'inscription' && ev ? `${SITE.url}/#evenements` : null,
       evenement_id: a.action === 'inscription' || a.evenement_id ? (a.evenement_id || null) : null,
+      a_la_une: !!a.a_la_une, image_url: a.image_url || null,
     };
-    const { error } = a.id ? await sb.from('publications').update(ligne).eq('id', a.id) : await sb.from('publications').insert({ ...ligne, auteur_id: moi.id });
+    const { data, error } = a.id ? await sb.from('publications').update(ligne).eq('id', a.id).select('id') : await sb.from('publications').insert({ ...ligne, auteur_id: moi.id }).select('id');
     setEnvoi(false);
     if (error) { setErr(messageErreur(error)); return; }
+    if (!data?.length) { setErr(RIEN_ENREGISTRE); return; }
     fini(a.id ? 'Annonce modifiée.' : a.publie ? 'Annonce publiée.' : 'Brouillon enregistré.');
   };
   return (
@@ -123,6 +126,21 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
             <button type="button" className="tuile" aria-pressed={!a.public} onClick={() => ch('public', false)}><b>Membres seulement</b><span>Ceux qui ont signé la charte.</span></button>
           </div>
         </fieldset>
+        <div className="act-photo">
+          <span className="lab">Une image (facultatif)</span>
+          <div className="act-photo-apercu">
+            {a.image_url ? <img src={a.image_url} alt="Aperçu de l’image de l’annonce" /> : <div><Ico n="annonce" taille={44} /><p className="small">Un lieu, un objet, un paysage. Pas de visage.</p></div>}
+          </div>
+          <div className="act-photo-actions">
+            <label className="btn o">
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={async (e) => { const fi = e.target.files?.[0]; if (!fi) return; setErr(''); try { ch('image_url', await deposerPhoto(fi, a.pole_id || null)); } catch (x) { setErr(messageErreur(x)); } e.target.value = ''; }} />
+              {a.image_url ? 'Changer l’image' : 'Ajouter une image'}
+            </label>
+            {a.image_url && <button type="button" className="btn o" onClick={() => ch('image_url', '')}>Retirer l’image</button>}
+          </div>
+        </div>
+        <button type="button" className="tuile" aria-pressed={!!a.a_la_une} onClick={() => ch('a_la_une', !a.a_la_une)}>
+          <b>Mettre à la une</b><span>L’annonce passe en premier dans la bannière « À la une » du site et de l’espace des membres.</span></button>
         <label className="champ"><span>Pôle (facultatif)</span>
           <select className="input" value={a.pole_id} onChange={(e) => ch('pole_id', e.target.value)}><option value="">Le gouvernement</option>{POLES.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</select></label>
         <fieldset className="ad-fs"><legend className="lab">Bouton d’action</legend>
@@ -191,7 +209,7 @@ function Evenements({ nouveau }: { nouveau: boolean }) {
                 <div className="ad-item-actions">
                   <button className="btn sm" onClick={() => setVoir(e)}>Voir les inscrits</button>
                   <button className="btn o sm" onClick={() => setEdit({ ...VIDE_EV, ...Object.fromEntries(Object.entries(e).map(([k, v]) => [k, v ?? ''])), debut: versLocal(e.debut), fin: versLocal(e.fin) })}>Modifier</button>
-                  <button className="btn o sm" onClick={async () => { await sb.from('evenements').update({ inscriptions_ouvertes: !e.inscriptions_ouvertes }).eq('id', e.id); charger(); }}>{e.inscriptions_ouvertes ? 'Fermer les inscriptions' : 'Ouvrir les inscriptions'}</button>
+                  <button className="btn o sm" onClick={async () => { const { data, error } = await sb.from('evenements').update({ inscriptions_ouvertes: !e.inscriptions_ouvertes }).eq('id', e.id).select('id'); setMsg(error ? messageErreur(error) : !data?.length ? RIEN_ENREGISTRE : e.inscriptions_ouvertes ? 'Inscriptions fermées.' : 'Inscriptions ouvertes.'); charger(); }}>{e.inscriptions_ouvertes ? 'Fermer les inscriptions' : 'Ouvrir les inscriptions'}</button>
                 </div>
               </li>
             );

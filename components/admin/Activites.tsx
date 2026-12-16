@@ -9,7 +9,7 @@ import {
   COLS_EV, CarteActivite, Picto, TYPES, aVenir, infosActivite, textePlaces, usePlacesRestantes, couleurSure, datesDe, dateLongue, deposerPhoto, euros, finDe, libType, lienInvitation,
   lienWhatsApp, nomCourt, prochaineDate, stylePole, texteWhatsApp, usePolesCouleurs, versIso, versLocal, type PoleInfo,
 } from '@/components/activites/commun';
-import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
+import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, RIEN_ENREGISTRE, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 import { FeuilleRembourser } from './finances/Registre';
 import { pctEconomie, prixCotisantDe, useRemise } from '@/lib/remise';
@@ -169,7 +169,7 @@ const ETAPES = ['L’essentiel', 'Quand et où', 'Qui et combien', 'Prix et paie
 const VIDE: R = {
   type: 'sortie', titre: '', accroche: '', description: '', photo_url: '', debut: '', fin: '', seances: [] as string[], lieu: '', adresse: '',
   rendez_vous: '', lien_visio: '', public_cible: '', age_min: '', age_max: '', capacite: '', reserve_porteurs: false, public: true,
-  prix_carte: '', prix_cotisant: '', lien_paiement: '', a_apporter: '', infos_participants: '', inscriptions_ouvertes: true, statut: 'brouillon', pole_id: '',
+  prix_carte: '', prix_cotisant: '', lien_paiement: '', a_apporter: '', infos_participants: '', inscriptions_ouvertes: true, statut: 'brouillon', pole_id: '', a_la_une: false,
 };
 const versForm = (e: R): R => ({
   ...VIDE,
@@ -259,7 +259,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
       seances: (f.seances as string[]).filter(Boolean).map((s) => versIso(s)).filter((s) => s !== versIso(f.debut)),
       lieu: f.lieu.trim() || null, adresse: f.adresse.trim() || null, rendez_vous: f.rendez_vous.trim() || null, lien_visio: f.lien_visio.trim() || null,
       public_cible: f.public_cible.trim() || null, age_min: amin, age_max: amax, capacite: cap,
-      reserve_porteurs: !!f.reserve_porteurs, public: !!f.public,
+      reserve_porteurs: !!f.reserve_porteurs, public: !!f.public, a_la_une: !!f.a_la_une,
       prix_carte: pc, prix_cotisant: pc == null ? null : (pk ?? pc), lien_paiement: f.lien_paiement.trim() || null,
       a_apporter: f.a_apporter.trim() || null, infos_participants: f.infos_participants.trim() || null,
       pole_id: poleId, inscriptions_ouvertes: !!f.inscriptions_ouvertes,
@@ -270,7 +270,8 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
       : await sb.from('evenements').insert({ ...ligne, organisateur_id: moi.id }).select('id').single();
     setEnvoi(false);
     if (r.error) { setErr(messageErreur(r.error)); return; }
-    vers(r.data?.id ?? f.id);
+    if (!r.data?.id) { setErr(RIEN_ENREGISTRE); return; }
+    vers(r.data.id);
   };
 
   const pied = (
@@ -347,6 +348,8 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
             </div>
             <small className="aide">JPEG, PNG ou WebP. Une grande photo est réduite automatiquement.</small>
           </div>
+          <button type="button" className="tuile" aria-pressed={!!f.a_la_une} onClick={() => ch('a_la_une', !f.a_la_une)}>
+            <b>Mettre à la une</b><span>L’activité passe en premier dans la bannière « À la une » du site et de l’espace des membres.</span></button>
         </section>
       )}
 
@@ -521,8 +524,8 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
   const flash = (m: string) => { setOk(m); setErr(''); setTimeout(() => setOk(''), 3500); };
   const majInscription = async (i: R, champs: R, libelle: string) => {
     setParts((x) => (x ?? []).map((y) => (y.id === i.id ? { ...y, ...champs } : y))); // réponse immédiate
-    const { error } = await sb.from('inscriptions').update(champs).eq('id', i.id);
-    if (error) { setErr(messageErreur(error)); chargerParts(); } else flash(libelle);
+    const { data, error } = await sb.from('inscriptions').update(champs).eq('id', i.id).select('id');
+    if (error || !data?.length) { setErr(error ? messageErreur(error) : RIEN_ENREGISTRE); chargerParts(); } else flash(libelle);
   };
   // Rembourser : trésorerie, ou responsable / adjoint du pôle (la base vérifie)
   const peutRembourser = tresorerie || mesPoles.some((p) => p.id === e.pole_id && p.dirige);
@@ -545,8 +548,9 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
       i.carte_active ? 'oui' : 'non', fmtDate(i.inscrit_le, { dateStyle: 'short', timeStyle: 'short' })]));
 
   const majEv = async (champs: R, libelle: string) => {
-    const { error } = await sb.from('evenements').update(champs).eq('id', e.id);
+    const { data, error } = await sb.from('evenements').update(champs).eq('id', e.id).select('id');
     if (error) { setErr(messageErreur(error)); return false; }
+    if (!data?.length) { setErr(RIEN_ENREGISTRE); return false; }
     flash(libelle); chargerEv(); return true;
   };
   const envoyer = async () => {
@@ -706,8 +710,8 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
       </Feuille>
       <Feuille titre="Supprimer le message" ouverte={!!suppMsg} fermer={() => setSuppMsg(null)}
         pied={<button className="btn xl plein danger" onClick={async () => {
-          const { error } = await sb.from('evenement_messages').delete().eq('id', suppMsg!.id);
-          setSuppMsg(null); if (error) setErr(messageErreur(error)); else { flash('Message supprimé.'); chargerMsgs(); }
+          const { data, error } = await sb.from('evenement_messages').delete().eq('id', suppMsg!.id).select('id');
+          setSuppMsg(null); if (error || !data?.length) setErr(error ? messageErreur(error) : RIEN_ENREGISTRE); else { flash('Message supprimé.'); chargerMsgs(); }
         }}>Supprimer</button>}>
         <p>Les inscrits ne le verront plus dans leur espace.</p>
       </Feuille>

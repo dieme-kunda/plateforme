@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ActivitesPubliques from '@/components/activites/ActivitesPubliques';
+import FilActualite from '@/components/FilActualite';
+import MotsJoolaPublic from '@/components/MotsJoolaPublic';
 import CarteMembre from './CarteMembre';
 import QR from './QR';
 import { DECALOGUE } from '@/lib/charte';
@@ -167,6 +169,12 @@ export default function Site() {
         </div>
       </header>
 
+      <section className="fil-sec" id="actualites"><div className="w">
+        <FilActualite publicSeul={!connecte} titre="Actualités de la maison"
+          ouvrirEvenement={(e) => { if (e.slug === 'forum-2027') { ouvrir(); return; } const suite = `/espace?activite=${encodeURIComponent(e.slug)}`; location.href = connecte ? suite : `/connexion?suite=${encodeURIComponent(suite)}`; }}
+          ouvrirAnnonce={() => { location.href = connecte ? '/espace' : '/connexion'; }} />
+      </div></section>
+
       <section className="minute" id="maison"><div className="w minute-grille">
         <div className="minute-texte">
           <p className="lab revele">La maison en 1 minute</p>
@@ -240,6 +248,10 @@ export default function Site() {
         <div className="tete"><h2 className="revele">Le Décalogue</h2><div><p className="revele">Dix phrases courtes, lues à voix haute à l’ouverture de chaque assemblée, et signées par chaque membre le jour où il entre.</p>
           <button className="btn" style={{ marginTop: 16 }} onClick={ecouter}>{lecture ? 'Arrêter la lecture' : 'Écouter le Décalogue'}</button></div></div>
         <ol className="dl">{DECALOGUE.map(([a, b], k) => <li key={k} className={`revele ${lu === k ? 'lu' : ''}`}><div className="n">{ROMAINS[k]}</div><div><b>{a}</b><span>{b}</span></div></li>)}</ol>
+      </div></section>
+
+      <section className="mots-sec"><div className="w">
+        <MotsJoolaPublic titre="Quelques mots en joola" intro="La langue se transmet d’abord par les mots de tous les jours. Le pôle Culture & Patrimoine en ajoute régulièrement." />
       </div></section>
 
       <section className="sorties" id="sorties"><div className="w">

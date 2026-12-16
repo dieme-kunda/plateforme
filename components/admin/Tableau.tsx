@@ -56,7 +56,7 @@ export default function Tableau() {
           <button className="ad-action" onClick={() => encaisser(null)}><Ico n="caisse" taille={40} /><b>Encaisser une carte</b><span>Reçu en 2 gestes</span></button>
           <button className="ad-action" onClick={() => inscrire()}><Ico n="ajout" taille={40} /><b>Inscrire quelqu’un</b><span>À un événement, sur place</span></button>
           <button className="ad-action" onClick={() => aller('communication', 'annonce-nouvelle')}><Ico n="annonce" taille={40} /><b>Nouvelle annonce</b><span>Site, espace, WhatsApp</span></button>
-          <button className="ad-action" onClick={() => aller('communication', 'evenement-nouveau')}><Ico n="agenda" taille={40} /><b>Nouvel événement</b><span>Tarifs et places</span></button>
+          <button className="ad-action" onClick={() => aller('communication', 'activites/nouvelle')}><Ico n="agenda" taille={40} /><b>Nouvelle activité</b><span>Photo, places, billets</span></button>
         </div>
       </section>
 

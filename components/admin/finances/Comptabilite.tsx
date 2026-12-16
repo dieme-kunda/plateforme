@@ -177,8 +177,8 @@ function PlanComptable() {
       if (v.compte !== undefined) champs.compte = v.compte.trim();
       if (v.libelle !== undefined) champs.libelle = String(v.libelle).trim();
       if (v.journal !== undefined) champs.journal = v.journal || null;
-      const { error } = await sb.from('plan_comptable').update(champs).eq('cle', cle);
-      if (error) { setEnvoi(false); setErr(`${libCle(cle)} : ${messageErreur(error)}`); return; }
+      const { data, error } = await sb.from('plan_comptable').update(champs).eq('cle', cle).select('cle');
+      if (error || !data?.length) { setEnvoi(false); setErr(`${libCle(cle)} : ${error ? messageErreur(error) : 'rien n’a été enregistré (droits de trésorerie requis).'}`); return; }
     }
     setEnvoi(false); setMsg(`Plan comptable enregistré le ${new Date().toLocaleDateString('fr-FR')} (${Object.keys(modifs).length} ligne(s)).`); charger();
   };
