@@ -111,15 +111,15 @@ grant execute on function definir_acces(uuid, role_plateforme, text, boolean, bo
 -- Suspension / levée de carte avec motif inscrit au journal
 create or replace function changer_statut_carte(p_profil uuid, p_statut statut_carte, p_motif text) returns void
 language plpgsql security definer set search_path = public as $$
-declare nom text;
+declare v_nom text;  -- « nom » serait ambigu avec la colonne profils.nom (erreur 42702)
 begin
   if not est_gouvernement() then raise exception 'Réservé au gouvernement.'; end if;
   if length(trim(coalesce(p_motif, ''))) < 10 then raise exception 'Écrivez le motif en quelques mots (10 caractères au moins).'; end if;
   update profils set statut = p_statut where id = p_profil;
   if not found then raise exception 'Membre introuvable.'; end if;
-  select trim(coalesce(prenom,'') || ' ' || coalesce(nom,'')) into nom from profils where id = auth.uid();
+  select trim(coalesce(p.prenom,'') || ' ' || coalesce(p.nom,'')) into v_nom from profils p where p.id = auth.uid();
   insert into journal (acteur_id, acteur_nom, action, objet, objet_id, details)
-  values (auth.uid(), nom, case when p_statut = 'suspendue' then 'suspension de carte' else 'levée de suspension' end,
+  values (auth.uid(), v_nom, case when p_statut = 'suspendue' then 'suspension de carte' else 'levée de suspension' end,
           'profils', p_profil::text, jsonb_build_object('motif', trim(p_motif), 'statut', p_statut));
 end $$;
 grant execute on function changer_statut_carte(uuid, statut_carte, text) to authenticated;
