@@ -75,8 +75,8 @@ const FAQ = [
 function useRevele() {
   useEffect(() => {
     const els = document.querySelectorAll('.revele');
-    if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('vu')); return; }
-    const io = new IntersectionObserver((ent) => ent.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('vu'); io.unobserve(e.target); } }), { threshold: 0.15 });
+    if (!('IntersectionObserver' in window)) { els.forEach((e) => e.setAttribute('data-vu', '')); return; }
+    const io = new IntersectionObserver((ent) => ent.forEach((e) => { if (e.isIntersecting) { e.target.setAttribute('data-vu', ''); io.unobserve(e.target); } }), { threshold: 0.15 });
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
   }, []);

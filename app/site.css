@@ -105,16 +105,19 @@
 /* ---------- Pôles ---------- */
 .pg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .pole-c { perspective: 1200px; height: 340px; }
-.pole-c-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; transition: transform .7s var(--ease); }
-.pole-c.on .pole-c-in { transform: rotateY(180deg); }
-.pole-c .f, .pole-c .b { position: absolute; inset: 0; backface-visibility: hidden; border-radius: var(--r-l); padding: 24px; display: flex; flex-direction: column; text-align: left; }
+.pole-c-in { position: relative; width: 100%; height: 100%; }
+.pole-c .f, .pole-c .b { position: absolute; inset: 0; -webkit-backface-visibility: hidden; backface-visibility: hidden; border-radius: var(--r-l); padding: 24px; display: flex; flex-direction: column; text-align: left; transition: transform .7s var(--ease), opacity .35s ease, visibility 0s linear .35s; }
+.pole-c .f { transform: rotateY(0deg); opacity: 1; visibility: visible; }
+.pole-c .b { transform: rotateY(180deg); opacity: 0; visibility: hidden; }
+.pole-c.on .f { transform: rotateY(-180deg); opacity: 0; visibility: hidden; }
+.pole-c.on .b { transform: rotateY(0deg); opacity: 1; visibility: visible; transition: transform .7s var(--ease), opacity .35s ease .2s, visibility 0s; }
 .pole-c .f { background: var(--card); border: 1px solid var(--line); cursor: pointer; font: inherit; color: inherit; }
 .pole-c .f:hover { border-color: var(--bronze); }
 .pole-c .f svg { width: 52px; height: 52px; stroke: var(--bronze); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; margin-bottom: auto; }
 .pole-c .f h3 { font-size: 25px; margin-bottom: 8px; }
 .pole-c .f p { margin: 0 0 10px; font-size: 18px; color: var(--soft); line-height: 1.4; }
 .pole-c .voir { font: 600 18px var(--cond); color: var(--bronze-t); }
-.pole-c .b { background: var(--navy); color: var(--creme); transform: rotateY(180deg); }
+.pole-c .b { background: var(--navy); color: var(--creme); overflow-y: auto; }
 .pole-c .b ul { margin: 0; padding-left: 20px; font-size: 18px; line-height: 1.45; }
 .pole-c .b li { margin-bottom: 6px; }
 .pole-c .b .lab { color: var(--sable); margin-bottom: 12px; }
@@ -259,5 +262,5 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
   .hero h1 span, .hero .sous, .hero .ctas, .hero .preuve { opacity: 1; transform: none; }
   .scene img { transform: none; }
   .vols, .lueur, .anneau { display: none; }
-  .pole-c-in { transition: none; }
+  .pole-c .f, .pole-c .b { transition: none; }
 }
