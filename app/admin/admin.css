@@ -32,6 +32,7 @@
 /* ---------- Barre du bas (téléphone, tablette portrait) ---------- */
 .ad-bas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--navy); padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px -20px rgba(0,0,0,.5); }
 .ad-bas button { display: grid; justify-items: center; gap: 2px; min-height: 64px; padding: 6px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--sable); font: 600 17px/1.1 var(--cond); letter-spacing: .02em; cursor: pointer; }
+.ad-bas > * { min-width: 0; }
 .ad-bas button[aria-current=page] { color: var(--creme); background: var(--navy3); }
 @media (min-width: 980px) { .ad-bas { display: none; } }
 .ad-mode-forum .ad-bas { display: none; }
@@ -88,6 +89,10 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .ad-chiffre.alerte { border-color: var(--err); }
 .ad-chiffre.alerte b { color: var(--err); }
 .ad-chiffres.grands .ad-chiffre b { font-size: clamp(40px, 5vw, 56px); }
+/* Téléphone : un montant (« 287,75 € ») débordait de sa tuile et élargissait toute la page */
+.ad-chiffre { min-width: 0; }
+.ad-chiffre b { overflow-wrap: anywhere; }
+@media (max-width: 480px) { .ad-chiffres.grands .ad-chiffre b { font-size: 28px; } .ad-chiffre b { font-size: 30px; } }
 
 /* ---------- Listes ---------- */
 .ad-liste, .ad-resultats, .ad-plus, .ad-famille { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -292,17 +297,22 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 
 /* ---------------------------------------------------------------- Navigation rangée par groupes */
 .ad-groupe + .ad-groupe { margin-top: 14px; }
-.ad-groupe-l { margin: 0 0 4px; padding: 0 14px; font: 600 15px/1.2 var(--cond); letter-spacing: .08em; color: rgba(226, 199, 166, .7); }
+.ad-groupe-l { margin: 0 0 4px; padding: 0 14px; font: 600 17px/1.2 var(--cond); letter-spacing: .08em; color: rgba(226, 199, 166, .7); }
 .ad-groupe ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .ad-cote nav .ad-groupe button { min-height: 46px; font-size: 18px; }
 .ad-sous { margin: 6px 0 0; max-width: 70ch; color: var(--soft); font-size: 19px; }
 
 /* ---------------------------------------------------------------- Équipe et rôles */
 .eq-messages:empty { display: none; }
+/* Le message reste visible quand l'action a lieu en bas de la page (téléphone surtout) */
+.eq-messages { position: sticky; top: 12px; z-index: 30; margin: 0 0 4px; }
+.eq-messages p { padding: 12px 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); box-shadow: 0 12px 30px -18px rgba(27,40,59,.45); }
+.eq-messages .succes { border-left: 6px solid var(--ok); }
+.eq-messages .erreur { border-left: 6px solid var(--err); }
 .eq-bureau { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); }
 .eq-poste { display: grid; gap: 4px; padding: 18px 20px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); border-top: 5px solid var(--navy); }
 .eq-poste.vide { border-top-color: var(--sable); background: repeating-linear-gradient(135deg, var(--card) 0 14px, #fbf6ee 14px 28px); }
-.eq-poste-l { font: 600 16px/1.2 var(--cond); letter-spacing: .08em; color: var(--bronze-t); }
+.eq-poste-l { font: 600 17px/1.2 var(--cond); letter-spacing: .08em; color: var(--bronze-t); }
 .eq-poste-nom { font: 900 26px/1.1 var(--titre); color: var(--navy); }
 .eq-poste-d { font-size: 17px; color: var(--soft); }
 .eq-poste-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 8px; }
@@ -313,21 +323,23 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .eq-init { flex: none; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 600 17px/1 var(--cond); letter-spacing: .04em; }
 .eq-nom { display: grid; min-width: 0; }
 .eq-nom b { font: 600 20px/1.2 var(--cond); color: var(--ink); overflow-wrap: anywhere; }
-.eq-nom em { font-style: normal; font-size: 16px; color: var(--soft); }
+.eq-nom em { font-style: normal; font-size: 17px; color: var(--soft); }
 .eq-x { margin-left: auto; width: 44px; height: 44px; border-radius: 50%; border: 0; background: transparent; color: var(--soft); display: grid; place-items: center; cursor: pointer; }
 .eq-x:hover { background: var(--err-bg); color: var(--err); }
 .eq-poles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
 .eq-pole { display: grid; gap: 14px; align-content: start; padding: 20px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); border-left: 8px solid var(--pc); }
-.eq-pole header { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+.eq-pole header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 10px; } /* titre long : la pastille passe dessous au lieu de chevaucher « Communication, » */
+.eq-pole header .pastille { flex: none; white-space: nowrap; }
 .eq-pole h3 { font-size: 24px; color: var(--navy); }
 .eq-fonction { display: grid; gap: 6px; }
-.eq-fonction-l { font: 600 15px/1.2 var(--cond); letter-spacing: .08em; color: var(--pc); filter: brightness(.8); }
+.eq-fonction-l { font: 600 17px/1.2 var(--cond); letter-spacing: .08em; color: var(--pc); filter: brightness(.8); }
 .eq-manque { margin: 0; padding: 10px 12px; border-radius: 12px; border: 2px dashed var(--line); color: var(--soft); font-size: 17px; }
 .eq-ajout { justify-self: start; }
 .eq-deux { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); }
 .eq-bloc { display: grid; gap: 10px; align-content: start; padding: 20px; border-radius: 20px; background: var(--card); border: 1px solid var(--line); }
 .eq-bloc .btn { justify-self: start; }
 .eq-choix { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.eq-choix button, .mj-carte { font: inherit; color: inherit; }
 .eq-choix button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--card); cursor: pointer; text-align: left; min-height: 60px; }
 .eq-choix button:hover { border-color: var(--navy); }
 .eq-choix button > :last-child { margin-left: auto; }

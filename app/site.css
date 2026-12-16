@@ -275,3 +275,5 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
 .mots-sec { padding: clamp(36px, 6vw, 72px) 0; }
 .mots-sec:not(:has(.mots)) { display: none; }
 .mots-sec .mots > div .lab { font-size: var(--t-label, 18px); }
+/* Le fil et les mots sont eux-mêmes des <section> : sans ceci, « :where(.site) section » leur ajoutait 96 px en haut et en bas (grand vide autour du fil) */
+.fil-sec .fil, .mots-sec .mots { padding: 0; }

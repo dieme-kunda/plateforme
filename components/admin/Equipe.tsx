@@ -37,6 +37,14 @@ export default function Equipe() {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [choix, setChoix] = useState<Choix>(null);
+  // Un responsable de pôle ne lit pas la liste complète des membres (réservée au gouvernement) :
+  // il choisit parmi les membres visibles dans le répertoire (porteurs de la carte qui l'ont accepté).
+  const [repertoire, setRepertoire] = useState<R[]>([]);
+  useEffect(() => {
+    if (gouv) return;
+    sb.rpc('repertoire', { p_limite: 100 }).then(({ data }) => setRepertoire((data ?? []) as R[]));
+  }, [sb, gouv]);
+  const candidats = gouv ? membres : repertoire;
 
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('equipe');
@@ -194,12 +202,13 @@ export default function Equipe() {
         </section>
       )}
 
-      <ChoisirMembre choix={choix} membres={membres} fermer={() => setChoix(null)} erreur={err} />
+      <ChoisirMembre choix={choix} membres={candidats} fermer={() => setChoix(null)} erreur={err}
+        note={gouv ? undefined : 'Seuls les membres visibles dans le répertoire apparaissent ici. Pour une autre personne, demandez au gouvernement.'} />
     </div>
   );
 }
 
-function ChoisirMembre({ choix, membres, fermer, erreur }: { choix: Choix; membres: R[]; fermer: () => void; erreur: string }) {
+function ChoisirMembre({ choix, membres, fermer, erreur, note }: { choix: Choix; membres: R[]; fermer: () => void; erreur: string; note?: string }) {
   const [q, setQ] = useState('');
   const [fonction, setFonction] = useState<string>('charge_mission');
   const [envoi, setEnvoi] = useState('');
@@ -209,6 +218,7 @@ function ChoisirMembre({ choix, membres, fermer, erreur }: { choix: Choix; membr
     <Feuille titre={choix?.titre ?? ''} ouverte={!!choix} fermer={fermer} pied={erreur ? <p className="erreur" role="alert">{erreur}</p> : undefined}>
       <div className="ad-pile">
         {choix?.aide && <p className="small">{choix.aide}</p>}
+        {note && <p className="small muted">{note}</p>}
         {choix?.fonction && (
           <fieldset className="ad-fs"><legend className="lab">Fonction dans le pôle</legend>
             <div className="puces">
@@ -223,7 +233,7 @@ function ChoisirMembre({ choix, membres, fermer, erreur }: { choix: Choix; membr
             <li key={m.id}>
               <button disabled={!!envoi} onClick={async () => { setEnvoi(m.id); await choix?.valider(m, fonction); setEnvoi(''); }}>
                 <span className="eq-init" aria-hidden="true">{initiales(m)}</span>
-                <span className="eq-nom"><b>{nomDe(m)}</b><em>{m.numero_membre ?? ''}{m.ville ? ` · ${m.ville}` : ''}</em></span>
+                <span className="eq-nom"><b>{nomDe(m)}</b><em>{[m.numero_membre, m.ville].filter(Boolean).join(' · ')}</em></span>
                 {envoi === m.id ? <span className="small">…</span> : <Ico n="suite" taille={20} />}
               </button>
             </li>

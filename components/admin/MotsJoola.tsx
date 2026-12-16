@@ -3,7 +3,7 @@
 // Seuls les mots publiés apparaissent sur le site et dans l'espace des membres.
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Chargement, Feuille, Ico, Vide, messageErreur, type R } from './outils';
+import { Chargement, Feuille, Ico, RIEN_ENREGISTRE, Vide, messageErreur, type R } from './outils';
 
 export const CATEGORIES_MOTS: [string, string][] = [
   ['salutations', 'Salutations'], ['politesse', 'Politesse'], ['famille', 'Famille'],
@@ -18,6 +18,7 @@ export default function MotsJoola() {
   const [f, setF] = useState<R | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [errF, setErrF] = useState('');
+  const [msg, setMsg] = useState('');
 
   const charger = useCallback(async () => {
     const { data, error } = await sb.from('mots_joola').select('*').order('categorie').order('ordre').order('mot');
@@ -32,17 +33,23 @@ export default function MotsJoola() {
     setEnvoi(true); setErrF('');
     const ligne = { mot: f.mot.trim(), sens: f.sens?.trim() || null, usage: f.usage?.trim() || null, reponse: f.reponse?.trim() || null,
       categorie: f.categorie, publie: !!f.publie, ordre: Number(f.ordre) || 100, updated_at: new Date().toISOString() };
-    const { error } = f.id ? await sb.from('mots_joola').update(ligne).eq('id', f.id) : await sb.from('mots_joola').insert(ligne);
+    // .select('id') : une modification refusée par la base (aucune ligne touchée) n'est pas prise pour un succès
+    const { data, error } = f.id ? await sb.from('mots_joola').update(ligne).eq('id', f.id).select('id') : await sb.from('mots_joola').insert(ligne).select('id');
     setEnvoi(false);
     if (error) return setErrF(messageErreur(error));
+    if (!data?.length) return setErrF(RIEN_ENREGISTRE);
+    setMsg(`« ${ligne.mot} » est enregistré${ligne.publie ? ' et publié : il apparaît sur le site et dans l’espace des membres.' : ' en brouillon.'}`);
     setF(null); charger();
   };
   const supprimer = async () => {
     if (!f?.id) return;
+    if (!window.confirm(`Supprimer définitivement « ${f.mot} » ?`)) return;
     setEnvoi(true);
-    const { error } = await sb.from('mots_joola').delete().eq('id', f.id);
+    const { data, error } = await sb.from('mots_joola').delete().eq('id', f.id).select('id');
     setEnvoi(false);
     if (error) return setErrF(messageErreur(error));
+    if (!data?.length) return setErrF(RIEN_ENREGISTRE);
+    setMsg(`« ${f.mot} » est supprimé.`);
     setF(null); charger();
   };
 
@@ -56,9 +63,12 @@ export default function MotsJoola() {
           <h1>Mots en joola</h1>
           <p className="ad-sous">Les mots, salutations et proverbes que la maison partage. Écrivez le mot, son sens et quand on le dit : il apparaît sur le site et dans l’espace des membres dès qu’il est publié.</p>
         </div>
-        <button className="btn plein" onClick={() => { setErrF(''); setF({ ...VIDE }); }}><Ico n="ajout" taille={22} />Ajouter un mot</button>
+        <button className="btn plein" onClick={() => { setErrF(''); setMsg(''); setF({ ...VIDE }); }}><Ico n="ajout" taille={22} />Ajouter un mot</button>
       </header>
-      {err && <p className="erreur" role="alert">{err}</p>}
+      <div className="eq-messages" aria-live="polite">
+        {err && <p className="erreur" role="alert">{err}</p>}
+        {msg && <p className="succes" role="status">{msg}</p>}
+      </div>
       {!mots ? <Chargement /> : !mots.length ? <Vide titre="Aucun mot pour l’instant." texte="Commencez par les salutations : ce sont les premiers mots que les enfants apprennent." /> : (
         <>
           <p className="muted">{publies} mot{publies > 1 ? 's' : ''} publié{publies > 1 ? 's' : ''} sur {mots.length}.</p>
@@ -71,7 +81,7 @@ export default function MotsJoola() {
                 <ul className="mj-liste">
                   {liste.map((m) => (
                     <li key={m.id}>
-                      <button className="mj-carte" onClick={() => { setErrF(''); setF({ ...m }); }}>
+                      <button className="mj-carte" onClick={() => { setErrF(''); setMsg(''); setF({ ...m }); }}>
                         <span className="mj-mot">{m.mot}</span>
                         <span className="mj-sens">{m.sens || <em className="muted">Sens à écrire</em>}</span>
                         <span className={`pastille ${m.publie ? 'ok' : 'att'}`}>{m.publie ? 'Publié' : 'Brouillon'}</span>

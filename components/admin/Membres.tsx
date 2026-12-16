@@ -369,21 +369,26 @@ function FeuilleRoles({ ouverte, m, admin, fermer, recharger }: { ouverte: boole
   };
   const ajouter = async () => {
     if (!ajoutPole) return;
-    setErr('');
+    setErr(''); setMsg('');
     const { data, error } = await sb.rpc('nommer_au_pole', { p_profil: m.id, p_pole: ajoutPole, p_fonction: ajoutFonction });
-    if (error) setErr(messageErreur(error));
-    else { setAjoutPole(''); chargerPoles(); if ((data as R)?.nb_postes > 2) setMsg(`Attention : ${nomDe(m)} a maintenant ${(data as R).nb_postes} postes dans les pôles (la règle est 2 au maximum).`); }
+    if (error) { setErr(messageErreur(error)); return; }
+    const fait = `${nomDe(m)} rejoint ${nomPole(ajoutPole)} (${(FONCTIONS[ajoutFonction] ?? ajoutFonction).toLowerCase()}).`;
+    setAjoutPole(''); chargerPoles();
+    setMsg((data as R)?.nb_postes > 2 ? `${fait} Attention : ${nomDe(m)} a maintenant ${(data as R).nb_postes} postes dans les pôles (la règle est 2 au maximum).` : fait);
   };
   const retirer = async (pole: string) => {
+    setErr(''); setMsg('');
     const { error } = await sb.rpc('retirer_du_pole', { p_profil: m.id, p_pole: pole });
-    if (error) setErr(messageErreur(error)); else chargerPoles();
+    if (error) { setErr(messageErreur(error)); return; }
+    chargerPoles(); setMsg(`${nomDe(m)} est retiré(e) du pôle ${nomPole(pole)}.`);
   };
   return (
     <Feuille titre={`Rôles et pôles de ${nomDe(m)}`} ouverte={ouverte} fermer={fermer}
       pied={<><p className="erreur" role="alert">{err}</p>{msg && <p className="succes" role="status">{msg}</p>}
         {admin && role !== m.role && <button className="btn xl plein" disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer l’accès'}</button>}</>}>
       <div className="ad-pile">
-        <div className="tuiles petites">
+        {/* « tuiles » (et non « petites ») : à 390 px, « Intervenant » passait sous la coche */}
+        <div className="tuiles">
           <button type="button" className="tuile" aria-pressed={benevole} onClick={() => basculer('benevole', !benevole)}><b>Bénévole</b><span>Accueille et scanne les cartes aux événements. A son « Espace bénévole ».</span></button>
           <button type="button" className="tuile" aria-pressed={intervenant} onClick={() => basculer('intervenant', !intervenant)}><b>Intervenant</b><span>Anime un cours, un atelier, une permanence.</span></button>
         </div>

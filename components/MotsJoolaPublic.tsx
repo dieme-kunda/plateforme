@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 
 type Mot = { id: string; mot: string; sens: string | null; usage: string | null; reponse: string | null; categorie: string };
 
-export default function MotsJoolaPublic({ titre = 'Quelques mots en joola', intro, limite }: { titre?: string; intro?: string; limite?: number }) {
+export default function MotsJoolaPublic({ titre = 'Quelques mots en joola', intro, limite, grand }: { titre?: string; intro?: string; limite?: number; grand?: boolean }) {
   const sb = createClient();
   const [mots, setMots] = useState<Mot[]>([]);
   useEffect(() => {
@@ -26,8 +26,9 @@ export default function MotsJoolaPublic({ titre = 'Quelques mots en joola', intr
   return (
     <section className="mots" aria-label={titre}>
       <div>
-        <p className="es-lab lab" style={{ margin: 0 }}>{titre}</p>
-        {intro && <p style={{ margin: '6px 0 0' }}>{intro}</p>}
+        {/* Site public : vrai titre de section (comme « Agenda et sorties ») ; espace membre : petite étiquette */}
+        {grand ? <h2>{titre}</h2> : <p className="es-lab lab" style={{ margin: 0 }}>{titre}</p>}
+        {intro && <p style={{ margin: grand ? '12px 0 0' : '6px 0 0', maxWidth: '62ch' }}>{intro}</p>}
       </div>
       <ul className="mots-grille">
         {mots.map((m) => (

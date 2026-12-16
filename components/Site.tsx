@@ -251,7 +251,7 @@ export default function Site() {
       </div></section>
 
       <section className="mots-sec"><div className="w">
-        <MotsJoolaPublic titre="Quelques mots en joola" intro="La langue se transmet d’abord par les mots de tous les jours. Le pôle Culture & Patrimoine en ajoute régulièrement." />
+        <MotsJoolaPublic grand titre="Quelques mots en joola" intro="La langue se transmet d’abord par les mots de tous les jours. Le pôle Culture & Patrimoine en ajoute régulièrement." />
       </div></section>
 
       <section className="sorties" id="sorties"><div className="w">
