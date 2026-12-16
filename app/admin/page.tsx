@@ -1,10 +1,12 @@
 'use client';
-// Back-office du gouvernement : barre latérale sur ordinateur, barre du bas sur téléphone, mode Forum plein écran.
+// Back-office : barre latérale sur ordinateur, barre du bas sur téléphone, mode Forum plein écran.
+// Accès selon mes_acces() : bureau et administrateurs (tout + Pôles) · membres de pôle (Mon pôle + accueil) · bénévoles (accueil).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { AdminCtx, COLONNES_PROFIL, Feuille, Ico, type Ctx, type R, type Vue } from '@/components/admin/outils';
+import { AdminCtx, COLONNES_PROFIL, Feuille, Ico, type Ctx, type PoleAcces, type R, type Vue } from '@/components/admin/outils';
+import Poles, { MonPole } from '@/components/admin/Poles';
 import Tableau from '@/components/admin/Tableau';
 import Forum, { InscriptionSurPlace } from '@/components/admin/Forum';
 import Caisse from '@/components/admin/Caisse';
@@ -17,28 +19,45 @@ import { FeuilleEncaissement } from '@/components/admin/Encaissement';
 import { effacerCarte } from '@/app/carte/cache';
 import './admin.css';
 
-const NAV: [Vue, string, string, boolean][] = [ // vue, libellé, pictogramme, réservé au gouvernement
-  ['tableau', 'Tableau de bord', 'tableau', true],
-  ['forum', 'Accueil et scan', 'scan', false],
-  ['caisse', 'Caisse', 'caisse', true],
-  ['membres', 'Membres', 'carnet', true],
-  ['demandes', 'Demandes', 'demande', true],
-  ['communication', 'Annonces et événements', 'annonce', true],
-  ['villages', 'Villages', 'maison', true],
-  ['journal', 'Journal', 'journal', true],
-];
-const BAS: [Vue, string, string][] = [['tableau', 'Tableau', 'tableau'], ['forum', 'Scanner', 'scan'], ['membres', 'Membres', 'carnet'], ['caisse', 'Caisse', 'caisse']];
+type Acces = { role?: string; gouvernement?: boolean; admin?: boolean; benevole?: boolean; intervenant?: boolean; consentement_poles?: boolean; poles?: PoleAcces[] };
+type Niveau = 'gouv' | 'pole' | 'accueil';
 
-function lireHash(): [Vue, string | undefined] {
-  const [v, p] = decodeURIComponent(location.hash.slice(1)).split('/');
-  return [(NAV.some(([k]) => k === v) ? v : 'tableau') as Vue, p || undefined];
+const NAV_GOUV: [Vue, string, string][] = [
+  ['tableau', 'Tableau de bord', 'tableau'],
+  ['forum', 'Accueil et scan', 'scan'],
+  ['caisse', 'Caisse', 'caisse'],
+  ['membres', 'Membres', 'carnet'],
+  ['demandes', 'Demandes', 'demande'],
+  ['poles', 'Pôles', 'pole'],
+  ['communication', 'Annonces et événements', 'annonce'],
+  ['villages', 'Villages', 'maison'],
+  ['journal', 'Journal', 'journal'],
+];
+const BAS_GOUV: [Vue, string, string][] = [['tableau', 'Tableau', 'tableau'], ['forum', 'Scanner', 'scan'], ['membres', 'Membres', 'carnet'], ['caisse', 'Caisse', 'caisse']];
+
+function navDe(niveau: Niveau, nbPoles: number, peutPointer: boolean): [Vue, string, string][] {
+  if (niveau === 'gouv') return NAV_GOUV;
+  const n: [Vue, string, string][] = [];
+  if (niveau === 'pole') n.push(['pole', nbPoles > 1 ? 'Mes pôles' : 'Mon pôle', 'pole']);
+  if (peutPointer) n.push(['forum', 'Accueil et scan', 'scan']);
+  return n;
+}
+const vueDepart = (niveau: Niveau): Vue => (niveau === 'gouv' ? 'tableau' : niveau === 'pole' ? 'pole' : 'forum');
+
+// #vue/paramètre (le paramètre peut contenir « / » : #poles/education/<demande>)
+function lireHash(nav: [Vue, string, string][], depart: Vue): [Vue, string | undefined] {
+  const [h, ...reste] = decodeURIComponent(location.hash.slice(1)).split('/');
+  let v = h;
+  if (v === 'pole' && !nav.some(([k]) => k === 'pole') && nav.some(([k]) => k === 'poles')) v = 'poles'; // lien « Mes pôles » de l'espace, ouvert par le bureau
+  return [(nav.some(([k]) => k === v) ? v : depart) as Vue, reste.join('/') || undefined];
 }
 
 export default function Admin() {
   const sb = createClient();
   const router = useRouter();
   const [moi, setMoi] = useState<R | null>(null);
-  const [acces, setAcces] = useState<'?' | 'gouv' | 'accueil' | 'non'>('?');
+  const [acces, setAcces] = useState<Acces | null>(null);
+  const [niveau, setNiveau] = useState<'?' | Niveau | 'non'>('?');
   const [membres, setMembres] = useState<R[]>([]);
   const [vue, setVue] = useState<Vue>('tableau');
   const [param, setParam] = useState<string | undefined>();
@@ -47,32 +66,45 @@ export default function Admin() {
   const [enc, setEnc] = useState<{ ouverte: boolean; membre: R | null }>({ ouverte: false, membre: null });
   const [insc, setInsc] = useState<{ ouverte: boolean; ev?: string }>({ ouverte: false });
 
-  // Accès : gouvernement et administrateurs ; les bénévoles et responsables de pôle n'ont que l'accueil (scan)
+  // Accès : mes_acces() décide (bureau, membre de pôle, bénévole) ; sans rien de tout cela, retour à l'espace membre
   useEffect(() => {
     (async () => {
       const { data: u } = await sb.auth.getUser();
       if (!u.user) { router.replace('/connexion'); return; }
-      const { data } = await sb.from('profils').select(COLONNES_PROFIL).eq('id', u.user.id).single();
+      const [{ data }, { data: a, error: ea }] = await Promise.all([
+        sb.from('profils').select(COLONNES_PROFIL).eq('id', u.user.id).single(),
+        sb.rpc('mes_acces'),
+      ]);
       if (!data) { router.replace('/espace'); return; }
       const p = data as R;
-      setMoi(p);
-      if (p.role === 'gouvernement' || p.role === 'admin') { setAcces('gouv'); return; }
-      const { data: pm } = await sb.from('pole_membres').select('fonction').eq('profil_id', p.id).in('fonction', ['responsable', 'adjoint']).limit(1);
-      if (p.benevole || pm?.length) { setAcces('accueil'); setVue('forum'); } else { setAcces('non'); router.replace('/espace'); }
+      // Repli si mes_acces() ne répond pas : le rôle de la fiche suffit pour le bureau
+      const ac: Acces = !ea && a ? (a as Acces) : { role: p.role, gouvernement: p.role === 'gouvernement' || p.role === 'admin', admin: p.role === 'admin', benevole: !!p.benevole, poles: [] };
+      setMoi(p); setAcces(ac);
+      if (ac.gouvernement) setNiveau('gouv');
+      else if (ac.poles?.length) setNiveau('pole');
+      else if (ac.benevole) setNiveau('accueil');
+      else { setNiveau('non'); router.replace('/espace'); }
     })();
   }, [sb, router]);
+
+  const poles = useMemo(() => acces?.poles ?? [], [acces]);
+  // Scanner : la base (peut_pointer) l'ouvre au bureau, aux bénévoles et à tout membre d'un pôle
+  const peutPointer = !!(acces?.gouvernement || acces?.benevole || poles.length > 0);
+  const nav = useMemo(() => (niveau === '?' || niveau === 'non' ? [] : navDe(niveau, poles.length, peutPointer)), [niveau, poles.length, peutPointer]);
+  const depart: Vue = niveau === '?' || niveau === 'non' ? 'tableau' : vueDepart(niveau);
 
   const rechargerMembres = useCallback(async () => {
     const { data } = await sb.from('profils').select(COLONNES_PROFIL).order('nom');
     if (data) setMembres(data as R[]);
   }, [sb]);
-  useEffect(() => { if (acces === 'gouv') rechargerMembres(); }, [acces, rechargerMembres]);
+  useEffect(() => { if (niveau === 'gouv') rechargerMembres(); }, [niveau, rechargerMembres]);
 
   // Navigation par l'adresse (#membres/<id>) : le bouton Retour du téléphone fonctionne
   useEffect(() => {
-    const lire = () => { const [v, p] = lireHash(); setVue(acces === 'accueil' ? 'forum' : v); setParam(p); };
+    if (!nav.length) return;
+    const lire = () => { const [v, p] = lireHash(nav, depart); setVue(v); setParam(p); };
     lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire);
-  }, [acces]);
+  }, [nav, depart]);
   const aller = useCallback((v: Vue, p?: string) => {
     const h = `#${v}${p ? `/${p}` : ''}`;
     if (location.hash !== h) location.hash = h; else { setVue(v); setParam(p); }
@@ -87,22 +119,23 @@ export default function Admin() {
   }, []);
 
   const ctx: Ctx | null = useMemo(() => moi && ({
-    moi, gouv: acces === 'gouv', admin: moi.role === 'admin', membres, rechargerMembres, aller, enLigne,
+    moi, gouv: niveau === 'gouv', admin: moi.role === 'admin', membres, rechargerMembres, aller, enLigne, poles, peutPointer,
     encaisser: (m?: R | null) => setEnc({ ouverte: true, membre: m ?? null }),
     inscrire: (ev?: string) => setInsc({ ouverte: true, ev }),
-  }), [moi, acces, membres, rechargerMembres, aller, enLigne]);
+  }), [moi, niveau, membres, rechargerMembres, aller, enLigne, poles, peutPointer]);
 
   const sortir = async () => { effacerCarte(); await sb.auth.signOut(); router.replace('/'); }; // la carte gardée sur le téléphone part avec la session
 
-  if (!ctx || acces === '?' || acces === 'non') return <main className="ad-attente"><p className="ad-charge" role="status">Chargement du back-office…</p></main>;
-  const gouv = acces === 'gouv';
-  const navVue = NAV.filter(([, , , g]) => gouv || !g);
+  if (!ctx || niveau === '?' || niveau === 'non') return <main className="ad-attente"><p className="ad-charge" role="status">Chargement du back-office…</p></main>;
+  const gouv = niveau === 'gouv';
+  const navVue = nav;
+  const vueOk = nav.some(([k]) => k === vue);
 
   return (
     <AdminCtx.Provider value={ctx}>
       <div className={`ad${vue === 'forum' ? ' ad-mode-forum' : ''}`}>
         <aside className="ad-cote" aria-label="Navigation du back-office">
-          <Link className="ad-marque" href="/"><img src="/img/monogramme.png" alt="" /><span><b>Diémé Kunda</b><em>Gouvernement</em></span></Link>
+          <Link className="ad-marque" href="/"><img src="/img/monogramme.png" alt="" /><span><b>Diémé Kunda</b><em>{gouv ? 'Gouvernement' : 'Back-office'}</em></span></Link>
           <nav>
             <ul>
               {navVue.map(([k, l, i]) => (
@@ -126,22 +159,32 @@ export default function Admin() {
           {vue === 'communication' && gouv && <Communication param={param} />}
           {vue === 'villages' && gouv && <Villages />}
           {vue === 'journal' && gouv && <Journal />}
+          {vue === 'poles' && gouv && <Poles param={param} />}
+          {vue === 'pole' && niveau === 'pole' && <MonPole param={param} />}
         </main>
 
-        {vue === 'forum' && <Forum fermer={() => (gouv ? aller('tableau') : router.push('/espace'))} />}
+        {vue === 'forum' && vueOk && <Forum fermer={() => (gouv ? aller('tableau') : niveau === 'pole' ? aller('pole') : router.push('/espace'))} />}
+
+        {niveau === 'pole' && vue !== 'forum' && (
+          <nav className="ad-bas ad-bas-pole" aria-label="Navigation principale">
+            <button aria-current={vue === 'pole' ? 'page' : undefined} onClick={() => aller('pole')}><Ico n="pole" /><span>{poles.length > 1 ? 'Mes pôles' : 'Mon pôle'}</span></button>
+            {peutPointer && <button onClick={() => aller('forum')}><Ico n="scan" /><span>Scanner</span></button>}
+            <Link href="/espace" className="ad-bas-lien"><Ico n="maison" /><span>Mon espace</span></Link>
+          </nav>
+        )}
 
         {gouv && vue !== 'forum' && (
           <nav className="ad-bas" aria-label="Navigation principale">
-            {BAS.map(([k, l, i]) => (
+            {BAS_GOUV.map(([k, l, i]) => (
               <button key={k} aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span>{l}</span></button>
             ))}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'communication', 'villages', 'journal'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
+            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'poles', 'communication', 'villages', 'journal'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>
         )}
 
         <Feuille titre="Plus" ouverte={plus} fermer={() => setPlus(false)}>
           <ul className="ad-plus">
-            {navVue.filter(([k]) => !BAS.some(([b]) => b === k)).map(([k, l, i]) => (
+            {navVue.filter(([k]) => !BAS_GOUV.some(([b]) => b === k)).map(([k, l, i]) => (
               <li key={k}><button className="ad-ligne-membre" onClick={() => aller(k)}><Ico n={i} /><span className="ad-lm-txt"><b>{l}</b></span><Ico n="suite" /></button></li>
             ))}
             <li><Link className="ad-ligne-membre" href="/espace"><Ico n="maison" /><span className="ad-lm-txt"><b>Mon espace</b></span><Ico n="suite" /></Link></li>

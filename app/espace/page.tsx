@@ -40,6 +40,7 @@ const I: Record<string, string> = {
   plus: '<path d="M12 5v14M5 12h14"/>',
   oncles: '<path d="M12 21V10"/><path d="M12 14c-3.5 0-6-2-7-5.5M12 12c3.5 0 6-2 7-5.5"/><path d="M5 8.5c-1.2-.4-2-1.4-2-2.6 1.3 0 2.3.7 2.7 1.8M19 6.5c1.2-.4 2-1.4 2-2.6-1.3 0-2.3.7-2.7 1.8"/><path d="M8 21h8"/>',
   cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  benevole: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M3 21h18"/>',
   // Les neuf services
   demarches: '<path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-3 6a3 3 0 0 0 6 0zM19 7l-3 6a3 3 0 0 0 6 0z"/>',
   sante: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M12 9v5M9.5 11.5h5"/>',
@@ -66,11 +67,16 @@ const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
   { k: 'repertoire', l: 'Répertoire', d: 'Retrouver la famille' },
   { k: 'fiche', l: 'Ma fiche', d: 'Mes informations, mes choix' },
+  { k: 'benevole', l: 'Espace bénévole', d: 'Mon rôle, mes disponibilités, mes pôles' },
   { k: 'accompagne', l: 'Comment on vous accompagne', d: 'Ce qui se passe après une demande' },
   { k: 'aide', l: 'Aide', d: 'Questions fréquentes, installer l’application' },
 ];
 const BAS = ['accueil', 'famille', 'carte', 'agenda', 'demandes'];
 const lib = (k: string) => RUB.find((r) => r.k === k)!;
+/** mes_acces() : niveau d'accès de la personne connectée (bénévole, pôles, gouvernement). */
+type Acces = { role?: string; gouvernement?: boolean; admin?: boolean; benevole?: boolean; intervenant?: boolean; consentement_poles?: boolean;
+  poles?: { id: string; nom: string; fonction: string; dirige: boolean }[] };
+const FONCTION_POLE: Record<string, string> = { responsable: 'Responsable du pôle', adjoint: 'Adjoint', charge_mission: 'Chargé de mission', jeune_releve: 'Jeune de la relève' };
 /** ma_lignee() → « Diémé Kunda · Assempoul Badji » (seulement si la personne l'accepte). */
 type Lignee = { kunda?: string; cote_mere?: string | null; afficher_cote_mere?: boolean; village?: string | null; village2?: string | null; village2_type?: string | null };
 const texteLignee = (l?: Lignee | null) => (l?.cote_mere && l.afficher_cote_mere !== false ? `${l.kunda || 'Diémé Kunda'} · Assempoul ${l.cote_mere}` : null);
@@ -87,6 +93,7 @@ export default function Espace() {
   const [menu, setMenu] = useState(false);
   const [installEvt, setInstallEvt] = useState<any>(null);
   const [lignee, setLignee] = useState<Lignee | null>(null);
+  const [acces, setAcces] = useState<Acces | null>(null);
   const chargerLignee = useCallback(async () => {
     const { data, error } = await sb.rpc('ma_lignee');
     if (error || !data) return;
@@ -104,6 +111,7 @@ export default function Espace() {
       setP(data);
       ecrireCarte(carteDepuisProfil(data));
       chargerLignee();
+      sb.rpc('mes_acces').then(({ data: a, error: e }) => { if (!e && a) setAcces(a as Acces); });
       // Billets à venir gardés sur le téléphone pour /carte hors ligne
       const { data: ins } = await sb.from('inscriptions').select('code, evenements(slug,titre,debut,lieu)').eq('profil_id', data.id);
       const limite = Date.now() - 12 * 3600e3;
@@ -162,14 +170,18 @@ export default function Espace() {
 
   const valide = p.statut === 'active';
   const gouv = p.role === 'gouvernement' || p.role === 'admin';
+  const aDesPoles = !!acces?.poles?.length;
+  const benevole = !!(acces?.benevole ?? p.benevole) || aDesPoles;
+  const backOffice = gouv || benevole;
+  const rubs = RUB.filter((r) => r.k !== 'benevole' || benevole);
 
   return (
     <>
-      <EnTete prenom={p.prenom} gouvernement={gouv} ici="espace" onMenu={() => setMenu(true)} />
+      <EnTete prenom={p.prenom} gouvernement={backOffice} ici="espace" onMenu={() => setMenu(true)} />
       <main className="w app-corps">
         <div className="es">
           <nav className="es-cote" aria-label="Mon espace">
-            {RUB.map((r) => (
+            {rubs.map((r) => (
               <button key={r.k} className={r.k === 'carte' ? '' : undefined} aria-current={onglet === r.k ? 'page' : undefined} onClick={() => aller(r.k)}>
                 <Picto n={r.k} />{r.l}</button>))}
             <a className="btn es-cote-carte" href="/carte" style={{ marginTop: 10 }}><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
@@ -187,7 +199,8 @@ export default function Espace() {
             {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
             {onglet === 'messages' && <Messages p={p} valide={valide} canalInitial={extra.canal} />}
             {onglet === 'repertoire' && <OngletRepertoire valide={valide} />}
-            {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} />}
+            {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
+            {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles et aux membres des pôles.</p>)}
             {onglet === 'accompagne' && <Accompagne aller={aller} />}
             {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
           </div>
@@ -203,13 +216,13 @@ export default function Espace() {
             <Picto n={k} />{lib(k).court ?? lib(k).l}</button>))}
       </nav>
 
-      {menu && <Feuille onglet={onglet} aller={aller} fermer={() => setMenu(false)} gouv={gouv} sortir={sortir} />}
+      {menu && <Feuille onglet={onglet} aller={aller} fermer={() => setMenu(false)} gouv={gouv} backOffice={backOffice} rubs={rubs} sortir={sortir} />}
     </>
   );
 }
 
 /* ---------------------------------------------------------------- Feuille « Toutes les rubriques » */
-function Feuille({ onglet, aller, fermer, gouv, sortir }: { onglet: string; aller: Aller; fermer: () => void; gouv: boolean; sortir: () => void }) {
+function Feuille({ onglet, aller, fermer, gouv, backOffice, rubs, sortir }: { onglet: string; aller: Aller; fermer: () => void; gouv: boolean; backOffice: boolean; rubs: typeof RUB; sortir: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('button')?.focus();
@@ -226,10 +239,10 @@ function Feuille({ onglet, aller, fermer, gouv, sortir }: { onglet: string; alle
         <div className="es-feuille-tete"><h2>Mon espace</h2><button className="es-fermer" onClick={fermer} aria-label="Fermer">×</button></div>
         <ul>
           <li><a href="/carte"><Picto n="qr" /><span>Présenter ma carte<small>En plein écran, même sans réseau</small></span></a></li>
-          {RUB.map((r) => (
+          {rubs.map((r) => (
             <li key={r.k}><button aria-current={onglet === r.k ? 'page' : undefined} onClick={() => aller(r.k)}>
               <Picto n={r.k} /><span>{r.l}<small>{r.d}</small></span></button></li>))}
-          {gouv && <li><a href="/admin"><Picto n="fiche" /><span>Back-office<small>Espace du gouvernement</small></span></a></li>}
+          {backOffice && <li><a href="/admin"><Picto n="fiche" /><span>Back-office<small>{gouv ? 'Espace du gouvernement' : 'Mon pôle, l’accueil des événements'}</small></span></a></li>}
         </ul>
         <a className="es-urgence compact" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit', display: 'block', marginBottom: 16 }}>
           <b>En cas de décès ou d’hospitalisation</b>Appelez le {URGENCE}</a>
@@ -463,6 +476,7 @@ function CompleterFiche({ p, aller }: { p: R; aller: Aller }) {
   // Moi
   moi(!!p.activite, 'Indiquer votre situation (activité, retraite…)');
   moi(!!(p.village_id || p.village), 'Indiquer votre village');
+  pts.push({ ok: !!p.consentement_poles_le, a: { t: 'Permettre aux pôles de vous aider', f: () => aller('fiche', { partage: true }) } });
   // Mes proches principaux
   if (fam) {
     const pere = fam.parents.find((x) => x.sexe === 'M');
@@ -533,9 +547,7 @@ function OngletOncles({ valide, aller }: { valide: boolean; aller: Aller }) {
   return (
     <div className="es-pile">
       <div className="es-titre">{nom && <p className="fa-lignee" style={{ margin: 0 }}>{lignee?.kunda || 'Diémé Kunda'} · Assempoul {nom}</p>}<h2>{nom ? `Côté mère : vous êtes Assempoul ${nom}` : 'Mes oncles, côté mère'}</h2>
-        {nom && <p>Chez les Diola, la famille de votre mère vous protège et vous aide ; vous lui devez respect et présence, notamment aux funérailles. Tous les {nom} sont vos oncles et tantes, quel que soit leur âge.</p>}
-        {nom && <p className="small" style={{ margin: 0 }}><em>Texte en cours de validation par les anciens.</em></p>}
-      </div>
+        {nom && <p>Chez les Diola, la famille de votre mère vous protège et vous aide ; vous lui devez respect et présence, notamment aux funérailles. Tous les {nom} sont vos oncles et tantes, quel que soit leur âge.</p>}      </div>
       {lignee === undefined ? <p className="muted" aria-live="polite">…</p> : !nom ? (
         <div className="panneau" style={{ display: 'grid', gap: 12 }}>
           <h3>Ajoutez votre mère avec son nom de naissance</h3>
@@ -1175,7 +1187,7 @@ function Messages({ p, valide, canalInitial }: { p: R; valide: boolean; canalIni
 const DISPOS: Record<string, string> = { soir_semaine: 'Les soirs de semaine', weekend: 'Le week-end', vacances: 'Pendant les vacances', ponctuel: 'De temps en temps', a_distance: 'À distance' };
 const APPORTS: Record<string, string> = { temps: 'Du temps', competence: 'Une compétence', trajet: 'Des trajets en voiture', materiel: 'Du matériel', don: 'Un don', reseau: 'Mon réseau' };
 
-function Fiche({ p, lignee, recharger, completer }: { p: R; lignee: Lignee | null; recharger: () => Promise<void>; completer: boolean }) {
+function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lignee: Lignee | null; recharger: () => Promise<void>; completer: boolean; partage?: boolean }) {
   const sb = createClient();
   const [sexe, setSexe] = useState<string | null>(null);
   const [montrerMere, setMontrerMere] = useState<boolean>(p.afficher_cote_mere !== false);
@@ -1217,6 +1229,7 @@ function Fiche({ p, lignee, recharger, completer }: { p: R; lignee: Lignee | nul
     ['Ce que j’apporte', [['Langues', liste(p.langues_codes, langues, p.langues)], ['Métier', p.metier], ['Compétences', liste(p.competences_codes, comp, p.competences)],
       ['Disponibilités', liste(p.disponibilites_codes, DISPOS, p.disponibilites)], ['Je peux apporter', liste(p.apport_codes, APPORTS, p.apport)]]],
     ['Mes choix', [['Apparaître dans le répertoire', oui(p.visible_annuaire)], ['Photos et vidéos', oui(p.consentement_image)], ['Nouvelles par e-mail', oui(p.consentement_nouvelles)],
+      ['Partage avec les pôles', p.consentement_poles_le ? `Oui, depuis le ${fmtDate(p.consentement_poles_le, { dateStyle: 'long' })}` : 'Non'],
       ['Charte signée le', p.charte_signee_le && fmtDate(p.charte_signee_le, { dateStyle: 'long' })]]],
   ];
   return (
@@ -1245,6 +1258,7 @@ function Fiche({ p, lignee, recharger, completer }: { p: R; lignee: Lignee | nul
           <span>{p.telephone ? `Montrer mon téléphone (${p.telephone}) dans le répertoire` : 'Ajoutez d’abord votre téléphone pour pouvoir le partager'}</span></label>
         {errTel && <p className="erreur" role="alert">{errTel}</p>}
       </div>
+      <PartagePoles p={p} recharger={recharger} miseEnAvant={!!partage} />
       <a className="btn xl" style={{ justifySelf: 'start' }} href="/bienvenue?modifier=1">Modifier ma fiche</a>
       <CompleterMoi key={sexe ?? "?"} p={p} sexe={sexe} recharger={recharger} ouvert={completer} />
       <div className="es-fiche">
@@ -1257,6 +1271,109 @@ function Fiche({ p, lignee, recharger, completer }: { p: R; lignee: Lignee | nul
       {p.charte_signature && <div className="panneau" style={{ display: 'grid', gap: 10 }}><h3>Ma signature de la charte</h3>
         <img src={p.charte_signature} alt="Ma signature de la charte" style={{ maxWidth: 320, background: '#fff', borderRadius: 12, border: '1px solid var(--line)' }} /></div>}
       <p className="muted" style={{ margin: 0 }}>Votre foyer, vos parents et vos enfants se trouvent dans <b>Ma famille</b>.</p>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Partage avec les pôles (accord de la famille, modifiable à tout moment) */
+const TEXTE_ACCORD_POLES = 'J’accepte que les pôles concernés voient ce qui est utile pour aider ma famille (scolarité des enfants, situation des aînés, recherche d’emploi…). Les noms ne sont visibles que par le responsable et l’adjoint du pôle.';
+function PartagePoles({ p, recharger, miseEnAvant }: { p: R; recharger: () => Promise<void>; miseEnAvant: boolean }) {
+  const sb = createClient();
+  const ref = useRef<HTMLDivElement>(null);
+  const [accord, setAccord] = useState<boolean>(!!p.consentement_poles_le);
+  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  useEffect(() => { setAccord(!!p.consentement_poles_le); }, [p.consentement_poles_le]);
+  useEffect(() => { if (miseEnAvant) ref.current?.scrollIntoView({ block: 'center' }); }, [miseEnAvant]);
+  const basculer = async () => {
+    const v = !accord; setAccord(v); setErr(''); setOk('');
+    const { error } = await sb.from('profils').update({ consentement_poles_le: v ? new Date().toISOString() : null }).eq('id', p.id);
+    if (error) { setAccord(!v); return setErr(messageErreur(error)); }
+    setOk(v ? 'Merci. Les pôles pourront mieux accompagner votre famille.' : 'C’est noté : les pôles ne voient plus les informations de votre famille.');
+    await recharger();
+  };
+  return (
+    <div ref={ref} className="panneau es-lignee" style={miseEnAvant ? { borderColor: 'var(--bronze)' } : undefined}>
+      <span className="es-lab" style={{ margin: 0 }}>Partage avec les pôles</span>
+      <p style={{ margin: 0 }}>Chaque pôle (éducation, solidarité, emploi…) aide mieux quand il sait ce dont votre famille a besoin. C’est vous qui décidez, et vous pouvez changer d’avis à tout moment.</p>
+      <label className="coche"><input type="checkbox" checked={accord} onChange={basculer} />
+        <span>{TEXTE_ACCORD_POLES}</span></label>
+      {ok && <p className="succes" role="status" style={{ margin: 0 }}>{ok}</p>}
+      {err && <p className="erreur" role="alert">{err}</p>}
+    </div>
+  );
+}
+
+/* ================================================================ Espace bénévole */
+const DISPOS_CHOIX: [string, string][] = [['soir_semaine', 'Les soirs de semaine'], ['weekend', 'Le week-end'], ['vacances', 'Pendant les vacances'], ['ponctuel', 'De temps en temps'], ['a_distance', 'À distance']];
+function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | null; recharger: () => Promise<void> }) {
+  const sb = createClient();
+  const [dispos, setDispos] = useState<string[]>(p.disponibilites_codes ?? []);
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  const [evtJour, setEvtJour] = useState<R[] | null>(null);
+  useEffect(() => { setDispos(p.disponibilites_codes ?? []); }, [p.disponibilites_codes]);
+  useEffect(() => {
+    // Événements du jour : le scanner d'accueil est mis en avant
+    const debut = new Date(); debut.setHours(0, 0, 0, 0);
+    const fin = new Date(debut); fin.setDate(fin.getDate() + 1);
+    sb.from('evenements').select('id,titre,debut,lieu').gte('debut', debut.toISOString()).lt('debut', fin.toISOString()).order('debut')
+      .then(({ data }) => setEvtJour((data as R[]) ?? []));
+  }, [sb]);
+  const poles = acces?.poles ?? [];
+  const estBenevole = !!(acces?.benevole ?? p.benevole);
+  const basculer = (k: string) => { setOk(''); setDispos((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k])); };
+  const enregistrer = async () => {
+    setEnvoi(true); setErr(''); setOk('');
+    const { error } = await sb.from('profils').update({ disponibilites_codes: dispos }).eq('id', p.id);
+    setEnvoi(false);
+    if (error) return setErr(messageErreur(error));
+    setOk('Vos disponibilités sont enregistrées. Merci.');
+    await recharger();
+  };
+  const modifie = [...dispos].sort().join() !== [...(p.disponibilites_codes ?? [])].sort().join();
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Espace bénévole</h2><p>Merci de donner de votre temps à la maison. Ici, vous retrouvez votre rôle, vos disponibilités et vos pôles.</p></div>
+
+      {evtJour && evtJour.length > 0 && (
+        <div className="panneau es-lignee" style={{ borderColor: 'var(--bronze)' }}>
+          <span className="es-lab" style={{ margin: 0 }}>Aujourd’hui</span>
+          {evtJour.map((e) => <p key={e.id} style={{ margin: 0 }}><b>{e.titre}</b> · {fmtHeure(e.debut)}{e.lieu ? ` · ${e.lieu}` : ''}</p>)}
+          <a className="btn xl" style={{ justifySelf: 'start' }} href="/admin#forum"><Picto n="qr" style={{ width: 26, height: 26, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Ouvrir le scanner d’accueil</a>
+        </div>
+      )}
+
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Mon rôle</span>
+        {estBenevole && <p style={{ margin: 0 }}><b>Bénévole de la maison.</b> Les jours d’événement, vous accueillez la famille et scannez les cartes à l’entrée.</p>}
+        {acces?.intervenant && <p style={{ margin: 0 }}><b>Intervenant.</b> Vous animez un cours, un atelier ou une permanence.</p>}
+        {!estBenevole && !acces?.intervenant && poles.length > 0 && <p style={{ margin: 0 }}>Vous faites partie {poles.length > 1 ? 'des pôles ci-dessous' : 'du pôle ci-dessous'}.</p>}
+        {(!evtJour || !evtJour.length) && <p className="muted" style={{ margin: 0 }}>Les jours d’événement, le scanner d’accueil s’ouvre depuis le back-office.</p>}
+        {(!evtJour || !evtJour.length) && <a className="btn o" style={{ justifySelf: 'start' }} href="/admin#forum">Scanner d’accueil</a>}
+      </div>
+
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Mes disponibilités</span>
+        <p style={{ margin: 0 }}>Dites-nous quand vous êtes plutôt disponible. Personne ne vous appellera en dehors.</p>
+        <div className="puces" role="group" aria-label="Mes disponibilités">
+          {DISPOS_CHOIX.map(([k, l]) => (
+            <button key={k} type="button" className="puce-choix" aria-pressed={dispos.includes(k)} onClick={() => basculer(k)}>{l}</button>))}
+        </div>
+        <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi || !modifie} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer mes disponibilités'}</button>
+        {ok && <p className="succes" role="status" style={{ margin: 0 }}>{ok}</p>}
+        {err && <p className="erreur" role="alert">{err}</p>}
+      </div>
+
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Mes pôles</span>
+        {!poles.length ? <p className="muted" style={{ margin: 0 }}>Vous n’êtes rattaché à aucun pôle pour le moment. Le gouvernement peut vous y inscrire.</p> : (
+          <ul className="es-a-faire">
+            {poles.map((x) => (
+              <li key={x.id}><b>{x.nom}</b><span className="muted">{FONCTION_POLE[x.fonction] ?? x.fonction}</span>
+                <a className="btn o sm" style={{ justifySelf: 'start' }} href={`/admin#pole/${x.id}`}>Ouvrir le tableau du pôle</a></li>))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

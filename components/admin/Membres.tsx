@@ -376,7 +376,7 @@ function FeuilleRoles({ ouverte, m, admin, fermer, recharger }: { ouverte: boole
         <button className="btn xl plein" disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer les rôles'}</button></>}>
       <div className="ad-pile">
         <div className="tuiles petites">
-          <button type="button" className="tuile" aria-pressed={benevole} onClick={() => setBenevole(!benevole)}><b>Bénévole</b><span>Peut scanner les entrées à l’accueil.</span></button>
+          <button type="button" className="tuile" aria-pressed={benevole} onClick={() => setBenevole(!benevole)}><b>Bénévole</b><span>Accueille et scanne les cartes aux événements. A son « Espace bénévole ».</span></button>
           <button type="button" className="tuile" aria-pressed={intervenant} onClick={() => setIntervenant(!intervenant)}><b>Intervenant</b><span>Anime un cours, un atelier, une permanence.</span></button>
         </div>
         {admin ? (
@@ -411,6 +411,7 @@ function FeuilleRoles({ ouverte, m, admin, fermer, recharger }: { ouverte: boole
               </select></label>
           </div>
           <button className="btn o sm" disabled={!ajoutPole} onClick={ajouter}>Ajouter au pôle</button>
+          <small className="aide">Le responsable et l’adjoint voient les noms des familles qui ont donné leur accord ; les chargés de mission et les jeunes de la relève voient seulement les chiffres. Pour changer une fonction, ajoutez de nouveau la personne au même pôle.</small>
         </fieldset>
       </div>
     </Feuille>

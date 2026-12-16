@@ -205,7 +205,7 @@ export default function Bienvenue() {
       case 'dispo':
         return ecrire({ disponibilites_codes: p.disponibilites_codes ?? [], apport_codes: p.apport_codes ?? [] });
       case 'choix': {
-        if (!(await ecrire({ visible_annuaire: !!p.visible_annuaire, consentement_image: !!p.consentement_image, consentement_nouvelles: !!p.consentement_nouvelles, fiche_complete: true }))) return false;
+        if (!(await ecrire({ visible_annuaire: !!p.visible_annuaire, consentement_image: !!p.consentement_image, consentement_nouvelles: !!p.consentement_nouvelles, consentement_poles_le: p.consentement_poles_le ?? null, fiche_complete: true }))) return false;
         if (fiche?.moi?.id && (fiche.moi.visibilite === 'membres') !== registre) {
           const { error } = await sb.rpc('modifier_personne', { p_id: fiche.moi.id, p_donnees: { visibilite: registre ? 'membres' : 'foyer' } });
           if (error) { setErrG(messageErreur(error)); return false; }
@@ -553,6 +553,8 @@ export default function Bienvenue() {
                 <span><b>Apparaître sur les photos et vidéos</b> de la maison.</span></label>
               <label className="coche"><input type="checkbox" checked={!!p.consentement_nouvelles} onChange={(e) => maj('consentement_nouvelles', e.target.checked)} />
                 <span><b>Recevoir les nouvelles de la maison</b> par e-mail.</span></label>
+              <label className="coche"><input type="checkbox" checked={!!p.consentement_poles_le} onChange={(e) => maj('consentement_poles_le', e.target.checked ? new Date().toISOString() : null)} />
+                <span><b>J’accepte que les pôles concernés voient ce qui est utile pour aider ma famille</b> (scolarité des enfants, situation des aînés, recherche d’emploi…). Les noms ne sont visibles que par le responsable et l’adjoint du pôle.</span></label>
             </div>
           </>)}
 
@@ -597,7 +599,7 @@ export default function Bienvenue() {
                 ['Mes parents', [pere && nomComplet(pere), mere && nomComplet(mere)].filter(Boolean).join(' et ') || 'À compléter', 'pere'],
                 ['Mon foyer', `${fiche?.conjoints.length ?? 0} conjoint · ${fiche?.enfants.length ?? 0} enfant${(fiche?.enfants.length ?? 0) > 1 ? 's' : ''} · ${fiche?.fratrie.length ?? 0} frère${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''} ou sœur${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''}`, 'conjoint'],
                 ['Ce que j’apporte', (p.langues_codes ?? []).map((c: string) => refs.langues.find((l) => l.code === c)?.libelle ?? c).join(', ') || 'À compléter', 'langues'],
-                ['Mes choix', [p.visible_annuaire && 'répertoire', registre && 'registre', p.consentement_image && 'photos', p.consentement_nouvelles && 'nouvelles'].filter(Boolean).join(', ') || 'Aucun partage', 'choix'],
+                ['Mes choix', [p.visible_annuaire && 'répertoire', registre && 'registre', p.consentement_image && 'photos', p.consentement_nouvelles && 'nouvelles', p.consentement_poles_le && 'pôles'].filter(Boolean).join(', ') || 'Aucun partage', 'choix'],
                 ['Ma formule', { carte_seule: 'Carte seule', cotisant: 'Carte + cotisation', senior: 'Carte + cotisation senior' }[p.formule_souhaitee as string] ?? '—', 'participation'],
               ] as [string, string, string][]).map(([t, v, e]) => (
                 <div key={t}><span className="lab">{t}</span><p>{v}</p><button className="lien" onClick={() => aller(IDX(e))}>Modifier</button></div>))}

@@ -5,7 +5,10 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'tableau' | 'forum' | 'caisse' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal';
+export type Vue = 'tableau' | 'forum' | 'caisse' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole';
+
+/** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
+export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };
 
 export type Ctx = {
   moi: R;
@@ -17,6 +20,8 @@ export type Ctx = {
   encaisser: (membre?: R | null) => void;    // ouvre la feuille d'encaissement (avec choix du membre si besoin)
   inscrire: (evId?: string) => void;         // ouvre la feuille « Inscrire quelqu'un sur place »
   enLigne: boolean;
+  poles: PoleAcces[];      // pôles de la personne (mes_acces)
+  peutPointer: boolean;    // accès au scanner d'accueil (peut_pointer() en base)
 };
 export const AdminCtx = createContext<Ctx | null>(null);
 export const useAdmin = () => {
@@ -85,6 +90,15 @@ export async function copier(texte: string) {
   }
 }
 
+/** Numéro sans espaces pour tel: ; lien WhatsApp (numéro français 06… → 336…). */
+export const telNet = (t?: string | null) => (t ?? '').replace(/[^\d+]/g, '');
+export function whatsapp(t?: string | null) {
+  let n = telNet(t);
+  if (n.startsWith('+')) n = n.slice(1);
+  else if (n.startsWith('00')) n = n.slice(2);
+  else if (n.startsWith('0') && n.length === 10) n = `33${n.slice(1)}`;
+  return n ? `https://wa.me/${n}` : '';
+}
 export function vibrer(motif: number | number[]) { try { navigator.vibrate?.(motif); } catch { /* sans vibreur */ } }
 
 // ---------- Pictogrammes (trait bronze, jamais de personnage) ----------
@@ -104,6 +118,7 @@ const P: Record<string, ReactNode> = {
   suite: <path d="M9 5l7 7-7 7" />,
   tel: <path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z" />,
   message: <><path d="M4 4h16v12H8l-4 4z" /></>,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>,
   clavier: <><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></>,
   lampe: <><path d="M9 2h6l-1 7h-4z" /><path d="M10 9h4v11a2 2 0 0 1-4 0z" /></>,
   nuage: <><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 8z" /><path d="M3 3l18 18" /></>,
@@ -114,6 +129,8 @@ const P: Record<string, ReactNode> = {
   maison: <><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>,
   arbre: <><path d="M12 21v-7" /><circle cx="12" cy="8" r="5" /><path d="M7 21h10" /></>,
   sortie: <><path d="M15 4h4v16h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
+  pole: <><circle cx="12" cy="12" r="3" /><circle cx="5" cy="6" r="2" /><circle cx="19" cy="6" r="2" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="18" r="2" /><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3" /></>,
+  whatsapp: <><path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z" /><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a4 4 0 0 1-1.8-1.8l.8-1-1-2z" /></>,
   cadenas: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
 };
 export function Ico({ n, taille = 26, className }: { n: keyof typeof P | string; taille?: number; className?: string }) {

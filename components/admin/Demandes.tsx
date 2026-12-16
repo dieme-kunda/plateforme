@@ -4,37 +4,52 @@
 // dans la table demandes que si la base l'autorise (référent ou direction du pôle).
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
-import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, useAdmin, type R } from './outils';
+import { SERVICES, STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
+import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
+
+/** Demandes vues depuis le tableau d'un pôle : filtrées sur ce pôle, navigation #<vue>/<pôle>/<demande>. */
+export type DansPole = { vue: Vue; pole: string; nom: string };
 
 const ORDRE = ['nouvelle', 'prise_en_charge', 'en_cours', 'resolue', 'close'] as const;
 type Statut = typeof ORDRE[number];
 const TON: Record<string, string> = { nouvelle: 'att', prise_en_charge: '', en_cours: '', resolue: 'ok', close: 'ok' };
 
-export default function Demandes({ param }: { param?: string }) {
+export default function Demandes({ param, dans }: { param?: string; dans?: DansPole }) {
   const sb = createClient();
-  const { aller } = useAdmin();
+  const { aller, gouv } = useAdmin();
+  const versDemande = useCallback((id?: string) => (dans ? aller(dans.vue, id ? `${dans.pole}/${id}` : dans.pole) : aller('demandes', id)), [aller, dans]);
   const [suivi, setSuivi] = useState<R[] | null>(null);
   const [detail, setDetail] = useState<Map<string, R>>(new Map());
   const [pole, setPole] = useState('tous');
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const [err, setErr] = useState('');
   const charger = useCallback(async () => {
-    const [s, d] = await Promise.all([
-      sb.rpc('suivi_demandes'),
-      sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,description,urgente,statut,referent_id,created_at,updated_at'),
-    ]);
-    if (s.error) setErr(messageErreur(s.error)); else setErr('');
-    setSuivi((s.data as R[]) ?? []);
-    setDetail(new Map(((d.data as R[]) ?? []).map((x) => [x.id, x])));
-  }, [sb]);
+    let q = sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,description,urgente,statut,referent_id,created_at,updated_at');
+    if (dans) q = q.eq('pole_id', dans.pole);
+    if (gouv) {
+      // Bureau : suivi_demandes (santé : catégorie et statut seulement) + détail lisible
+      const [s, d] = await Promise.all([sb.rpc('suivi_demandes'), q]);
+      if (s.error) setErr(messageErreur(s.error)); else setErr('');
+      setSuivi(((s.data as R[]) ?? []).filter((x) => !dans || x.pole === dans.nom));
+      setDetail(new Map(((d.data as R[]) ?? []).map((x) => [x.id, x])));
+      return;
+    }
+    // Membre d'un pôle : la base ne lui donne que les demandes de ses pôles (RLS)
+    const [d, sv] = await Promise.all([q, sb.from('services').select('id,nom')]);
+    if (d.error) setErr(messageErreur(d.error)); else setErr('');
+    const noms = new Map<string, string>([...SERVICES.map((x) => [x.id, x.nom] as [string, string]), ...((sv.data as R[]) ?? []).map((x) => [x.id, x.nom] as [string, string])]);
+    const lignes = ((d.data as R[]) ?? []);
+    setSuivi(lignes.map((x) => ({ id: x.id, service: noms.get(x.service_id) ?? 'Demande', pole: dans?.nom ?? x.pole_id, statut: x.statut, sante: x.sante,
+      urgente: x.urgente, objet: x.objet, created_at: x.created_at, updated_at: x.updated_at })).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)));
+    setDetail(new Map(lignes.map((x) => [x.id, x])));
+  }, [sb, dans, gouv]);
   useEffect(() => { charger(); const t = setInterval(charger, 30000); return () => clearInterval(t); }, [charger]);
 
   if (param && suivi) {
     const s = suivi.find((x) => x.id === param);
-    if (s) return <FicheDemande s={s} d={detail.get(param)} retour={() => aller('demandes')} recharger={charger} />;
+    if (s) return <FicheDemande s={s} d={detail.get(param)} retour={() => versDemande()} recharger={charger} dans={dans} />;
   }
-  if (!suivi) return <div className="ad-page"><Chargement /></div>;
+  if (!suivi) return <div className={dans ? 'ad-pile' : 'ad-page'}><Chargement /></div>;
 
   const poles = [...new Set(suivi.map((x) => x.pole).filter(Boolean))] as string[];
   const parPole = suivi.filter((x) => pole === 'tous' || x.pole === pole);
@@ -46,13 +61,13 @@ export default function Demandes({ param }: { param?: string }) {
     : (['resolue', 'close'] as Statut[]).map((k) => [k, terminees.filter((x) => x.statut === k).sort((a, b) => +new Date(b.updated_at) - +new Date(a.updated_at))]);
 
   return (
-    <div className="ad-page">
-      <header className="ad-titre"><div><p className="lab">Accompagnement</p><h1>Demandes</h1></div></header>
-      <p className="muted">Confidentiel : pour les demandes de santé, vous voyez la catégorie et le statut. Seuls le référent et la direction du pôle Solidarité lisent le contenu.</p>
+    <div className={dans ? 'ad-pile' : 'ad-page'}>
+      {dans ? <h2 className="ad-h2">Demandes du pôle</h2> : <header className="ad-titre"><div><p className="lab">Accompagnement</p><h1>Demandes</h1></div></header>}
+      {gouv && <p className="muted">Confidentiel : pour les demandes de santé, vous voyez la catégorie et le statut. Seuls le référent et la direction du pôle Solidarité lisent le contenu.</p>}
       <p className="erreur" role="alert">{err}</p>
-      <Puces label="Pôle" valeur={pole} changer={setPole} options={[['tous', 'Tous les pôles', suivi.length], ...poles.map((p) => [p, p, suivi.filter((x) => x.pole === p).length] as [string, string, number])]} />
+      {!dans && <Puces label="Pôle" valeur={pole} changer={setPole} options={[['tous', 'Tous les pôles', suivi.length], ...poles.map((p) => [p, p, suivi.filter((x) => x.pole === p).length] as [string, string, number])]} />}
       <Puces label="État" valeur={vue} changer={setVue} options={[['ouvertes', 'À traiter', ouvertes.length], ['terminees', 'Terminées', terminees.length]]} />
-      {!parPole.length ? <Vide titre="Aucune demande." texte="Quand un membre demande de l’aide, elle arrive ici." /> : (
+      {!parPole.length ? <Vide titre="Aucune demande." texte={dans ? 'Quand une famille demande de l’aide à ce pôle, la demande arrive ici.' : 'Quand un membre demande de l’aide, elle arrive ici.'} /> : (
         <div className="ad-colonnes">
           {colonnes.map(([k, l]) => (
             <section key={k} className="ad-colonne" aria-label={STATUTS_DEMANDE[k]}>
@@ -63,7 +78,7 @@ export default function Demandes({ param }: { param?: string }) {
                     const d = detail.get(s.id);
                     return (
                       <li key={s.id}>
-                        <button className="ad-carte-demande" onClick={() => aller('demandes', s.id)}>
+                        <button className="ad-carte-demande" onClick={() => versDemande(s.id)}>
                           <span className="ad-cd-haut">
                             {s.urgente && <span className="pastille err">Urgent</span>}
                             {s.sante && <span className="pastille"><Ico n="cadenas" taille={18} /> Confidentiel</span>}
@@ -86,17 +101,49 @@ export default function Demandes({ param }: { param?: string }) {
   );
 }
 
-function FicheDemande({ s, d, retour, recharger }: { s: R; d?: R; retour: () => void; recharger: () => Promise<void> }) {
+function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: () => void; recharger: () => Promise<void>; dans?: DansPole }) {
   const sb = createClient();
-  const { moi, membres, aller } = useAdmin();
+  const { moi, membres, aller, gouv, poles } = useAdmin();
+  // Qui peut agir : le bureau ; dans le pôle, responsable, adjoint et chargé de mission (pas les jeunes de la relève)
+  const maFonction = d ? poles.find((x) => x.id === d.pole_id)?.fonction : undefined;
+  const peutTraiter = gouv || maFonction === 'responsable' || maFonction === 'adjoint' || maFonction === 'charge_mission';
+  const peutAttribuer = gouv || maFonction === 'responsable' || maFonction === 'adjoint';
+  // Contact de l'auteur : contact_demande() ne répond qu'à ceux qui traitent la demande (bureau, membres du pôle hors
+  // jeune relève ; santé : référent ou direction du pôle). Pour les autres, ou en cas d'erreur : rien n'est affiché.
+  const [contact, setContact] = useState<R | null>(null);
+  useEffect(() => {
+    setContact(null);
+    if (!d?.id) return;
+    let fini = false;
+    sb.rpc('contact_demande', { p_demande: d.id }).then(({ data, error }) => { if (!fini && !error && data) setContact(data as R); });
+    return () => { fini = true; };
+  }, [sb, d?.id]);
+  // Hors bureau, les fiches des membres ne sont pas lisibles : seuls les noms de l'équipe du pôle sont demandés à la base
+  const [nomsHors, setNomsHors] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (gouv || !d) return;
+    let fini = false;
+    (async () => {
+      const { data: pm } = await sb.from('pole_membres').select('profil_id').eq('pole_id', d.pole_id);
+      const ids = [...new Set([d.referent_id, ...((pm as R[]) ?? []).map((x) => x.profil_id)].filter(Boolean))] as string[];
+      const res = await Promise.all(ids.map((id) => sb.rpc('nom_affiche', { p: id }).then(({ data }) => [id, (data as string) ?? 'Membre'] as [string, string])));
+      if (!fini) setNomsHors(Object.fromEntries(res));
+    })();
+    return () => { fini = true; };
+  }, [sb, gouv, d]);
+  const membreHors = (id?: string | null): R | null => (id && nomsHors[id] ? { id, prenom: nomsHors[id].split(' ')[0], nom: nomsHors[id].split(' ').slice(1).join(' ') } : null);
   const [msgs, setMsgs] = useState<R[]>([]);
   const [texte, setTexte] = useState('');
   const [interne, setInterne] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState(''); const [ok, setOk] = useState('');
   const [equipe, setEquipe] = useState<R[]>([]);
-  const auteur = d ? membres.find((m) => m.id === d.auteur_id) : null;
-  const referent = d?.referent_id ? membres.find((m) => m.id === d.referent_id) : null;
+  const fiche = d && gouv ? membres.find((m) => m.id === d.auteur_id) : undefined; // bureau : lien vers la fiche
+  const nomAuteur = (contact?.nom as string | undefined)?.trim() || '';
+  const prenomAuteur = nomAuteur.split(' ')[0] || '';
+  const telAuteur = (contact?.telephone as string | undefined) ?? '';
+  const waAuteur = whatsapp(telAuteur);
+  const referent = d?.referent_id ? (gouv ? membres.find((m) => m.id === d.referent_id) : (d.referent_id === moi.id ? moi : membreHors(d.referent_id))) : null;
 
   const chargerMsgs = useCallback(async () => {
     if (!d) return;
@@ -109,9 +156,11 @@ function FicheDemande({ s, d, retour, recharger }: { s: R; d?: R; retour: () => 
     // Référents possibles : membres du pôle ; pour une demande non confidentielle, aussi le gouvernement
     sb.from('pole_membres').select('profil_id,fonction').eq('pole_id', d.pole_id).then(({ data }) => {
       const ids = new Set(((data as R[]) ?? []).map((x) => x.profil_id));
-      setEquipe(membres.filter((m) => ids.has(m.id) || (!d.sante && (m.role === 'gouvernement' || m.role === 'admin'))));
+      if (gouv) setEquipe(membres.filter((m) => ids.has(m.id) || (!d.sante && (m.role === 'gouvernement' || m.role === 'admin'))));
+      else setEquipe([...ids].map((id) => (id === moi.id ? moi : membreHors(id))).filter(Boolean) as R[]);
     });
-  }, [sb, d, membres]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sb, d, membres, gouv, nomsHors, moi]);
   // Temps réel : nouveaux messages
   useEffect(() => {
     if (!d) return;
@@ -138,7 +187,7 @@ function FicheDemande({ s, d, retour, recharger }: { s: R; d?: R; retour: () => 
   const statut = (d?.statut ?? s.statut) as Statut;
   return (
     <div className="ad-page">
-      <button className="lien ad-retour" onClick={retour}><Ico n="retour" /> Toutes les demandes</button>
+      <button className="lien ad-retour" onClick={retour}><Ico n="retour" /> {dans ? `Retour au pôle ${dans.nom}` : 'Toutes les demandes'}</button>
       <header className="ad-titre">
         <div>
           <p className="lab">{s.service} · {s.pole}</p>
@@ -164,11 +213,15 @@ function FicheDemande({ s, d, retour, recharger }: { s: R; d?: R; retour: () => 
             <h2 className="ad-h2">La demande</h2>
             <p className="small">Reçue le {fmtDate(d.created_at, { dateStyle: 'long', timeStyle: 'short' })}</p>
             {d.description ? <p className="ad-texte">{d.description}</p> : <p className="muted">Pas de description.</p>}
-            {auteur && (
-              <div className="ad-qui">
-                <div><b>{nomDe(auteur)}</b><span>{[auteur.numero_membre, auteur.telephone].filter(Boolean).join(' · ')}</span></div>
-                {auteur.telephone && <a className="btn o sm" href={`tel:${auteur.telephone.replace(/[^\d+]/g, '')}`}><Ico n="tel" /> Appeler</a>}
-                <button className="lien" onClick={() => aller('membres', auteur.id)}>Fiche</button>
+            {contact && (
+              <div className="ad-qui ad-contact">
+                <div><b>{nomAuteur || 'Membre'}</b><span>{[fiche?.numero_membre, contact.ville, telAuteur].filter(Boolean).join(' · ')}</span></div>
+                <div className="ad-item-actions">
+                  {telAuteur && <a className="btn o sm" href={`tel:${telNet(telAuteur)}`}><Ico n="tel" /> Appeler</a>}
+                  {waAuteur && <a className="btn o sm" href={waAuteur} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" /> WhatsApp</a>}
+                  {contact.email && <a className="btn o sm" href={`mailto:${contact.email}?subject=${encodeURIComponent(`Votre demande : ${d.objet ?? s.service}`)}`}><Ico n="mail" /> E-mail</a>}
+                  {gouv && fiche && <button className="lien" onClick={() => aller('membres', fiche.id)}>Fiche</button>}
+                </div>
               </div>
             )}
           </section>
@@ -176,13 +229,14 @@ function FicheDemande({ s, d, retour, recharger }: { s: R; d?: R; retour: () => 
           <section className="panneau ad-pile">
             <h2 className="ad-h2">Suivi</h2>
             <div className="ad-qui"><div><b>Référent</b><span>{referent ? nomDe(referent) : 'Personne pour le moment'}</span></div></div>
+            {peutTraiter ? <>
             <div className="ad-barre">
               {d.referent_id !== moi.id && <button className="btn" onClick={() => maj({ referent_id: moi.id, ...(statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Vous êtes référent de cette demande.')}>Je m’en occupe</button>}
-              <label className="champ"><span>Attribuer à…</span>
+              {peutAttribuer && <label className="champ"><span>Attribuer à…</span>
                 <select className="input" value={d.referent_id ?? ''} onChange={(e) => maj({ referent_id: e.target.value || null, ...(e.target.value && statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Référent mis à jour.')}>
                   <option value="">Personne</option>
                   {equipe.map((m) => <option key={m.id} value={m.id}>{nomDe(m)}</option>)}
-                </select></label>
+                </select></label>}
             </div>
             <fieldset className="ad-fs"><legend className="lab">Statut</legend>
               <ol className="ad-statuts">
@@ -195,13 +249,15 @@ function FicheDemande({ s, d, retour, recharger }: { s: R; d?: R; retour: () => 
                 ))}
               </ol>
             </fieldset>
+            </> : <p className="muted">Vous suivez cette demande. La prise en charge revient au responsable, à l’adjoint et aux chargés de mission du pôle.</p>}
             {ok && <p className="succes" role="status">{ok}</p>}
             <p className="erreur" role="alert">{err}</p>
           </section>
 
           <section className="panneau ad-pile ad-fil-zone">
             <h2 className="ad-h2">Échanges</h2>
-            {!msgs.length ? <p className="muted">Aucun message. Écrivez au membre pour lui dire que sa demande est prise en charge.</p> : (
+            {!peutTraiter ? <p className="muted">Les échanges avec la famille sont réservés au responsable, à l’adjoint et aux chargés de mission du pôle.</p>
+              : !msgs.length ? <p className="muted">Aucun message. Écrivez au membre pour lui dire que sa demande est prise en charge.</p> : (
               <ul className="ad-fil">
                 {msgs.map((x) => (
                   <li key={x.id} className={`${x.interne ? 'interne' : ''} ${x.auteur_id === d.auteur_id ? 'membre' : 'equipe'}`}>
@@ -211,13 +267,15 @@ function FicheDemande({ s, d, retour, recharger }: { s: R; d?: R; retour: () => 
                 ))}
               </ul>
             )}
+            {peutTraiter && <>
             <div className="puces" role="group" aria-label="Type de message">
               <button type="button" className="puce-choix" aria-pressed={!interne} onClick={() => setInterne(false)}>Message au membre</button>
               <button type="button" className="puce-choix" aria-pressed={interne} onClick={() => setInterne(true)}>Note interne</button>
             </div>
-            <label className="champ"><span>{interne ? 'Note interne (invisible du membre)' : `Message à ${auteur?.prenom ?? 'la personne'}`}</span>
+            <label className="champ"><span>{interne ? 'Note interne (invisible du membre)' : `Message à ${prenomAuteur || 'la personne'}`}</span>
               <textarea className="input" value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={4000} /></label>
             <button className="btn" disabled={envoi || !texte.trim()} onClick={envoyer}>{envoi ? 'Envoi…' : interne ? 'Ajouter la note' : 'Envoyer au membre'}</button>
+            </>}
           </section>
         </div>
       )}
