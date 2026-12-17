@@ -52,16 +52,14 @@ export default function Cagnottes() {
 
 function FormCagnotte({ fermer, fini }: { fermer: () => void; fini: (slug: string) => void }) {
   const sb = createClient();
-  const [v, setV] = useState({ titre: '', texte: '', publication: '', public: true });
+  const [v, setV] = useState({ titre: '', texte: '', public: true });
   const [referent, setReferent] = useState<R | null>(null);
-  const [pubs, setPubs] = useState<R[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
-  useEffect(() => { sb.from('publications').select('id,titre,rubrique').eq('rubrique', 'carnet').order('created_at', { ascending: false }).limit(30).then(({ data }) => setPubs(data ?? [])); }, [sb]);
   const ok = v.titre.trim().length >= 3 && !!referent?.numero_membre;
   const enregistrer = async () => {
     setEnvoi(true); setErr('');
-    const { data, error } = await sb.rpc('creer_cagnotte', { p_titre: v.titre.trim(), p_texte: v.texte.trim(), p_numero_referent: referent?.numero_membre ?? '', p_publication: v.publication || null, p_public: v.public });
+    const { data, error } = await sb.rpc('creer_cagnotte', { p_titre: v.titre.trim(), p_texte: v.texte.trim(), p_numero_referent: referent?.numero_membre ?? '', p_publication: null, p_public: v.public });
     setEnvoi(false);
     if (error) { setErr(messageErreur(error)); return; }
     fini(String(data));
@@ -74,9 +72,6 @@ function FormCagnotte({ fermer, fini }: { fermer: () => void; fini: (slug: strin
         <label className="champ"><span>Quelques mots pour les donateurs (facultatif)</span><textarea className="input" value={v.texte} onChange={(e) => setV({ ...v, texte: e.target.value })} maxLength={3000} /></label>
         <ChoixMembre valeur={referent} changer={setReferent} libelle="Le référent de la famille (membre)"
           aide="Tapez son nom : la liste montre son numéro de carte, sa ville et son année de naissance pour ne pas se tromper de personne. Le référent reçoit les virements « courses » et « l’après » ; son RIB se donne à la trésorerie, jamais sur le site." />
-        <label className="champ"><span>Avis de décès lié (facultatif)</span>
-          <select className="input" value={v.publication} onChange={(e) => setV({ ...v, publication: e.target.value })}><option value="">Aucun</option>{pubs.map((p) => <option key={p.id} value={p.id}>{p.titre}</option>)}</select>
-          <small>La cagnotte s’affiche sous l’avis, dans la fiche d’actualité.</small></label>
         <div className="tuiles petites">
           <button type="button" className="tuile" aria-pressed={v.public} onClick={() => setV({ ...v, public: true })}><b>Lien partageable</b><span>Famille, village, amis : tout le monde peut donner avec le lien.</span></button>
           <button type="button" className="tuile" aria-pressed={!v.public} onClick={() => setV({ ...v, public: false })}><b>Membres seulement</b><span>Visible et ouverte aux seuls membres connectés.</span></button>
