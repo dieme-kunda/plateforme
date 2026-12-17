@@ -360,3 +360,7 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
 @media (max-width: 760px) { .acc-sous span { display: block; } }
 @media (min-width: 900px) { .acc-vie { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .hero .hero-forum { opacity: 1; animation: none; } }
+/* Secteur 5 : agenda */
+.sorties .tete .chips { margin-top: 14px; }
+.agenda-bas { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 20px 24px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); }
+.agenda-bas p { margin: 0; font-size: 19px; max-width: 60ch; }

@@ -10,7 +10,11 @@ import { pctEconomie } from '@/lib/remise';
 // Colonnes publiques seulement (jamais le lien visio ni les infos réservées aux inscrits)
 const COLONNES = 'id,slug,titre,accroche,lieu,adresse,debut,fin,seances,type,pole_id,photo_url,prix_carte,prix_cotisant,tarif,public_cible,age_min,age_max,capacite,reserve_porteurs,statut,public,format';
 
-export default function ActivitesPubliques({ connecte, exclure = ['forum-2027'] }: { connecte: boolean; exclure?: string[] }) {
+/** Familles de l'agenda public : sorties, cours, rendez-vous (ateliers, réunions, événements). */
+export const FILTRES_AGENDA: [string, string][] = [['tous', 'Tout'], ['sortie', 'Sorties'], ['cours', 'Cours'], ['rdv', 'Ateliers et rendez-vous']];
+const familleDe = (t?: string | null) => (t === 'sortie' || t === 'cours' ? t : 'rdv');
+
+export default function ActivitesPubliques({ connecte, exclure = [], filtre = 'tous' }: { connecte: boolean; exclure?: string[]; filtre?: string }) {
   const sb = createClient();
   const poles = usePolesCouleurs();
   const [l, setL] = useState<R[]>([]);
@@ -19,12 +23,13 @@ export default function ActivitesPubliques({ connecte, exclure = ['forum-2027'] 
     sb.from('evenements').select(COLONNES).eq('statut', 'publie').eq('public', true)
       .gte('debut', new Date(Date.now() - 200 * 864e5).toISOString()).order('debut').limit(60)
       .then(({ data }) => setL(((data ?? []) as R[]).filter((e) => aVenir(e) && !exclure.includes(e.slug))
-        .sort((a, b) => +new Date(prochaineDate(a)) - +new Date(prochaineDate(b))).slice(0, 9)));
+        .sort((a, b) => +new Date(prochaineDate(a)) - +new Date(prochaineDate(b)))));
   }, [sb]);
-  if (!l.length) return null;
+  const vus = l.filter((e) => filtre === 'tous' || familleDe(e.type) === filtre).slice(0, 9);
+  if (!vus.length) return <p className="ev-vide">{l.length ? 'Rien de prévu dans cette catégorie pour l’instant. Les prochaines dates s’afficheront ici.' : 'Les prochaines sorties, cours et rendez-vous s’afficheront ici dès qu’ils seront datés.'}</p>;
   return (
     <>
-      {l.map((e) => {
+      {vus.map((e) => {
         const pole = poles.find((p) => p.id === e.pole_id);
         const d = datesDe(e);
         const px = prixDe(e, false);
@@ -42,11 +47,11 @@ export default function ActivitesPubliques({ connecte, exclure = ['forum-2027'] 
             </div>
             <div className="act-pub-txt">
               <div className="lab">{d.length > 1 ? `${d.length} séances · dès le ${dateLongue(d[0])}` : dateLongue(e.debut)}</div>
-              <h3>{e.titre}</h3>
+              <h3><Link className="act-pub-lien" href={suite}>{e.titre}</Link></h3>
               {e.accroche && <p>{e.accroche}</p>}
               {(e.lieu || publicDe(e)) && <p className="small">{[e.lieu, publicDe(e) ? `pour ${publicDe(e)}` : ''].filter(Boolean).join(' · ')}</p>}
               <div className="prix">{px ? `${euros(px.plein)}${px.reduit < px.plein ? ` · cotisants et seniors ${euros(px.reduit)} (−${pctEconomie(px.plein, px.reduit)} %)` : ''}` : (e.tarif || 'Entrée libre')}{e.capacite && reste !== 0 ? ` · ${textePlaces(e, reste)}` : ''}</div>
-              {reste === 0 ? <span className="pastille att" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>Complet</span> : <Link className="btn sm" href={suite}>Voir et s’inscrire</Link>}
+              {reste === 0 ? <span className="pastille att" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>Complet</span> : <span className="btn sm" aria-hidden="true">Voir et s’inscrire</span>}
             </div>
           </article>
         );

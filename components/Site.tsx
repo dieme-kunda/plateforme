@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import ActivitesPubliques from '@/components/activites/ActivitesPubliques';
+import ActivitesPubliques, { FILTRES_AGENDA } from '@/components/activites/ActivitesPubliques';
 import FilActualite from '@/components/FilActualite';
 import MotsJoolaPublic from '@/components/MotsJoolaPublic';
 import CarteMembre from './CarteMembre';
@@ -38,14 +38,6 @@ const ETAPES = [
   ['Toujours', 'Transmettre', 'Témoignages, archives, succession préparée sereinement.', 'culture'],
 ];
 
-const SORTIES = [
-  { p: 'jeunes', d: 'Chaque semaine · en visio', t: 'Cours du soir', x: 'Mathématiques, anglais, aide aux devoirs, donnés par des intervenants de la maison.', pr: 'remise' },
-  { p: 'parents', d: 'En préparation', t: 'Bateau-mouche pour les parents', x: 'Une sortie sur la Seine pour les anciens, encadrée par des bénévoles.', pr: 'remise' },
-  { p: 'familles', d: 'En préparation', t: 'Tour Eiffel en familles', x: 'Avec les places obtenues par les comités d’entreprise des membres.', pr: 'remise' },
-  { p: 'jeunes', d: 'En préparation', t: 'Découverte des métiers', x: 'Visite d’un lieu de travail : médias, logistique, petite enfance.', pr: 'Réservé aux porteurs de la carte' },
-  { p: 'familles', d: 'En préparation', t: 'Cours de joola', x: 'Salutations, mots de la maison, en salle et en visio, pour enfants et adultes.', pr: 'remise' },
-];
-const PUBLICS = [['tous', 'Tout'], ['jeunes', 'Jeunes'], ['familles', 'Familles'], ['parents', 'Parents et anciens']];
 // Exemples seulement : les prix varient selon l'activité ; le prix cotisant se calcule avec la remise en vigueur.
 const SIM: [string, number][] = [['Une sortie', 20], ['Un atelier', 15], ['Un cours du soir', 10]];
 const eur = (n: number) => `${n.toFixed(n % 1 ? 2 : 0).replace('.', ',')} €`;
@@ -312,18 +304,16 @@ export default function Site() {
       </div></section>
 
       <section className="sorties" id="sorties"><div className="w">
-        <div className="tete"><h2 className="revele">Agenda et sorties</h2>
-          <div className="chips" role="group" aria-label="Filtrer par public">{PUBLICS.map(([v, l]) => <button key={v} aria-pressed={filtre === v} onClick={() => setFiltre(v)}>{l}</button>)}</div></div>
+        <div className="tete"><h2 className="revele">L’agenda</h2>
+          <div><p className="muted revele" style={{ marginTop: 0 }}>Sorties, cours et rendez-vous des pôles. Touchez une activité pour tout lire et vous inscrire.</p>
+          <div className="chips" role="group" aria-label="Afficher">{FILTRES_AGENDA.map(([v, l]) => <button key={v} aria-pressed={filtre === v} onClick={() => setFiltre(v)}>{l}</button>)}</div></div></div>
         <div className="ev">
-          <article className="e big revele"><img className="e-fond" src="/img/rassemblement.webp" alt="" aria-hidden="true" /><div className="e-txt"><div className="lab">Dimanche 10 janvier 2027 · 12 h – 17 h</div><h3>Forum des familles Diémé Kunda</h3>
-            <p>École Plaisir d’Enfance, Paris 19e. Accueil, restauration, salles des pôles et parcours Culture, Jeunesse, Entrepreneuriat. On y découvre la maison, on y prend sa carte.</p>
-            <div className="prix">Entrée libre · 150 places{inscrits !== null ? ` · ${inscrits} inscrits` : ''}</div>
-            <button className="btn cr" onClick={ouvrir}>Je m’inscris</button></div></article>
-          <ActivitesPubliques connecte={connecte} />
-          {SORTIES.filter((e) => filtre === 'tous' || e.p === filtre).map((e) => (
-            <article className="e revele" key={e.t}><div className="lab">{e.d}</div><h3>{e.t}</h3><p>{e.x}</p><div className="prix">{e.pr === 'remise' ? `Prix selon l’activité · jusqu’à −${pct} % avec la cotisation` : e.pr}</div></article>))}
+          <ActivitesPubliques connecte={connecte} filtre={filtre} />
         </div>
-        <p className="small" style={{ marginTop: 16 }}>Les sorties « en préparation » seront datées ici dès que les places seront confirmées.</p>
+        <div className="agenda-bas revele">
+          <p><b>Les nouvelles de la maison</b> (naissances, mariages, deuils, annonces des pôles) sont dans les actualités.</p>
+          <Link className="btn o" href="/actualites">Voir toutes les actualités</Link>
+        </div>
       </div></section>
 
       <section className="adh" id="adherer"><div className="w">
