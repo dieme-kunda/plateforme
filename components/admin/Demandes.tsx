@@ -1,4 +1,5 @@
 'use client';
+import EcrireRapport from '@/components/suivi/EcrireRapport';
 // Demandes : file de traitement par pôle, référent, statut, échanges avec le membre et notes internes.
 // Confidentialité santé : le bureau ne voit que catégorie et statut (suivi_demandes) ; le détail n'est lu
 // dans la table demandes que si la base l'autorise (référent ou direction du pôle).
@@ -26,7 +27,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const [err, setErr] = useState('');
   const charger = useCallback(async () => {
-    let q = sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,motif,reponses,description,urgente,statut,referent_id,created_at,updated_at');
+    let q = sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,motif,reponses,description,urgente,statut,referent_id,created_at,updated_at,pour_personne_id');
     if (dans) q = q.eq('pole_id', dans.pole);
     if (gouv) {
       // Bureau : suivi_demandes (santé : catégorie et statut seulement) + détail lisible
@@ -295,6 +296,14 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             {ok && <p className="succes" role="status">{ok}</p>}
             <p className="erreur" role="alert">{err}</p>
           </section>
+
+          {d.pour_personne_id && (
+            <section className="panneau ad-pile ad-o5">
+              <h2 className="ad-h2">Rapport pour la famille</h2>
+              <p className="small" style={{ margin: 0 }}>Cette demande est faite pour un parent. Après chaque visite, courses ou démarche, écrivez ce qui a été fait : ses enfants référents le lisent dans leur espace.</p>
+              <EcrireRapport personneDepart={d.pour_personne_id} demande={d.id} />
+            </section>
+          )}
 
           <section className="panneau ad-pile ad-fil-zone ad-o5">
             <h2 className="ad-h2">Échanges</h2>

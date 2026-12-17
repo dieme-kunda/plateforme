@@ -13,6 +13,8 @@ import Arbre from '@/components/famille/Arbre';
 import Repertoire from '@/components/famille/Repertoire';
 import ChoixVillage from '@/components/ChoixVillage';
 import AgendaActivites from '@/components/activites/AgendaActivites';
+import SuiviProches from '@/components/suivi/SuiviProches';
+import EcrireRapport from '@/components/suivi/EcrireRapport';
 import QuestionsGuide from '@/components/guides/QuestionsGuide';
 import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
@@ -40,6 +42,7 @@ const I: Record<string, string> = {
   repertoire: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7M9 12h7M9 16h4M3 7h3M3 12h3M3 17h3"/>',
   fiche: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
   accompagne: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  suivi: '<path d="M12 21s-7-4.4-7-9.6A4.1 4.1 0 0 1 12 8.6a4.1 4.1 0 0 1 7 2.8c0 5.2-7 9.6-7 9.6z"/><path d="M8 13h2.2l1.2-2 1.8 4 1.2-2H16"/>',
   aide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>',
   tel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
   qr: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3"/>',
@@ -71,6 +74,7 @@ const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'oncles', l: 'Mes oncles', d: 'Côté mère : la famille de ma mère' },
   { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
   { k: 'demandes', l: 'Mes demandes', court: 'Demandes', d: 'Demander un accompagnement' },
+  { k: 'suivi', l: 'Suivi de mes proches', court: 'Suivi', d: 'Rapports sur mes parents, présence de mes enfants' },
   { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
   { k: 'repertoire', l: 'Répertoire', d: 'Retrouver la famille' },
   { k: 'fiche', l: 'Ma fiche', d: 'Mes informations, mes choix' },
@@ -222,6 +226,7 @@ export default function Espace() {
             {onglet === 'carte' && <MaCarte p={p} installEvt={installEvt} lignee={texteLignee(lignee)} />}
             {onglet === 'agenda' && <Agenda p={p} aller={aller} />}
             {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
+            {onglet === 'suivi' && <SuiviProches aller={aller} />}
             {onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
             {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} />}
             {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
@@ -425,6 +430,8 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
     sb.from('demandes').select('id,objet,statut,service_id').eq('auteur_id', p.id).in('statut', ['nouvelle', 'prise_en_charge', 'en_cours']).order('updated_at', { ascending: false })
       .then(({ data }) => setEnCours(data ?? []));
   }, [sb, p.id]);
+  const [nouveauxRapports, setNouveauxRapports] = useState<R[]>([]);
+  useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setNouveauxRapports(((data as R[]) ?? []).filter((x) => x.nouveaux > 0))); }, [sb]);
   const lire = (id: string) => { const n = [...new Set([...lues, id])]; setLues(n); try { localStorage.setItem('dk-lues', JSON.stringify(n)); } catch { /* rien */ } };
 
   const valide = carteValable(p);
@@ -439,6 +446,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   if (!valide) actions.push({ t: 'Activer ma carte', d: 'Votre carte s’active dès que vos 30 € sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu.', b: 'Voir comment', f: () => aller('carte') });
   if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Voir ma carte', f: () => aller('carte') });
   if (prochain && !estInscrit && prochain.inscriptions_ouvertes) actions.push({ t: `M’inscrire : ${prochain.titre}`, d: 'Un toucher, et votre billet QR arrive dans votre espace.', b: 'M’inscrire', f: () => aller('agenda') });
+  nouveauxRapports.forEach((x) => actions.unshift({ t: `Nouveau rapport : ${x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'un proche'}`, d: `${x.nouveaux} rapport${x.nouveaux > 1 ? 's' : ''} de la maison sur votre proche.`, b: 'Lire', f: () => aller('suivi') }));
   enCours.slice(0, 2).forEach((d) => actions.push({ t: `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
   actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre arbre se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
 
@@ -1105,7 +1113,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
     </div>
   );
 
-  if (vue === 'nouvelle') return <NouvelleDemande p={p} services={services} depart={extra.service} annuler={() => setVue('liste')}
+  if (vue === 'nouvelle') return <NouvelleDemande p={p} services={services} depart={extra.service} pour={extra.pour} annuler={() => setVue('liste')}
     fini={(id) => { charger(); setVoir(id); setVue('detail'); }} />;
 
   const d = liste?.find((x) => x.id === voir);
@@ -1147,7 +1155,7 @@ function Frise({ statut }: { statut: string }) {
   );
 }
 
-function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; services: R[]; depart?: string; annuler: () => void; fini: (id: string) => void }) {
+function NouvelleDemande({ p, services, depart, pour, annuler, fini }: { p: R; services: R[]; depart?: string; pour?: string; annuler: () => void; fini: (id: string) => void }) {
   const sb = createClient();
   const [etape, setEtape] = useState(depart ? 2 : 1);
   const [sens, setSens] = useState<'d' | 'g'>('d');
@@ -1155,6 +1163,12 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
     mode: p.telephone ? 'appel' : 'email', tel: p.telephone ?? '', email: p.email ?? '', creneaux: [] as string[] });
   const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [envoyee, setEnvoyee] = useState<string | null>(null);
+  // Demande pour un parent dont je suis référent (ses autres référents la suivent aussi)
+  const [proches, setProches] = useState<R[]>([]);
+  const [pourQui, setPourQui] = useState<string>(pour ?? '');
+  useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setProches(((data as R[]) ?? []).filter((x) => x.referent && !x.decede))); }, [sb]);
+  const procheChoisi = proches.find((x) => x.personne_id === pourQui);
+  const nomProche = (x: R) => (x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'mon proche');
   const objetRef = useRef<HTMLInputElement>(null);
   // Guides d'accompagnement : motifs proposés et questions posées tout de suite à la famille (sans guide : comme avant)
   const [guides, setGuides] = useState<Guide[]>([]);
@@ -1187,6 +1201,7 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
     const description = [f.precisions.trim(), `— Pour me recontacter : ${joindre}.`].filter(Boolean).join('\n\n');
     const ligne: R = { service_id: f.service_id, objet: f.objet.trim().slice(0, 200), description, urgente: !!f.urgente };
     if (f.motif) ligne.motif = f.motif.slice(0, 80);
+    if (procheChoisi) ligne.pour_personne_id = procheChoisi.personne_id;
     if (guide && Object.keys(reponses).length) ligne.reponses = reponses;
     const { data, error } = await sb.from('demandes').insert(ligne).select('id').single();
     setEnvoi(false);
@@ -1234,6 +1249,14 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
         {etape === 2 && (<>
           <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
           {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle : seul le référent du pôle Solidarité la lit.</div>}
+          {proches.length > 0 && (
+            <div className="champ"><span>Pour qui ?</span>
+              <div className="puces" role="radiogroup" aria-label="Pour qui">
+                <button type="button" role="radio" className="puce-choix" aria-checked={!pourQui} aria-pressed={!pourQui} onClick={() => setPourQui('')}>Pour moi</button>
+                {proches.map((x) => <button key={x.personne_id} type="button" role="radio" className="puce-choix" aria-checked={pourQui === x.personne_id} aria-pressed={pourQui === x.personne_id} onClick={() => setPourQui(x.personne_id)}>Pour {nomProche(x)}</button>)}
+              </div>
+              {procheChoisi && <small>{confidentiel ? 'Demande confidentielle : vous seul la suivez.' : `Les autres référents de ${nomProche(procheChoisi)} la suivent aussi, et les rapports arrivent dans « Suivi de mes proches ».`}</small>}</div>
+          )}
           <div className="champ"><span>De quoi s’agit-il ?</span>
             <div className="puces">{motifsDuService(guides, f.service_id, MOTIFS[f.service_id] ?? []).map((m) => (
               <button key={m} type="button" className="puce-choix" aria-pressed={m !== 'Autre chose' && f.motif === m}
@@ -1270,6 +1293,7 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
           <div className="es-titre"><h2>Vérifiez et envoyez</h2></div>
           <div className="es-recap">
             <div><span>Service</span>{s?.nom}{confidentiel ? ' · confidentiel' : ''}</div>
+            {procheChoisi && <div><span>Pour</span>{nomProche(procheChoisi)} {procheChoisi.nom ?? ''}</div>}
             <div><span>Objet</span>{f.objet}</div>
             {paires.length > 0 && <div><span>Vos réponses</span><ul className="gd-recap">{paires.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
             {f.precisions.trim() && <div><span>Précisions</span><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{f.precisions.trim()}</p></div>}
@@ -1624,6 +1648,8 @@ function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | null; re
         {(!evtJour || !evtJour.length) && <a className="btn o" style={{ justifySelf: 'start' }} href="/admin#forum">Scanner d’accueil</a>}
       </div>
 
+      <RapportBenevole />
+
       <div className="panneau es-lignee">
         <span className="es-lab" style={{ margin: 0 }}>Mes disponibilités</span>
         <p style={{ margin: 0 }}>Dites-nous quand vous êtes plutôt disponible. Personne ne vous appellera en dehors.</p>
@@ -1646,6 +1672,19 @@ function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | null; re
           </ul>
         )}
       </div>
+    </div>
+  );
+}
+
+function RapportBenevole() {
+  const [ouvert, setOuvert] = useState(false);
+  const [n, setN] = useState(0);
+  return (
+    <div className="panneau es-lignee">
+      <span className="es-lab" style={{ margin: 0 }}>Rapport de visite</span>
+      <p style={{ margin: 0 }}>Après une visite, des courses ou une démarche chez un parent, écrivez ce qui a été fait. Le rapport arrive tout de suite chez ses enfants référents.</p>
+      {!ouvert ? <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Écrire un rapport</button>
+        : <><EcrireRapport key={n} fini={() => setN((x) => x + 1)} /><button className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button></>}
     </div>
   );
 }

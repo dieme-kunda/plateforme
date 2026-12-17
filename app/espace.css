@@ -471,3 +471,15 @@
 .es-don-autre { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .es-don-autre .input { width: 110px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Suivi de mes proches */
+.sv-rapports { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.sv-rapports li { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--r); background: var(--creme2, #F4ECE1); border-left: 4px solid var(--bronze); }
+.sv-rapports p { margin: 0; }
+.sv-r-tete { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; }
+.sv-r-tete span:not(.pastille) { color: var(--soft); font-size: 16px; }
+.sv-r-lab { display: block; font-size: 14px; font-weight: 600; letter-spacing: .03em; color: var(--bronze); }
+.sv-bilan, .sv-seances { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sv-bilan li { display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--r); background: var(--creme2, #F4ECE1); }
+.sv-seances li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sv-seances li:last-child { border-bottom: 0; }
