@@ -88,6 +88,20 @@ function useRevele() {
   }, []);
 }
 
+// Forum des familles du 10 janvier 2027 : plan des espaces (7 pôles présents) et affiches des salles
+const FORUM_PLAN: [string, string][] = [
+  ['Accueil', 'Inscription, carte de membre, plan du forum'],
+  ['Salle 1', 'Communication, Média & Édition'],
+  ['Salle 2', 'Solidarité'],
+  ['Salle 3', 'Finances & Juridique'],
+  ['Grande salle', 'Culture & Patrimoine · Éducation & Jeunesse · Entrepreneuriat & Réseau'],
+  ['Restauration', 'À table, en famille'],
+];
+const FORUM_AFFICHES: [string, string][] = [
+  ['accueil', 'Accueil'], ['communication', 'Communication'], ['solidarite', 'Solidarité'], ['finances-juridique', 'Finances & Juridique'],
+  ['culture', 'Culture & Patrimoine'], ['education', 'Éducation & Jeunesse'], ['entrepreneuriat', 'Entrepreneuriat & Réseau'], ['restauration', 'Restauration'],
+];
+
 export default function Site() {
   const sb = createClient();
   const [connecte, setConnecte] = useState(false);
@@ -134,7 +148,7 @@ export default function Site() {
   // Connecté sans carte active : on le dit AVANT le clic (la demande s'ouvre dès que la carte est activée)
   const sansCarte = connecte && carteActive === false;
   const AVIS_CARTE = 'Votre carte est en attente : les demandes s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau). Vous pouvez déjà découvrir chaque service.';
-  const NAV = [['#maison', 'La maison'], ['#accompagne', 'Comment on vous accompagne'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#questions', 'Questions']];
+  const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['#accompagne', 'Comment on vous accompagne'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#questions', 'Questions']];
 
   return (
     <>
@@ -252,6 +266,40 @@ export default function Site() {
 
       <section className="mots-sec"><div className="w">
         <MotsJoolaPublic grand titre="Quelques mots en joola" intro="La langue se transmet d’abord par les mots de tous les jours. Le pôle Culture & Patrimoine en ajoute régulièrement." />
+      </div></section>
+
+      <section className="forum" id="forum"><div className="w">
+        <div className="forum-haut">
+          <div className="forum-texte">
+            <p className="lab revele">Dimanche 10 janvier 2027 · 12 h – 17 h</p>
+            <h2 className="revele">Le forum des familles</h2>
+            <p className="revele">Toutes les familles se retrouvent à l’École Plaisir d’Enfance, 56 rue du Pré-Saint-Gervais, Paris 19e. On y découvre les pôles, on y pose ses questions, on y prend sa carte de membre. Entrée libre.</p>
+            <ul className="forum-plan revele" aria-label="Le plan du forum">
+              {FORUM_PLAN.map(([lieu, quoi]) => <li key={lieu}><b>{lieu}</b><span>{quoi}</span></li>)}
+            </ul>
+            <div className="ctas2 revele">
+              <button className="btn" onClick={ouvrir}>Je m’inscris au forum</button>
+              <a className="btn o" href="/forum/depliant-dieme-kunda.pdf" target="_blank" rel="noopener">Le dépliant (PDF)</a>
+            </div>
+            {inscrits !== null && inscrits > 0 && <p className="small revele">{inscrits} personnes déjà inscrites.</p>}
+          </div>
+          <img className="forum-dessin revele" src="/forum/forum-accueil.webp" alt="Une famille accueillie au forum" loading="lazy" />
+        </div>
+
+        <h3 className="forum-sous revele">Les affiches des salles</h3>
+        <div className="forum-galerie" role="list">
+          {FORUM_AFFICHES.map(([f, t]) => (
+            <a key={f} role="listitem" className="forum-affiche" href={`/forum/kakemono-${f}.webp`} target="_blank" rel="noopener">
+              <img src={`/forum/kakemono-${f}.webp`} alt={`Affiche : ${t}`} loading="lazy" /><span>{t}</span></a>))}
+        </div>
+
+        <h3 className="forum-sous revele">Éducation & Jeunesse : les programmes</h3>
+        <div className="forum-galerie a4" role="list">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <a key={n} role="listitem" className="forum-affiche" href="/forum/affiches-education-jeunesse.pdf" target="_blank" rel="noopener">
+              <img src={`/forum/education-${n}.webp`} alt={`Affiche Éducation & Jeunesse ${n}`} loading="lazy" /></a>))}
+        </div>
+        <p className="small"><a className="lien" href="/forum/affiches-education-jeunesse.pdf" target="_blank" rel="noopener">Télécharger les affiches Éducation & Jeunesse (PDF)</a></p>
       </div></section>
 
       <section className="sorties" id="sorties"><div className="w">

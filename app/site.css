@@ -277,3 +277,24 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
 .mots-sec .mots > div .lab { font-size: var(--t-label, 18px); }
 /* Le fil et les mots sont eux-mêmes des <section> : sans ceci, « :where(.site) section » leur ajoutait 96 px en haut et en bas (grand vide autour du fil) */
 .fil-sec .fil, .mots-sec .mots { padding: 0; }
+
+/* Le forum des familles */
+.forum { background: var(--creme, #FDF2DE); }
+.forum-haut { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.forum-texte { display: grid; gap: 16px; }
+.forum-texte > p { margin: 0; font-size: 20px; color: var(--soft); }
+.forum-dessin { width: 100%; height: auto; border-radius: var(--r-l); }
+.forum-plan { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.forum-plan li { display: grid; grid-template-columns: 9.5em 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 18px; }
+.forum-plan b { font: 700 17px var(--cond); text-transform: uppercase; letter-spacing: .06em; color: var(--terre, #B04A1C); }
+.forum-sous { margin: 56px 0 18px; font-size: 28px; }
+.forum-galerie { display: grid; grid-auto-flow: column; grid-auto-columns: 170px; gap: 14px; overflow-x: auto; padding-bottom: 10px; scroll-snap-type: x mandatory; }
+.forum-galerie.a4 { grid-auto-columns: 210px; }
+.forum-affiche { display: grid; gap: 8px; text-decoration: none; color: inherit; scroll-snap-align: start; }
+.forum-affiche img { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 6px 18px rgba(28, 40, 70, .14); background: #fff; }
+.forum-affiche span { font: 600 16px var(--cond); text-align: center; }
+@media (max-width: 860px) {
+  .forum-haut { grid-template-columns: 1fr; }
+  .forum-dessin { order: -1; max-width: 420px; justify-self: center; }
+  .forum-plan li { grid-template-columns: 1fr; gap: 2px; }
+}
