@@ -11,12 +11,14 @@ import Depenses from './Depenses';
 import Comptabilite from './Comptabilite';
 import AssembleeGenerale from './AssembleeGenerale';
 import HelloAsso from './HelloAsso';
+import Cagnottes from './Cagnottes';
 import { ReglagesBanque } from '../ReglagesTarifs';
 
-export type Onglet = 'tableau' | 'helloasso' | 'registre' | 'depots' | 'depenses' | 'compta' | 'ag';
+export type Onglet = 'tableau' | 'helloasso' | 'cagnottes' | 'registre' | 'depots' | 'depenses' | 'compta' | 'ag';
 const ONGLETS: [Onglet, string, string][] = [
   ['tableau', 'Tableau de bord', 'graphique'],
   ['helloasso', 'En ligne (HelloAsso)', 'nuage'],
+  ['cagnottes', 'Cagnottes', 'rembourser'],
   ['registre', 'Registre', 'recu'],
   ['depots', 'Dépôts & clôtures', 'banque'],
   ['depenses', 'Dépenses', 'piece'],
@@ -46,6 +48,7 @@ export default function Finances({ param }: { param?: string }) {
       </nav>
       {onglet === 'tableau' && <TableauFinances vers={vers} />}
       {onglet === 'helloasso' && <HelloAsso />}
+      {onglet === 'cagnottes' && <Cagnottes />}
       {onglet === 'registre' && <Registre recu={sous} vers={vers} />}
       {onglet === 'depots' && <><Depots /><ReglagesBanque /></>}
       {onglet === 'depenses' && <Depenses key={sous ?? ''} filtre={sous} />}

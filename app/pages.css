@@ -1,0 +1,59 @@
+/* Pages publiques simples : actualités, fiches, cagnottes */
+.pp-haut { background: var(--navy); color: var(--ivoire); position: sticky; top: 0; z-index: 20; }
+.pp-haut .w { display: flex; align-items: center; gap: 14px; min-height: 64px; }
+.pp-marque { display: flex; align-items: center; gap: 10px; color: var(--ivoire); text-decoration: none; margin-right: auto; }
+.pp-marque img { border-radius: 8px; background: var(--creme); }
+.pp-marque b { font: 900 21px var(--titre); }
+.pp-haut nav { display: flex; align-items: center; gap: 14px; }
+.pp-haut nav a:not(.btn) { color: var(--ivoire); font: 600 18px var(--cond); text-decoration: none; }
+.pp-haut .btn { background: var(--sable); color: var(--navy); border-color: var(--sable); white-space: nowrap; }
+@media (max-width: 420px) { .pp-marque b { display: none; } }
+.pp-corps { padding: 34px 20px 80px; display: grid; gap: 22px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* Fiche d'actualité */
+.fa { display: grid; gap: 18px; }
+.fa h1 { font-size: clamp(34px, 5vw, 52px); line-height: 1.05; text-wrap: balance; }
+.fa-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0; font: 600 16px var(--cond); letter-spacing: .03em; color: var(--soft); }
+.fa-rub { padding: 4px 12px; border-radius: 999px; background: var(--creme2); color: var(--navy); }
+.fa-rub.r-carnet { background: #E7E4F0; }
+.fa-rub.r-appel { background: #F6E1CF; color: #7A3A12; }
+.fa-rub.r-cours { background: #E3ECE4; color: #2F5136; }
+.fa-rub.r-evenement { background: #E2E8F2; }
+.fa-resume { margin: 0; font-size: 22px; font-style: italic; color: var(--soft); }
+.fa-image { width: 100%; max-height: 420px; object-fit: cover; border-radius: 18px; }
+.fa-texte p { font-size: 19px; line-height: 1.65; margin: 0 0 14px; }
+.fa .btn.xl { justify-self: start; }
+
+/* Liste des actualités */
+.la { display: grid; gap: 20px; }
+.la-tete h1 { font-size: clamp(34px, 5vw, 52px); }
+.la-rubs { display: flex; flex-wrap: wrap; gap: 8px; }
+.la-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.la-carte { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); text-decoration: none; color: var(--ink); }
+.la-carte:hover { border-color: var(--bronze); }
+.la-carte img, .la-pastille { width: 120px; height: 90px; object-fit: cover; border-radius: 12px; display: block; background: var(--creme2); }
+.la-pastille.r-carnet { background: #E7E4F0; } .la-pastille.r-appel { background: #F6E1CF; } .la-pastille.r-cours { background: #E3ECE4; } .la-pastille.r-evenement { background: #E2E8F2; }
+.la-txt { display: grid; gap: 6px; }
+.la-txt b { font: 800 22px/1.2 var(--titre); color: var(--navy); }
+@media (max-width: 520px) { .la-carte { grid-template-columns: 76px minmax(0, 1fr); } .la-carte img, .la-pastille { width: 76px; height: 76px; } .la-txt b { font-size: 19px; } }
+
+/* Cagnotte */
+.cg-bloc { display: grid; gap: 16px; border-left: 6px solid var(--bronze); }
+.cg-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+.cg-tete h2 { font-size: clamp(26px, 3.6vw, 36px); }
+.cg-total { display: grid; justify-items: end; text-align: right; }
+.cg-total b { font: 900 38px var(--titre); color: var(--navy); }
+.cg-total span { font-size: 16px; color: var(--soft); }
+@media (max-width: 560px) { .cg-tete { grid-template-columns: 1fr; } .cg-total { justify-items: start; text-align: left; } }
+.cg-env { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.cg-env li { display: grid; gap: 6px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.cg-env li.choisie { border-color: var(--bronze); box-shadow: 0 0 0 2px color-mix(in srgb, var(--bronze) 30%, transparent); }
+.cg-env b { font: 700 19px var(--cond); color: var(--navy); }
+.cg-env strong { font: 900 28px var(--titre); color: var(--navy); }
+.cg-don { display: grid; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+.cg-choix { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cg-autre { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.cg-autre .input { width: 110px; }
+.cg-qui { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.cg-partage { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

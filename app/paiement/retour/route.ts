@@ -12,11 +12,13 @@ const anonyme = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || 'http
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const echec = !!url.searchParams.get('echec');
+  const c = url.searchParams.get('c');
+  const cagnotte = c && /^[a-z0-9-]{3,80}$/.test(c) ? c : null;   // don à une cagnotte : retour sur sa page
   const vers = (etat: string, recu?: string | null) => {
-    const d = new URL('/espace', url.origin);
+    const d = new URL(cagnotte ? `/cagnotte/${cagnotte}` : '/espace', url.origin);
     d.searchParams.set('paiement', etat);
     if (recu) d.searchParams.set('recu', recu);
-    d.hash = 'carte';
+    if (!cagnotte) d.hash = 'carte';
     return NextResponse.redirect(d);
   };
   if (!helloassoActif()) return vers(echec ? 'echec' : 'attente');

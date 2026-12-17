@@ -203,7 +203,7 @@ export default function Site() {
   const maintenant = useMaintenant();
   const forumAVenir = maintenant < FORUM_FIN.getTime();
   const jours = Math.max(0, Math.ceil((FORUM_DEBUT.getTime() - maintenant) / 864e5));
-  const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['#accompagne', 'Accompagnement'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#questions', 'Questions']];
+  const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['/actualites', 'Actualités'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#accompagne', 'Accompagnement'], ['#questions', 'Questions']];
 
   return (
     <>

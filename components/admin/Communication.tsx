@@ -7,6 +7,7 @@ import { deposerPhoto } from '@/components/activites/commun';
 import { POLES, SITE, fmtDate, fmtHeure } from '@/lib/donnees';
 import Activites from './Activites';
 import ReglagesTarifs from './ReglagesTarifs';
+import { RUBRIQUES, nomRubrique } from '@/lib/rubriques';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, eur, exporterCsv, messageErreur, RIEN_ENREGISTRE, useAdmin, type R } from './outils';
 
 type Onglet = 'annonces' | 'evenements' | 'activites' | 'reglages';
@@ -28,7 +29,7 @@ export default function Communication({ param }: { param?: string }) {
 
 // ---------------- Annonces ----------------
 const ACTIONS: [string, string][] = [['aucune', 'Aucun bouton'], ['inscription', 'S’inscrire à un événement'], ['lien', 'Ouvrir un lien'], ['paiement', 'Payer'], ['formulaire', 'Répondre à un formulaire'], ['presence', 'Confirmer sa présence']];
-const VIDE_ANNONCE: R = { titre: '', resume: '', contenu: '', public: true, publie: true, a_la_une: false, image_url: '', pole_id: '', action: 'aucune', action_libelle: '', action_url: '', evenement_id: '' };
+const VIDE_ANNONCE: R = { rubrique: 'information', titre: '', resume: '', contenu: '', public: true, publie: true, a_la_une: false, image_url: '', pole_id: '', action: 'aucune', action_libelle: '', action_url: '', evenement_id: '' };
 
 function Annonces({ nouvelle }: { nouvelle: boolean }) {
   const sb = createClient();
@@ -43,7 +44,7 @@ function Annonces({ nouvelle }: { nouvelle: boolean }) {
     const { data, error } = await sb.from('publications').update({ publie: !p.publie, publie_le: !p.publie ? new Date().toISOString() : p.publie_le }).eq('id', p.id).select('id');
     setMsg(error ? messageErreur(error) : !data?.length ? RIEN_ENREGISTRE : !p.publie ? 'Annonce publiée.' : 'Annonce retirée.'); charger();
   };
-  const whatsapp = (p: R) => `*${p.titre}*\n${p.resume ? `${p.resume}\n` : ''}${p.contenu ? `\n${p.contenu}\n` : ''}${p.action_url ? `\n${p.action_libelle || 'En savoir plus'} : ${p.action_url}` : `\n${SITE.url}`}\n\n— Diémé Kunda`;
+  const whatsapp = (p: R) => `*${p.titre}*\n${p.resume ? `${p.resume}\n` : ''}${p.contenu ? `\n${p.contenu}\n` : ''}${p.slug ? `\nLire : ${SITE.url}/actualites/${p.slug}` : p.action_url ? `\n${p.action_libelle || 'En savoir plus'} : ${p.action_url}` : `\n${SITE.url}`}\n\n— Diémé Kunda`;
   return (
     <section className="ad-pile">
       <div className="ad-barre"><button className="btn xl" onClick={() => setEdit({ ...VIDE_ANNONCE })}><Ico n="annonce" /> Nouvelle annonce</button></div>
@@ -57,6 +58,7 @@ function Annonces({ nouvelle }: { nouvelle: boolean }) {
                 <span>{p.resume}</span>
                 <span className="ad-lm-tags">
                   <em className={p.publie ? 'ok' : ''}>{p.publie ? `Publiée${p.publie_le ? ` le ${fmtDate(p.publie_le, { dateStyle: 'medium' })}` : ''}` : 'Brouillon'}</em>
+                  <em>{nomRubrique(p.rubrique)}</em>
                   <em>{p.public ? 'Tout le monde' : 'Membres seulement'}</em>
                   {p.action !== 'aucune' && <em>Bouton : {p.action_libelle || ACTIONS.find(([k]) => k === p.action)?.[1]}</em>}
                 </span>
@@ -65,6 +67,7 @@ function Annonces({ nouvelle }: { nouvelle: boolean }) {
                 <button className="btn sm" onClick={() => basculer(p)}>{p.publie ? 'Retirer' : 'Publier'}</button>
                 <button className="btn o sm" onClick={() => setEdit({ ...VIDE_ANNONCE, ...p, pole_id: p.pole_id ?? '', evenement_id: p.evenement_id ?? '', action_libelle: p.action_libelle ?? '', action_url: p.action_url ?? '' })}>Modifier</button>
                 <BoutonCopier texte={whatsapp(p)} libelle="Copier pour WhatsApp" />
+                {p.slug && p.publie && <a className="btn o sm" href={`/actualites/${p.slug}`} target="_blank" rel="noopener">Voir la fiche</a>}
                 <button className="btn o sm ad-danger-o" onClick={() => setSupp(p)}>Supprimer</button>
               </div>
             </li>
@@ -105,7 +108,7 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
       action_libelle: a.action === 'aucune' ? null : (a.action_libelle.trim() || ACTIONS.find(([k]) => k === a.action)?.[1]),
       action_url: besoinUrl ? a.action_url.trim() : a.action === 'inscription' && ev ? `${SITE.url}/#evenements` : null,
       evenement_id: a.action === 'inscription' || a.evenement_id ? (a.evenement_id || null) : null,
-      a_la_une: !!a.a_la_une, image_url: a.image_url || null,
+      a_la_une: !!a.a_la_une, image_url: a.image_url || null, rubrique: a.rubrique || 'information',
     };
     const { data, error } = a.id ? await sb.from('publications').update(ligne).eq('id', a.id).select('id') : await sb.from('publications').insert({ ...ligne, auteur_id: moi.id }).select('id');
     setEnvoi(false);
@@ -117,6 +120,11 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
     <Feuille titre={a.id ? 'Modifier l’annonce' : 'Nouvelle annonce'} ouverte large fermer={fermer}
       pied={<><p className="erreur" role="alert">{err}</p><button className="btn xl plein" disabled={!valide || envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : a.publie ? 'Publier l’annonce' : 'Enregistrer le brouillon'}</button></>}>
       <div className="ad-pile">
+        <fieldset className="ad-fs"><legend className="lab">Rubrique</legend>
+          <div className="puces">{RUBRIQUES.map(([k, t, d]) => <button key={k} type="button" className="puce-choix" title={d} aria-pressed={(a.rubrique || 'information') === k}
+            onClick={() => { ch('rubrique', k); if (k === 'carnet') ch('public', false); }}>{t}</button>)}</div>
+          {a.rubrique === 'carnet' && <small>Le carnet (naissances, mariages, décès) est réservé aux membres par défaut. Pour un décès, ouvrez ensuite la cagnotte depuis Finances → Cagnottes.</small>}
+        </fieldset>
         <label className="champ"><span>Titre</span><input className="input" value={a.titre} onChange={(e) => ch('titre', e.target.value)} maxLength={120} /></label>
         <label className="champ"><span>En une phrase</span><input className="input" value={a.resume} onChange={(e) => ch('resume', e.target.value)} maxLength={240} /><small>S’affiche sous le titre. Phrases courtes, ton chaleureux.</small></label>
         <label className="champ"><span>Texte complet (facultatif)</span><textarea className="input" value={a.contenu} onChange={(e) => ch('contenu', e.target.value)} /></label>

@@ -414,8 +414,11 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   const [decouvrir, setDecouvrir] = useState<R | null>(null);
   useEffect(() => {
     try { setLues(JSON.parse(localStorage.getItem('dk-lues') || '[]')); } catch { /* rien */ }
-    sb.from('publications').select('id,titre,resume,contenu,publie_le,action,action_libelle,action_url').eq('publie', true).order('publie_le', { ascending: false }).limit(4)
-      .then(({ data }) => setAnnonces(data ?? []));
+    sb.from('publications').select('id,titre,resume,contenu,publie_le,action,action_libelle,action_url,slug,rubrique').eq('publie', true).order('publie_le', { ascending: false }).limit(4)
+      .then(async ({ data, error }) => {
+        if (error) { const r = await sb.from('publications').select('id,titre,resume,contenu,publie_le,action,action_libelle,action_url').eq('publie', true).order('publie_le', { ascending: false }).limit(4); setAnnonces(r.data ?? []); return; }
+        setAnnonces(data ?? []);
+      });
     sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(1)
       .then(({ data }) => setProchain((data ?? [])[0] ?? null));
     sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).is('annulee_le', null).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
@@ -516,7 +519,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
       </section>
 
       <section aria-labelledby="t-annonces">
-        <p className="es-lab" id="t-annonces">Annonces</p>
+        <p className="es-lab" id="t-annonces">Annonces · <a className="lien" href="/actualites">toutes les actualités</a></p>
         <div style={{ display: 'grid', gap: 12 }}>
           {annonces === null ? <p className="muted">…</p> : annonces.length ? annonces.map((a) => (
             <article key={a.id} className={`es-annonce${lues.includes(a.id) ? ' lue' : ''}`}>
@@ -524,7 +527,8 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
               <h3>{a.titre}</h3>
               {a.resume && <p>{a.resume}</p>}
               <div className="es-actions">
-                {a.action_url && a.action_libelle && <a className="btn sm" href={a.action_url}>{a.action_libelle}</a>}
+                {a.slug && <a className="btn sm" href={`/actualites/${a.slug}`}>Lire</a>}
+                {a.action_url && a.action_libelle && <a className="btn o sm" href={a.action_url}>{a.action_libelle}</a>}
                 {!a.action_url && a.action === 'inscription' && <button className="btn sm" onClick={() => aller('agenda')}>{a.action_libelle || 'Je m’inscris'}</button>}
                 {lues.includes(a.id) ? <span className="pastille ok">Lu ✓</span> : <button className="btn o sm" onClick={() => lire(a.id)}>J’ai lu</button>}
               </div>

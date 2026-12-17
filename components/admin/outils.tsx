@@ -38,7 +38,7 @@ export const COLONNES_PROFIL = [
   'langues', 'langues_codes', 'competences', 'competences_codes', 'disponibilites', 'disponibilites_codes', 'apport', 'apport_codes',
   'foyer_parent_id', 'formule', 'formule_souhaitee', 'declare_senior', 'statut', 'carte_valide_jusquau', 'cotisation_a_jour_jusquau',
   'carte_jeton', 'role', 'intervenant', 'benevole', 'charte_signee_le', 'consentement_rgpd', 'consentement_image', 'visible_annuaire',
-  'consentement_nouvelles', 'saisie_aidee_par', 'fiche_complete', 'created_at',
+  'consentement_nouvelles', 'saisie_aidee_par', 'fiche_complete', 'created_at', 'fonction_bureau',
 ].join(',');
 
 export const nomDe = (m?: R | null) => (m ? `${m.prenom ?? ''} ${m.nom ?? ''}`.trim() || m.email || 'Membre' : '—');

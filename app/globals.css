@@ -222,3 +222,9 @@ textarea.input { min-height: 120px; resize: vertical; }
 .fil-carte.illus .fil-etiquettes .fil-une { background: var(--bronze, #947352); color: #FFF9EC; }
 .fil-carte.illus .fil-pole { background: var(--fc) !important; }
 .fil-carte.illus .btn.cr { background: var(--navy); color: #FFF9EC; border-color: var(--navy); }
+/* Fil d'actualité : rubriques */
+.fil-rubs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 14px; }
+.fil-rubs button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--card); color: var(--navy); font: 600 17px var(--cond); letter-spacing: .02em; cursor: pointer; }
+.fil-rubs button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--ivoire); }
+.fil-rubs a { margin-left: auto; font: 600 17px var(--cond); color: var(--bronze-t, #8A5A2B); }
+@media (max-width: 560px) { .fil-rubs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .fil-rubs button, .fil-rubs a { flex: none; } .fil-rubs a { margin-left: 4px; } }
