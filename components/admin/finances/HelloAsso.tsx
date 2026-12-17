@@ -79,7 +79,7 @@ export default function HelloAsso() {
     return {
       recu: somme(payes), nb: payes.length, aVerser: somme(aVerser), nbAVerser: aVerser.length, verse: somme(verses), dernier,
       bloque: somme(bloques), mois: somme(payes.filter((p) => p.date?.slice(0, 7) === mois)),
-      site: somme(payes.filter((p) => p.commande && parCommande.has(p.commande))),
+      siteMois: somme(payes.filter((p) => p.date?.slice(0, 7) === mois && p.commande && parCommande.has(p.commande))),
     };
   }, [paiements, parCommande]);
 
@@ -154,7 +154,7 @@ export default function HelloAsso() {
         <Tuile libelle="Reçu en ligne" valeur={eur(chiffres.recu)} detail={`${chiffres.nb} paiement${chiffres.nb > 1 ? 's' : ''}${r.complet ? '' : ' (les 500 plus récents)'}`} />
         <Tuile libelle="Chez HelloAsso, à verser" valeur={eur(chiffres.aVerser)} ton={chiffres.aVerser > 0 ? 'att' : ''} detail={bloque ? 'Bloqué tant que le RIB n’est pas validé' : 'Versé automatiquement sur le compte bancaire'} onClick={() => setFiltre('a_verser')} />
         <Tuile libelle="Déjà versé sur le compte" valeur={eur(chiffres.verse)} ton={chiffres.verse > 0 ? 'ok' : ''} detail={chiffres.dernier ? `Dernier versement le ${dateFr(chiffres.dernier)}` : 'Aucun versement pour le moment'} />
-        <Tuile libelle="Ce mois-ci" valeur={eur(chiffres.mois)} detail={`Dont ${eur(chiffres.site)} au total payés depuis le site`} />
+        <Tuile libelle="Ce mois-ci" valeur={eur(chiffres.mois)} detail={`Dont ${eur(chiffres.siteMois)} payés depuis le site`} />
       </div>
 
       <h2 className="fin-h2">Les paiements reçus</h2>
@@ -194,12 +194,13 @@ export default function HelloAsso() {
         <p className="panneau muted" style={{ margin: 0 }}>Aucune campagne pour le moment. Les paiements du site (carte, cotisation, don) n’ont pas besoin de campagne. Pour une collecte (cagnotte, voyage, événement payant), créez-la dans HelloAsso : elle apparaîtra ici.</p>
       ) : (
         <ul className="fin-campagnes">{r.campagnes.map((c) => {
-          const lignes = paiements.filter((p) => PAYES.includes(p.etat) && p.campagne && (p.campagne === c.titre));
+          const systeme = c.type === 'Checkout'; // canal technique des paiements faits sur le site
+          const lignes = paiements.filter((p) => PAYES.includes(p.etat) && (systeme ? p.typeCampagne === 'Checkout' : p.campagne === c.titre));
           return (
             <li key={`${c.type}-${c.slug}`}>
-              <div><b>{c.titre}</b><span className="muted">{TYPES[c.type] ?? c.type} · {STATUT_CAMPAGNE[c.etat] ?? c.etat}{c.fin ? ` · jusqu’au ${dateFr(c.fin)}` : ''}</span></div>
+              <div><b>{systeme ? 'Paiements faits sur le site (carte, cotisation, don)' : c.titre}</b><span className="muted">{systeme ? 'Créé automatiquement par HelloAsso pour le site' : `${TYPES[c.type] ?? c.type} · ${STATUT_CAMPAGNE[c.etat] ?? c.etat}`}{c.fin ? ` · jusqu’au ${dateFr(c.fin)}` : ''}</span></div>
               <div className="fin-campagne-somme"><b>{eur(lignes.reduce((a, p) => a + p.montant, 0))}</b><span className="muted">{lignes.length} paiement{lignes.length > 1 ? 's' : ''}</span></div>
-              {c.url && <a className="btn o sm" href={c.url} target="_blank" rel="noreferrer">Voir la page</a>}
+              {c.url && !systeme && <a className="btn o sm" href={c.url} target="_blank" rel="noreferrer">Voir la page</a>}
             </li>);
         })}</ul>
       )}
