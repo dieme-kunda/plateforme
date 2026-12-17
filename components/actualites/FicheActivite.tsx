@@ -1,13 +1,17 @@
 'use client';
 // Fiche d'une activité (sortie, cours, atelier, rendez-vous) : tout ce qu'il faut savoir et l'inscription sur la même page.
-// Membre connecté : inscription en un toucher (son nom est déjà connu). Visiteur : nom, téléphone ou e-mail, si l'activité est ouverte à tous.
-import { useEffect, useState } from 'react';
+// Qui participe : moi et/ou les personnes que j'inscris (un parent peut inscrire ses enfants sans venir).
+// Un billet QR par personne, à imprimer ou garder sur un téléphone. Payé = non remboursé en cas d'absence (case obligatoire).
+// Une fois inscrit : prévenir d'un retard ou d'une absence.
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { COLS_EV, datesDe, dateLongue, euros, libType, prixDe, publicDe, textePlaces, usePolesCouleurs, type R } from '@/components/activites/commun';
 import QR from '@/components/QR';
 import { nomFormat } from '@/lib/rubriques';
-import Accompagnants, { ChoixLien, pourLaBase, type Personne } from './Accompagnants';
+import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from './Accompagnants';
+
+const REGLE = 'Une fois payée, la participation n’est pas remboursée en cas d’absence. Si c’est la maison qui annule, vous êtes remboursé.';
 
 export default function FicheActivite({ slug }: { slug: string }) {
   const sb = createClient();
@@ -15,32 +19,44 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const [e, setE] = useState<R | null | undefined>(undefined);
   const [moi, setMoi] = useState<R | null>(null);
   const [cotisant, setCotisant] = useState(false);
+  const [enfants, setEnfants] = useState<Enfant[]>([]);
   const [restantes, setRestantes] = useState<number | null | undefined>(undefined);
-  const [deja, setDeja] = useState<R | null>(null);
-  const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', urgenceNom: '', urgenceTel: '', accord: true });
+  const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', urgenceNom: '', urgenceTel: '', accord: true, nonRembourse: false });
+  const [participe, setParticipe] = useState(true);
   const [avec, setAvec] = useState<Personne[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
-  const [billet, setBillet] = useState<{ code: string; prix?: number | null; nb: number } | null>(null);
+  const [code, setCode] = useState<string | null>(null);       // code de l'inscription (visiteur) ; null pour un membre connecté
+  const [billets, setBillets] = useState<R | null>(null);
+  const [prev, setPrev] = useState({ type: '', seance: '', message: '', fait: '' });
+
+  const chargerBillets = useCallback(async (c: string | null) => {
+    const { data, error } = await sb.rpc('billets_inscription', { p_slug: slug, p_code: c });
+    if (!error && data) setBillets(data as R);
+  }, [sb, slug]);
 
   useEffect(() => {
     (async () => {
+      const q = new URLSearchParams(location.search).get('billet');
       const { data: s } = await sb.auth.getSession();
       const uid = s.session?.user.id;
       const { data } = await sb.from('evenements').select(COLS_EV).eq('slug', slug).eq('statut', 'publie').maybeSingle();
       setE(data ?? null);
       if (!data) return;
+      if (data.age_max != null && data.age_max <= 17) setParticipe(false);   // activité d'enfants : le parent ne participe pas
       if (data.capacite) sb.rpc('places_restantes', { p_evenement: data.id }).then(({ data: n, error }) => setRestantes(error ? undefined : (n as number | null)));
+      if (q) { setCode(q.toUpperCase()); chargerBillets(q.toUpperCase()); }
       if (uid) {
-        const [{ data: p }, { data: c }, { data: i }] = await Promise.all([
+        const [{ data: p }, { data: c }, { data: en }] = await Promise.all([
           sb.from('profils').select('id,prenom,nom,charte_signee_le').eq('id', uid).maybeSingle(),
           sb.rpc('paie_prix_cotisant', { p: uid }),
-          sb.from('inscriptions').select('code,prix_applique,paye_le,nb_personnes').eq('evenement_id', data.id).eq('profil_id', uid).is('annulee_le', null).maybeSingle(),
+          sb.rpc('mes_enfants'),
         ]);
-        setMoi(p ?? null); setCotisant(!!c); setDeja(i ?? null);
+        setMoi(p ?? null); setCotisant(!!c); setEnfants((en as Enfant[]) ?? []);
+        if (!q) chargerBillets(null);
       }
     })();
-  }, [sb, slug]);
+  }, [sb, slug, chargerBillets]);
 
   if (e === undefined) return <p className="muted">Chargement…</p>;
   if (e === null) return (
@@ -57,81 +73,133 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const pole = poles.find((p) => p.id === e.pole_id);
   const dates = datesDe(e);
   const prix = prixDe(e, cotisant);
+  const payant = !!prix && prix.plein > 0;
+  const pourEnfants = e.age_max != null && e.age_max <= 17;
   const ouvertATous = e.public && !e.reserve_porteurs;
   const complet = restantes !== undefined && restantes !== null && restantes <= 0;
   const passe = dates.length && +new Date(dates[dates.length - 1]) < Date.now() - 12 * 3600e3;
+  const autres = pourLaBase(avec);
+  const nb = (participe ? 1 : 0) + autres.length;
 
+  const controler = () => {
+    if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) return 'Indiquez le prénom de chaque personne inscrite.';
+    if (!participe && !autres.length) return pourEnfants ? 'Ajoutez au moins un enfant.' : 'Ajoutez au moins une personne : vous inscrivez quelqu’un sans venir vous-même.';
+    if (payant && !v.nonRembourse) return 'Cochez la case : en cas d’absence, le paiement n’est pas remboursé.';
+    return '';
+  };
   const sInscrireMembre = async () => {
+    const m = controler(); if (m) { setErr(m); return; }
     setEnvoi(true); setErr('');
-    if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) { setEnvoi(false); setErr('Indiquez le prénom de chaque personne qui vient avec vous.'); return; }
-    const { data, error } = await sb.rpc('inscrire_activite_complet', { p_evenement: e.id, p_personnes: pourLaBase(avec), p_contact_ok: v.accord, p_urgence_nom: v.urgenceNom || null, p_urgence_tel: v.urgenceTel || null });
+    const { error } = await sb.rpc('inscrire_activite_complet', { p_evenement: e.id, p_personnes: autres, p_contact_ok: v.accord,
+      p_urgence_nom: v.urgenceNom || null, p_urgence_tel: v.urgenceTel || null, p_participe: participe, p_accord_non_rembourse: v.nonRembourse });
     setEnvoi(false);
     if (error) { setErr(error.message); return; }
-    const d = data as R; setBillet({ code: d.code, prix: d.prix, nb: 1 + pourLaBase(avec).length });
+    chargerBillets(null);
   };
   const sInscrireVisiteur = async (x: React.FormEvent) => {
     x.preventDefault(); setErr('');
     if (v.nom.trim().length < 2) { setErr('Indiquez votre nom et prénom.'); return; }
     if (!v.tel.trim() && !v.email.trim()) { setErr('Indiquez un téléphone ou un e-mail pour vous retrouver.'); return; }
-    if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) { setErr('Indiquez le prénom de chaque personne qui vient avec vous.'); return; }
+    const m = controler(); if (m) { setErr(m); return; }
     setEnvoi(true);
     const { data, error } = await sb.rpc('inscrire_evenement_complet', { ev_slug: e.slug, p_nom: v.nom.trim(), p_tel: v.tel.trim() || null, p_email: v.email.trim() || null,
-      p_lien: v.lien || null, p_contact_ok: v.accord, p_personnes: pourLaBase(avec) });
+      p_lien: v.lien || null, p_contact_ok: v.accord, p_personnes: autres, p_participe: participe, p_accord_non_rembourse: v.nonRembourse });
     setEnvoi(false);
     if (error) { setErr(error.message); return; }
-    setBillet({ code: String(data), prix: prix?.plein ?? null, nb: 1 + pourLaBase(avec).length });
+    const c = String(data); setCode(c);
+    history.replaceState(history.state, '', `/activites/${e.slug}?billet=${c}`);
+    chargerBillets(c);
+  };
+  const prevenir = async () => {
+    setPrev((p) => ({ ...p, fait: '' })); setErr('');
+    const { error } = await sb.rpc('signaler_inscription', { p_slug: e.slug, p_code: code, p_type: prev.type, p_message: prev.message || null, p_seance: prev.seance || null });
+    if (error) { setErr(error.message); return; }
+    setPrev({ type: '', seance: '', message: '', fait: prev.type === 'retard' ? 'C’est noté : l’organisateur sait que vous serez en retard.' : 'C’est noté : l’organisateur sait que vous ne viendrez pas.' });
   };
 
-  const code = billet?.code ?? deja?.code;
+  const lienBillets = billets ? `https://diemekunda.com/activites/${e.slug}?billet=${billets.code}` : '';
+  const aVenirDates = dates.filter((d) => +new Date(d) > Date.now() - 3 * 3600e3);
   return (
     <article className="fa">
-      <p className="fa-meta"><span className={`fa-rub r-${e.type === 'cours' || e.type === 'atelier' ? 'cours' : 'evenement'}`}>{libType(e.type)}</span>
+      <p className="fa-meta no-print"><span className={`fa-rub r-${e.type === 'cours' || e.type === 'atelier' ? 'cours' : 'evenement'}`}>{libType(e.type)}</span>
         <span className="fa-format">{nomFormat(e.format)}</span>
         {pole && <span>{pole.nom}</span>}{!e.public && <span>Membres</span>}</p>
-      <h1>{e.titre}</h1>
-      {e.accroche && <p className="fa-resume">{e.accroche}</p>}
-      {e.photo_url && <img className="fa-image" src={e.photo_url} alt="" />}
+      <h1 className="no-print">{e.titre}</h1>
+      {e.accroche && <p className="fa-resume no-print">{e.accroche}</p>}
+      {e.photo_url && <img className="fa-image no-print" src={e.photo_url} alt="" />}
 
-      <dl className="act-infos">
+      <dl className="act-infos no-print">
         <div><dt>Quand</dt><dd>{dates.length > 1 ? <>{dates.length} séances<ul>{dates.map((d) => <li key={d}>{dateLongue(d)}</li>)}</ul></> : dates[0] ? dateLongue(dates[0]) : '—'}</dd></div>
         <div><dt>Comment</dt><dd>{nomFormat(e.format)}{e.format !== 'sur_place' ? ' · le lien de la visio est donné aux inscrits' : ''}</dd></div>
         {(e.lieu || e.adresse) && <div><dt>Où</dt><dd>{[e.lieu, e.adresse].filter(Boolean).join(', ')}{e.adresse && <> · <a className="lien" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.lieu, e.adresse].filter(Boolean).join(' '))}`} target="_blank" rel="noopener">Itinéraire</a></>}</dd></div>}
         {publicDe(e) && <div><dt>Pour qui</dt><dd>{publicDe(e)}</dd></div>}
-        <div><dt>Prix</dt><dd>{prix ? (prix.plein === prix.reduit ? euros(prix.plein) : <>{euros(prix.plein)} avec la carte · <b>{euros(prix.reduit)}</b> pour les cotisants et les seniors</>) : (e.tarif || 'Gratuit')}{prix && dates.length > 1 ? ' (pour l’ensemble des séances)' : ''}</dd></div>
+        <div><dt>Prix</dt><dd>{prix ? (prix.plein === prix.reduit ? euros(prix.plein) : <>{euros(prix.plein)} avec la carte · <b>{euros(prix.reduit)}</b> pour les cotisants et les seniors</>) : (e.tarif || 'Gratuit')}{prix && dates.length > 1 ? ', pour l’ensemble des séances, par personne' : prix ? ', par personne' : ''}
+          {payant && <><br /><small>{REGLE}</small></>}</dd></div>
         {e.capacite && <div><dt>Places</dt><dd>{textePlaces(e, restantes)}</dd></div>}
         {e.rendez_vous && <div><dt>Rendez-vous</dt><dd>{e.rendez_vous}</dd></div>}
         {e.a_apporter && <div><dt>À apporter</dt><dd>{e.a_apporter}</dd></div>}
       </dl>
-      {e.description && <div className="fa-texte">{String(e.description).split(/\n{2,}/).map((p: string, k: number) => <p key={k}>{p}</p>)}</div>}
+      {e.description && <div className="fa-texte no-print">{String(e.description).split(/\n{2,}/).map((p: string, k: number) => <p key={k}>{p}</p>)}</div>}
 
       <section className="panneau act-inscr" aria-labelledby="t-inscr">
-        <h2 id="t-inscr">{code ? 'Vous êtes inscrit' : 'Je m’inscris'}</h2>
-        {code ? (<>
-          <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={code} taille={190} /><div className="code">{code}</div></div>
-          {(billet?.prix ?? deja?.prix_applique) ? <p style={{ margin: 0 }}>À régler : <b>{euros(Number(billet?.prix ?? deja?.prix_applique) * (billet?.nb ?? deja?.nb_personnes ?? 1))}</b>{(billet?.nb ?? deja?.nb_personnes ?? 1) > 1 ? ` (${billet?.nb ?? deja?.nb_personnes} personnes × ${euros(Number(billet?.prix ?? deja?.prix_applique))})` : ''}{deja?.paye_le ? ' · déjà payé ✓' : ', sur place ou auprès de la trésorerie, avec ce billet. Le paiement en ligne arrive bientôt.'}</p> : null}
-          <p className="small muted" style={{ margin: 0 }}>Montrez ce billet à l’entrée.{moi ? ' Il reste aussi dans votre espace.' : ' Faites une capture d’écran pour le garder.'}</p>
+        <h2 id="t-inscr" className="no-print">{billets ? 'Vous êtes inscrit' : 'Je m’inscris'}</h2>
+        {billets ? (<>
+          <div className="billets-imprimables">
+            <p className="imprime-seul"><b>{e.titre}</b> · {dates[0] ? dateLongue(dates[0]) : ''}{e.lieu ? ` · ${e.lieu}` : ''}</p>
+            <div className="billets">{(billets.billets as R[]).map((b) => (
+              <div className="billet" key={b.code}><span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={b.code} taille={170} /><div className="code">{b.code}</div><span>{b.nom}</span></div>))}
+            </div>
+          </div>
+          {billets.prix ? <p style={{ margin: 0 }}>À régler : <b>{euros(Number(billets.prix) * Number(billets.nb || 1))}</b>{Number(billets.nb) > 1 ? ` (${billets.nb} personnes × ${euros(Number(billets.prix))})` : ''}{billets.paye ? ' · déjà payé ✓' : ', sur place ou auprès de la trésorerie. Le paiement en ligne arrive bientôt.'}</p> : null}
+          <p className="small muted no-print" style={{ margin: 0 }}>Un billet par personne{e.format === 'visio' ? ' (pas besoin de le montrer pour la visio : le prof fait l’appel)' : ' : montrez-le à l’entrée, imprimé ou sur un téléphone'}. Les enfants n’ont pas besoin de billet : le prof fait l’appel avec leur nom.</p>
+          <div className="cg-partage no-print">
+            <button type="button" className="btn" onClick={() => window.print()}>Imprimer les billets</button>
+            <a className="btn o" href={`https://wa.me/?text=${encodeURIComponent(`Mes billets pour « ${e.titre} » : ${lienBillets}`)}`} target="_blank" rel="noopener">Envoyer les billets sur WhatsApp</a>
+          </div>
+          {!moi && <p className="small no-print" style={{ margin: 0 }}>Gardez ce lien pour retrouver vos billets et prévenir en cas de retard : <a className="lien" href={lienBillets}>{lienBillets.replace('https://', '')}</a></p>}
+
+          {!passe && (
+            <div className="act-prevenir no-print">
+              <h3>Un empêchement ?</h3>
+              <div className="cg-choix">
+                <button type="button" className={`btn sm ${prev.type === 'retard' ? '' : 'o'}`} onClick={() => setPrev({ ...prev, type: 'retard', fait: '' })}>Je serai en retard</button>
+                <button type="button" className={`btn sm ${prev.type === 'absence' ? '' : 'o'}`} onClick={() => setPrev({ ...prev, type: 'absence', fait: '' })}>Je ne pourrai pas venir</button>
+              </div>
+              {prev.type && (<>
+                {aVenirDates.length > 1 && <label className="champ"><span>Pour quelle séance ?</span>
+                  <select className="input" value={prev.seance} onChange={(x) => setPrev({ ...prev, seance: x.target.value })}><option value="">Toutes</option>{aVenirDates.map((d) => <option key={d} value={d}>{dateLongue(d)}</option>)}</select></label>}
+                <label className="champ"><span>Un mot pour l’organisateur (facultatif)</span><input className="input" value={prev.message} maxLength={300} onChange={(x) => setPrev({ ...prev, message: x.target.value })} placeholder={prev.type === 'retard' ? 'Par exemple : 20 minutes de retard' : 'Par exemple : enfant malade'} /></label>
+                {payant && prev.type === 'absence' && <p className="small" style={{ margin: 0 }}>{REGLE}</p>}
+                <button type="button" className="btn" style={{ justifySelf: 'start' }} onClick={prevenir}>Prévenir l’organisateur</button>
+              </>)}
+              {prev.fait && <p className="succes" role="status" style={{ margin: 0 }}>{prev.fait}</p>}
+            </div>
+          )}
         </>) : passe ? <p style={{ margin: 0 }}>Cette activité est terminée.</p>
           : !e.inscriptions_ouvertes ? <p style={{ margin: 0 }}>Les inscriptions sont closes.</p>
           : complet ? <p style={{ margin: 0 }}>C’est complet. Écrivez au pôle pour être prévenu si une place se libère.</p>
-          : moi ? (<>
-            <p style={{ margin: 0 }}>Vous vous inscrivez au nom de <b>{moi.prenom} {moi.nom}</b>.{prix ? ` Votre prix : ${euros(prix.mien)}${cotisant ? ' (prix cotisant)' : ''}.` : ''}</p>
-            <div className="act-inscr-champs">
-              <Accompagnants liste={avec} changer={setAvec} />
-              {e.type === 'sortie' && <><label className="champ"><span>Personne à prévenir (facultatif)</span><input className="input" value={v.urgenceNom} onChange={(x) => setV({ ...v, urgenceNom: x.target.value })} /></label>
+          : (moi || ouvertATous) ? (
+            <form className="act-inscr-champs" onSubmit={moi ? (x) => { x.preventDefault(); sInscrireMembre(); } : sInscrireVisiteur} noValidate>
+              {moi ? <p style={{ margin: 0, gridColumn: '1 / -1' }}>Inscription au nom de <b>{moi.prenom} {moi.nom}</b>.{prix ? ` Votre prix : ${euros(prix.mien)} par personne${cotisant ? ' (prix cotisant)' : ''}.` : ''}</p> : (<>
+                <label className="champ"><span>{participe ? 'Nom et prénom' : 'Votre nom et prénom (parent ou responsable)'}</span><input className="input" autoComplete="name" value={v.nom} onChange={(x) => setV({ ...v, nom: x.target.value })} /></label>
+                <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(x) => setV({ ...v, tel: x.target.value })} /></label>
+                <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(x) => setV({ ...v, email: x.target.value })} /></label>
+                <ChoixLien id="lien-moi" valeur={v.lien} changer={(x) => setV({ ...v, lien: x })} />
+              </>)}
+              <fieldset className="ad-fs act-qui" style={{ gridColumn: '1 / -1' }}><legend className="lab">Qui participe ?</legend>
+                <div className="cg-choix">
+                  <button type="button" className={`btn sm ${participe ? '' : 'o'}`} aria-pressed={participe} onClick={() => setParticipe(true)}>{pourEnfants ? 'Je viens aussi' : 'Moi'}{autres.length ? ' et d’autres personnes' : ''}</button>
+                  <button type="button" className={`btn sm ${!participe ? '' : 'o'}`} aria-pressed={!participe} onClick={() => setParticipe(false)}>{pourEnfants ? 'Seulement mes enfants' : 'D’autres personnes, sans moi'}</button>
+                </div>
+              </fieldset>
+              <Accompagnants liste={avec} changer={setAvec} enfants={enfants} avecAge={pourEnfants || !participe} libelle={pourEnfants ? 'Enfant' : participe ? 'Accompagnant' : 'Personne'} />
+              {e.type === 'sortie' && <><label className="champ"><span>Personne à prévenir en cas de problème</span><input className="input" value={v.urgenceNom} onChange={(x) => setV({ ...v, urgenceNom: x.target.value })} /></label>
                 <label className="champ"><span>Son téléphone</span><input className="input" type="tel" value={v.urgenceTel} onChange={(x) => setV({ ...v, urgenceTel: x.target.value })} /></label></>}
-            </div>
-            <label className="coche"><input type="checkbox" checked={v.accord} onChange={(x) => setV({ ...v, accord: x.target.checked })} /><span>{avec.length ? 'Ces personnes sont d’accord pour' : 'J’accepte de'} recevoir les nouvelles de la maison (activités, rendez-vous).</span></label>
-            <button className="btn xl" style={{ justifySelf: 'start' }} disabled={envoi} onClick={sInscrireMembre}>{envoi ? 'Un instant…' : 'Je m’inscris'}</button>
-          </>) : ouvertATous ? (
-            <form className="act-inscr-champs" onSubmit={sInscrireVisiteur} noValidate>
-              <label className="champ"><span>Nom et prénom</span><input className="input" autoComplete="name" value={v.nom} onChange={(x) => setV({ ...v, nom: x.target.value })} /></label>
-              <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(x) => setV({ ...v, tel: x.target.value })} /></label>
-              <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(x) => setV({ ...v, email: x.target.value })} /></label>
-              <ChoixLien id="lien-moi" valeur={v.lien} changer={(x) => setV({ ...v, lien: x })} />
-              <Accompagnants liste={avec} changer={setAvec} />
-              <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.accord} onChange={(x) => setV({ ...v, accord: x.target.checked })} /><span>{avec.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison (activités, rendez-vous). Vos coordonnées ne sont ni vendues ni transmises.</span></label>
-              <button className="btn xl" disabled={envoi}>{envoi ? 'Un instant…' : 'Recevoir mon billet'}</button>
-              <p className="small muted" style={{ margin: 0, gridColumn: '1 / -1' }}>{prix && prix.plein !== prix.reduit ? `Membre cotisant ? Connectez-vous pour payer ${euros(prix.reduit)} au lieu de ${euros(prix.plein)}. ` : ''}<Link className="lien" href={`/connexion?suite=${encodeURIComponent(`/activites/${e.slug}`)}`}>Me connecter</Link></p>
+              <p style={{ margin: 0, gridColumn: '1 / -1' }}><b>{nb || 0} personne{nb > 1 ? 's' : ''}</b>{prix && nb ? ` · ${euros((moi ? prix.mien : prix.plein) * nb)} au total` : ''}</p>
+              {payant && <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.nonRembourse} onChange={(x) => setV({ ...v, nonRembourse: x.target.checked })} /><span><b>J’ai compris :</b> {REGLE}</span></label>}
+              <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.accord} onChange={(x) => setV({ ...v, accord: x.target.checked })} /><span>{autres.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison. Les coordonnées ne sont ni vendues ni transmises.</span></label>
+              <button className="btn xl" disabled={envoi}>{envoi ? 'Un instant…' : moi ? 'Je m’inscris' : 'Recevoir les billets'}</button>
+              {!moi && <p className="small muted" style={{ margin: 0, gridColumn: '1 / -1' }}>{prix && prix.plein !== prix.reduit ? `Membre cotisant ? Connectez-vous pour payer ${euros(prix.reduit)} au lieu de ${euros(prix.plein)}. ` : ''}<Link className="lien" href={`/connexion?suite=${encodeURIComponent(`/activites/${e.slug}`)}`}>Me connecter</Link></p>}
             </form>
           ) : (<>
             <p style={{ margin: 0 }}>Cette activité est réservée aux membres qui ont leur carte.</p>
@@ -140,7 +208,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
         {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
       </section>
 
-      <div className="cg-partage">
+      <div className="cg-partage no-print">
         <a className="btn o sm" href={`https://wa.me/?text=${encodeURIComponent(`${e.titre} — https://diemekunda.com/activites/${e.slug}`)}`} target="_blank" rel="noopener">Partager sur WhatsApp</a>
         <Link className="btn o sm" href="/actualites?rubrique=evenement">Les autres activités</Link>
       </div>

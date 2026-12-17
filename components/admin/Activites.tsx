@@ -12,6 +12,7 @@ import {
 } from '@/components/activites/commun';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, RIEN_ENREGISTRE, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
+import Emargement from './Emargement';
 import { FeuilleRembourser } from './finances/Registre';
 import { pctEconomie, prixCotisantDe, useRemise } from '@/lib/remise';
 
@@ -665,6 +666,9 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
           </ul>
         </>)}
       </section>
+
+      {/* Émargement par séance */}
+      <Emargement e={e} />
 
       {/* Informer les inscrits */}
       <section className="ad-pile" aria-labelledby="t-msgs">

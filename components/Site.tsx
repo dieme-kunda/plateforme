@@ -427,7 +427,7 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
             <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></label>
           </div>
           <ChoixLien id="lien-forum" valeur={v.lien} changer={(x) => setV({ ...v, lien: x })} />
-          <Accompagnants liste={avec} changer={setAvec} />
+          <Accompagnants liste={avec} changer={setAvec} libelle="Accompagnant" />
           <label className="coche"><input type="checkbox" checked={v.accord} onChange={(e) => setV({ ...v, accord: e.target.checked })} /><span>{avec.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison. Nos coordonnées ne sont ni vendues ni transmises.</span></label>
           <p className="erreur" role="alert">{err}</p>
           <div className="boutons"><button className="btn" disabled={envoi}>{envoi ? 'Un instant…' : 'Recevoir mon billet'}</button><button type="button" className="btn o" onClick={() => refFen.current?.close()}>Fermer</button></div>
@@ -436,8 +436,8 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
         <div className="corps">
           <h3>Votre billet</h3>
           <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>Forum des familles · 10 janvier 2027</span><QR valeur={code} taille={200} /><div className="code">{code}</div><span>{v.nom}{pourLaBase(avec).length ? ` · ${1 + pourLaBase(avec).length} personnes` : ''}</span></div>
-          <p className="small" style={{ margin: 0 }}>Montrez ce billet à l’entrée. Faites une capture d’écran pour le garder. Pour le retrouver à tout moment, créez votre compte.</p>
-          <div className="boutons"><Link className="btn" href="/connexion">Créer mon compte</Link><button className="btn o" onClick={() => { setCode(''); refFen.current?.close(); }}>Terminé</button></div>
+          <p className="small" style={{ margin: 0 }}>Montrez ce billet à l’entrée.{pourLaBase(avec).length ? ' Chaque personne a aussi son billet : ouvrez-les tous pour les imprimer ou les envoyer.' : ''} Faites une capture d’écran pour le garder.</p>
+          <div className="boutons"><a className="btn" href={`/activites/forum-2027?billet=${code}`}>{pourLaBase(avec).length ? 'Voir et imprimer tous les billets' : 'Imprimer mon billet'}</a><Link className="btn o" href="/connexion?creer=1">Créer mon compte</Link><button className="btn o" onClick={() => { setCode(''); refFen.current?.close(); }}>Terminé</button></div>
         </div>
       )}
     </dialog>

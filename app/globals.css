@@ -234,3 +234,4 @@ textarea.input { min-height: 120px; resize: vertical; }
 .acc-personne legend { padding: 0 6px; font: 700 16px var(--cond); letter-spacing: .04em; color: var(--bronze-t, #8A5A2B); }
 .acc-personne .lien { justify-self: start; }
 .fa-format { padding: 4px 12px; border-radius: 999px; background: var(--navy); color: var(--ivoire); }
+.acc-enfants { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

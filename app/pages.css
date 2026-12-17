@@ -71,3 +71,19 @@
 .billet { border-radius: 18px; background: var(--navy); color: var(--creme); padding: 22px; display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 360px; }
 .billet img { background: #fff; border-radius: 12px; padding: 10px; }
 .billet .code { font: 900 30px var(--titre); letter-spacing: .1em; color: var(--sable); }
+.billets { display: flex; flex-wrap: wrap; gap: 14px; }
+.billets .billet { flex: 1 1 220px; max-width: 280px; }
+.billets .billet img { width: 170px; height: 170px; }
+.act-prevenir { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.act-prevenir h3 { font-size: 24px; }
+.imprime-seul { display: none; }
+@media print {
+  .pp-haut, .no-print, .cg-partage, .act-prevenir, .act-inscr > h2 { display: none !important; }
+  .imprime-seul { display: block; margin: 0 0 10px; }
+  body { background: #fff; }
+  .pp-corps { padding: 0; }
+  .act-inscr { border: 0; box-shadow: none; padding: 0; }
+  .billets { display: grid; grid-template-columns: 1fr 1fr; gap: 10mm; }
+  .billets .billet { max-width: none; background: #fff !important; color: #000 !important; border: 1.5px dashed #555; break-inside: avoid; }
+  .billets .billet .lab, .billets .billet .code { color: #000 !important; }
+}
