@@ -27,7 +27,7 @@ export default function Lien() {
       if (error || !data.user) { router.replace('/connexion?erreur=lien'); return; }
       if (h.get('type') === 'recovery' || suite.startsWith('/mot-de-passe')) { router.replace('/mot-de-passe?oubli=1'); return; }
       const { data: p } = await sb.from('profils').select('charte_signee_le, fiche_complete').eq('id', data.user.id).maybeSingle();
-      router.replace(suite || '/espace');
+      router.replace(!p?.charte_signee_le || !p?.fiche_complete ? '/bienvenue' : suite || '/espace');
     })();
   }, [sb, router]);
   return <main className="cx"><div className="cx-zone"><div className="cx-boite"><h1>Un instant…</h1><p>{msg}</p></div></div></main>;

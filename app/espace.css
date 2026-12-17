@@ -435,7 +435,3 @@
 .es-feuille-service .es-actions .btn { min-height: 52px; }
 /* La barre de gauche montre déjà toutes les rubriques sur grand écran */
 @media (min-width: 960px) { .es-seulement-mobile { display: none; } }
-
-/* Avant la carte de membre : découvrir d'abord, demander sa carte ensuite */
-.es-devenir { display: grid; gap: 16px; border-left: 6px solid var(--terre, #B04A1C); }
-.es-nom-champs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }

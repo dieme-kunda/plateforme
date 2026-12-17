@@ -32,7 +32,8 @@ export async function GET(request: NextRequest) {
       retour.searchParams.set('erreur', versMdp ? 'lien-mdp' : 'lien');
       return NextResponse.redirect(retour);
     }
-    // On arrive dans son espace pour découvrir la maison ; la carte (Décalogue, charte, fiche) se demande depuis l'espace
+    const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').eq('id', user.id).maybeSingle();
+    if (!versMdp && (!data?.charte_signee_le || !data?.fiche_complete)) return NextResponse.redirect(new URL('/bienvenue', url.origin));
   }
   return NextResponse.redirect(new URL(suite, url.origin));
 }

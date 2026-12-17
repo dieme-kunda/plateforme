@@ -48,7 +48,7 @@ function MotDePasse() {
 
   const suite = async () => {
     const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').eq('id', uid).maybeSingle();
-    router.replace('/espace');
+    router.replace(!data?.charte_signee_le || !data?.fiche_complete ? '/bienvenue' : '/espace');
   };
 
   return (

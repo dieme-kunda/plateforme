@@ -116,8 +116,9 @@ export default function Espace() {
       const { data, error } = await sb.from('profils').select('*').eq('id', s.session?.user.id ?? '').maybeSingle();
       if (error && !data) { if (!navigator.onLine) setHorsLigne(true); return; }
       if (!data) return;
+      if (!data.charte_signee_le || !data.fiche_complete) { router.replace('/bienvenue'); return; }
       setP(data);
-      if (data.charte_signee_le) ecrireCarte(carteDepuisProfil(data)); else effacerCarte();
+      ecrireCarte(carteDepuisProfil(data));
       chargerLignee();
       sb.rpc('mes_acces').then(({ data: a, error: e }) => { if (!e && a) setAcces(a as Acces); });
       // Billets à venir gardés sur le téléphone pour /carte hors ligne
@@ -181,7 +182,6 @@ export default function Espace() {
   );
 
   const valide = carteValable(p);
-  const signe = !!p.charte_signee_le;
   const gouv = p.role === 'gouvernement' || p.role === 'admin';
   const aDesPoles = !!acces?.poles?.length;
   const benevole = !!(acces?.benevole ?? p.benevole) || aDesPoles;
@@ -197,24 +197,22 @@ export default function Espace() {
             {rubs.map((r) => (
               <button key={r.k} className={r.k === 'carte' ? '' : undefined} aria-current={onglet === r.k ? 'page' : undefined} onClick={() => aller(r.k)}>
                 <Picto n={r.k} />{r.l}</button>))}
-            {signe ? <a className="btn es-cote-carte" href="/carte" style={{ marginTop: 10 }}><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
-              : <a className="btn es-cote-carte" href="/bienvenue" style={{ marginTop: 10 }}><Picto n="carte" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Obtenir ma carte de membre</a>}
+            <a className="btn es-cote-carte" href="/carte" style={{ marginTop: 10 }}><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
             <hr />
             <a className="es-urgence compact es-urg" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit' }}>
               <span><b>Décès, hospitalisation</b>{URGENCE}</span></a>
           </nav>
 
           <div key={`${onglet}:${nav}`} className="es-vue" data-sens={sens}>
-            {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} recharger={async () => { await charger(); }} />}
-            {!signe && RESERVEES.includes(onglet) && <DevenirMembre rubrique={lib(onglet).l} />}
-            {signe && onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} />}
-            {signe && onglet === 'oncles' && <OngletOncles valide={valide} aller={aller} />}
-            {signe && onglet === 'carte' && <MaCarte p={p} installEvt={installEvt} lignee={texteLignee(lignee)} />}
+            {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} />}
+            {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} />}
+            {onglet === 'oncles' && <OngletOncles valide={valide} aller={aller} />}
+            {onglet === 'carte' && <MaCarte p={p} installEvt={installEvt} lignee={texteLignee(lignee)} />}
             {onglet === 'agenda' && <Agenda p={p} aller={aller} />}
-            {signe && onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
-            {signe && onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
-            {signe && onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} />}
-            {signe && onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
+            {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
+            {onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
+            {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} />}
+            {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
             {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles et aux membres des pôles.</p>)}
             {onglet === 'accompagne' && <Accompagne aller={aller} valide={valide} />}
             {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
@@ -393,55 +391,7 @@ function Installer({ evt, toujours }: { evt: any; toujours?: boolean }) {
 }
 
 /* ================================================================ Accueil */
-// Rubriques ouvertes après la signature de la charte (la carte de membre se demande depuis l'espace, quand on est prêt)
-const RESERVEES = ['carte', 'famille', 'oncles', 'demandes', 'messages', 'repertoire', 'fiche'];
-
-function DevenirMembre({ rubrique, court }: { rubrique?: string; court?: boolean }) {
-  return (
-    <section className="panneau es-devenir" aria-label="Obtenir ma carte de membre">
-      <span className="es-lab">{rubrique ? `${rubrique} · réservé aux membres` : 'Ma carte de membre'}</span>
-      <h2 style={{ margin: 0 }}>Obtenir ma carte de membre</h2>
-      {!court && <p style={{ margin: 0 }}>{rubrique ? 'Cette rubrique s’ouvre aux membres de la maison. ' : ''}Prenez le temps de découvrir la maison. Quand vous êtes prêt, demandez votre carte : vous lisez ou écoutez le Décalogue, vous signez la charte avec le doigt, puis vous présentez votre famille.</p>}
-      <ol className="es-etapes4 clair">
-        <li><div><b>Je lis le Décalogue et je signe la charte</b><span>Je reçois mon numéro de membre.</span></div></li>
-        <li><div><b>Je me présente, puis ma famille</b><span>Presque tout se fait en touchant des cases. Tout est gardé : je peux m’arrêter et reprendre.</span></div></li>
-        <li><div><b>Ma carte s’active</b><span>Dès que mes 30 € sont réglés, au forum ou en ligne.</span></div></li>
-      </ol>
-      <a className="btn xl" style={{ justifySelf: 'start' }} href="/bienvenue">Obtenir ma carte de membre</a>
-    </section>
-  );
-}
-
-// Le seul renseignement demandé avant de découvrir : comment on s'appelle
-function MonNom({ p, recharger }: { p: R; recharger: () => Promise<void> }) {
-  const sb = createClient();
-  const [prenom, setPrenom] = useState(p.prenom ?? '');
-  const [nom, setNom] = useState(p.nom ?? '');
-  const [err, setErr] = useState('');
-  const [envoi, setEnvoi] = useState(false);
-  const valider = async () => {
-    if (prenom.trim().length < 2 || nom.trim().length < 2) return setErr('Indiquez votre prénom et votre nom.');
-    setEnvoi(true); setErr('');
-    const { error } = await sb.from('profils').update({ prenom: prenom.trim(), nom: nom.trim() }).eq('id', p.id);
-    setEnvoi(false);
-    if (error) return setErr('L’enregistrement n’a pas marché. Réessayez dans un instant.');
-    await recharger();
-  };
-  return (
-    <section className="panneau es-pile" aria-label="Comment vous appelez-vous ?">
-      <h2 style={{ margin: 0 }}>Comment vous appelez-vous ?</h2>
-      <p style={{ margin: 0 }}>C’est tout ce qu’il nous faut pour commencer. Ensuite, découvrez la maison à votre rythme.</p>
-      <div className="es-nom-champs">
-        <label className="champ"><span>Prénom</span><input className="input" autoComplete="given-name" value={prenom} onChange={(e) => setPrenom(e.target.value)} /></label>
-        <label className="champ"><span>Nom</span><input className="input" autoComplete="family-name" value={nom} onChange={(e) => setNom(e.target.value)} /></label>
-      </div>
-      {err && <p className="erreur" role="alert">{err}</p>}
-      <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi} onClick={valider}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>
-    </section>
-  );
-}
-
-function Accueil({ p, aller, installEvt, recharger }: { p: R; aller: Aller; installEvt: any; recharger: () => Promise<void> }) {
+function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any }) {
   const sb = createClient();
   const [annonces, setAnnonces] = useState<R[] | null>(null);
   const [prochain, setProchain] = useState<R | null | undefined>(undefined);
@@ -466,31 +416,27 @@ function Accueil({ p, aller, installEvt, recharger }: { p: R; aller: Aller; inst
   const cotisationAJour = cotisant && p.cotisation_a_jour_jusquau && p.cotisation_a_jour_jusquau >= auj();
   const estInscrit = prochain && inscrit.has(prochain.id);
 
-  const signe = !!p.charte_signee_le;
   const actions: { t: string; d: string; b: string; f: () => void }[] = [];
-  if (!signe) actions.push({ t: 'Obtenir ma carte de membre', d: 'Quand vous êtes prêt : le Décalogue, la charte, puis votre famille. Environ dix minutes, en une ou plusieurs fois.', b: 'Commencer', f: () => { location.href = '/bienvenue'; } });
   if (!p.mot_de_passe_le) actions.push({ t: 'Créer mon mot de passe', d: 'Pour entrer depuis n’importe quel téléphone ou ordinateur sans attendre de code. Vous restez connecté sur cet appareil.', b: 'Créer', f: () => { location.href = '/mot-de-passe'; } });
-  if (signe && !p.formule_souhaitee) actions.push({ t: 'Choisir ma participation', d: 'Carte seule, cotisation ou senior : choisissez ce qui vous convient, en deux touchers.', b: 'Choisir', f: () => { location.href = '/bienvenue?etape=participation'; } });
-  if (signe && !p.fiche_complete) actions.push({ t: 'Terminer ma fiche', d: 'Il reste quelques questions. Tout ce que vous avez déjà rempli est gardé.', b: 'Reprendre', f: () => { location.href = '/bienvenue'; } });
-  if (signe && !valide) actions.push({ t: 'Activer ma carte', d: 'Votre carte s’active dès que vos 30 € sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu.', b: 'Voir comment', f: () => aller('carte') });
+  if (!p.formule_souhaitee) actions.push({ t: 'Choisir ma participation', d: 'Carte seule, cotisation ou senior : choisissez ce qui vous convient, en deux touchers.', b: 'Choisir', f: () => { location.href = '/bienvenue?etape=participation'; } });
+  if (!p.fiche_complete) actions.push({ t: 'Terminer ma fiche', d: 'Il reste quelques questions. Tout ce que vous avez déjà rempli est gardé.', b: 'Reprendre', f: () => { location.href = '/bienvenue'; } });
+  if (!valide) actions.push({ t: 'Activer ma carte', d: 'Votre carte s’active dès que vos 30 € sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu.', b: 'Voir comment', f: () => aller('carte') });
   if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Voir ma carte', f: () => aller('carte') });
   if (prochain && !estInscrit && prochain.inscriptions_ouvertes) actions.push({ t: `M’inscrire : ${prochain.titre}`, d: 'Un toucher, et votre billet QR arrive dans votre espace.', b: 'M’inscrire', f: () => aller('agenda') });
   enCours.slice(0, 2).forEach((d) => actions.push({ t: `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
-  if (signe) actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre arbre se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
+  actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre arbre se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
 
   return (
     <div className="es-pile">
-      {(!p.prenom || !p.nom) && <MonNom p={p} recharger={recharger} />}
       <section className="es-bonjour" aria-label="Bienvenue">
         <div>
-          <h1><span>Kasumay{p.prenom ? ',' : ''}</span>{p.prenom && <em>{p.prenom}.</em>}</h1>
+          <h1><span>Kasumay,</span><em>{p.prenom}.</em></h1>
           <p>Bienvenue chez vous, dans la maison Diémé Kunda.</p>
         </div>
         <div className="es-mini">
           <div className="es-mini-haut"><img src="/img/monogramme.png" alt="" />
-            <div><b>{p.prenom} {p.nom}</b><span>{signe ? `${p.numero_membre} · ${valide ? 'carte active' : 'en attente de paiement'}` : 'Pas encore membre'}</span></div></div>
-          {signe ? <a className="btn plein" href="/carte"><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
-            : <a className="btn plein" href="/bienvenue"><Picto n="carte" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Obtenir ma carte de membre</a>}
+            <div><b>{p.prenom} {p.nom}</b><span>{p.numero_membre} · {valide ? 'carte active' : 'en attente de paiement'}</span></div></div>
+          <a className="btn plein" href="/carte"><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
         </div>
       </section>
 
@@ -501,13 +447,11 @@ function Accueil({ p, aller, installEvt, recharger }: { p: R; aller: Aller; inst
       <section className="es-trois" aria-label="Où j’en suis">
         <div className={`es-q ${valide ? 'ok' : 'att'}`}>
           <span className="es-lab">Suis-je à jour ?</span>
-          <b>{valide ? 'Oui, votre carte est active' : signe ? 'Pas encore' : 'Pas encore membre'}</b>
+          <b>{valide ? 'Oui, votre carte est active' : 'Pas encore'}</b>
           {valide ? <p>{FORMULES[p.formule]} · valable jusqu’au {fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' })}.
             {cotisant && (cotisationAJour ? ` Cotisation réglée jusqu’au ${fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}.` : ' Cotisation à régler.')}</p>
-            : signe ? <p>Votre carte s’active dès que vos 30 € sont réglés. En attendant, vous lisez les annonces et vous vous inscrivez aux événements ouverts.</p>
-            : <p>Découvrez la maison à votre rythme : les annonces, l’agenda, les pôles. Votre carte se demande quand vous êtes prêt.</p>}
-          {signe ? <button className="btn o" onClick={() => aller('carte')}>{valide ? 'Voir ma carte' : 'Activer ma carte'}</button>
-            : <a className="btn o" href="/bienvenue">Obtenir ma carte</a>}
+            : <p>Votre carte s’active dès que vos 30 € sont réglés. En attendant, vous lisez les annonces et vous vous inscrivez aux événements ouverts.</p>}
+          <button className="btn o" onClick={() => aller('carte')}>{valide ? 'Voir ma carte' : 'Activer ma carte'}</button>
         </div>
         <div className="es-q">
           <span className="es-lab">Que se passe-t-il ?</span>
@@ -527,7 +471,7 @@ function Accueil({ p, aller, installEvt, recharger }: { p: R; aller: Aller; inst
         </div>
       </section>
 
-      {signe && <CompleterFiche p={p} aller={aller} />}
+      <CompleterFiche p={p} aller={aller} />
 
       <Urgence />
 

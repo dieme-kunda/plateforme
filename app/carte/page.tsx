@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import QR from '@/components/QR';
-import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, lireCarte, type BilletCache, type CarteCache } from './cache';
+import { carteDepuisProfil, ecrireCarte, enregistrerSW, lireCarte, type BilletCache, type CarteCache } from './cache';
 import '../espace.css';
 
 const FORMULE: Record<string, string> = { carte_seule: 'Carte d’adhérent', cotisant: 'Cotisant', senior: 'Cotisant senior' };
@@ -11,7 +11,7 @@ const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeForma
 
 export default function PresenterMaCarte() {
   const [carte, setCarte] = useState<CarteCache | null>(null);
-  const [etat, setEtat] = useState<'chargement' | 'ok' | 'aucune' | 'pas-membre'>('chargement');
+  const [etat, setEtat] = useState<'chargement' | 'ok' | 'aucune'>('chargement');
   const [vue, setVue] = useState<string>('carte'); // 'carte' ou le slug d'un billet
   const [enLigne, setEnLigne] = useState(true);
   const [eveil, setEveil] = useState(false);
@@ -38,7 +38,6 @@ export default function PresenterMaCarte() {
         if (!uid) { if (!enCache?.jeton) setEtat('aucune'); return; }
         const { data: p, error } = await sb.from('profils').select('prenom,nom,numero_membre,formule,statut,carte_valide_jusquau,carte_jeton').eq('id', uid).single();
         if (error || !p) { if (!enCache?.jeton) setEtat('aucune'); return; }
-        if (!p.numero_membre) { effacerCarte(); setEtat('pas-membre'); return; }
         const { data: ins } = await sb.from('inscriptions').select('code, evenements(slug,titre,debut,lieu,statut)').eq('profil_id', uid).is('annulee_le', null);
         const limite = Date.now() - 12 * 3600e3;
         const billets: BilletCache[] = (ins ?? [])
@@ -103,13 +102,6 @@ export default function PresenterMaCarte() {
 
       {etat === 'chargement' && <div className="pc-corps"><p style={{ fontSize: 21 }}>Ouverture de votre carte…</p></div>}
 
-      {etat === 'pas-membre' && (
-        <div className="pc-corps" style={{ maxWidth: 520, margin: '0 auto' }}>
-          <h1 style={{ fontSize: 34 }}>Vous n’avez pas encore de carte</h1>
-          <p style={{ fontSize: 20, margin: 0 }}>Votre carte de membre se demande quand vous êtes prêt : vous lisez le Décalogue, vous signez la charte, puis vous présentez votre famille.</p>
-          <a className="btn xl cr" href="/bienvenue">Obtenir ma carte de membre</a>
-        </div>
-      )}
       {etat === 'aucune' && (
         <div className="pc-corps" style={{ maxWidth: 520, margin: '0 auto' }}>
           <h1 style={{ fontSize: 34 }}>Votre carte n’est pas encore sur ce téléphone</h1>
