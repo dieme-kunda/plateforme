@@ -1,0 +1,4 @@
+-- Le scanner d'accueil coche la présence sans avoir besoin des droits d'organisateur du pôle.
+-- (Appliqué en production : _poser_presence interne, marquer_presence et pointer l'utilisent.)
+-- Voir le texte complet appliqué : identique à 20261217_emargement.sql, avec _poser_presence() à la place
+-- de marquer_presence() dans pointer().
