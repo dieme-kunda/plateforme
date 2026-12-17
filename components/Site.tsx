@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ActivitesPubliques from '@/components/activites/ActivitesPubliques';
+import FilActualite from '@/components/FilActualite';
+import MotsJoolaPublic from '@/components/MotsJoolaPublic';
 import CarteMembre from './CarteMembre';
 import QR from './QR';
 import { DECALOGUE } from '@/lib/charte';
@@ -30,7 +32,7 @@ const ETAPES = [
   ['Premiers pas', 'Travailler, entreprendre', 'Réseau, offres d’emploi, projet accompagné, bourse permis.', 'projet'],
   ['Vie de couple', 'Fonder un foyer', 'Mariage, protection du conjoint, droits de la famille.', 'demarches'],
   ['Projets', 'Bâtir', 'Logement, accès à la propriété, terrain au pays.', 'village'],
-  ['Après 60 ans', 'Vieillir entouré', 'Retraite en France et au pays, visites, sorties des parents.', 'demarches'],
+  ['À la retraite', 'Vieillir entouré', 'Retraite en France et au pays, visites, sorties des parents.', 'demarches'],
   ['Toujours', 'Transmettre', 'Témoignages, archives, succession préparée sereinement.', 'culture'],
 ];
 
@@ -62,7 +64,7 @@ const ACCOMPAGNE = [
 ];
 
 const ENTRER = [
-  ['Je crée mon compte', 'Mon e-mail, puis un code à six chiffres. Pas de mot de passe.'],
+  ['Je crée mon compte', 'Mon e-mail et un mot de passe, choisis une fois. Je reste connecté sur mon téléphone.'],
   ['Je signe la charte', 'Je lis ou j’écoute le Décalogue, puis je signe avec le doigt. Je reçois mon numéro de membre.'],
   ['Je présente ma famille', 'Mes parents, mon village, mon foyer. Presque tout se fait en touchant des cases, et je peux compléter plus tard.'],
   ['Je reçois ma carte', 'Elle s’active quand je règle mes 30 € : en espèces au forum, ou en ligne dès que le paiement sera ouvert.'],
@@ -167,6 +169,12 @@ export default function Site() {
         </div>
       </header>
 
+      <section className="fil-sec" id="actualites"><div className="w">
+        <FilActualite publicSeul={!connecte} titre="Actualités de la maison"
+          ouvrirEvenement={(e) => { if (e.slug === 'forum-2027') { ouvrir(); return; } const suite = `/espace?activite=${encodeURIComponent(e.slug)}`; location.href = connecte ? suite : `/connexion?suite=${encodeURIComponent(suite)}`; }}
+          ouvrirAnnonce={() => { location.href = connecte ? '/espace' : '/connexion'; }} />
+      </div></section>
+
       <section className="minute" id="maison"><div className="w minute-grille">
         <div className="minute-texte">
           <p className="lab revele">La maison en 1 minute</p>
@@ -240,6 +248,10 @@ export default function Site() {
         <div className="tete"><h2 className="revele">Le Décalogue</h2><div><p className="revele">Dix phrases courtes, lues à voix haute à l’ouverture de chaque assemblée, et signées par chaque membre le jour où il entre.</p>
           <button className="btn" style={{ marginTop: 16 }} onClick={ecouter}>{lecture ? 'Arrêter la lecture' : 'Écouter le Décalogue'}</button></div></div>
         <ol className="dl">{DECALOGUE.map(([a, b], k) => <li key={k} className={`revele ${lu === k ? 'lu' : ''}`}><div className="n">{ROMAINS[k]}</div><div><b>{a}</b><span>{b}</span></div></li>)}</ol>
+      </div></section>
+
+      <section className="mots-sec"><div className="w">
+        <MotsJoolaPublic grand titre="Quelques mots en joola" intro="La langue se transmet d’abord par les mots de tous les jours. Le pôle Culture & Patrimoine en ajoute régulièrement." />
       </div></section>
 
       <section className="sorties" id="sorties"><div className="w">

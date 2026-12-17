@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import QR from '@/components/QR';
 import { ecrireCarte, telechargerIcs, type BilletCache } from '@/app/carte/cache';
-import { fmtDate } from '@/lib/donnees';
+import { fmtDate, carteValable } from '@/lib/donnees';
 import { COLS_EV, CarteActivite, Picto, TYPES, aVenir, euros, infosActivite, nomCourt, prixDe, prochaineDate, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
@@ -39,7 +39,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
   const [fait, setFait] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [cible, setCible] = useState<string | null>(null);
-  const valide = p.statut === 'active';
+  const valide = carteValable(p);
 
   const charger = useCallback(async () => {
     const [{ data: e }, { data: i }, { data: t }] = await Promise.all([

@@ -433,3 +433,5 @@
 .es-payer { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--r); background: var(--creme2); }
 .es-payer p { margin: 0; }
 .es-feuille-service .es-actions .btn { min-height: 52px; }
+/* La barre de gauche montre déjà toutes les rubriques sur grand écran */
+@media (min-width: 960px) { .es-seulement-mobile { display: none; } }

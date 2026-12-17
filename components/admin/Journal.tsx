@@ -60,15 +60,16 @@ export function phraseJournal(j: R, n: Noms): string {
       if (j.action === 'a signé la charte') return `${qui} a signé la charte`;
       if (j.action === 'création') return `Un compte a été créé${cible !== '—' ? ` pour ${cible}` : ''}`;
       if (j.action === 'suppression') return `${qui} a supprimé un compte`;
-      if ('statut' in d && !('carte_valide_jusquau' in d)) return `${qui} a passé la carte de ${cible} à « ${STATUTS_CARTE[d.statut] ?? d.statut} »`;
+      if ('statut' in d && !('carte_valide_jusquau' in d)) return `${qui} a passé la carte de ${cible} à « ${STATUTS_CARTE[d.statut] ?? d.statut} »${d.motif ? `. Motif : « ${d.motif} »` : ''}`;
       if ('carte_valide_jusquau' in d) return `La carte de ${cible} est active jusqu’au ${fmtDate(d.carte_valide_jusquau, { dateStyle: 'long' })}`;
       if ('cotisation_a_jour_jusquau' in d) return `La cotisation de ${cible} est à jour jusqu’au ${fmtDate(d.cotisation_a_jour_jusquau, { dateStyle: 'long' })}`;
       if ('role' in d) return `${qui} a donné à ${cible} l’accès « ${d.role === 'admin' ? 'Administrateur' : d.role === 'gouvernement' ? 'Gouvernement' : 'Membre'} »`;
       if ('benevole' in d || 'intervenant' in d) {
-        const parts = [] as string[];
-        if ('benevole' in d) parts.push(d.benevole ? 'bénévole' : 'plus bénévole');
-        if ('intervenant' in d) parts.push(d.intervenant ? 'intervenant' : 'plus intervenant');
-        return `${qui} a indiqué que ${cible} est ${parts.join(' et ')}`;
+        const oui = [] as string[], non = [] as string[];
+        if ('benevole' in d) (d.benevole ? oui : non).push('bénévole');
+        if ('intervenant' in d) (d.intervenant ? oui : non).push('intervenant');
+        const etat = [oui.length ? `est ${oui.join(' et ')}` : '', non.length ? `n’est plus ${non.join(' ni ')}` : ''].filter(Boolean).join(' et ');
+        return `${qui} a indiqué que ${cible} ${etat}`;
       }
       if ('numero_membre' in d) return `${cible} a reçu le numéro ${d.numero_membre}`;
       const champs = cle.map((k) => CHAMPS[k]).filter(Boolean);

@@ -279,4 +279,4 @@ export async function infosActivite(id: string): Promise<{ infos_participants: s
 }
 
 /** Colonnes lisibles d'un événement (le lien visio et les infos pratiques passent par infos_activite) */
-export const COLS_EV = 'id,slug,titre,accroche,description,lieu,adresse,debut,fin,capacite,tarif,prix_carte,prix_cotisant,reserve_porteurs,public,inscriptions_ouvertes,created_at,pole_id,type,statut,photo_url,lien_paiement,rendez_vous,a_apporter,seances,public_cible,age_min,age_max,organisateur_id,cree_par,updated_at,en_ligne';
+export const COLS_EV = 'id,slug,titre,accroche,description,lieu,adresse,debut,fin,capacite,tarif,prix_carte,prix_cotisant,reserve_porteurs,public,inscriptions_ouvertes,created_at,pole_id,type,statut,photo_url,lien_paiement,rendez_vous,a_apporter,seances,public_cible,age_min,age_max,organisateur_id,cree_par,updated_at,en_ligne,a_la_une';

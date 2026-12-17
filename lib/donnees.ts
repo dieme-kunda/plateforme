@@ -54,7 +54,7 @@ export const FORUM_APERCU = {
 
 export const LIENS: Record<string, string> = {
   pere: 'Diémé par le père',
-  mere_asseumpoul: 'Diémé par la mère (asseumpoul)',
+  mere_asseumpoul: 'Diémé par la mère (Assempoul)',
   mariage: 'Par le mariage',
   ami: 'Ami de la maison Diémé',
 };
@@ -77,3 +77,11 @@ export const fmtDate = (d: string | Date, opts: Intl.DateTimeFormatOptions = { d
   new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...opts }).format(new Date(d));
 export const fmtHeure = (d: string | Date) =>
   new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
+
+/** Carte valable aujourd'hui : même règle que la base (carte_valide) — statut « active » et date de fin + 15 jours de grâce non dépassée. */
+export function carteValable(p?: { statut?: string | null; carte_valide_jusquau?: string | null } | null): boolean {
+  if (!p || p.statut !== 'active') return false;
+  if (!p.carte_valide_jusquau) return true;
+  const fin = new Date(`${p.carte_valide_jusquau}T12:00:00`); fin.setDate(fin.getDate() + 15);
+  return fin.toISOString().slice(0, 10) >= new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+}

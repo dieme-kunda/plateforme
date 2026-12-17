@@ -5,7 +5,7 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides';
+export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots';
 
 /** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
 export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };
@@ -81,7 +81,18 @@ export function erreurReseau(e: any) {
   const m = String(e?.message ?? e ?? '');
   return (typeof navigator !== 'undefined' && !navigator.onLine) || /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(m);
 }
-export const messageErreur = (e: any) => (erreurReseau(e) ? 'Pas de réseau pour le moment. Réessayez dans un instant.' : String(e?.message ?? e ?? 'Une erreur est survenue.'));
+export const messageErreur = (e: any) => {
+  if (erreurReseau(e)) return 'Pas de réseau pour le moment. Réessayez dans un instant.';
+  const m = String(e?.message ?? e ?? '');
+  // Messages techniques de la base (en anglais) → phrase claire
+  if (e?.code === '42501' || e?.code === 'PGRST301' || /row-level security|permission denied/i.test(m)) return 'Vous n’avez pas le droit de faire cette modification. Si c’est une erreur, demandez à un administrateur.';
+  if (/JWT|session/i.test(m) && /expired|invalid/i.test(m)) return 'Votre session a expiré. Reconnectez-vous puis réessayez.';
+  if (/duplicate key|unique constraint/i.test(m)) return 'Cet élément existe déjà.';
+  if (/violates check constraint|invalid input value/i.test(m)) return 'Une valeur saisie n’est pas acceptée. Vérifiez le formulaire.';
+  return m || 'Une erreur est survenue.';
+};
+/** Une modification « réussie » qui n'a touché aucune ligne a en réalité été refusée par la base. */
+export const RIEN_ENREGISTRE = 'Rien n’a été enregistré : vous n’avez pas le droit de modifier cet élément, ou il n’existe plus.';
 
 export async function copier(texte: string) {
   try { await navigator.clipboard.writeText(texte); return true; } catch {
@@ -146,6 +157,8 @@ const P: Record<string, ReactNode> = {
   haut: <path d="M5 15l7-7 7 7" />,
   bas: <path d="M5 9l7 7 7-7" />,
   corbeille: <><path d="M4 7h16M9 7V4h6v3" /><path d="M6 7l1 13h10l1-13" /></>,
+  equipe: <><circle cx="9" cy="8" r="3.2" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.6" /><path d="M15.6 14.3c3 .3 5.4 2.7 5.4 5.7" /></>,
+  mots: <><path d="M4 5h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H10l-4 3v-3H4z" /><path d="M8 9h7M8 12h4" /></>,
   cadenas: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
 };
 export function Ico({ n, taille = 26, className }: { n: keyof typeof P | string; taille?: number; className?: string }) {

@@ -1,5 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import FilActualite from '@/components/FilActualite';
+import MotsJoolaPublic from '@/components/MotsJoolaPublic';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
@@ -15,7 +17,7 @@ import QuestionsGuide from '@/components/guides/QuestionsGuide';
 import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
-import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure } from '@/lib/donnees';
+import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure, carteValable } from '@/lib/donnees';
 import '../espace.css';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
@@ -179,7 +181,7 @@ export default function Espace() {
     </>
   );
 
-  const valide = p.statut === 'active';
+  const valide = carteValable(p);
   const gouv = p.role === 'gouvernement' || p.role === 'admin';
   const aDesPoles = !!acces?.poles?.length;
   const benevole = !!(acces?.benevole ?? p.benevole) || aDesPoles;
@@ -409,7 +411,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   }, [sb, p.id]);
   const lire = (id: string) => { const n = [...new Set([...lues, id])]; setLues(n); try { localStorage.setItem('dk-lues', JSON.stringify(n)); } catch { /* rien */ } };
 
-  const valide = p.statut === 'active';
+  const valide = carteValable(p);
   const cotisant = ['cotisant', 'senior'].includes(p.formule);
   const cotisationAJour = cotisant && p.cotisation_a_jour_jusquau && p.cotisation_a_jour_jusquau >= auj();
   const estInscrit = prochain && inscrit.has(prochain.id);
@@ -437,6 +439,10 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
           <a className="btn plein" href="/carte"><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
         </div>
       </section>
+
+      <FilActualite publicSeul={false} titre="À la une"
+        ouvrirEvenement={(e) => { history.replaceState(history.state, '', `/espace?activite=${encodeURIComponent(e.slug)}`); aller('agenda'); }}
+        ouvrirAnnonce={() => document.getElementById('t-annonces')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
 
       <section className="es-trois" aria-label="Où j’en suis">
         <div className={`es-q ${valide ? 'ok' : 'att'}`}>
@@ -513,7 +519,9 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
         </div>
       </section>
 
-      <section aria-labelledby="t-tout">
+      <MotsJoolaPublic titre="Un mot en joola" limite={3} />
+
+      <section aria-labelledby="t-tout" className="es-seulement-mobile">
         <p className="es-lab" id="t-tout">Toutes les rubriques</p>
         <div className="es-raccourcis">
           {['messages', 'repertoire', 'oncles', 'fiche', 'accompagne', 'aide', 'agenda'].map((k) => (
@@ -742,7 +750,7 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
   const sb = createClient();
   const [recus, setRecus] = useState<R[] | null>(null);
   useEffect(() => { sb.from('paiements').select('id,numero_recu,objet,montant,moyen,sens,note,created_at').eq('profil_id', p.id).order('created_at', { ascending: false }).then(({ data }) => setRecus(data ?? [])); }, [sb, p.id]);
-  const valide = p.statut === 'active';
+  const valide = carteValable(p);
   const cotisant = ['cotisant', 'senior'].includes(p.formule);
   const { pct, ageSenior } = useReglagesTarifs();
   const presenter = () => { location.href = '/carte'; };
@@ -933,7 +941,9 @@ function NouvelleDemande({ p, services, depart, annuler, fini }: { p: R; service
     if (guide && Object.keys(reponses).length) ligne.reponses = reponses;
     const { data, error } = await sb.from('demandes').insert(ligne).select('id').single();
     setEnvoi(false);
-    if (error) return setErr('La demande n’est pas partie. Vérifiez votre connexion et réessayez. Si cela continue, appelez-nous.');
+    if (error) return setErr(/row-level security|permission denied/i.test(error.message ?? '') || error.code === '42501'
+      ? 'La demande n’est pas partie : votre carte doit être active et la charte signée. Si c’est le cas, appelez-nous, nous la saisissons avec vous.'
+      : 'La demande n’est pas partie. Vérifiez votre connexion et réessayez. Si cela continue, appelez-nous.');
     setEnvoyee(data?.id ?? '');
   };
 

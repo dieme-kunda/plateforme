@@ -219,7 +219,7 @@ function Connexion() {
               <div>
                 <p className="es-lab">Si vous êtes nouveau</p>
                 <ol className="cx-etapes">
-                  <li>Je reçois mon code et j’entre.</li>
+                  <li>Je crée mon compte : mon e-mail et un mot de passe.</li>
                   <li>Je signe la charte.</li>
                   <li>Je présente ma famille, en touchant des cases.</li>
                   <li>Je reçois ma carte. Elle s’active avec 30 € par an, réglés au forum en espèces.</li>

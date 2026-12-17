@@ -308,7 +308,7 @@ function SaisieManuelle({ ouverte, fermer, inscrits, valider }: { ouverte: boole
       </form>
       <div className="ad-sep"><span>ou</span></div>
       <label className="champ"><span>Chercher un inscrit par son nom</span>
-        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou téléphone" autoComplete="off" />
+        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou code" autoComplete="off" />
       </label>
       <ul className="ad-resultats">
         {vus.map((i) => (

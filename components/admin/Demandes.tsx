@@ -200,8 +200,9 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const maj = async (champs: R, msgOk: string) => {
     if (!d) return;
     setErr(''); setOk('');
-    const { error } = await sb.from('demandes').update(champs).eq('id', d.id);
+    const { data, error } = await sb.from('demandes').update(champs).eq('id', d.id).select('id');
     if (error) { setErr(messageErreur(error)); return; }
+    if (!data?.length) { setErr(d.auteur_id === moi?.id ? 'Vous êtes l’auteur de cette demande : une autre personne du pôle doit la traiter.' : d.sante ? 'Cette demande de santé est réservée au référent et à la direction du pôle.' : 'Rien n’a été enregistré : vous ne pouvez pas traiter cette demande.'); return; }
     setOk(msgOk); recharger();
   };
   const envoyer = async () => {

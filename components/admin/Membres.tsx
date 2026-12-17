@@ -353,31 +353,44 @@ function FeuilleRoles({ ouverte, m, admin, fermer, recharger }: { ouverte: boole
   const nomPole = (id: string) => listePoles.find((p) => p.id === id)?.nom ?? id;
   const enregistrer = async () => {
     setEnvoi(true); setErr(''); setMsg('');
-    const champs: R = { benevole, intervenant };
-    if (admin) champs.role = role;
-    const { error } = await sb.from('profils').update(champs).eq('id', m.id);
+    // definir_acces explique un refus (au lieu d'ignorer en silence un changement non autorisé)
+    const { error } = await sb.rpc('definir_acces', { p_profil: m.id, p_role: role });
     setEnvoi(false);
     if (error) { setErr(messageErreur(error)); return; }
-    await recharger(); setMsg('Rôles enregistrés.');
+    await recharger(); setMsg('Accès enregistré.');
+  };
+  // Bénévole et intervenant s'enregistrent dès qu'on touche la tuile (comme les pôles)
+  const basculer = async (cle: 'benevole' | 'intervenant', v: boolean) => {
+    setErr(''); setMsg('');
+    if (cle === 'benevole') setBenevole(v); else setIntervenant(v);
+    const { error } = await sb.rpc('definir_acces', { p_profil: m.id, [cle === 'benevole' ? 'p_benevole' : 'p_intervenant']: v });
+    if (error) { setErr(messageErreur(error)); if (cle === 'benevole') setBenevole(!v); else setIntervenant(!v); return; }
+    await recharger(); setMsg(`${cle === 'benevole' ? 'Bénévole' : 'Intervenant'} : ${v ? 'oui' : 'non'}. Enregistré.`);
   };
   const ajouter = async () => {
     if (!ajoutPole) return;
-    setErr('');
-    const { error } = await sb.from('pole_membres').upsert({ pole_id: ajoutPole, profil_id: m.id, fonction: ajoutFonction });
-    if (error) setErr(messageErreur(error)); else { setAjoutPole(''); chargerPoles(); }
+    setErr(''); setMsg('');
+    const { data, error } = await sb.rpc('nommer_au_pole', { p_profil: m.id, p_pole: ajoutPole, p_fonction: ajoutFonction });
+    if (error) { setErr(messageErreur(error)); return; }
+    const fait = `${nomDe(m)} rejoint ${nomPole(ajoutPole)} (${(FONCTIONS[ajoutFonction] ?? ajoutFonction).toLowerCase()}).`;
+    setAjoutPole(''); chargerPoles();
+    setMsg((data as R)?.nb_postes > 2 ? `${fait} Attention : ${nomDe(m)} a maintenant ${(data as R).nb_postes} postes dans les pôles (la règle est 2 au maximum).` : fait);
   };
   const retirer = async (pole: string) => {
-    const { error } = await sb.from('pole_membres').delete().eq('pole_id', pole).eq('profil_id', m.id);
-    if (error) setErr(messageErreur(error)); else chargerPoles();
+    setErr(''); setMsg('');
+    const { error } = await sb.rpc('retirer_du_pole', { p_profil: m.id, p_pole: pole });
+    if (error) { setErr(messageErreur(error)); return; }
+    chargerPoles(); setMsg(`${nomDe(m)} est retiré(e) du pôle ${nomPole(pole)}.`);
   };
   return (
     <Feuille titre={`Rôles et pôles de ${nomDe(m)}`} ouverte={ouverte} fermer={fermer}
       pied={<><p className="erreur" role="alert">{err}</p>{msg && <p className="succes" role="status">{msg}</p>}
-        <button className="btn xl plein" disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer les rôles'}</button></>}>
+        {admin && role !== m.role && <button className="btn xl plein" disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer l’accès'}</button>}</>}>
       <div className="ad-pile">
-        <div className="tuiles petites">
-          <button type="button" className="tuile" aria-pressed={benevole} onClick={() => setBenevole(!benevole)}><b>Bénévole</b><span>Accueille et scanne les cartes aux événements. A son « Espace bénévole ».</span></button>
-          <button type="button" className="tuile" aria-pressed={intervenant} onClick={() => setIntervenant(!intervenant)}><b>Intervenant</b><span>Anime un cours, un atelier, une permanence.</span></button>
+        {/* « tuiles » (et non « petites ») : à 390 px, « Intervenant » passait sous la coche */}
+        <div className="tuiles">
+          <button type="button" className="tuile" aria-pressed={benevole} onClick={() => basculer('benevole', !benevole)}><b>Bénévole</b><span>Accueille et scanne les cartes aux événements. A son « Espace bénévole ».</span></button>
+          <button type="button" className="tuile" aria-pressed={intervenant} onClick={() => basculer('intervenant', !intervenant)}><b>Intervenant</b><span>Anime un cours, un atelier, une permanence.</span></button>
         </div>
         {admin ? (
           <fieldset className="ad-fs"><legend className="lab">Accès à la plateforme</legend>
@@ -427,7 +440,8 @@ function FeuilleSuspension({ ouverte, lever, m, parQui, fermer, recharger, sb }:
   const valider = async () => {
     setEnvoi(true); setErr('');
     const statut = lever ? (m.carte_valide_jusquau && m.carte_valide_jusquau >= aujourdhui() ? 'active' : 'expiree') : 'suspendue';
-    const { error } = await sb.from('profils').update({ statut }).eq('id', m.id);
+    // Le motif part au journal avec le changement (changer_statut_carte)
+    const { error } = await sb.rpc('changer_statut_carte', { p_profil: m.id, p_statut: statut, p_motif: motif.trim() });
     setEnvoi(false);
     if (error) { setErr(messageErreur(error)); return; }
     await recharger(); setFait(true);
@@ -439,7 +453,7 @@ function FeuilleSuspension({ ouverte, lever, m, parQui, fermer, recharger, sb }:
           {envoi ? 'Enregistrement…' : lever ? 'Lever la suspension' : `Suspendre la carte de ${m.prenom ?? 'ce membre'}`}</button></>}>
       {fait ? (
         <div className="ad-fait"><Ico n="ok" taille={48} /><b>{lever ? 'Suspension levée.' : 'Carte suspendue.'}</b>
-          <p className="small">Le changement est inscrit au journal. Reportez le motif au registre des décisions du bureau :</p>
+          <p className="small">Le changement et son motif sont inscrits au journal :</p>
           <blockquote className="ad-motif">« {motif.trim()} » — {parQui}, le {fmtDate(new Date(), { dateStyle: 'long' })}</blockquote></div>
       ) : (
         <div className="ad-pile">
