@@ -77,3 +77,50 @@ export async function lireCheckout(id: number | string): Promise<Checkout> {
   if (!r.ok) throw new Error(`HelloAsso ne répond pas (${r.status}) ${(await r.text()).slice(0, 300)}`);
   return r.json();
 }
+
+// ---------- Lecture pour le back-office (paiements, versements, campagnes) ----------
+async function lire(chemin: string): Promise<any> {
+  const r = await fetch(`${API}/v5/organizations/${org()}${chemin}`, { headers: { Authorization: `Bearer ${await jetonAcces()}` }, cache: 'no-store' });
+  if (!r.ok) throw new Error(`HelloAsso (${r.status}) ${(await r.text()).slice(0, 300)}`);
+  return r.json();
+}
+
+export type PaiementHA = {
+  id: number; montant: number; date: string; etat: string; versement: string; dateVersement: string | null;
+  payeur: string; email: string | null; campagne: string | null; typeCampagne: string | null;
+  commande: number | null; recu: string | null; moyen: string | null;
+};
+export type CampagneHA = { slug: string; type: string; titre: string; etat: string; url: string | null; debut: string | null; fin: string | null };
+
+/** Jusqu'à `max` paiements, du plus récent au plus ancien. */
+export async function lirePaiements(max = 500): Promise<{ paiements: PaiementHA[]; complet: boolean }> {
+  const res: PaiementHA[] = [];
+  let suite: string | undefined;
+  for (let i = 0; i < Math.ceil(max / 100); i++) {
+    const q = new URLSearchParams({ pageSize: '100', sortOrder: 'Desc' });
+    if (suite) q.set('continuationToken', suite);
+    const j = await lire(`/payments?${q}`);
+    const lot: any[] = j.data ?? [];
+    for (const p of lot) {
+      const payeur = [p.payer?.firstName, p.payer?.lastName].filter(Boolean).join(' ') || p.payer?.company || '—';
+      res.push({
+        id: p.id, montant: (p.amount ?? 0) / 100, date: p.date, etat: p.state ?? 'Unknown',
+        versement: p.cashOutState ?? 'Unknown', dateVersement: p.cashOutDate ?? null,
+        payeur, email: p.payer?.email ?? null,
+        campagne: p.order?.formName ?? p.order?.formSlug ?? null, typeCampagne: p.order?.formType ?? null,
+        commande: p.order?.id ?? null, recu: p.paymentReceiptUrl ?? null, moyen: p.paymentMeans ?? null,
+      });
+    }
+    suite = j.pagination?.continuationToken;
+    if (lot.length < 100 || !suite) return { paiements: res, complet: true };
+  }
+  return { paiements: res, complet: false };
+}
+
+export async function lireCampagnes(): Promise<CampagneHA[]> {
+  const j = await lire('/forms?pageSize=100');
+  return (j.data ?? []).map((f: any) => ({
+    slug: f.formSlug, type: f.formType, titre: f.title ?? f.formSlug, etat: f.state ?? '',
+    url: f.url ?? null, debut: f.startDate ?? null, fin: f.endDate ?? null,
+  }));
+}
