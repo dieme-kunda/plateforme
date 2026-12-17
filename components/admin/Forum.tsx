@@ -1,16 +1,19 @@
 'use client';
-// Mode Forum : accueil et scan plein écran, file d'attente hors ligne, saisie manuelle, inscription sur place.
+// Scanner plein écran, en deux modes : « Accueil d'une activité » (feuille d'émargement : à arriver / arrivés,
+// ajout d'un membre absent de la liste sur décision, reste à régler) et « Vérifier une carte » (fiche, rien n'est enregistré).
+// File d'attente hors ligne, saisie manuelle, inscription sur place.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate, fmtHeure } from '@/lib/donnees';
-import { Feuille, Ico, correspond, erreurReseau, etatCarte, messageErreur, vibrer, useAdmin, type R } from './outils';
+import { Feuille, Ico, correspond, erreurReseau, eur, messageErreur, vibrer, useAdmin, type R } from './outils';
+import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 
 const CLE_FILE = 'dk-admin-file-scans';
 const CLE_EVS = 'dk-admin-evenements';
 const cleListe = (ev: string) => `dk-admin-inscrits-${ev}`;
 
 type EnAttente = { id: string; ev: string; valeur: string; le: string };
-type Retour = { ton: 'ok' | 'deja' | 'non' | 'file'; titre: string; nom?: string | null; message?: string; membre?: R | null; carteInactive?: string };
+type Retour = { ton: 'ok' | 'deja' | 'non' | 'file' | 'liste'; titre: string; nom?: string | null; message?: string; membre?: R | null; carteInactive?: string; aRegler?: R | null; valeur?: string };
 
 const lireLS = <T,>(cle: string, defaut: T): T => { try { const v = localStorage.getItem(cle); return v ? JSON.parse(v) as T : defaut; } catch { return defaut; } };
 const ecrireLS = (cle: string, v: any) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage plein ou privé */ } };
@@ -33,36 +36,47 @@ export function useEvenements() {
   return evs;
 }
 
+type Mode = 'activite' | 'carte';
+const CLE_MODE = 'dk-admin-mode-scan';
+
 export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepart?: string }) {
   const sb = createClient();
   const { gouv, encaisser, inscrire, membres, enLigne } = useAdmin();
   const evs = useEvenements();
+  const [mode, setModeEtat] = useState<Mode>('activite');
   const [ev, setEv] = useState('');
   const [inscrits, setInscrits] = useState<R[]>([]);
   const [file, setFile] = useState<EnAttente[]>([]);
   const [envoiFile, setEnvoiFile] = useState(false);
   const [bilanFile, setBilanFile] = useState<string[]>([]);
   const [retour, setRetour] = useState<Retour | null>(null);
+  const [fiche, setFiche] = useState<R | null>(null);
+  const [aEncaisser, setAEncaisser] = useState<R | null>(null);
   const [camera, setCamera] = useState<'arret' | 'demarrage' | 'marche' | 'erreur'>('arret');
   const [errCam, setErrCam] = useState('');
   const [lampe, setLampe] = useState<null | boolean>(null);
   const [saisie, setSaisie] = useState(false);
+  const [liste, setListe] = useState(false);
   const scanRef = useRef<any>(null);
   const dernier = useRef<{ v: string; t: number }>({ v: '', t: 0 });
   const occupe = useRef(false);
   const minuteur = useRef<any>(null);
   const evRef = useRef(ev); evRef.current = ev;
+  const modeRef = useRef(mode); modeRef.current = mode;
+
+  const setMode = (m: Mode) => { setModeEtat(m); ecrireLS(CLE_MODE, m); setRetour(null); setFiche(null); occupe.current = false; };
+  useEffect(() => { if (!evDepart) { const m = lireLS<Mode>(CLE_MODE, 'activite'); if (m === 'carte' || m === 'activite') setModeEtat(m); } }, [evDepart]);
 
   // « Scanner l'entrée » depuis une activité (#forum/<id>) : le scanner s'ouvre sur cette activité
   const depart = useRef(evDepart);
   useEffect(() => {
-    if (depart.current && evs.some((e) => e.id === depart.current)) { setEv(depart.current); depart.current = undefined; return; }
+    if (depart.current && evs.some((e) => e.id === depart.current)) { setEv(depart.current); setModeEtat('activite'); depart.current = undefined; return; }
     if (!ev && evs.length) setEv(evenementParDefaut(evs));
   }, [evs, ev]);
   useEffect(() => { setFile(lireLS<EnAttente[]>(CLE_FILE, [])); }, []);
   const evActuel = evs.find((e) => e.id === ev);
 
-  // Liste des inscrits (compteur + recherche hors ligne)
+  // Liste des inscrits (feuille d'émargement + recherche hors ligne)
   const chargerInscrits = useCallback(async () => {
     if (!ev) return;
     const enCache = lireLS<R[]>(cleListe(ev), []);
@@ -81,10 +95,11 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
 
   const montrer = useCallback((r: Retour) => {
     setRetour(r); occupe.current = true;
-    vibrer(r.ton === 'ok' ? 120 : r.ton === 'deja' ? [80, 60, 80] : r.ton === 'non' ? [200, 80, 200] : 60);
+    vibrer(r.ton === 'ok' ? 120 : r.ton === 'deja' ? [80, 60, 80] : r.ton === 'non' || r.ton === 'liste' ? [200, 80, 200] : 60);
     clearTimeout(minuteur.current);
-    // vert, orange et « mis en file » s'effacent seuls ; rouge et carte inactive attendent un geste
-    if (r.ton !== 'non' && !r.carteInactive) minuteur.current = setTimeout(() => { setRetour(null); occupe.current = false; }, r.ton === 'ok' ? 2200 : 2800);
+    // vert sans rien à régler, orange « déjà passé » et « mis en file » s'effacent seuls ; le reste attend un geste
+    const attendre = r.ton === 'non' || r.ton === 'liste' || !!r.carteInactive || !!r.aRegler;
+    if (!attendre) minuteur.current = setTimeout(() => { setRetour(null); occupe.current = false; }, r.ton === 'ok' ? 2200 : 2800);
   }, []);
   const effacer = () => { clearTimeout(minuteur.current); setRetour(null); occupe.current = false; };
 
@@ -97,41 +112,59 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     }
     const n = [...deja, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, ev: evRef.current, valeur, le: new Date().toISOString() }];
     ecrireLS(CLE_FILE, n); setFile(n);
-    montrer({ ton: 'file', titre: local ? (local.pointe_le ? 'Déjà entré ?' : 'Bienvenue !') : 'Scan mis de côté', nom: local?.nom,
+    montrer({ ton: 'file', titre: local ? (local.pointe_le ? 'Déjà passé ?' : 'Bienvenue !') : 'Scan mis de côté', nom: local?.nom,
       message: 'Pas de réseau : le scan est gardé sur cet appareil et sera envoyé dès le retour du réseau.' });
   }, [inscrits, montrer]);
 
   const jetonDe = (v: string) => (/\/verif\/[0-9a-f-]{36}/i.test(v) ? v.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1]?.toLowerCase() : null);
+  const membreDe = (valeur: string) => { const j = jetonDe(valeur); return j ? membres.find((m) => String(m.carte_jeton).toLowerCase() === j) ?? null : null; };
 
-  const pointer = useCallback(async (brut: string) => {
+  // Mode « Vérifier une carte » : fiche de la personne, sans rien enregistrer
+  const verifierCarte = useCallback(async (valeur: string) => {
+    occupe.current = true;
+    try {
+      const { data, error } = await sb.rpc('fiche_scan', { p_valeur: valeur });
+      if (error) throw error;
+      const f = data as R;
+      if (!f?.trouve) { montrer({ ton: 'non', titre: 'Pas une carte', message: f?.message ?? 'QR non reconnu.' }); return; }
+      vibrer(f.carte_valide ? 120 : [200, 80, 200]);
+      setFiche({ ...f, membre: membreDe(valeur) });
+    } catch (e) {
+      montrer({ ton: 'non', titre: 'Impossible de lire', message: erreurReseau(e) ? 'Pas de réseau : la fiche ne peut pas s’afficher. Réessayez dans un instant.' : messageErreur(e) });
+    }
+  }, [sb, membres, montrer]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Mode « Accueil d'une activité » : on coche la présence ; un membre absent de la liste n'est plus ajouté sans qu'on le décide
+  const pointer = useCallback(async (brut: string, ajouter = false) => {
     const valeur = brut.trim();
-    if (!evRef.current || !valeur) return;
+    if (!valeur) return;
+    if (modeRef.current === 'carte') { verifierCarte(valeur); return; }
+    if (!evRef.current) return;
     if (!navigator.onLine) { mettreEnFile(valeur); return; }
     try {
-      const { data, error } = await sb.rpc('pointer', { ev: evRef.current, valeur });
+      const { data, error } = await sb.rpc('scanner_evenement', { p_ev: evRef.current, p_valeur: valeur, p_ajouter: ajouter });
       if (error) throw error;
-      const r = (data as R[])?.[0];
-      if (!r) throw new Error('Réponse vide');
-      // Carte de membre : on vérifie aussi qu'elle est active, pour proposer l'encaissement
-      const jeton = jetonDe(valeur);
-      let membre: R | null = null; let carteInactive: string | undefined;
-      if (jeton && r.ok) {
-        membre = membres.find((m) => String(m.carte_jeton).toLowerCase() === jeton) ?? null;
-        if (membre) { const c = etatCarte(membre); if (c.cle !== 'active') carteInactive = c.libelle; }
-        else {
-          const { data: ce } = await sb.rpc('carte_equipe', { jeton });
-          const x = (ce as R[])?.[0]; if (x && !x.valide) carteInactive = 'Carte pas encore active';
-        }
+      const r = data as R;
+      const membre = membreDe(valeur);
+      const carteInactive = r.carte_valide === false ? 'Sa carte n’est pas active' : undefined;
+      const ins = r.inscription_id ? { id: r.inscription_id, nom: r.inscrit_nom ?? r.nom, nb_personnes: r.nb_personnes, prix: r.prix } : null;
+      if (r.statut === 'non_inscrit') {
+        montrer({ ton: 'liste', titre: 'Pas sur la liste', nom: r.nom, valeur, membre, carteInactive,
+          message: `${r.message}${Number(r.prix) > 0 ? ` Prix pour cette personne : ${eur(r.prix)}.` : ''}` });
+      } else if (r.statut === 'inconnu' || r.statut === 'annule') {
+        montrer({ ton: 'non', titre: r.statut === 'annule' ? 'Inscription annulée' : 'Refusé', nom: r.nom,
+          message: /inconnu/i.test(r.message ?? '') ? 'Ce code n’est pas pour cette activité. Cherchez la personne sur la liste ou inscrivez-la.' : r.message });
+      } else if (r.statut === 'deja') {
+        montrer({ ton: 'deja', titre: 'Déjà passé', nom: r.nom, message: `${String(r.message).replace('Déjà pointé', 'Arrivé')}.`, membre, carteInactive, aRegler: r.a_regler ? ins : null });
+      } else {
+        montrer({ ton: 'ok', titre: r.ajoute ? 'Ajouté et bienvenue !' : 'Bienvenue !', nom: r.nom, membre, carteInactive, aRegler: r.a_regler ? ins : null });
       }
-      if (!r.ok) montrer({ ton: 'non', titre: 'Refusé', message: r.message === 'Carte inconnue' || /inconnu/i.test(r.message) ? 'Ce QR n’est pas reconnu. Cherchez la personne par son nom ou inscrivez-la.' : r.message });
-      else if (r.deja) montrer({ ton: 'deja', titre: 'Déjà entré', nom: r.nom, message: `${r.message.replace('Déjà pointé', 'Entré')}. Rien à faire.`, membre, carteInactive });
-      else montrer({ ton: 'ok', titre: 'Bienvenue !', nom: r.nom, membre, carteInactive });
       chargerInscrits();
     } catch (e) {
       if (erreurReseau(e)) mettreEnFile(valeur);
       else montrer({ ton: 'non', titre: 'Refusé', message: messageErreur(e) });
     }
-  }, [sb, membres, montrer, mettreEnFile, chargerInscrits]);
+  }, [sb, membres, montrer, mettreEnFile, chargerInscrits, verifierCarte]); // eslint-disable-line react-hooks/exhaustive-deps
   const pointerRef = useRef(pointer); pointerRef.current = pointer;
 
   // Envoi de la file au retour du réseau
@@ -144,10 +177,11 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     for (const x of f) {
       if (coupe) { reste.push(x); continue; }
       try {
-        const { data, error } = await sb.rpc('pointer', { ev: x.ev, valeur: x.valeur });
+        const { data, error } = await sb.rpc('scanner_evenement', { p_ev: x.ev, p_valeur: x.valeur, p_ajouter: false });
         if (error) throw error;
-        const r = (data as R[])?.[0];
-        bilan.push(r?.ok ? `${r.deja ? 'Déjà entré' : 'Entrée enregistrée'} : ${r.nom ?? x.valeur} (${fmtHeure(x.le)})` : `Refusé : ${x.valeur.slice(0, 12)}… — ${r?.message ?? 'inconnu'}`);
+        const r = data as R;
+        bilan.push(r.statut === 'entre' || r.statut === 'deja' ? `${r.statut === 'deja' ? 'Déjà passé' : 'Arrivée enregistrée'} : ${r.nom ?? x.valeur} (${fmtHeure(x.le)})${r.a_regler ? ` · ${eur(r.prix)} à régler` : ''}`
+          : r.statut === 'non_inscrit' ? `Pas sur la liste : ${r.nom} (${fmtHeure(x.le)}) — à ajouter si besoin` : `Refusé : ${x.valeur.slice(0, 12)}… — ${r.message ?? 'inconnu'}`);
       } catch (e) {
         if (erreurReseau(e)) { coupe = true; reste.push(x); } else bilan.push(`Refusé : ${x.valeur.slice(0, 12)}… — ${messageErreur(e)}`);
       }
@@ -191,7 +225,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     try { await sc?.stop(); sc?.clear?.(); } catch { /* déjà arrêtée */ }
     setCamera('arret'); setLampe(null);
   }, []);
-  useEffect(() => { if (ev) demarrer(); }, [ev]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (ev || mode === 'carte') demarrer(); }, [ev, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => { const sc = scanRef.current; scanRef.current = null; sc?.stop?.().catch?.(() => {}); }, []);
   const basculerLampe = async () => {
     try { const t = scanRef.current.getRunningTrackCameraCapabilities().torchFeature(); await t.apply(!lampe); setLampe(!lampe); } catch { setLampe(null); }
@@ -208,22 +242,30 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
   }, []);
 
   const quitter = async () => { await arreter(); fermer(); };
+  const reste = inscrits.filter((i) => !i.pointe_le).length;
+  const arrives = inscrits.filter((i) => i.pointe_le).length;
 
   return (
     <div className="forum" role="region" aria-label="Accueil et scan">
       <div className="forum-haut">
-        <div className="forum-ev">
-          <label className="sr" htmlFor="forum-ev">Événement</label>
-          <select id="forum-ev" className="input" value={ev} onChange={(e) => setEv(e.target.value)}>
-            {!evs.length && <option value="">Aucun événement</option>}
-            {evs.map((e) => <option key={e.id} value={e.id}>{e.titre} — {fmtDate(e.debut, { dateStyle: 'medium' })}</option>)}
-          </select>
-        </div>
-        <div className="forum-compteur" aria-live="polite">
-          <b>{entres + fileDeCetEv.length}</b><span>/ {evActuel?.capacite ? `${attendus} inscrits · ${evActuel.capacite} places` : `${attendus} inscrits`}</span>
-          <span className="sr"> personnes entrées</span>
+        <div className="forum-modes" role="group" aria-label="Que voulez-vous faire ?">
+          <button aria-pressed={mode === 'activite'} onClick={() => setMode('activite')}>Accueil d’une activité</button>
+          <button aria-pressed={mode === 'carte'} onClick={() => setMode('carte')}>Vérifier une carte</button>
         </div>
         <button className="forum-x" onClick={quitter} aria-label="Quitter l’accueil"><Ico n="fermer" taille={30} /></button>
+        {mode === 'activite' && (<>
+          <div className="forum-ev">
+            <label className="sr" htmlFor="forum-ev">Activité</label>
+            <select id="forum-ev" className="input" value={ev} onChange={(e) => setEv(e.target.value)}>
+              {!evs.length && <option value="">Aucune activité</option>}
+              {evs.map((e) => <option key={e.id} value={e.id}>{e.titre} — {fmtDate(e.debut, { dateStyle: 'medium' })}</option>)}
+            </select>
+          </div>
+          <div className="forum-compteur" aria-live="polite">
+            <b>{entres + fileDeCetEv.length}</b><span>arrivés / {evActuel?.capacite ? `${attendus} inscrits · ${evActuel.capacite} places` : `${attendus} inscrits`}</span>
+          </div>
+        </>)}
+        {mode === 'carte' && <p className="forum-aide-mode">Scannez la carte d’un membre : sa carte, sa cotisation et ses activités s’affichent. Rien n’est enregistré.</p>}
       </div>
 
       {(!enLigne || fileDeCetEv.length > 0) && (
@@ -241,15 +283,20 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
           <div className="forum-cam-msg">
             {camera === 'demarrage' && <p>Ouverture de la caméra…</p>}
             {camera === 'erreur' && <><p>{errCam}</p><button className="btn cr" onClick={demarrer}>Réessayer</button></>}
-            {camera === 'arret' && <button className="btn cr xl" onClick={demarrer} disabled={!ev}>Ouvrir la caméra</button>}
+            {camera === 'arret' && <button className="btn cr xl" onClick={demarrer} disabled={mode === 'activite' && !ev}>Ouvrir la caméra</button>}
           </div>
         )}
-        {camera === 'marche' && <p className="forum-consigne">Présentez le QR du billet ou de la carte dans le cadre</p>}
+        {camera === 'marche' && <p className="forum-consigne">{mode === 'carte' ? 'Présentez la carte de membre dans le cadre' : 'Présentez le billet ou la carte dans le cadre'}</p>}
+
+        {fiche && <FicheScan f={fiche} gouv={gouv}
+          encaisserCarte={() => { const m = fiche.membre; setFiche(null); occupe.current = false; encaisser(m ?? null); }}
+          fermer={() => { setFiche(null); occupe.current = false; }} />}
       </div>
 
       <div className="forum-bas">
-        <button className="btn cr" onClick={() => setSaisie(true)}><Ico n="clavier" /> Taper un code</button>
-        {gouv && <button className="btn cr" onClick={() => inscrire(ev)}><Ico n="ajout" /> Inscrire</button>}
+        {mode === 'activite' && <button className="btn cr forum-liste-btn" onClick={() => setListe(true)} disabled={!ev}><Ico n="carnet" /> Liste · {reste} à arriver · {arrives} arrivés</button>}
+        <button className="btn cr" onClick={() => setSaisie(true)}><Ico n="clavier" /> {mode === 'carte' ? 'Chercher un membre' : 'Taper un code'}</button>
+        {gouv && mode === 'activite' && <button className="btn cr" onClick={() => inscrire(ev)}><Ico n="ajout" /> Inscrire</button>}
         {gouv && <button className="btn cr" onClick={() => encaisser(null)}><Ico n="caisse" /> Encaisser</button>}
         {lampe !== null && <button className="btn o forum-lampe" aria-pressed={lampe} onClick={basculerLampe}><Ico n="lampe" /> Lampe</button>}
       </div>
@@ -263,40 +310,156 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       )}
 
       {retour && (
-        <div className={`forum-retour ${retour.ton}`} role="alert" onClick={retour.ton !== 'non' && !retour.carteInactive ? effacer : undefined}>
+        <div className={`forum-retour ${retour.ton}`} role="alert" onClick={!['non', 'liste'].includes(retour.ton) && !retour.carteInactive && !retour.aRegler ? effacer : undefined}>
           <div className="forum-retour-in">
             <Ico n={retour.ton === 'ok' ? 'ok' : retour.ton === 'file' ? 'nuage' : 'alerte'} taille={64} />
             <p className="forum-retour-titre">{retour.titre}</p>
             {retour.nom && <p className="forum-retour-nom">{retour.nom}</p>}
             {retour.message && <p className="forum-retour-msg">{retour.message}</p>}
-            {retour.carteInactive && (
+            {retour.aRegler && (
               <div className="forum-retour-carte">
-                <p><b>{retour.carteInactive}.</b> Vous pouvez encaisser la carte maintenant.</p>
-                {gouv && retour.membre && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const m = retour.membre; effacer(); encaisser(m); }}>Encaisser maintenant</button>}
+                <p><b>Pas encore payé :</b> {eur(Number(retour.aRegler.prix) * Math.max(1, Number(retour.aRegler.nb_personnes || 1)))} à régler.</p>
+                {gouv && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const i = retour.aRegler; effacer(); setAEncaisser(i ?? null); }}>Encaisser maintenant</button>}
               </div>
             )}
-            {(retour.ton === 'non' || retour.carteInactive) && (
+            {retour.carteInactive && retour.ton !== 'liste' && (
+              <div className="forum-retour-carte">
+                <p><b>{retour.carteInactive}.</b> Vous pouvez encaisser la carte (30 €) maintenant.</p>
+                {gouv && retour.membre && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const m = retour.membre; effacer(); encaisser(m); }}>Encaisser la carte</button>}
+              </div>
+            )}
+            {retour.ton === 'liste' && retour.carteInactive && <p className="forum-retour-msg"><b>{retour.carteInactive}.</b></p>}
+            {(['non', 'liste'].includes(retour.ton) || retour.carteInactive || retour.aRegler) && (
               <div className="forum-retour-actions">
-                {retour.ton === 'non' && <button className="btn cr" onClick={(e) => { e.stopPropagation(); effacer(); setSaisie(true); }}>Chercher par nom</button>}
+                {retour.ton === 'liste' && retour.valeur && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const v = retour.valeur!; effacer(); pointer(v, true); }}>L’ajouter à la liste et le faire entrer</button>}
+                {retour.ton === 'non' && <button className="btn cr" onClick={(e) => { e.stopPropagation(); effacer(); setListe(true); }}>Chercher sur la liste</button>}
                 {retour.ton === 'non' && gouv && <button className="btn cr" onClick={(e) => { e.stopPropagation(); effacer(); inscrire(ev); }}>Inscrire la personne</button>}
-                <button className="btn o forum-continuer" onClick={(e) => { e.stopPropagation(); effacer(); }}>Continuer</button>
+                <button className="btn o forum-continuer" onClick={(e) => { e.stopPropagation(); effacer(); }}>{retour.ton === 'liste' ? 'Ne pas le faire entrer' : 'Continuer'}</button>
               </div>
             )}
           </div>
         </div>
       )}
 
-      <SaisieManuelle ouverte={saisie} fermer={() => setSaisie(false)} inscrits={inscrits}
+      <ListeEmargement ouverte={liste} fermer={() => setListe(false)} inscrits={inscrits} titre={evActuel?.titre ?? ''}
+        faireEntrer={(code) => { setListe(false); pointer(code); }} />
+      <SaisieManuelle ouverte={saisie} fermer={() => setSaisie(false)} inscrits={inscrits} mode={mode} membres={membres}
         valider={(v) => { setSaisie(false); pointer(v); }} />
+      {aEncaisser && <FeuilleEncaisserInscription ins={aEncaisser} titre={evActuel?.titre ?? ''} fermer={() => setAEncaisser(null)}
+        fait={() => { setAEncaisser(null); chargerInscrits(); }} />}
     </div>
   );
 }
 
-function SaisieManuelle({ ouverte, fermer, inscrits, valider }: { ouverte: boolean; fermer: () => void; inscrits: R[]; valider: (v: string) => void }) {
+// Feuille d'émargement de l'accueil : qui doit encore arriver, qui est déjà passé
+function ListeEmargement({ ouverte, fermer, inscrits, titre, faireEntrer }: { ouverte: boolean; fermer: () => void; inscrits: R[]; titre: string; faireEntrer: (code: string) => void }) {
+  const [onglet, setOnglet] = useState<'reste' | 'passes'>('reste');
+  const [q, setQ] = useState('');
+  useEffect(() => { if (ouverte) setQ(''); }, [ouverte]);
+  const reste = inscrits.filter((i) => !i.pointe_le);
+  const passes = [...inscrits.filter((i) => i.pointe_le)].sort((a, b) => +new Date(b.pointe_le) - +new Date(a.pointe_le));
+  const base = onglet === 'reste' ? reste : passes;
+  const vus = q.trim().length >= 2 ? base.filter((i) => correspond(q, i.nom, i.code)) : base;
+  const pers = (l: R[]) => l.reduce((s, i) => s + (i.nb_personnes || 1), 0);
+  return (
+    <Feuille titre={`Liste · ${titre}`} ouverte={ouverte} fermer={fermer} large>
+      <div className="ad-pile">
+        <div className="tuiles petites forum-onglets">
+          <button type="button" className="tuile" aria-pressed={onglet === 'reste'} onClick={() => setOnglet('reste')}><b>À arriver · {pers(reste)}</b><span>Pas encore passés à l’accueil</span></button>
+          <button type="button" className="tuile" aria-pressed={onglet === 'passes'} onClick={() => setOnglet('passes')}><b>Arrivés · {pers(passes)}</b><span>Déjà scannés ou cochés</span></button>
+        </div>
+        <label className="champ"><span>Chercher un nom ou un code</span>
+          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></label>
+        {!vus.length && <p className="muted">{onglet === 'reste' ? (reste.length ? 'Personne à ce nom parmi ceux qui doivent arriver.' : 'Tout le monde est arrivé.') : 'Personne n’est encore arrivé.'}</p>}
+        <ul className="ad-resultats">
+          {vus.map((i) => {
+            const du = Number(i.prix ?? 0) > 0 && !i.paye;
+            return (
+              <li key={i.id}>
+                {onglet === 'reste' ? (
+                  <button type="button" className="ad-ligne-membre" onClick={() => faireEntrer(i.code)}>
+                    <span className="ad-lm-txt"><b>{i.nom}</b><span>{[`${i.nb_personnes || 1} pers.`, i.code, du ? `${eur(i.prix)} à régler` : Number(i.prix ?? 0) > 0 ? 'payé' : ''].filter(Boolean).join(' · ')}</span></span>
+                    <span className="pastille ok">Faire entrer</span>
+                  </button>
+                ) : (
+                  <div className="ad-ligne-membre">
+                    <span className="ad-lm-txt"><b>{i.nom}</b><span>{[`${i.nb_personnes || 1} pers.`, `arrivé à ${fmtHeure(i.pointe_le)}`].join(' · ')}</span></span>
+                    {du ? <span className="pastille att">{eur(i.prix)} à régler</span> : <span className="pastille ok">Présent</span>}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </Feuille>
+  );
+}
+
+const FORMULES: Record<string, string> = { carte_seule: 'Carte seule', cotisant: 'Cotisant', senior: 'Cotisant senior' };
+const OBJETS: Record<string, string> = { carte: 'Carte annuelle', cotisation_mensuelle: 'Cotisation', cotisation_senior: 'Cotisation senior', don: 'Don', inscription: 'Activité', cagnotte: 'Cagnotte' };
+
+// Fiche d'une carte scannée : pour information, rien n'est enregistré
+function FicheScan({ f, gouv, encaisserCarte, fermer }: { f: R; gouv: boolean; encaisserCarte: () => void; fermer: () => void }) {
+  const acts: R[] = f.activites ?? [];
+  const pmts: R[] | null = f.paiements;
+  const cotisant = f.formule && f.formule !== 'carte_seule';
+  return (
+    <div className={`forum-fiche ${f.carte_valide ? 'ok' : 'non'}`} role="dialog" aria-label={`Carte de ${f.nom}`}>
+      <div className="forum-fiche-in">
+        <div className="forum-fiche-tete">
+          <Ico n={f.carte_valide ? 'ok' : 'alerte'} taille={48} />
+          <div><p className="forum-fiche-nom">{f.nom}</p><p className="forum-fiche-sous">{[f.numero, f.ville, f.mineur ? 'mineur' : ''].filter(Boolean).join(' · ')}</p></div>
+        </div>
+        <ul className="forum-fiche-etat">
+          <li className={f.carte_valide ? 'ok' : 'non'}><span>Carte</span><b>{f.carte_valide ? `Active jusqu’au ${fmtDate(f.carte_jusquau, { dateStyle: 'medium' })}` : f.statut === 'active' ? 'Expirée' : 'Pas encore active'}</b></li>
+          <li className={cotisant ? (f.cotisation_a_jour ? 'ok' : 'att') : ''}><span>Formule</span><b>{FORMULES[f.formule] ?? f.formule}{cotisant ? (f.cotisation_a_jour ? ` · à jour jusqu’au ${fmtDate(f.cotisation_jusquau, { dateStyle: 'medium' })}` : ' · cotisation pas à jour') : ''}</b></li>
+          <li className={f.charte ? 'ok' : 'att'}><span>Charte</span><b>{f.charte ? 'Signée' : 'Pas encore signée'}</b></li>
+        </ul>
+        <h3>Ses activités</h3>
+        {!acts.length ? <p className="forum-fiche-vide">Aucune activité pour l’instant.</p> : (
+          <ul className="forum-fiche-liste">{acts.map((a, k) => (
+            <li key={k}><span><b>{a.titre}</b><small>{fmtDate(a.date, { dateStyle: 'medium' })}</small></span>
+              <span className="forum-fiche-pastilles">{a.annulee ? <i className="att">Annulée</i> : a.present ? <i className="ok">Venu</i> : new Date(a.date) > new Date() ? <i>Inscrit</i> : <i className="att">Pas venu</i>}
+                {Number(a.prix ?? 0) > 0 && !a.annulee && (a.paye ? <i className="ok">Payé</i> : <i className="att">{eur(a.prix)} à régler</i>)}</span></li>))}</ul>
+        )}
+        {pmts && (<>
+          <h3>Ses paiements</h3>
+          {!pmts.length ? <p className="forum-fiche-vide">Aucun paiement enregistré.</p> : (
+            <ul className="forum-fiche-liste">{pmts.map((p, k) => (
+              <li key={k}><span><b>{OBJETS[p.objet] ?? p.objet}</b><small>{fmtDate(p.le, { dateStyle: 'medium' })}{p.recu ? ` · ${p.recu}` : ''}</small></span>
+                <span className="forum-fiche-montant">{p.sens === 'decaissement' ? '−' : ''}{eur(p.montant)}</span></li>))}</ul>
+          )}
+        </>)}
+        <div className="forum-retour-actions">
+          {!f.carte_valide && gouv && f.membre && <button className="btn cr xl" onClick={encaisserCarte}>Encaisser la carte</button>}
+          <button className="btn cr xl" onClick={fermer}>Scanner une autre carte</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SaisieManuelle({ ouverte, fermer, inscrits, valider, mode = 'activite', membres = [] }: { ouverte: boolean; fermer: () => void; inscrits: R[]; valider: (v: string) => void; mode?: Mode; membres?: R[] }) {
   const [code, setCode] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => { if (ouverte) { setCode(''); setQ(''); } }, [ouverte]);
   const vus = useMemo(() => (q.trim().length < 2 ? [] : inscrits.filter((i) => correspond(q, i.nom, i.code)).slice(0, 8)), [q, inscrits]);
+  const trouves = useMemo(() => (mode !== 'carte' || q.trim().length < 2 ? [] : membres.filter((m) => m.carte_jeton && correspond(q, m.prenom, m.nom, m.numero_membre)).slice(0, 8)), [q, membres, mode]);
+  if (mode === 'carte') return (
+    <Feuille titre="Chercher un membre" ouverte={ouverte} fermer={fermer}>
+      <label className="champ"><span>Nom, prénom ou numéro de carte</span>
+        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></label>
+      <ul className="ad-resultats">
+        {trouves.map((m) => (
+          <li key={m.id}><button type="button" className="ad-ligne-membre" onClick={() => valider(`https://diemekunda.com/verif/${m.carte_jeton}`)}>
+            <span className="ad-lm-txt"><b>{[m.prenom, m.nom].filter(Boolean).join(' ')}</b><span>{[m.numero_membre, m.ville].filter(Boolean).join(' · ')}</span></span>
+            <span className="pastille ok">Voir sa fiche</span></button></li>
+        ))}
+      </ul>
+      {q.trim().length >= 2 && !trouves.length && <p className="muted">Aucun membre à ce nom.</p>}
+    </Feuille>
+  );
   return (
     <Feuille titre="Taper un code ou chercher un nom" ouverte={ouverte} fermer={fermer}>
       <form className="ad-pile" onSubmit={(e) => { e.preventDefault(); if (code.trim()) valider(code); }}>

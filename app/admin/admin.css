@@ -388,3 +388,44 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .em-qui span { font-size: 16px; color: var(--soft); }
 .em-boutons { display: flex; gap: 6px; flex: none; }
 @media (max-width: 520px) { .em-liste li { flex-direction: column; align-items: stretch; } .em-boutons button { flex: 1; } }
+
+/* Scanner en deux modes */
+.forum-modes { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--navy2); border-radius: 16px; padding: 5px; order: 0; }
+.forum-haut .forum-x { order: 1; }
+.forum-haut .forum-modes { flex: 1 1 260px; min-width: 0; }
+.forum-modes button { min-height: 52px; border: 0; border-radius: 12px; background: transparent; color: var(--creme); font: 600 18px/1.15 var(--cond); letter-spacing: .02em; cursor: pointer; padding: 6px 8px; }
+.forum-modes button[aria-pressed=true] { background: var(--sable); color: var(--navy); }
+.forum-modes button:focus-visible { outline: 3px solid var(--creme); outline-offset: 2px; }
+.forum-ev, .forum-compteur, .forum-aide-mode { order: 2; }
+.forum-aide-mode { flex: 1 1 100%; margin: 0; font-size: 18px; color: var(--sable); }
+.forum-liste-btn { flex-basis: 100% !important; }
+.forum-retour.liste { background: #1f5f8b; cursor: default; }
+/* Fiche d'une carte scannée */
+.forum-fiche { position: absolute; inset: 0; z-index: 6; overflow-y: auto; background: var(--navy); color: var(--creme); padding: 18px 16px 24px; animation: apparait .15s both; }
+.forum-fiche.ok { box-shadow: inset 0 10px 0 var(--ok); }
+.forum-fiche.non { box-shadow: inset 0 10px 0 var(--err); }
+.forum-fiche-in { max-width: 640px; margin: 0 auto; display: grid; gap: 14px; }
+.forum-fiche-tete { display: flex; gap: 14px; align-items: center; }
+.forum-fiche.ok .forum-fiche-tete .ico { color: #7fd49b; }
+.forum-fiche.non .forum-fiche-tete .ico { color: #ff9d8f; }
+.forum-fiche-nom { margin: 0; font: 900 clamp(30px, 8vw, 44px)/1.05 var(--titre); }
+.forum-fiche-sous { margin: 4px 0 0; font-size: 18px; color: var(--sable); }
+.forum-fiche h3 { margin: 6px 0 0; font: 600 20px var(--cond); letter-spacing: .03em; color: var(--sable); }
+.forum-fiche-etat, .forum-fiche-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.forum-fiche-etat li { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--navy2); border-left: 6px solid var(--navy3); }
+.forum-fiche-etat li.ok { border-left-color: #3fa866; }
+.forum-fiche-etat li.att { border-left-color: #e0952a; }
+.forum-fiche-etat li.non { border-left-color: #e0574a; }
+.forum-fiche-etat span { font-size: 16px; color: var(--sable); }
+.forum-fiche-etat b { font-size: 20px; }
+.forum-fiche-liste li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--navy2); }
+.forum-fiche-liste li > span:first-child { display: grid; gap: 2px; min-width: 0; }
+.forum-fiche-liste b { font-size: 18px; }
+.forum-fiche-liste small { font-size: 16px; color: var(--sable); }
+.forum-fiche-pastilles { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.forum-fiche-pastilles i { font-style: normal; font: 600 15px var(--cond); padding: 4px 9px; border-radius: 999px; background: var(--navy3); white-space: nowrap; }
+.forum-fiche-pastilles i.ok { background: #2f7d4d; }
+.forum-fiche-pastilles i.att { background: #9a5b10; }
+.forum-fiche-montant { font: 700 20px var(--cond); white-space: nowrap; }
+.forum-fiche-vide { margin: 0; color: var(--sable); font-size: 18px; }
+.forum-onglets .tuile { min-height: 72px; }
