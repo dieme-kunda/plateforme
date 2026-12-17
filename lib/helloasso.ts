@@ -21,7 +21,7 @@ async function jetonAcces(): Promise<string> {
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: process.env.HELLOASSO_CLIENT_ID!, client_secret: process.env.HELLOASSO_CLIENT_SECRET! }),
     cache: 'no-store',
   });
-  if (!r.ok) throw new Error(`HelloAsso refuse la connexion (${r.status}).`);
+  if (!r.ok) throw new Error(`HelloAsso refuse la connexion (${r.status}) ${(await r.text()).slice(0, 300)}`);
   const j = await r.json();
   cache = { jeton: j.access_token, fin: Date.now() + Number(j.expires_in ?? 1800) * 1000 };
   return cache.jeton;
@@ -51,7 +51,7 @@ export async function creerCheckout(p: {
     }),
     cache: 'no-store',
   });
-  if (!r.ok) throw new Error(`HelloAsso n’a pas ouvert le paiement (${r.status}).`);
+  if (!r.ok) throw new Error(`HelloAsso n’a pas ouvert le paiement (${r.status}) ${(await r.text()).slice(0, 500)}`);
   return r.json();
 }
 
@@ -74,6 +74,6 @@ export async function lireCheckout(id: number | string): Promise<Checkout> {
   const r = await fetch(`${API}/v5/organizations/${org()}/checkout-intents/${encodeURIComponent(String(id))}`, {
     headers: { Authorization: `Bearer ${await jetonAcces()}` }, cache: 'no-store',
   });
-  if (!r.ok) throw new Error(`HelloAsso ne répond pas (${r.status}).`);
+  if (!r.ok) throw new Error(`HelloAsso ne répond pas (${r.status}) ${(await r.text()).slice(0, 300)}`);
   return r.json();
 }

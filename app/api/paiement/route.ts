@@ -37,7 +37,8 @@ export async function POST(req: Request) {
     const { error: e2 } = await sb.rpc('attacher_checkout', { p_id: ref, p_intent: intention.id, p_jeton: jetonRapprochement() });
     if (e2) return NextResponse.json({ erreur: 'Le paiement n’a pas pu s’ouvrir. Réessayez dans un instant.' }, { status: 500 });
     return NextResponse.json({ url: intention.redirectUrl });
-  } catch {
+  } catch (e) {
+    console.error('[helloasso] ouverture du paiement :', (e as Error).message);
     return NextResponse.json({ erreur: 'HelloAsso ne répond pas pour le moment. Réessayez dans quelques minutes.' }, { status: 502 });
   }
 }
