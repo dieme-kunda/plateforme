@@ -2,6 +2,7 @@
 // Activités des pôles (back-office) : chaque pôle crée ses sorties, cours, ateliers et événements,
 // publie (responsable, adjoint ou bureau), suit les inscrits, les paiements, la présence, et informe les inscrits.
 // Adresses : #pole/<pôle>/activites[/<id>|/nouvelle|/<id>/modifier] · #poles/<pôle>/activites… · #communication/activites…
+import { FORMATS, nomLien } from '@/lib/rubriques';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate, fmtHeure } from '@/lib/donnees';
@@ -167,7 +168,7 @@ function ListeActivites({ pole, info, poles, vers }: { pole?: string; info: Pole
 /* ---------------------------------------------------------------- Création / modification en étapes */
 const ETAPES = ['L’essentiel', 'Quand et où', 'Qui et combien', 'Prix et paiement', 'Pour les inscrits', 'Aperçu'];
 const VIDE: R = {
-  type: 'sortie', titre: '', accroche: '', description: '', photo_url: '', debut: '', fin: '', seances: [] as string[], lieu: '', adresse: '',
+  type: 'sortie', titre: '', accroche: '', description: '', photo_url: '', debut: '', fin: '', seances: [] as string[], format: 'sur_place', lieu: '', adresse: '',
   rendez_vous: '', lien_visio: '', public_cible: '', age_min: '', age_max: '', capacite: '', reserve_porteurs: false, public: true,
   prix_carte: '', prix_cotisant: '', lien_paiement: '', a_apporter: '', infos_participants: '', inscriptions_ouvertes: true, statut: 'brouillon', pole_id: '', a_la_une: false,
 };
@@ -257,7 +258,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
       type: f.type, titre: f.titre.trim(), accroche: f.accroche.trim() || null, description: f.description.trim() || null,
       photo_url: f.photo_url || null, debut: versIso(f.debut), fin: versIso(f.fin),
       seances: (f.seances as string[]).filter(Boolean).map((s) => versIso(s)).filter((s) => s !== versIso(f.debut)),
-      lieu: f.lieu.trim() || null, adresse: f.adresse.trim() || null, rendez_vous: f.rendez_vous.trim() || null, lien_visio: f.lien_visio.trim() || null,
+      format: f.format || 'sur_place', lieu: f.lieu.trim() || null, adresse: f.adresse.trim() || null, rendez_vous: f.rendez_vous.trim() || null, lien_visio: f.lien_visio.trim() || null,
       public_cible: f.public_cible.trim() || null, age_min: amin, age_max: amax, capacite: cap,
       reserve_porteurs: !!f.reserve_porteurs, public: !!f.public, a_la_une: !!f.a_la_une,
       prix_carte: pc, prix_cotisant: pc == null ? null : (pk ?? pc), lien_paiement: f.lien_paiement.trim() || null,
@@ -380,6 +381,10 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
               </div>
             </div>
           )}
+          <fieldset className="ad-fs"><legend className="lab">Comment se passe l’activité ?</legend>
+            <div className="puces">{FORMATS.map(([k, t]) => <button key={k} type="button" className="puce-choix" aria-pressed={(f.format || 'sur_place') === k} onClick={() => ch('format', k)}>{t}</button>)}</div>
+            <small>Affiché sur la fiche : les familles savent tout de suite s’il faut se déplacer ou se connecter.</small>
+          </fieldset>
           <div className="grille2">
             <label className="champ"><span>Lieu</span><input className="input" value={f.lieu} onChange={(e) => ch('lieu', e.target.value)} placeholder="Par exemple : Musée du quai Branly" /><small>Laissez vide pour un cours seulement en ligne.</small></label>
             <label className="champ"><span>Adresse</span><input className="input" value={f.adresse} onChange={(e) => ch('adresse', e.target.value)} placeholder="Rue, ville" /></label>
@@ -469,6 +474,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
   const [aRembourser, setARembourser] = useState<{ p: R; reste: number } | null>(null);
   const [e, setE] = useState<R | null>(null);
   const [parts, setParts] = useState<R[] | null>(null);
+  const [avec, setAvec] = useState<R[]>([]);
   const [errParts, setErrParts] = useState('');
   const [msgs, setMsgs] = useState<R[]>([]);
   const [err, setErr] = useState('');
@@ -494,6 +500,8 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
     const { data: notes } = await sb.from('inscriptions').select('id,paye_note').eq('evenement_id', id);
     const recus = new Map(((notes as R[]) ?? []).map((n) => [n.id, n.paye_note]));
     setErrParts(''); setParts(((data as R[]) ?? []).map((i) => ({ ...i, paye_note: recus.get(i.id) ?? null })));
+    const { data: pers } = await sb.rpc('personnes_inscrites', { p_evenement: id });
+    setAvec((pers as R[]) ?? []);
   }, [sb, id]);
   const chargerMsgs = useCallback(async () => {
     const { data } = await sb.from('evenement_messages').select('*').eq('evenement_id', id).order('created_at', { ascending: false });
@@ -542,8 +550,8 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
     i.pointe_le ? `${i.nom} : présence retirée.` : `${i.nom} : présent.`);
 
   const exporter = () => exporterCsv(`activite-${e.slug}-${aujourdhui()}.csv`,
-    ['Nom', 'Personnes', 'Téléphone', 'E-mail', 'Contact d’urgence', 'Téléphone d’urgence', 'Remarque', 'Prix par personne', 'Payé le', 'Reçu', 'Présent', 'Membre', 'Carte active', 'Inscrit le'],
-    l.map((i) => [i.nom, i.nb_personnes, i.telephone, i.email, i.contact_urgence_nom, i.contact_urgence_tel, i.remarque, i.prix ?? '',
+    ['Nom', 'Personnes', 'Accompagnants', 'Téléphone', 'E-mail', 'Contact d’urgence', 'Téléphone d’urgence', 'Remarque', 'Prix par personne', 'Payé le', 'Reçu', 'Présent', 'Membre', 'Carte active', 'Inscrit le'],
+    l.map((i) => [i.nom, i.nb_personnes, avec.filter((x) => x.inscription_id === i.id).map((x) => `${x.prenom} ${x.nom ?? ''}${x.telephone ? ` (${x.telephone})` : ''}${x.lien_maison ? ` – ${nomLien(x.lien_maison)}` : ''}`.trim()).join(' ; '), i.telephone, i.email, i.contact_urgence_nom, i.contact_urgence_tel, i.remarque, i.prix ?? '',
       i.paye_le ? fmtDate(i.paye_le, { dateStyle: 'short' }) : '', i.paye_le ? i.paye_note ?? '' : '', i.pointe_le ? `oui (${fmtHeure(i.pointe_le)})` : '', i.membre ? 'oui' : 'non',
       i.carte_active ? 'oui' : 'non', fmtDate(i.inscrit_le, { dateStyle: 'short', timeStyle: 'short' })]));
 
@@ -637,6 +645,8 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
                     <span className={i.contact_urgence_tel ? 'act-part-urg' : ''}>
                       Urgence : {i.contact_urgence_nom || i.contact_urgence_tel ? <>{i.contact_urgence_nom ?? ''}{i.contact_urgence_tel ? <> · <a href={`tel:${telNet(i.contact_urgence_tel)}`}>{i.contact_urgence_tel}</a></> : ''}</> : 'non renseigné'}
                     </span>
+                    {avec.filter((x) => x.inscription_id === i.id).length > 0 && (
+                      <span>Avec : {avec.filter((x) => x.inscription_id === i.id).map((x, k) => <span key={k}>{k ? ' · ' : ''}{x.prenom} {x.nom ?? ''}{x.telephone ? <> (<a href={`tel:${telNet(x.telephone)}`}>{x.telephone}</a>)</> : ''}{x.lien_maison ? `, ${nomLien(x.lien_maison).toLowerCase()}` : ''}</span>)}</span>)}
                     {i.remarque && <span>Remarque : {i.remarque}</span>}
                     <span>{Number(i.prix ?? 0) > 0 ? `${euros(Number(i.prix))} par personne${i.nb_personnes > 1 ? ` · ${euros(Number(i.prix) * i.nb_personnes)} au total` : ''}` : 'Sans frais'}{!i.membre ? ' · non membre' : i.carte_active ? '' : ' · carte pas active'}</span>
                   </div>

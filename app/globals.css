@@ -228,3 +228,9 @@ textarea.input { min-height: 120px; resize: vertical; }
 .fil-rubs button[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: var(--ivoire); }
 .fil-rubs a { margin-left: auto; font: 600 17px var(--cond); color: var(--bronze-t, #8A5A2B); }
 @media (max-width: 560px) { .fil-rubs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .fil-rubs button, .fil-rubs a { flex: none; } .fil-rubs a { margin-left: 4px; } }
+/* Personnes qui accompagnent une inscription */
+.acc-liste { display: grid; gap: 12px; grid-column: 1 / -1; }
+.acc-personne { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); align-items: end; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; }
+.acc-personne legend { padding: 0 6px; font: 700 16px var(--cond); letter-spacing: .04em; color: var(--bronze-t, #8A5A2B); }
+.acc-personne .lien { justify-self: start; }
+.fa-format { padding: 4px 12px; border-radius: 999px; background: var(--navy); color: var(--ivoire); }

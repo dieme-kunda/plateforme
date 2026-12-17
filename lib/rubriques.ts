@@ -17,3 +17,10 @@ export const ENVELOPPES: [string, string, string][] = [
   ['apres', 'L’après', 'Soutenir la famille dans les semaines qui suivent.'],
 ];
 export const nomEnveloppe = (e?: string | null) => ENVELOPPES.find(([k]) => k === e)?.[1] ?? '—';
+
+// Lien d'une personne avec la maison (inscriptions, base de contacts)
+export const LIENS_MAISON: [string, string][] = [['dieme', 'Famille Diémé'], ['joola', 'Joola'], ['ami', 'Ami de la famille'], ['autre', 'Autre, découverte']];
+export const nomLien = (l?: string | null) => LIENS_MAISON.find(([k]) => k === l)?.[1] ?? '';
+// Format d'une activité
+export const FORMATS: [string, string][] = [['sur_place', 'Sur place'], ['visio', 'En visio'], ['mixte', 'Sur place et en visio']];
+export const nomFormat = (f?: string | null) => FORMATS.find(([k]) => k === f)?.[1] ?? 'Sur place';

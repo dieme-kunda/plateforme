@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { COLS_EV, datesDe, dateLongue, euros, libType, prixDe, publicDe, textePlaces, usePolesCouleurs, type R } from '@/components/activites/commun';
 import QR from '@/components/QR';
+import { nomFormat } from '@/lib/rubriques';
+import Accompagnants, { ChoixLien, pourLaBase, type Personne } from './Accompagnants';
 
 export default function FicheActivite({ slug }: { slug: string }) {
   const sb = createClient();
@@ -15,10 +17,11 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const [cotisant, setCotisant] = useState(false);
   const [restantes, setRestantes] = useState<number | null | undefined>(undefined);
   const [deja, setDeja] = useState<R | null>(null);
-  const [v, setV] = useState({ nom: '', tel: '', email: '', nb: 1, urgenceNom: '', urgenceTel: '' });
+  const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', urgenceNom: '', urgenceTel: '', accord: true });
+  const [avec, setAvec] = useState<Personne[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
-  const [billet, setBillet] = useState<{ code: string; prix?: number | null } | null>(null);
+  const [billet, setBillet] = useState<{ code: string; prix?: number | null; nb: number } | null>(null);
 
   useEffect(() => {
     (async () => {
@@ -60,27 +63,30 @@ export default function FicheActivite({ slug }: { slug: string }) {
 
   const sInscrireMembre = async () => {
     setEnvoi(true); setErr('');
-    const { data, error } = await sb.rpc('inscrire_activite', { p_evenement: e.id, p_nb: v.nb, p_urgence_nom: v.urgenceNom || null, p_urgence_tel: v.urgenceTel || null, p_remarque: null });
+    if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) { setEnvoi(false); setErr('Indiquez le prénom de chaque personne qui vient avec vous.'); return; }
+    const { data, error } = await sb.rpc('inscrire_activite_complet', { p_evenement: e.id, p_personnes: pourLaBase(avec), p_contact_ok: v.accord, p_urgence_nom: v.urgenceNom || null, p_urgence_tel: v.urgenceTel || null });
     setEnvoi(false);
     if (error) { setErr(error.message); return; }
-    const d = data as R; setBillet({ code: d.code, prix: d.prix });
+    const d = data as R; setBillet({ code: d.code, prix: d.prix, nb: 1 + pourLaBase(avec).length });
   };
   const sInscrireVisiteur = async (x: React.FormEvent) => {
     x.preventDefault(); setErr('');
     if (v.nom.trim().length < 2) { setErr('Indiquez votre nom et prénom.'); return; }
     if (!v.tel.trim() && !v.email.trim()) { setErr('Indiquez un téléphone ou un e-mail pour vous retrouver.'); return; }
-    if (!(v.nb >= 1 && v.nb <= 20)) { setErr('Le nombre de personnes va de 1 à 20.'); return; }
+    if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) { setErr('Indiquez le prénom de chaque personne qui vient avec vous.'); return; }
     setEnvoi(true);
-    const { data, error } = await sb.rpc('inscrire_evenement', { ev_slug: e.slug, p_nom: v.nom.trim(), p_tel: v.tel.trim() || null, p_email: v.email.trim() || null, p_nb: v.nb });
+    const { data, error } = await sb.rpc('inscrire_evenement_complet', { ev_slug: e.slug, p_nom: v.nom.trim(), p_tel: v.tel.trim() || null, p_email: v.email.trim() || null,
+      p_lien: v.lien || null, p_contact_ok: v.accord, p_personnes: pourLaBase(avec) });
     setEnvoi(false);
     if (error) { setErr(error.message); return; }
-    setBillet({ code: String(data), prix: prix?.plein ?? null });
+    setBillet({ code: String(data), prix: prix?.plein ?? null, nb: 1 + pourLaBase(avec).length });
   };
 
   const code = billet?.code ?? deja?.code;
   return (
     <article className="fa">
       <p className="fa-meta"><span className={`fa-rub r-${e.type === 'cours' || e.type === 'atelier' ? 'cours' : 'evenement'}`}>{libType(e.type)}</span>
+        <span className="fa-format">{nomFormat(e.format)}</span>
         {pole && <span>{pole.nom}</span>}{!e.public && <span>Membres</span>}</p>
       <h1>{e.titre}</h1>
       {e.accroche && <p className="fa-resume">{e.accroche}</p>}
@@ -88,6 +94,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
 
       <dl className="act-infos">
         <div><dt>Quand</dt><dd>{dates.length > 1 ? <>{dates.length} séances<ul>{dates.map((d) => <li key={d}>{dateLongue(d)}</li>)}</ul></> : dates[0] ? dateLongue(dates[0]) : '—'}</dd></div>
+        <div><dt>Comment</dt><dd>{nomFormat(e.format)}{e.format !== 'sur_place' ? ' · le lien de la visio est donné aux inscrits' : ''}</dd></div>
         {(e.lieu || e.adresse) && <div><dt>Où</dt><dd>{[e.lieu, e.adresse].filter(Boolean).join(', ')}{e.adresse && <> · <a className="lien" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.lieu, e.adresse].filter(Boolean).join(' '))}`} target="_blank" rel="noopener">Itinéraire</a></>}</dd></div>}
         {publicDe(e) && <div><dt>Pour qui</dt><dd>{publicDe(e)}</dd></div>}
         <div><dt>Prix</dt><dd>{prix ? (prix.plein === prix.reduit ? euros(prix.plein) : <>{euros(prix.plein)} avec la carte · <b>{euros(prix.reduit)}</b> pour les cotisants et les seniors</>) : (e.tarif || 'Gratuit')}{prix && dates.length > 1 ? ' (pour l’ensemble des séances)' : ''}</dd></div>
@@ -101,7 +108,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
         <h2 id="t-inscr">{code ? 'Vous êtes inscrit' : 'Je m’inscris'}</h2>
         {code ? (<>
           <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={code} taille={190} /><div className="code">{code}</div></div>
-          {(billet?.prix ?? deja?.prix_applique) ? <p style={{ margin: 0 }}>À régler : <b>{euros(Number(billet?.prix ?? deja?.prix_applique))}</b>{deja?.paye_le ? ' · déjà payé ✓' : ', sur place ou auprès de la trésorerie, avec ce billet. Le paiement en ligne arrive bientôt.'}</p> : null}
+          {(billet?.prix ?? deja?.prix_applique) ? <p style={{ margin: 0 }}>À régler : <b>{euros(Number(billet?.prix ?? deja?.prix_applique) * (billet?.nb ?? deja?.nb_personnes ?? 1))}</b>{(billet?.nb ?? deja?.nb_personnes ?? 1) > 1 ? ` (${billet?.nb ?? deja?.nb_personnes} personnes × ${euros(Number(billet?.prix ?? deja?.prix_applique))})` : ''}{deja?.paye_le ? ' · déjà payé ✓' : ', sur place ou auprès de la trésorerie, avec ce billet. Le paiement en ligne arrive bientôt.'}</p> : null}
           <p className="small muted" style={{ margin: 0 }}>Montrez ce billet à l’entrée.{moi ? ' Il reste aussi dans votre espace.' : ' Faites une capture d’écran pour le garder.'}</p>
         </>) : passe ? <p style={{ margin: 0 }}>Cette activité est terminée.</p>
           : !e.inscriptions_ouvertes ? <p style={{ margin: 0 }}>Les inscriptions sont closes.</p>
@@ -109,17 +116,20 @@ export default function FicheActivite({ slug }: { slug: string }) {
           : moi ? (<>
             <p style={{ margin: 0 }}>Vous vous inscrivez au nom de <b>{moi.prenom} {moi.nom}</b>.{prix ? ` Votre prix : ${euros(prix.mien)}${cotisant ? ' (prix cotisant)' : ''}.` : ''}</p>
             <div className="act-inscr-champs">
-              <label className="champ"><span>Nombre de personnes</span><input className="input" type="number" min={1} max={20} value={v.nb} onChange={(x) => setV({ ...v, nb: Math.max(1, Math.min(20, +x.target.value || 1)) })} /></label>
+              <Accompagnants liste={avec} changer={setAvec} />
               {e.type === 'sortie' && <><label className="champ"><span>Personne à prévenir (facultatif)</span><input className="input" value={v.urgenceNom} onChange={(x) => setV({ ...v, urgenceNom: x.target.value })} /></label>
                 <label className="champ"><span>Son téléphone</span><input className="input" type="tel" value={v.urgenceTel} onChange={(x) => setV({ ...v, urgenceTel: x.target.value })} /></label></>}
             </div>
+            <label className="coche"><input type="checkbox" checked={v.accord} onChange={(x) => setV({ ...v, accord: x.target.checked })} /><span>{avec.length ? 'Ces personnes sont d’accord pour' : 'J’accepte de'} recevoir les nouvelles de la maison (activités, rendez-vous).</span></label>
             <button className="btn xl" style={{ justifySelf: 'start' }} disabled={envoi} onClick={sInscrireMembre}>{envoi ? 'Un instant…' : 'Je m’inscris'}</button>
           </>) : ouvertATous ? (
             <form className="act-inscr-champs" onSubmit={sInscrireVisiteur} noValidate>
               <label className="champ"><span>Nom et prénom</span><input className="input" autoComplete="name" value={v.nom} onChange={(x) => setV({ ...v, nom: x.target.value })} /></label>
               <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(x) => setV({ ...v, tel: x.target.value })} /></label>
               <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(x) => setV({ ...v, email: x.target.value })} /></label>
-              <label className="champ"><span>Nombre de personnes</span><input className="input" type="number" min={1} max={20} value={v.nb} onChange={(x) => setV({ ...v, nb: Math.max(1, Math.min(20, +x.target.value || 1)) })} /></label>
+              <ChoixLien id="lien-moi" valeur={v.lien} changer={(x) => setV({ ...v, lien: x })} />
+              <Accompagnants liste={avec} changer={setAvec} />
+              <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.accord} onChange={(x) => setV({ ...v, accord: x.target.checked })} /><span>{avec.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison (activités, rendez-vous). Vos coordonnées ne sont ni vendues ni transmises.</span></label>
               <button className="btn xl" disabled={envoi}>{envoi ? 'Un instant…' : 'Recevoir mon billet'}</button>
               <p className="small muted" style={{ margin: 0, gridColumn: '1 / -1' }}>{prix && prix.plein !== prix.reduit ? `Membre cotisant ? Connectez-vous pour payer ${euros(prix.reduit)} au lieu de ${euros(prix.plein)}. ` : ''}<Link className="lien" href={`/connexion?suite=${encodeURIComponent(`/activites/${e.slug}`)}`}>Me connecter</Link></p>
             </form>

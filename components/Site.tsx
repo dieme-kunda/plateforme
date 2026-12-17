@@ -9,6 +9,7 @@ import QR from './QR';
 import { DECALOGUE } from '@/lib/charte';
 import { createClient } from '@/lib/supabase/client';
 import { messageErreur } from '@/components/famille/commun';
+import Accompagnants, { ChoixLien, pourLaBase, type Personne } from '@/components/actualites/Accompagnants';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
 const URGENCE = '06 52 35 89 60';
@@ -400,15 +401,16 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [envoi, setEnvoi] = useState(false);
-  const [v, setV] = useState({ nom: '', tel: '', email: '', nb: 1 });
+  const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', accord: true });
+  const [avec, setAvec] = useState<Personne[]>([]);
 
   const valider = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
     if (!v.nom.trim()) return setErr('Indiquez votre nom et prénom.');
     if (!v.tel.trim() && !v.email.trim()) return setErr('Indiquez un téléphone ou un e-mail pour vous retrouver.');
-    if (!Number.isInteger(v.nb) || v.nb < 1 || v.nb > 20) return setErr('Le nombre de personnes va de 1 à 20. Pour un groupe plus grand, écrivez-nous.');
+    if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) return setErr('Indiquez le prénom de chaque personne qui vient avec vous.');
     setEnvoi(true);
-    const { data, error } = await sb.rpc('inscrire_evenement', { ev_slug: 'forum-2027', p_nom: v.nom, p_tel: v.tel || null, p_email: v.email || null, p_nb: v.nb || 1 });
+    const { data, error } = await sb.rpc('inscrire_evenement_complet', { ev_slug: 'forum-2027', p_nom: v.nom.trim(), p_tel: v.tel.trim() || null, p_email: v.email.trim() || null, p_lien: v.lien || null, p_contact_ok: v.accord, p_personnes: pourLaBase(avec) });
     setEnvoi(false);
     if (error) return setErr(messageErreur(error));
     setCode(String(data)); onInscrit();
@@ -424,15 +426,16 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
             <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(e) => setV({ ...v, tel: e.target.value })} /></label>
             <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></label>
           </div>
-          <label className="champ"><span>Nombre de personnes</span><input className="input" type="number" min={1} max={20} value={v.nb} onChange={(e) => setV({ ...v, nb: +e.target.value })} /></label>
-          <p className="small" style={{ margin: 0 }}>Vos coordonnées servent uniquement à vous accueillir au forum.</p>
+          <ChoixLien id="lien-forum" valeur={v.lien} changer={(x) => setV({ ...v, lien: x })} />
+          <Accompagnants liste={avec} changer={setAvec} />
+          <label className="coche"><input type="checkbox" checked={v.accord} onChange={(e) => setV({ ...v, accord: e.target.checked })} /><span>{avec.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison. Nos coordonnées ne sont ni vendues ni transmises.</span></label>
           <p className="erreur" role="alert">{err}</p>
           <div className="boutons"><button className="btn" disabled={envoi}>{envoi ? 'Un instant…' : 'Recevoir mon billet'}</button><button type="button" className="btn o" onClick={() => refFen.current?.close()}>Fermer</button></div>
         </form>
       ) : (
         <div className="corps">
           <h3>Votre billet</h3>
-          <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>Forum des familles · 10 janvier 2027</span><QR valeur={code} taille={200} /><div className="code">{code}</div><span>{v.nom}{v.nb > 1 ? ` · ${v.nb} personnes` : ''}</span></div>
+          <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>Forum des familles · 10 janvier 2027</span><QR valeur={code} taille={200} /><div className="code">{code}</div><span>{v.nom}{pourLaBase(avec).length ? ` · ${1 + pourLaBase(avec).length} personnes` : ''}</span></div>
           <p className="small" style={{ margin: 0 }}>Montrez ce billet à l’entrée. Faites une capture d’écran pour le garder. Pour le retrouver à tout moment, créez votre compte.</p>
           <div className="boutons"><Link className="btn" href="/connexion">Créer mon compte</Link><button className="btn o" onClick={() => { setCode(''); refFen.current?.close(); }}>Terminé</button></div>
         </div>

@@ -8,7 +8,7 @@ import { Picto, datesDe, dateLongue, euros, libType, nomCourt, prixDe, prochaine
 import { pctEconomie } from '@/lib/remise';
 
 // Colonnes publiques seulement (jamais le lien visio ni les infos réservées aux inscrits)
-const COLONNES = 'id,slug,titre,accroche,lieu,adresse,debut,fin,seances,type,pole_id,photo_url,prix_carte,prix_cotisant,tarif,public_cible,age_min,age_max,capacite,reserve_porteurs,statut,public';
+const COLONNES = 'id,slug,titre,accroche,lieu,adresse,debut,fin,seances,type,pole_id,photo_url,prix_carte,prix_cotisant,tarif,public_cible,age_min,age_max,capacite,reserve_porteurs,statut,public,format';
 
 export default function ActivitesPubliques({ connecte, exclure = ['forum-2027'] }: { connecte: boolean; exclure?: string[] }) {
   const sb = createClient();
@@ -37,6 +37,7 @@ export default function ActivitesPubliques({ connecte, exclure = ['forum-2027'] 
               <div className="act-carte-pastilles">
                 {pole && <span className="act-pastille-pole">{nomCourt(pole.nom)}</span>}
                 <span className="act-pastille-type"><Picto n={e.type || 'evenement'} taille={20} />{libType(e.type)}</span>
+                {e.format && e.format !== 'sur_place' && <span className="act-pastille-type">{e.format === 'visio' ? 'En visio' : 'Sur place + visio'}</span>}
               </div>
             </div>
             <div className="act-pub-txt">

@@ -7,22 +7,23 @@ import { deposerPhoto } from '@/components/activites/commun';
 import { POLES, SITE, fmtDate, fmtHeure } from '@/lib/donnees';
 import Activites from './Activites';
 import ReglagesTarifs from './ReglagesTarifs';
+import Contacts from './Contacts';
 import { RUBRIQUES, nomRubrique } from '@/lib/rubriques';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, eur, exporterCsv, messageErreur, RIEN_ENREGISTRE, useAdmin, type R } from './outils';
 
-type Onglet = 'annonces' | 'evenements' | 'activites' | 'reglages';
+type Onglet = 'annonces' | 'evenements' | 'activites' | 'reglages' | 'contacts';
 
 export default function Communication({ param }: { param?: string }) {
   const [onglet, setOnglet] = useState<Onglet>(param?.startsWith('evenement') ? 'evenements' : param?.startsWith('activites') ? 'activites' : param?.startsWith('reglages') ? 'reglages' : 'annonces');
-  useEffect(() => { if (param?.startsWith('evenement')) setOnglet('evenements'); else if (param?.startsWith('annonce')) setOnglet('annonces'); else if (param?.startsWith('activites')) setOnglet('activites'); else if (param?.startsWith('reglages')) setOnglet('reglages'); }, [param]);
+  useEffect(() => { if (param?.startsWith('evenement')) setOnglet('evenements'); else if (param?.startsWith('annonce')) setOnglet('annonces'); else if (param?.startsWith('activites')) setOnglet('activites'); else if (param?.startsWith('contacts')) setOnglet('contacts'); else if (param?.startsWith('reglages')) setOnglet('reglages'); }, [param]);
   const { gouv } = useAdmin();
   const sousActivite = param?.startsWith('activites/') ? param.slice('activites/'.length) : undefined;
   if (onglet === 'activites' && sousActivite) return <div className="ad-page"><Activites vue="communication" prefixe="activites" sous={sousActivite} /></div>;
   return (
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Communication</p><h1>Annonces et événements</h1></div></header>
-      <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['evenements', 'Événements (ancien formulaire)'], ...(gouv ? [['reglages', 'Remise et âge senior'] as [Onglet, string]] : [])]} />
-      {onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <ReglagesTarifs /> : <Activites vue="communication" prefixe="activites" />}
+      <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['contacts', 'Contacts'], ['evenements', 'Événements (ancien formulaire)'], ...(gouv ? [['reglages', 'Remise et âge senior'] as [Onglet, string]] : [])]} />
+      {onglet === 'contacts' ? <Contacts /> : onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <ReglagesTarifs /> : <Activites vue="communication" prefixe="activites" />}
     </div>
   );
 }
