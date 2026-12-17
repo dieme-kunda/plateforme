@@ -1,0 +1,43 @@
+// Paiement en ligne : ouvre un paiement HelloAsso pour le membre connecté (le montant est fixé par la base)
+import { NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { creerCheckout, helloassoActif, jetonRapprochement, modeTest } from '@/lib/helloasso';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  return NextResponse.json({ actif: helloassoActif(), test: helloassoActif() && modeTest() });
+}
+
+const OBJETS = ['carte', 'cotisation_mensuelle', 'cotisation_senior', 'don'];
+
+export async function POST(req: Request) {
+  if (!helloassoActif()) return NextResponse.json({ erreur: 'Le paiement en ligne n’est pas encore ouvert. Payez au forum ou auprès de la trésorerie.' }, { status: 503 });
+  let corps: { objet?: string; montant?: number } = {};
+  try { corps = await req.json(); } catch { /* corps vide */ }
+  if (!corps.objet || !OBJETS.includes(corps.objet)) return NextResponse.json({ erreur: 'Paiement inconnu.' }, { status: 400 });
+
+  const sb = await createClient();
+  const { data: u } = await sb.auth.getUser();
+  if (!u.user) return NextResponse.json({ erreur: 'Connectez-vous pour payer en ligne.' }, { status: 401 });
+
+  const { data: p, error } = await sb.rpc('ouvrir_paiement_en_ligne', { p_objet: corps.objet, p_montant: corps.objet === 'don' ? Number(corps.montant) : null });
+  if (error || !p) return NextResponse.json({ erreur: error?.message ?? 'Le paiement n’a pas pu s’ouvrir.' }, { status: 400 });
+
+  const origine = new URL(req.url).origin;
+  const ref = p.id as string;
+  try {
+    const intention = await creerCheckout({
+      montantCents: Math.round(Number(p.montant) * 100), libelle: p.libelle, don: corps.objet === 'don', ref,
+      retour: `${origine}/paiement/retour?ref=${ref}`,
+      erreur: `${origine}/paiement/retour?ref=${ref}&echec=1`,
+      abandon: `${origine}/espace#carte`,
+      payeur: { prenom: p.prenom, nom: p.nom, email: p.email },
+    });
+    const { error: e2 } = await sb.rpc('attacher_checkout', { p_id: ref, p_intent: intention.id, p_jeton: jetonRapprochement() });
+    if (e2) return NextResponse.json({ erreur: 'Le paiement n’a pas pu s’ouvrir. Réessayez dans un instant.' }, { status: 500 });
+    return NextResponse.json({ url: intention.redirectUrl });
+  } catch {
+    return NextResponse.json({ erreur: 'HelloAsso ne répond pas pour le moment. Réessayez dans quelques minutes.' }, { status: 502 });
+  }
+}

@@ -18,7 +18,7 @@ export const POSTES_BUREAU: [string, string, string][] = [
 ];
 const ORDRE_FONCTIONS = ['responsable', 'adjoint', 'charge_mission', 'jeune_releve'] as const;
 
-type Choix = { titre: string; aide?: string; fonction?: boolean; valider: (m: R, fonction?: string) => Promise<void> } | null;
+type Choix = { titre: string; aide?: string; fonction?: boolean; fonctionDefaut?: string; valider: (m: R, fonction?: string) => Promise<void> } | null;
 
 function Personne({ p, retirer, note }: { p: R; retirer?: () => void; note?: string }) {
   return (
@@ -44,7 +44,7 @@ export default function Equipe() {
     if (gouv) return;
     sb.rpc('repertoire', { p_limite: 100 }).then(({ data }) => setRepertoire((data ?? []) as R[]));
   }, [sb, gouv]);
-  const candidats = gouv ? membres : repertoire;
+  const candidats = gouv ? membres.filter((m: R) => !!m.numero_membre) : repertoire; // le répertoire ne liste déjà que les signataires
 
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('equipe');
@@ -169,7 +169,11 @@ export default function Equipe() {
                           {liste.map((m: R) => <Personne key={m.id} p={m}
                             retirer={peutTout || f === 'charge_mission' || f === 'jeune_releve' ? () => faire(sb.rpc('retirer_du_pole', { p_profil: m.id, p_pole: p.id }), `${nomDe(m)} est retiré(e) du pôle ${p.nom}.`) : undefined} />)}
                         </ul>
-                      ) : <p className="eq-manque">À nommer</p>}
+                      ) : (peutTout && (f === 'responsable' || f === 'adjoint')
+                        ? <button className="btn sm eq-nommer" onClick={() => setChoix({ titre: `${p.nom} : nommer ${f === 'responsable' ? 'le responsable' : 'l’adjoint'}`, fonction: true, fonctionDefaut: f,
+                            valider: async (m, fx) => { if (await faire(sb.rpc('nommer_au_pole', { p_profil: m.id, p_pole: p.id, p_fonction: fx }), `${nomDe(m)} est nommé(e) ${FONCTIONS[fx!].toLowerCase()} du pôle ${p.nom}.`)) setChoix(null); } })}>
+                            <Ico n="ajout" taille={18} />Nommer {f === 'responsable' ? 'le responsable' : 'l’adjoint'}</button>
+                        : <p className="eq-manque">À nommer</p>)}
                     </div>
                   );
                 })}
@@ -202,36 +206,39 @@ export default function Equipe() {
         </section>
       )}
 
-      <ChoisirMembre choix={choix} membres={candidats} fermer={() => setChoix(null)} erreur={err}
+      <ChoisirMembre choix={choix} membres={candidats} fermer={() => setChoix(null)} erreur={err} fonctions={gouv ? [...ORDRE_FONCTIONS] : ['charge_mission', 'jeune_releve']}
         note={gouv ? undefined : 'Seuls les membres visibles dans le répertoire apparaissent ici. Pour une autre personne, demandez au gouvernement.'} />
     </div>
   );
 }
 
-function ChoisirMembre({ choix, membres, fermer, erreur, note }: { choix: Choix; membres: R[]; fermer: () => void; erreur: string; note?: string }) {
+function ChoisirMembre({ choix, membres, fermer, erreur, note, fonctions }: { choix: Choix; membres: R[]; fermer: () => void; erreur: string; note?: string; fonctions: string[] }) {
   const [q, setQ] = useState('');
-  const [fonction, setFonction] = useState<string>('charge_mission');
+  const [fonction, setFonction] = useState<string>('');
   const [envoi, setEnvoi] = useState('');
-  useEffect(() => { if (choix) { setQ(''); setFonction('charge_mission'); setEnvoi(''); } }, [choix]);
+  useEffect(() => { if (choix) { setQ(''); setFonction(choix.fonctionDefaut ?? ''); setEnvoi(''); } }, [choix]);
+  const manqueFonction = !!choix?.fonction && !fonction;
   const liste = useMemo(() => membres.filter((m) => correspond(q, m.prenom, m.nom, m.numero_membre, m.email)).slice(0, 40), [membres, q]);
   return (
     <Feuille titre={choix?.titre ?? ''} ouverte={!!choix} fermer={fermer} pied={erreur ? <p className="erreur" role="alert">{erreur}</p> : undefined}>
       <div className="ad-pile">
         {choix?.aide && <p className="small">{choix.aide}</p>}
         {note && <p className="small muted">{note}</p>}
+        <p className="small muted">Seuls les membres qui ont signé la charte apparaissent ici. Nommer un nouveau responsable ou adjoint fait passer l’ancien en chargé de mission.</p>
         {choix?.fonction && (
           <fieldset className="ad-fs"><legend className="lab">Fonction dans le pôle</legend>
             <div className="puces">
-              {ORDRE_FONCTIONS.map((f) => <button key={f} type="button" className="puce-choix" aria-pressed={fonction === f} onClick={() => setFonction(f)}>{FONCTIONS[f]}</button>)}
+              {fonctions.map((f) => <button key={f} type="button" className="puce-choix" aria-pressed={fonction === f} onClick={() => setFonction(f)}>{FONCTIONS[f]}</button>)}
             </div>
+            {manqueFonction && <p className="small muted" style={{ margin: '8px 0 0' }}>Choisissez d’abord la fonction, puis touchez le nom de la personne.</p>}
           </fieldset>
         )}
         <label className="champ"><span>Chercher un membre</span>
-          <input className="input" type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Prénom, nom ou numéro" /></label>
+          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Prénom, nom ou numéro" /></label>
         <ul className="eq-choix">
           {liste.map((m) => (
             <li key={m.id}>
-              <button disabled={!!envoi} onClick={async () => { setEnvoi(m.id); await choix?.valider(m, fonction); setEnvoi(''); }}>
+              <button disabled={!!envoi || manqueFonction} onClick={async () => { setEnvoi(m.id); await choix?.valider(m, fonction); setEnvoi(''); }}>
                 <span className="eq-init" aria-hidden="true">{initiales(m)}</span>
                 <span className="eq-nom"><b>{nomDe(m)}</b><em>{[m.numero_membre, m.ville].filter(Boolean).join(' · ')}</em></span>
                 {envoi === m.id ? <span className="small">…</span> : <Ico n="suite" taille={20} />}

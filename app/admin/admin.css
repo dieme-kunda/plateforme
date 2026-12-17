@@ -367,3 +367,4 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
   .doc-actions { grid-column: auto; justify-content: flex-end; }
   .doc-filtres { grid-template-columns: minmax(220px, 320px) 1fr auto; align-items: center; }
 }
+.eq-nommer { justify-self: start; }

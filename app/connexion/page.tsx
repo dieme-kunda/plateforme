@@ -68,12 +68,12 @@ function Connexion() {
     const { data: v, error } = await sb.auth.verifyOtp({ email: adresse(), token: t, type: 'email' });
     if (error) { setEnvoi(false); return setErr('Ce code ne correspond pas ou a expiré. Demandez-en un nouveau ci-dessous.'); }
     const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').eq('id', v.user?.id ?? '').maybeSingle();
-    router.replace(!data?.charte_signee_le || !data?.fiche_complete ? '/bienvenue' : suite || '/espace');
+    router.replace(suite || '/espace');
   };
 
   const apres = async (uid: string) => {
     const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').eq('id', uid).maybeSingle();
-    router.replace(!data?.charte_signee_le || !data?.fiche_complete ? '/bienvenue' : suite || '/espace');
+    router.replace(suite || '/espace');
   };
   const entrerMdp = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setInfo('');

@@ -312,8 +312,9 @@ export default function Bienvenue() {
 
           {/* ===== 1. Bienvenue ===== */}
           {ecran === 'accueil' && (<>
-            <h1 className="bv-titre">Kasumay, bienvenue dans la maison</h1>
-            <p className="bv-lead">Quatre temps, une dizaine de minutes. Tout est enregistré au fur et à mesure : vous pouvez vous arrêter et reprendre plus tard.</p>
+            <h1 className="bv-titre">Ma carte de membre</h1>
+            <p className="bv-lead">Quatre temps, une dizaine de minutes. Tout est enregistré au fur et à mesure : vous pouvez vous arrêter, retourner découvrir votre espace et reprendre plus tard.</p>
+            <p><a className="lien" href="/espace">← Revenir à mon espace</a></p>
             <div className="bv-minute panneau">
               <p className="lab">La maison en 1 minute</p>
               <div className="bv-minute-grille">
@@ -615,7 +616,7 @@ export default function Bienvenue() {
 
         {errG && <p className="erreur bv-erreur" role="alert">{errG}</p>}
         {enregistre && !errG && <p className="succes bv-ok" role="status">✓ Enregistré</p>}
-        {bloque && <p className="erreur" role="alert">Signez d’abord la charte : rien ne s’ouvre avant.</p>}
+        {bloque && <p className="erreur" role="alert">Signez d’abord la charte : la suite s’ouvre ensuite.</p>}
 
         <div className="bv-barre">
           {idx > 0 ? <button type="button" className="btn o" onClick={retour}>← Retour</button> : <span />}
