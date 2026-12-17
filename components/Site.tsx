@@ -119,7 +119,6 @@ export default function Site() {
   const [lecture, setLecture] = useState(false);
   const [menu, setMenu] = useState(false);
   const [faq, setFaq] = useState<number | null>(0);
-  const track = useRef<HTMLDivElement>(null);
   const fen = useRef<HTMLDialogElement>(null);
   useRevele();
 
@@ -145,7 +144,6 @@ export default function Site() {
       });
     } catch { setLecture(false); }
   };
-  const pas = (d: number) => { const t = track.current; if (t?.firstElementChild) t.scrollBy({ left: d * ((t.firstElementChild as HTMLElement).offsetWidth + 18), behavior: 'smooth' }); };
   const ouvrir = () => fen.current?.showModal();
   const entrer = connecte ? '/espace' : '/connexion';
   const creer = connecte ? '/espace' : '/connexion?creer=1'; // les boutons d'inscription ouvrent directement « Créer mon compte »
@@ -259,26 +257,13 @@ export default function Site() {
 
       <section className="accompagne" id="accompagne"><div className="w">
         <div className="acc-haut">
-          <div><p className="lab revele">Comment on vous accompagne</p>
+          <div><p className="lab revele">Ce que la maison fait pour vous</p>
             <h2 className="revele">Vous n’êtes jamais seul devant un problème.</h2>
-            <p className="muted revele">Une retraite qui tarde, un courrier qu’on ne comprend pas, un enfant qui cherche un stage, un deuil… Voici comment la maison avance avec vous.</p></div>
-          <img className="revele" src="/img/solidarite.webp" alt="Un jeune, vu de dos, soutient une ancienne en marchant vers le soleil couchant" loading="lazy" />
+            <p className="muted revele">Une retraite qui tarde, un courrier qu’on ne comprend pas, un enfant qui cherche un stage, un deuil… Sept pôles, une seule maison : chacun a sa mission, son équipe et ce qu’il propose aux familles.</p></div>
+          <a className="urgence revele" href={`tel:${URGENCE_TEL}`}><span className="lab">En cas de décès ou d’hospitalisation</span><b>{URGENCE}</b><span>N’attendez pas : appelez directement la cellule de la maison, de jour comme de nuit.</span></a>
         </div>
-        <ol className="acc-etapes">{ACCOMPAGNE.map(([t, x, i], k) => (
-          <li key={t} className="revele" style={{ transitionDelay: `${k * 110}ms` }}>
-            <span className="num">{k + 1}</span><svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: i }} /><h3>{t}</h3><p>{x}</p></li>))}
-        </ol>
-        <div className="acc-bas">
-          <div className="panneau revele"><p className="lab">Ce que vous pouvez attendre de nous</p><p>De l’écoute, de la discrétion et du sérieux. Les demandes de santé ne sont lues que par le référent du pôle Solidarité.</p>
-            <p className="lab">Et l’argent ?</p><p style={{ margin: 0 }}>Une demande d’accompagnement est un service, pas une aide financière. Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, dans la limite des fonds disponibles.</p></div>
-          <a className="urgence revele" href={`tel:${URGENCE_TEL}`}><span className="lab">En cas de décès ou d’hospitalisation</span><b>{URGENCE}</b><span>N’attendez pas : appelez directement la cellule de la maison.</span></a>
-        </div>
-        {sansCarte && <p className="avis-carte" role="note">{AVIS_CARTE}</p>}
-        <div className="revele" style={{ marginTop: sansCarte ? 14 : 30 }}><Link className="btn" href={sansCarte ? '/espace#demandes' : demande('demarches')}>{sansCarte ? 'Découvrir les services' : 'Faire une demande'}</Link></div>
-      </div></section>
 
-      <section id="poles"><div className="w">
-        <div className="tete"><h2 className="revele">Sept pôles, une seule maison</h2><p className="revele">Chaque pôle a sa mission, son équipe et ce qu’il propose aux familles. Touchez une carte pour voir ce qu’il fait pour vous.</p></div>
+        <h3 className="acc-sous revele" id="poles">Les pôles <span>· touchez une carte pour voir ce qu’il fait pour vous</span></h3>
         {sansCarte && <p className="avis-carte" role="note">{AVIS_CARTE}</p>}
         <div className="pg">{POLES.map((p, k) => (
           <div key={p.n} className={`pole-c revele ${retourne.includes(k) ? 'on' : ''}`} style={{ transitionDelay: `${(k % 4) * 70}ms` }}>
@@ -290,15 +275,22 @@ export default function Site() {
             </div>
           </div>))}
         </div>
-      </div></section>
 
-      <section className="vie" id="vie"><div className="w">
-        <div className="tete"><h2 className="revele">À chaque étape de la vie</h2><div><p className="revele">De la naissance à la transmission, la maison sait ce qu’elle peut faire pour vous.</p>
-          <div className="fleches" style={{ marginTop: 16 }}><button className="btn sm" aria-label="Étape précédente" onClick={() => pas(-1)}>‹</button><button className="btn sm" aria-label="Étape suivante" onClick={() => pas(1)}>›</button></div></div></div>
-        <div className="track" ref={track} tabIndex={0} aria-label="Les étapes de la vie"
-          onKeyDown={(e) => { if (e.key === 'ArrowRight') pas(1); if (e.key === 'ArrowLeft') pas(-1); }}>
-          {ETAPES.map(([a, t, x, s]) => <div className="st" key={t}><div className="lab">{a}</div><h3>{t}</h3><p>{x}</p><Link className="lien" href={demande(s)}>Ce qui me concerne</Link></div>)}
+        <h3 className="acc-sous revele" id="vie">À chaque étape de la vie</h3>
+        <ul className="acc-vie">{ETAPES.map(([a2, t, x, s2]) => (
+          <li key={t} className="revele"><Link href={demande(s2)}><span className="lab">{a2}</span><b>{t}</b><span>{x}</span></Link></li>))}
+        </ul>
+
+        <h3 className="acc-sous revele">Comment ça se passe</h3>
+        <ol className="acc-etapes">{ACCOMPAGNE.map(([t, x, i], k) => (
+          <li key={t} className="revele" style={{ transitionDelay: `${k * 110}ms` }}>
+            <span className="num">{k + 1}</span><svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: i }} /><h3>{t}</h3><p>{x}</p></li>))}
+        </ol>
+        <div className="acc-bas acc-bas-un">
+          <div className="panneau revele"><p className="lab">Ce que vous pouvez attendre de nous</p><p>De l’écoute, de la discrétion et du sérieux. Les demandes de santé ne sont lues que par le référent du pôle Solidarité.</p>
+            <p className="lab">Et l’argent ?</p><p style={{ margin: 0 }}>Une demande d’accompagnement est un service, pas une aide financière. Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, dans la limite des fonds disponibles.</p></div>
         </div>
+        <div className="revele" style={{ marginTop: 26 }}><Link className="btn" href={sansCarte ? '/espace#demandes' : demande('demarches')}>{sansCarte ? 'Découvrir les services' : 'Faire une demande'}</Link></div>
       </div></section>
 
       <section className="entrer-sec"><div className="w">

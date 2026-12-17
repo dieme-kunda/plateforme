@@ -266,7 +266,7 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
 
 /* Mouvement réduit : l'animation d'entrée est coupée, le contenu doit rester visible */
 @media (prefers-reduced-motion: reduce) {
-  .hero h1 span, .hero .sous, .hero .ctas, .hero .preuve { opacity: 1; transform: none; }
+  .hero h1 span, .hero .sous, .hero .ctas, .hero .preuve, .hero-forum { opacity: 1; transform: none; }
   .scene img { transform: none; }
   .vols, .lueur, .anneau { display: none; }
   .pole-c .f, .pole-c .b { transition: none; }
@@ -345,3 +345,18 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
   .minute-gestes li + li { border-left: 0; border-top: 1px solid rgba(226,199,166,.22); }
   .minute-gestes li { padding: 26px 22px; }
 }
+
+/* Secteur 4 : ce que la maison fait pour vous */
+.acc-haut { align-items: center; }
+.acc-haut .urgence { align-self: stretch; display: grid; align-content: center; }
+.acc-sous { margin: 58px 0 20px; font-size: clamp(28px, 3.2vw, 38px); }
+.acc-sous span { font: 500 19px var(--cond); letter-spacing: .02em; color: var(--soft); }
+.acc-vie { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); }
+.acc-vie a { display: grid; gap: 4px; height: 100%; padding: 16px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); text-decoration: none; }
+.acc-vie a:hover { border-color: var(--bronze); }
+.acc-vie b { font: 800 22px var(--titre); color: var(--navy); }
+.acc-vie a > span:last-child { color: var(--soft); font-size: 17px; }
+.acc-bas-un { grid-template-columns: 1fr; }
+@media (max-width: 760px) { .acc-sous span { display: block; } }
+@media (min-width: 900px) { .acc-vie { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .hero .hero-forum { opacity: 1; animation: none; } }
