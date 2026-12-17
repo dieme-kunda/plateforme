@@ -23,13 +23,13 @@ function Connexion() {
   const erreurLien = params.get('erreur');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
-  const [etape, setEtape] = useState<'mdp' | 'email' | 'code' | 'oubli' | 'creer'>(erreurLien === 'lien-mdp' ? 'oubli' : 'mdp');
+  const [etape, setEtape] = useState<'mdp' | 'email' | 'code' | 'oubli' | 'creer'>(erreurLien === 'lien-mdp' ? 'oubli' : params.get('creer') ? 'creer' : 'mdp');
   const [mdp, setMdp] = useState('');
   const [mdp2, setMdp2] = useState('');
   const [voirMdp, setVoirMdp] = useState(false);
   const [err, setErr] = useState(erreurLien === 'lien-mdp'
     ? 'Ce lien ne fonctionne plus (déjà utilisé, trop ancien, ou ouvert sur un autre appareil). Demandez-en un nouveau ici, et ouvrez-le sur ce même appareil.'
-    : erreurLien === 'lien' ? 'Ce lien ne fonctionne plus (déjà utilisé ou trop ancien). Entrez avec votre mot de passe ou demandez un nouveau code.' : '');
+    : erreurLien === 'lien' ? 'Si vous venez de confirmer votre adresse, c’est fait : entrez simplement avec votre e-mail et votre mot de passe. Sinon, ce lien ne fonctionne plus : demandez un nouveau code.' : '');
   const [info, setInfo] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [attente, setAttente] = useState(0);
@@ -234,7 +234,7 @@ function Connexion() {
               <p className="muted" style={{ margin: 0 }}>Rien reçu après une minute ? Regardez dans les « indésirables » ou « spams ».</p>
               <label className="champ"><span>Code reçu</span>
                 <input className="input cx-code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))} autoFocus aria-invalid={!!err} aria-describedby="err-code" /></label>
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 8))} autoFocus aria-invalid={!!err} aria-describedby="err-code" /></label>
               <p className="erreur" role="alert" id="err-code">{err}</p>
               {info && <p className="succes" role="status">{info}</p>}
               <button className="btn xl plein" disabled={envoi}>{envoi ? 'Vérification…' : 'Entrer'}</button>

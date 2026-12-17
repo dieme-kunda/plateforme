@@ -71,6 +71,7 @@ export default function Bienvenue() {
   const [registre, setRegistre] = useState(false);
   const [aide, setAide] = useState(false);
   const [form, setForm] = useState<{ role: RolePersonne; initial?: Personne | null } | null>(null);
+  const [perdu, setPerdu] = useState(false);
   const [lecture, setLecture] = useState(false);
   const corps = useRef<HTMLDivElement>(null);
   const onSig = useCallback((d: string | null) => setSig(d), []);
@@ -88,8 +89,9 @@ export default function Bienvenue() {
   useEffect(() => {
     (async () => {
       const u = await sb.auth.getUser();
-      const { data } = await sb.from('profils').select('*').eq('id', u.data.user?.id ?? '').maybeSingle();
-      if (!data) return;
+      if (!u.data.user) { router.replace('/connexion'); return; }
+      const { data } = await sb.from('profils').select('*').eq('id', u.data.user.id).maybeSingle();
+      if (!data) { setPerdu(true); return; }
       setP(data); setEmail(u.data.user?.email ?? data.email ?? ''); setRgpd(!!data.consentement_rgpd);
       try { setAide(localStorage.getItem(`dk-aide-${data.id}`) === '1'); } catch { /* stockage indisponible */ }
       if (data.charte_signee_le) await chargerFiche();
@@ -246,7 +248,7 @@ export default function Bienvenue() {
   const mere = fiche?.parents.find((x) => x.sexe === 'F');
   const conjointsVisibles = useMemo(() => (fiche?.conjoints ?? []).filter((c) => c.niveau !== 'masque'), [fiche]);
 
-  if (!p) return <><EnTete /><main className="w app-corps"><p className="muted" aria-live="polite">Chargement…</p></main></>;
+  if (!p) return <><EnTete /><main className="w app-corps">{perdu ? (<div className="panneau" style={{ display: 'grid', gap: 12, maxWidth: 620 }}><h2>Votre fiche ne se charge pas</h2><p style={{ margin: 0 }}>Réessayez dans un instant. Si cela continue, écrivez à contactdiemekunda@gmail.com.</p><button className="btn" style={{ justifySelf: 'start' }} onClick={() => location.reload()}>Réessayer</button></div>) : <p className="muted" aria-live="polite">Chargement…</p>}</main></>;
 
   /* ---------- Barre du bas : retour + bouton principal ---------- */
   const familleEcran = ecran === 'parents' || ecran === 'foyer';
@@ -361,7 +363,7 @@ export default function Bienvenue() {
             <blockquote className="bv-engagement">{ENGAGEMENT}</blockquote>
             <details className="panneau bv-replie"><summary>Ce qui met fin à l’appartenance</summary><ul className="bv-ruptures">{RUPTURES.map((r) => <li key={r}>{r}</li>)}</ul></details>
             <details className="panneau bv-replie"><summary>Vos informations sont en sécurité</summary>
-              <p style={{ marginTop: 8 }}>Elles servent à vous accueillir et à vous accompagner. Elles ne sont jamais vendues ni transmises. Vous pouvez les modifier ou les supprimer quand vous voulez.</p>
+              <p style={{ marginTop: 8 }}>Elles servent à vous accueillir et à vous accompagner. Elles ne sont jamais vendues ni transmises. Vous les modifiez depuis votre espace, et vous pouvez les faire supprimer sur simple demande par e-mail. <a className="lien" href="/mentions-legales" target="_blank">Tout savoir</a></p>
               <ul className="bv-points">
                 <li>Votre téléphone, votre e-mail et votre date de naissance ne sont jamais montrés aux autres membres.</li>
                 <li>Ce que vous dites de vos proches reste dans votre foyer, sauf si vous choisissez de le montrer, avec leur accord.</li>
@@ -461,7 +463,8 @@ export default function Bienvenue() {
                 <section key={role} className="bv-bloc">
                   <h2 className="bv-sous">{role === 'pere' ? 'Mon père' : 'Ma mère'}</h2>
                   {x ? (<div className="fa-grille">{carteFamille(x, role, role === 'pere' ? 'Mon père' : 'Ma mère')}</div>) : null}
-                  {x ? formulaire(role) : formulaire(role, decoupeNom(ancien), true)}
+                  {form?.role === role ? formulaire(role, x ? undefined : decoupeNom(ancien))
+                    : !x && !form && <button className="fa-ajout bv-ajout" onClick={() => setForm({ role })}>{PICTOS.plus}{role === 'pere' ? 'J’ajoute mon père' : 'J’ajoute ma mère'}</button>}
                   {!x && ancien && <p className="small">Vous aviez noté : « {ancien} ». Nous l’avons repris, vérifiez.</p>}
                 </section>);
             })}

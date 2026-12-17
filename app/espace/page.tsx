@@ -99,6 +99,7 @@ export default function Espace() {
   const [extra, setExtra] = useState<R>({});
   // Compteur de navigation : revenir sur la rubrique déjà ouverte (avec un autre service, ou depuis la barre du bas) la remonte à neuf
   const [nav, setNav] = useState(0);
+  const [bloque, setBloque] = useState(false);
   const [menu, setMenu] = useState(false);
   const [installEvt, setInstallEvt] = useState<any>(null);
   const [lignee, setLignee] = useState<Lignee | null>(null);
@@ -114,8 +115,8 @@ export default function Espace() {
     try {
       const { data: s } = await sb.auth.getSession();
       const { data, error } = await sb.from('profils').select('*').eq('id', s.session?.user.id ?? '').maybeSingle();
-      if (error && !data) { if (!navigator.onLine) setHorsLigne(true); return; }
-      if (!data) return;
+      if (error && !data) { if (!navigator.onLine) setHorsLigne(true); else setBloque(true); return; }
+      if (!data) { if (!s.session) { router.replace('/connexion'); return; } setBloque(true); return; }
       if (!data.charte_signee_le || !data.fiche_complete) { router.replace('/bienvenue'); return; }
       setP(data);
       ecrireCarte(carteDepuisProfil(data));
@@ -176,6 +177,15 @@ export default function Espace() {
             <p>Votre espace a besoin d’internet. Votre carte, elle, reste disponible sur ce téléphone.</p>
             <a className="btn xl" href="/carte">Présenter ma carte</a>
           </div>
+        ) : bloque ? (
+          <div className="es-vide" style={{ maxWidth: 620 }}>
+            <h2 style={{ fontSize: 32 }}>Votre espace ne s’ouvre pas</h2>
+            <p>Un souci de connexion nous empêche de charger votre fiche. Réessayez dans un instant. Si cela continue, écrivez à contactdiemekunda@gmail.com.</p>
+            <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+              <button className="btn" onClick={() => location.reload()}>Réessayer</button>
+              <button className="btn o" onClick={async () => { await sb.auth.signOut(); location.href = '/connexion'; }}>Me reconnecter</button>
+            </div>
+          </div>
         ) : <p className="muted" aria-live="polite">Ouverture de votre espace…</p>}
       </main>
     </>
@@ -201,6 +211,8 @@ export default function Espace() {
             <hr />
             <a className="es-urgence compact es-urg" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit' }}>
               <span><b>Décès, hospitalisation</b>{URGENCE}</span></a>
+            <hr />
+            <a className="es-cote-lien" href="/"><Picto n="accueil" />Voir le site de la maison</a>
           </nav>
 
           <div key={`${onglet}:${nav}`} className="es-vue" data-sens={sens}>
@@ -255,6 +267,7 @@ function Feuille({ onglet, aller, fermer, gouv, backOffice, rubs, sortir }: { on
           {rubs.map((r) => (
             <li key={r.k}><button aria-current={onglet === r.k ? 'page' : undefined} onClick={() => aller(r.k)}>
               <Picto n={r.k} /><span>{r.l}<small>{r.d}</small></span></button></li>))}
+          <li><a href="/"><Picto n="accueil" /><span>Le site de la maison<small>Ce que voient les visiteurs : les pôles, le forum, l’agenda</small></span></a></li>
           {backOffice && <li><a href="/admin"><Picto n="fiche" /><span>Back-office<small>{gouv ? 'Espace du gouvernement' : 'Mon pôle, l’accueil des événements'}</small></span></a></li>}
         </ul>
         <a className="es-urgence compact" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit', display: 'block', marginBottom: 16 }}>
@@ -726,7 +739,7 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
           <Champ label={f.activite === 'retraite' ? (femme ? 'Retraitée de quel métier ?' : 'Retraité de quel métier ?') : 'Mon métier'} facultatif>
             <input className="input" maxLength={80} value={f.metier} onChange={(e) => maj('metier', e.target.value)} />
           </Champ>)}
-        <Champ label="Mon logement" facultatif aide="Sert au pôle Juridique & Patrimoine (assurances, succession, logement). Jamais montré aux autres membres.">
+        <Champ label="Mon logement" facultatif aide="Sert au pôle Juridique & Protection des familles (assurances, succession, logement). Jamais montré aux autres membres.">
           <Tuiles petites label="Mon logement" valeur={f.logement} onChange={(v) => maj('logement', f.logement === v ? '' : v)}
             options={LOGEMENTS.map(([v, t]) => ({ v, t }))} />
         </Champ>

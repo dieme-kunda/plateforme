@@ -435,3 +435,14 @@
 .es-feuille-service .es-actions .btn { min-height: 52px; }
 /* La barre de gauche montre déjà toutes les rubriques sur grand écran */
 @media (min-width: 960px) { .es-seulement-mobile { display: none; } }
+
+/* En-tête : sur grand écran, la colonne de gauche remplace le bouton Menu */
+.app-haut .haut-sortir { display: none; }
+@media (min-width: 960px) {
+  .app-haut .haut-menu { display: none; }
+  .app-haut .haut-sortir { display: inline-flex; }
+}
+@media (max-width: 520px) { .app-haut a.qui.site { display: none; } } /* sur téléphone, « Le site » est dans le menu */
+.es-cote-lien { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 52px; border-radius: 14px; font: 600 18px var(--cond); color: var(--ink); text-decoration: none; }
+.es-cote-lien:hover { background: var(--creme2); }
+.es-cote-lien svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; flex: none; }

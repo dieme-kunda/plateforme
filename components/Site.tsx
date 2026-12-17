@@ -8,6 +8,7 @@ import CarteMembre from './CarteMembre';
 import QR from './QR';
 import { DECALOGUE } from '@/lib/charte';
 import { createClient } from '@/lib/supabase/client';
+import { messageErreur } from '@/components/famille/commun';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
 const URGENCE = '06 52 35 89 60';
@@ -144,22 +145,34 @@ export default function Site() {
   const pas = (d: number) => { const t = track.current; if (t?.firstElementChild) t.scrollBy({ left: d * ((t.firstElementChild as HTMLElement).offsetWidth + 18), behavior: 'smooth' }); };
   const ouvrir = () => fen.current?.showModal();
   const entrer = connecte ? '/espace' : '/connexion';
+  const creer = connecte ? '/espace' : '/connexion?creer=1'; // les boutons d'inscription ouvrent directement « Créer mon compte »
   const demande = (s: string) => (connecte ? `/espace?service=${s}#demandes` : `/connexion?suite=${encodeURIComponent(`/espace?service=${s}#demandes`)}`);
   // Connecté sans carte active : on le dit AVANT le clic (la demande s'ouvre dès que la carte est activée)
   const sansCarte = connecte && carteActive === false;
   const AVIS_CARTE = 'Votre carte est en attente : les demandes s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau). Vous pouvez déjà découvrir chaque service.';
-  const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['#accompagne', 'Comment on vous accompagne'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#questions', 'Questions']];
+  useEffect(() => {
+    if (!menu) return;
+    const touche = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); };
+    const large = () => { if (window.innerWidth > 1080) setMenu(false); };
+    window.addEventListener('keydown', touche); window.addEventListener('resize', large);
+    return () => { window.removeEventListener('keydown', touche); window.removeEventListener('resize', large); };
+  }, [menu]);
+  const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['#accompagne', 'Accompagnement'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#questions', 'Questions']];
 
   return (
     <>
       <div className="ban">Forum des familles · dimanche 10 janvier 2027, 12 h – 17 h, Paris 19e <button onClick={ouvrir}>Je m’inscris</button></div>
       <nav className="nav"><div className="w">
         <a className="marque" href="#haut"><img src="/img/monogramme.png" alt="" /><b>Diémé Kunda</b></a>
-        <ul>{NAV.slice(0, 5).map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
-        <Link className="btn sm" href={entrer}>{connecte ? 'Mon espace' : 'Se connecter'}</Link>
-        <button className="burger" aria-expanded={menu} aria-controls="menu-mobile" aria-label="Ouvrir le menu" onClick={() => setMenu(!menu)}><span /><span /><span /></button>
+        <ul>{NAV.slice(0, 6).map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
+        <Link className="btn sm nav-entrer" href={entrer}>{connecte ? 'Mon espace' : 'Se connecter'}</Link>
+        <button className={`burger ${menu ? 'ouvert' : ''}`} aria-expanded={menu} aria-controls="menu-mobile" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} onClick={() => setMenu(!menu)}><span /><span /><span /></button>
       </div>
-        {menu && <div className="menu-mobile" id="menu-mobile">{NAV.map(([h, l]) => <a key={h} href={h} onClick={() => setMenu(false)}>{l}</a>)}<Link className="btn" href={entrer}>{connecte ? 'Mon espace' : 'Entrer dans la maison'}</Link></div>}
+        {menu && <div className="menu-mobile" id="menu-mobile">
+          {NAV.map(([h, l]) => <a key={h} href={h} onClick={() => setMenu(false)}>{l}</a>)}
+          <Link className="btn" href={entrer}>{connecte ? 'Retourner dans mon espace' : 'Se connecter'}</Link>
+          {!connecte && <Link className="btn o" href={creer}>Créer mon compte</Link>}
+        </div>}
       </nav>
 
       <header className="hero" id="haut"><div className="w hero-texte">
@@ -255,7 +268,7 @@ export default function Site() {
         <h2 className="revele">Entrer dans la maison, en quatre étapes.</h2>
         <ol className="entrer">{ENTRER.map(([t, x], k) => <li key={t} className="revele" style={{ transitionDelay: `${k * 110}ms` }}><span className="num">{k + 1}</span><h3>{t}</h3><p>{x}</p></li>)}</ol>
         <p className="muted revele">Comptez dix minutes. Vous pouvez vous arrêter à tout moment : tout est enregistré à chaque étape. <b>Pas d’e-mail ?</b> Au forum, une personne de l’équipe fait l’inscription avec vous.</p>
-        <div className="revele"><Link className="btn" href={entrer}>Je commence</Link></div>
+        <div className="revele"><Link className="btn" href={creer}>Je commence</Link></div>
       </div></section>
 
       <section className="deca"><div className="w">
@@ -327,7 +340,7 @@ export default function Site() {
             <div className="fo revele"><b>Cotisation senior</b><div className="p">10 €<small> /mois</small></div><span>Seniors (à partir de {ageSenior} ans) : 10 €/mois, même remise que les cotisants : jusqu’à −{pct} %. Facultative.</span></div>
           </div>
           <p className="revele"><b>Comment payer ?</b> En espèces à l’accueil du forum, avec un reçu numéroté : la carte s’active tout de suite. Le paiement en ligne et le prélèvement arrivent bientôt.</p>
-          <Link className="btn revele" href={entrer}>Créer mon compte</Link>
+          <Link className="btn revele" href={creer}>Créer mon compte</Link>
         </div>
         <div className="sim revele" aria-live="polite">
           <h3>Ce que vous économisez</h3><p>Les prix varient selon l’activité. Avec la cotisation, jusqu’à −{pct} %. Choisissez votre formule :</p>
@@ -359,7 +372,7 @@ export default function Site() {
           <h2 className="revele">Votre carte, toujours sur vous</h2>
           <p className="muted revele">Après la charte et la fiche famille, vous recevez votre carte. Elle s’ajoute à l’écran de votre téléphone, s’ouvre en plein écran d’un geste, même sans réseau, et sert de billet au forum et aux sorties.</p>
           <ul className="revele"><li>Un e-mail et un mot de passe, et vous restez connecté.</li><li>Votre famille, votre arbre et le répertoire des membres.</li><li>Demandes d’accompagnement suivies pas à pas.</li><li>Inscriptions aux sorties et aux cours du soir, au bon tarif.</li></ul>
-          <Link className="btn revele" href={entrer}>Prendre ma carte</Link>
+          <Link className="btn revele" href={creer}>Prendre ma carte</Link>
         </div>
       </div></section>
 
@@ -375,8 +388,8 @@ export default function Site() {
       <footer className="pied"><div className="w">
         <div><b>Diémé Kunda</b><p>Organisation familiale · Héritage, culture, solidarité, transmission.</p><p>Siège : Deuil-la-Barre (Val-d’Oise) · RNA W952016533</p>
           <p>Urgence décès ou hospitalisation : <a href={`tel:${URGENCE_TEL}`}>{URGENCE}</a></p></div>
-        <div className="pied-liens"><p><a href="#maison">La maison en 1 minute</a></p><p><a href="#accompagne">Comment on vous accompagne</a></p><p><a href="#poles">Les pôles</a></p><p><a href="#sorties">Agenda</a></p><p><Link href={entrer}>Mon espace</Link></p></div>
-        <div><p>Contact : <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a></p><p>Vos données ne sont ni vendues ni transmises. Vous pouvez les consulter, les corriger ou les supprimer à tout moment depuis votre espace ou par e-mail.</p></div>
+        <div className="pied-liens"><p><a href="#maison">La maison en 1 minute</a></p><p><a href="#accompagne">Comment on vous accompagne</a></p><p><a href="#poles">Les pôles</a></p><p><a href="#sorties">Agenda</a></p><p><Link href={entrer}>Mon espace</Link></p><p><Link href="/mentions-legales">Mentions légales et données</Link></p></div>
+        <div><p>Contact : <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a></p><p>Vos données ne sont ni vendues ni transmises. Vous pouvez les consulter et les corriger depuis votre espace, et les faire supprimer sur simple demande par e-mail.</p></div>
       </div></footer>
 
       <InscriptionForum refFen={fen} connecte={connecte} onInscrit={() => setInscrits((n) => (n ?? 0) + 1)} />
@@ -395,12 +408,12 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
     e.preventDefault(); setErr('');
     if (!v.nom.trim()) return setErr('Indiquez votre nom et prénom.');
     if (!v.tel.trim() && !v.email.trim()) return setErr('Indiquez un téléphone ou un e-mail pour vous retrouver.');
+    if (!Number.isInteger(v.nb) || v.nb < 1 || v.nb > 20) return setErr('Le nombre de personnes va de 1 à 20. Pour un groupe plus grand, écrivez-nous.');
     setEnvoi(true);
     const { data, error } = await sb.rpc('inscrire_evenement', { ev_slug: 'forum-2027', p_nom: v.nom, p_tel: v.tel || null, p_email: v.email || null, p_nb: v.nb || 1 });
     setEnvoi(false);
-    if (error) return setErr(error.message);
+    if (error) return setErr(messageErreur(error));
     setCode(String(data)); onInscrit();
-    if (v.email) sb.functions.invoke('billet', { body: { code: data } }).catch(() => {});
   };
   return (
     <dialog className="fen" ref={refFen} aria-labelledby="fenT">
@@ -422,7 +435,7 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
         <div className="corps">
           <h3>Votre billet</h3>
           <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>Forum des familles · 10 janvier 2027</span><QR valeur={code} taille={200} /><div className="code">{code}</div><span>{v.nom}{v.nb > 1 ? ` · ${v.nb} personnes` : ''}</span></div>
-          <p className="small" style={{ margin: 0 }}>Montrez ce billet à l’entrée. {v.email ? 'Une copie part par e-mail.' : 'Faites une capture d’écran pour le garder.'} Pour le retrouver à tout moment, créez votre compte.</p>
+          <p className="small" style={{ margin: 0 }}>Montrez ce billet à l’entrée. Faites une capture d’écran pour le garder. Pour le retrouver à tout moment, créez votre compte.</p>
           <div className="boutons"><Link className="btn" href="/connexion">Créer mon compte</Link><button className="btn o" onClick={() => { setCode(''); refFen.current?.close(); }}>Terminé</button></div>
         </div>
       )}

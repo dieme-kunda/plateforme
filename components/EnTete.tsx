@@ -19,14 +19,14 @@ export default function EnTete({ prenom, gouvernement, ici, onMenu }: {
     <header className="app-haut"><div className="w">
       <Link className="marque" href={ici === 'admin' ? '/admin' : ici === 'espace' ? '/espace' : '/'} aria-label="Diémé Kunda, accueil">
         <img src="/img/monogramme.png" alt="" /><b>Diémé Kunda</b></Link>
+      <Link className="qui site" href="/">Le site</Link>
       {gouvernement && (ici === 'admin'
         ? <Link className="qui" href="/espace">Mon espace</Link>
         : <Link className="qui" href="/admin">Back-office</Link>)}
       {prenom && <span className="qui prenom">{prenom}</span>}
-      {onMenu
-        ? <button type="button" onClick={onMenu} aria-haspopup="dialog">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>Menu</button>
-        : <button type="button" onClick={sortir}>Se déconnecter</button>}
+      {onMenu && <button type="button" className="haut-menu" onClick={onMenu} aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>Menu</button>}
+      <button type="button" className={onMenu ? 'haut-sortir' : undefined} onClick={sortir}>Se déconnecter</button>
     </div></header>
   );
 }
