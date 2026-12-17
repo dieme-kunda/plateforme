@@ -106,3 +106,13 @@
   .bv-barre .btn:last-child { flex: 1; }
 }
 @media (prefers-reduced-motion: reduce) { .bv-ecran.avance, .bv-ecran.recule, .bv-carte, .bv-tampon { animation: none; } }
+
+/* Écrans regroupés : sous-parties d'un même écran */
+.bv-sous { font-size: 1.3rem; margin: 30px 0 6px; padding-top: 22px; border-top: 1px solid var(--line); }
+.bv-ecran > .bv-lead + .bv-sous, .bv-ecran > .bv-lead + section > .bv-sous:first-child { border-top: 0; padding-top: 0; margin-top: 18px; }
+.bv-pourquoi { margin: 0 0 12px; color: var(--muted, #5b6170); }
+.bv-bloc { display: grid; gap: 12px; }
+.bv-bloc + .bv-bloc { margin-top: 8px; }
+.bv-replie { padding: 16px 20px; margin: 12px 0; }
+.bv-replie summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.bv-replie[open] summary { margin-bottom: 4px; }
