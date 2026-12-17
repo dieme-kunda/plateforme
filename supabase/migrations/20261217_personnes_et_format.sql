@@ -57,15 +57,15 @@ end $$;
 -- Inscription d'un visiteur (sans compte) avec les personnes qui l'accompagnent
 create or replace function inscrire_evenement_complet(ev_slug text, p_nom text, p_tel text, p_email text, p_lien text, p_contact_ok boolean, p_personnes jsonb)
 returns text language plpgsql security definer set search_path = public as $$
-declare code text; ins inscriptions; n int := coalesce(jsonb_array_length(case when jsonb_typeof(p_personnes) = 'array' then p_personnes end), 0);
+declare v_code text; ins inscriptions; n int := coalesce(jsonb_array_length(case when jsonb_typeof(p_personnes) = 'array' then p_personnes end), 0);
 begin
-  code := inscrire_evenement(ev_slug, p_nom, p_tel, p_email, 1 + n);
-  select i.* into ins from inscriptions i join evenements e on e.id = i.evenement_id where e.slug = ev_slug and i.code = code;
-  if ins.id is null then return code; end if;
+  v_code := inscrire_evenement(ev_slug, p_nom, p_tel, p_email, 1 + n);
+  select i.* into ins from inscriptions i join evenements e on e.id = i.evenement_id where e.slug = ev_slug and i.code = v_code;
+  if ins.id is null then return v_code; end if;
   update inscriptions set lien_maison = case when p_lien in ('dieme','ami','autre') then p_lien end,
          contact_ok = coalesce(p_contact_ok, false) where id = ins.id;
   if ins.profil_id is null or ins.profil_id = auth.uid() then perform _ecrire_personnes(ins.id, p_personnes); end if;
-  return code;
+  return v_code;
 end $$;
 
 -- Inscription d'un membre connecté avec les personnes qui l'accompagnent
