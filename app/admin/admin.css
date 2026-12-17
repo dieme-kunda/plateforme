@@ -350,3 +350,20 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .mj-carte:hover { border-color: var(--navy); }
 .mj-mot { font: 900 26px/1.1 var(--titre); color: var(--navy); }
 .mj-sens { font-size: 18px; color: var(--soft); }
+
+/* Documents : les armoires des pôles */
+.doc-filtres { display: grid; gap: 12px; margin: 6px 0 18px; }
+.doc-filtres .lien { justify-self: start; }
+.doc-liste { list-style: none; margin: 0 0 22px; padding: 0; display: grid; gap: 10px; }
+.doc-carte { display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: start; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); }
+.doc-type { width: 48px; height: 56px; display: grid; place-items: center; border-radius: 8px 14px 8px 8px; background: var(--navy); color: #fff; font: 700 .78rem/1 var(--f-titre, inherit); letter-spacing: .04em; }
+.doc-corps { display: grid; gap: 3px; min-width: 0; }
+.doc-corps b { font-size: 1.05rem; overflow-wrap: anywhere; }
+.doc-corps .muted { font-size: .88rem; }
+.doc-desc { font-size: .92rem; color: var(--ink-2, inherit); }
+.doc-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+@media (min-width: 760px) {
+  .doc-carte { grid-template-columns: auto 1fr auto; align-items: center; }
+  .doc-actions { grid-column: auto; justify-content: flex-end; }
+  .doc-filtres { grid-template-columns: minmax(220px, 320px) 1fr auto; align-items: center; }
+}

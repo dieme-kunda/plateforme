@@ -18,6 +18,7 @@ import Villages from '@/components/admin/Villages';
 import Journal from '@/components/admin/Journal';
 import Equipe from '@/components/admin/Equipe';
 import MotsJoola from '@/components/admin/MotsJoola';
+import Documents from '@/components/admin/Documents';
 import { FeuilleEncaissement } from '@/components/admin/Encaissement';
 import { effacerCarte } from '@/app/carte/cache';
 import './admin.css';
@@ -30,7 +31,7 @@ type Niveau = 'gouv' | 'pole' | 'accueil';
 const GROUPES_GOUV: [string, [Vue, string, string][]][] = [
   ['Au quotidien', [['tableau', 'Tableau de bord', 'tableau'], ['forum', 'Accueil et scan', 'scan'], ['demandes', 'Demandes', 'demande']]],
   ['Les personnes', [['membres', 'Membres', 'carnet'], ['equipe', 'Équipe et rôles', 'equipe']]],
-  ['La vie de la maison', [['communication', 'Annonces et événements', 'annonce'], ['poles', 'Pôles', 'pole'], ['guides', 'Guides d’accompagnement', 'guide'], ['mots', 'Mots en joola', 'mots']]],
+  ['La vie de la maison', [['communication', 'Annonces et événements', 'annonce'], ['poles', 'Pôles', 'pole'], ['guides', 'Guides d’accompagnement', 'guide'], ['documents', 'Documents', 'dossier'], ['mots', 'Mots en joola', 'mots']]],
   ['Gestion', [['finances', 'Finances', 'caisse'], ['villages', 'Villages', 'maison'], ['journal', 'Journal', 'journal']]],
 ];
 const NAV_GOUV: [Vue, string, string][] = GROUPES_GOUV.flatMap(([, l]) => l);
@@ -40,6 +41,7 @@ function navDe(niveau: Niveau, nbPoles: number, peutPointer: boolean, tresorerie
   if (niveau === 'gouv') return NAV_GOUV;
   const n: [Vue, string, string][] = [];
   if (niveau === 'pole') n.push(['pole', nbPoles > 1 ? 'Mes pôles' : 'Mon pôle', 'pole'], ['guides', 'Guides d’accompagnement', 'guide']);
+  if (niveau === 'pole') n.push(['documents', 'Documents', 'dossier']);
   if (niveau === 'pole' && culture) n.push(['mots', 'Mots en joola', 'mots']);
   if (niveau === 'pole' && dirige) n.push(['equipe', 'Équipe et rôles', 'equipe']);
   if (tresorerie) n.push(['finances', 'Finances', 'caisse']);
@@ -185,6 +187,7 @@ export default function Admin() {
           {vue === 'guides' && (gouv || niveau === 'pole') && <Guides param={param} />}
           {vue === 'equipe' && (gouv || dirige) && <Equipe />}
           {vue === 'mots' && (gouv || culture) && <MotsJoola />}
+          {vue === 'documents' && (gouv || niveau === 'pole') && <Documents />}
         </main>
 
         {vue === 'forum' && vueOk && <Forum evDepart={param} fermer={() => (gouv ? aller('tableau') : niveau === 'pole' ? aller('pole') : router.push('/espace'))} />}
@@ -195,9 +198,7 @@ export default function Admin() {
             <button aria-current={vue === 'guides' ? 'page' : undefined} onClick={() => aller('guides')}><Ico n="guide" /><span>Guides</span></button>
             {peutPointer && <button onClick={() => aller('forum')}><Ico n="scan" /><span>Scanner</span></button>}
             {tresorerie && <button aria-current={vue === 'finances' ? 'page' : undefined} onClick={() => aller('finances')}><Ico n="caisse" /><span>Finances</span></button>}
-            {culture || dirige
-              ? <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['mots', 'equipe'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
-              : <Link href="/espace" className="ad-bas-lien"><Ico n="maison" /><span>Mon espace</span></Link>}
+            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['mots', 'equipe', 'documents'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>
         )}
 
@@ -206,7 +207,7 @@ export default function Admin() {
             {BAS_GOUV.map(([k, l, i]) => (
               <button key={k} aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span>{l}</span></button>
             ))}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal', 'equipe', 'mots'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
+            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal', 'equipe', 'mots', 'documents'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>
         )}
 
