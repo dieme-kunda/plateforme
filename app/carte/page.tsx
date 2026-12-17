@@ -15,11 +15,9 @@ export default function PresenterMaCarte() {
   const [vue, setVue] = useState<string>('carte'); // 'carte' ou le slug d'un billet
   const [enLigne, setEnLigne] = useState(true);
   const [eveil, setEveil] = useState(false);
-  const [origine, setOrigine] = useState('');
 
   // 1. Carte en cache tout de suite, puis mise à jour par le réseau si possible
   useEffect(() => {
-    setOrigine(location.origin);
     setEnLigne(navigator.onLine);
     enregistrerSW();
     const enCache = lireCarte();
@@ -93,7 +91,7 @@ export default function PresenterMaCarte() {
   // Même règle que la base : 15 jours de grâce après l'échéance
   const expiree = !!carte?.valide_jusquau && new Date(carte.valide_jusquau).getTime() + 16 * 864e5 < Date.now();
   const active = carte?.statut === 'active' && !expiree;
-  const valeur = billet ? billet.code : carte?.jeton ? `${origine || 'https://dieme-kunda.vercel.app'}/verif/${carte.jeton}` : '';
+  const valeur = billet ? billet.code : carte?.jeton ? `https://diemekunda.com/verif/${carte.jeton}` : '';
 
   return (
     <main className="pc">

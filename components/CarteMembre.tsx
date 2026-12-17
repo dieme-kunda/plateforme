@@ -21,7 +21,7 @@ export default function CarteMembre({ c, onPresenter }: { c: CarteInfos; onPrese
   };
   const repos = () => { const el = ref.current; if (el) { el.style.transform = ''; el.style.setProperty('--sh', '-60%'); } };
   const active = c.statut === 'active' || c.exemple;
-  const url = typeof window !== 'undefined' && c.jeton ? `${window.location.origin}/verif/${c.jeton}` : 'https://dieme-kunda.vercel.app';
+  const url = c.jeton ? `https://diemekunda.com/verif/${c.jeton}` : 'https://diemekunda.com';
   const annee = c.valide_jusquau ? new Date(c.valide_jusquau).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : '';
   // QR agrandi : 30 % de la largeur de la carte, entre 104 et 140 px, toujours sur fond blanc
   const qrTaille = 'clamp(104px, 30cqw, 140px)';

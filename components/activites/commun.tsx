@@ -139,7 +139,7 @@ export function publicDe(e: R): string {
 }
 
 /* ---------------------------------------------------------------- Partage */
-const origine = () => (typeof window !== 'undefined' ? window.location.origin : 'https://dieme-kunda.vercel.app');
+const origine = () => 'https://diemekunda.com';
 /** Lien d'invitation : ouvre l'agenda de l'espace sur l'activité (passe par la connexion si besoin). */
 export const lienInvitation = (e: R) => `${origine()}/espace?activite=${encodeURIComponent(e.slug ?? '')}`;
 export function texteWhatsApp(e: R, pole?: string) {
