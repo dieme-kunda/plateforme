@@ -11,6 +11,7 @@ import Depenses from './Depenses';
 import Comptabilite from './Comptabilite';
 import AssembleeGenerale from './AssembleeGenerale';
 import HelloAsso from './HelloAsso';
+import { ReglagesBanque } from '../ReglagesTarifs';
 
 export type Onglet = 'tableau' | 'helloasso' | 'registre' | 'depots' | 'depenses' | 'compta' | 'ag';
 const ONGLETS: [Onglet, string, string][] = [
@@ -46,7 +47,7 @@ export default function Finances({ param }: { param?: string }) {
       {onglet === 'tableau' && <TableauFinances vers={vers} />}
       {onglet === 'helloasso' && <HelloAsso />}
       {onglet === 'registre' && <Registre recu={sous} vers={vers} />}
-      {onglet === 'depots' && <Depots />}
+      {onglet === 'depots' && <><Depots /><ReglagesBanque /></>}
       {onglet === 'depenses' && <Depenses key={sous ?? ''} filtre={sous} />}
       {onglet === 'compta' && <Comptabilite />}
       {onglet === 'ag' && <AssembleeGenerale />}

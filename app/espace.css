@@ -446,3 +446,14 @@
 .es-cote-lien { display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-height: 52px; border-radius: 14px; font: 600 18px var(--cond); color: var(--ink); text-decoration: none; }
 .es-cote-lien:hover { background: var(--creme2); }
 .es-cote-lien svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; flex: none; }
+
+/* Cotisation chaque mois */
+.es-cotis { display: grid; gap: 12px; border-left: 6px solid var(--bronze); }
+.es-cotis-choix { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.es-cotis-c { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.es-cotis-c > b { font: 700 21px var(--cond); color: var(--navy); }
+.es-rib { display: grid; gap: 6px; margin: 0; }
+.es-rib div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.es-rib dt { color: var(--soft); font-size: 16px; }
+.es-rib dd { margin: 0; overflow-wrap: anywhere; }
+.es-rib code { font-size: 16px; }

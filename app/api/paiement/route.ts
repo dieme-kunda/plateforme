@@ -9,7 +9,7 @@ export async function GET() {
   return NextResponse.json({ actif: helloassoActif(), test: helloassoActif() && modeTest() });
 }
 
-const OBJETS = ['carte', 'cotisation_mensuelle', 'cotisation_senior', 'don'];
+const OBJETS = ['carte', 'cotisation_mensuelle', 'cotisation_senior', 'don', 'cotisation_par_carte'];
 
 export async function POST(req: Request) {
   if (!helloassoActif()) return NextResponse.json({ erreur: 'Le paiement en ligne n’est pas encore ouvert. Payez au forum ou auprès de la trésorerie.' }, { status: 503 });
@@ -21,14 +21,18 @@ export async function POST(req: Request) {
   const { data: u } = await sb.auth.getUser();
   if (!u.user) return NextResponse.json({ erreur: 'Connectez-vous pour payer en ligne.' }, { status: 401 });
 
-  const { data: p, error } = await sb.rpc('ouvrir_paiement_en_ligne', { p_objet: corps.objet, p_montant: corps.objet === 'don' ? Number(corps.montant) : null });
+  const mensuelle = corps.objet === 'cotisation_par_carte'; // 12 mensualités débitées chaque mois sur la carte
+  const { data: p, error } = mensuelle
+    ? await sb.rpc('ouvrir_cotisation_mensuelle')
+    : await sb.rpc('ouvrir_paiement_en_ligne', { p_objet: corps.objet, p_montant: corps.objet === 'don' ? Number(corps.montant) : null });
   if (error || !p) return NextResponse.json({ erreur: error?.message ?? 'Le paiement n’a pas pu s’ouvrir.' }, { status: 400 });
 
   const origine = new URL(req.url).origin;
   const ref = p.id as string;
   try {
     const intention = await creerCheckout({
-      montantCents: Math.round(Number(p.montant) * 100), libelle: p.libelle, don: corps.objet === 'don', ref,
+      montantCents: Math.round(Number(p.montant) * 100), libelle: mensuelle ? `${p.libelle} (12 mois, débitée chaque mois)` : p.libelle,
+      don: corps.objet === 'don', ref, echeances: mensuelle ? Number(p.echeances ?? 12) : 1,
       retour: `${origine}/paiement/retour?ref=${ref}`,
       erreur: `${origine}/paiement/retour?ref=${ref}&echec=1`,
       abandon: `${origine}/espace#carte`,

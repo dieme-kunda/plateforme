@@ -790,9 +790,78 @@ function PayerEnLigne({ objet, libelle }: { objet: string; libelle: string }) {
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi} onClick={payer}>{envoi ? 'Ouverture du paiement…' : libelle}</button>
-      <p className="small muted" style={{ margin: 0 }}>Paiement sécurisé par HelloAsso, par carte bancaire. Votre reçu numéroté arrive dans votre espace.{etat.test ? ' (Mode test : aucun débit réel.)' : ''}</p>
+      <p className="small muted" style={{ margin: 0 }}>{objet === 'cotisation_par_carte'
+        ? 'Paiement sécurisé par HelloAsso : vous entrez votre carte une seule fois, chez HelloAsso. Le premier mois est débité aujourd’hui, puis le même jour chaque mois pendant 12 mois. Chaque mois, un reçu numéroté arrive dans votre espace.'
+        : 'Paiement sécurisé par HelloAsso, par carte bancaire. Votre reçu numéroté arrive dans votre espace.'}{etat.test ? ' (Mode test : aucun débit réel.)' : ''}</p>
       {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
     </div>
+  );
+}
+
+// Cotisation mensuelle : par carte (échéancier HelloAsso de 12 mois) ou par virement permanent depuis sa banque.
+// Le site ne demande jamais le RIB des familles.
+function CotisationChaqueMois({ p }: { p: R }) {
+  const sb = createClient();
+  const [regl, setRegl] = useState<Record<string, string>>({});
+  const [plan, setPlan] = useState<R | null | undefined>(undefined);
+  const [virement, setVirement] = useState<string | null>(p.virement_permanent_le ?? null);
+  const [copie, setCopie] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    sb.from('reglages').select('cle,valeur').in('cle', ['iban_dk', 'bic_dk', 'tarif_cotisation', 'tarif_senior'])
+      .then(({ data }) => setRegl(Object.fromEntries((data ?? []).map((x: R) => [x.cle, String(x.valeur ?? '')]))));
+    sb.from('paiements_en_ligne').select('id, montant, paye_le, fin_echeancier, echeances').eq('profil_id', p.id).gt('echeances', 1).eq('statut', 'paye')
+      .order('paye_le', { ascending: false }).limit(1)
+      .then(({ data, error }) => setPlan(error ? null : (data?.[0] ?? null)));
+  }, [sb, p.id]);
+  const senior = p.formule === 'senior' || (p.formule_souhaitee === 'senior' && p.declare_senior);
+  const tarif = (senior ? regl.tarif_senior : regl.tarif_cotisation) || (senior ? '10 € par mois' : '30 € par mois');
+  const iban = (regl.iban_dk ?? '').replace(/\s+/g, '').toUpperCase();
+  const ibanLisible = iban.replace(/(.{4})/g, '$1 ').trim();
+  const planActif = plan && (!plan.fin_echeancier || plan.fin_echeancier >= auj());
+  const copier = async (texte: string, quoi: string) => { try { await navigator.clipboard.writeText(texte); setCopie(quoi); setTimeout(() => setCopie(''), 2500); } catch { /* copie impossible */ } };
+  const declarer = async (actif: boolean) => {
+    setErr('');
+    const { data, error } = await sb.rpc('declarer_virement_permanent', { p_actif: actif });
+    if (error) { setErr('L’enregistrement n’a pas fonctionné. Réessayez dans un instant.'); return; }
+    setVirement((data as string | null) ?? null);
+  };
+  return (
+    <section className="panneau es-cotis" aria-labelledby="t-cotis">
+      <h3 id="t-cotis">Ma cotisation chaque mois</h3>
+      <p style={{ margin: 0 }}>{tarif}. Deux façons de ne plus y penser. Vous ne nous donnez jamais votre RIB.</p>
+      <div className="es-cotis-choix">
+        <div className="es-cotis-c">
+          <b>Par carte bancaire, chaque mois</b>
+          {planActif ? (
+            <p className="succes" style={{ margin: 0 }}>C’est en place : votre carte est débitée chaque mois{plan.fin_echeancier ? ` jusqu’au ${fmtDate(plan.fin_echeancier, { dateStyle: 'long' })}` : ''}. Pour l’arrêter ou changer de carte, écrivez à la trésorerie.</p>
+          ) : plan === undefined ? <p className="muted" style={{ margin: 0 }}>…</p> : (<>
+            <p style={{ margin: 0 }}>Vous entrez votre carte une fois chez HelloAsso, et c’est réglé pour l’année.</p>
+            <PayerEnLigne objet="cotisation_par_carte" libelle="Mettre en place par carte" />
+          </>)}
+        </div>
+        <div className="es-cotis-c">
+          <b>Par virement permanent</b>
+          {iban ? (<>
+            <p style={{ margin: 0 }}>Dans l’application de votre banque, créez un virement permanent mensuel vers le compte de la maison :</p>
+            <dl className="es-rib">
+              <div><dt>Bénéficiaire</dt><dd>Diémé Kunda</dd></div>
+              <div><dt>IBAN</dt><dd><code>{ibanLisible}</code> <button className="lien" onClick={() => copier(iban, 'iban')}>{copie === 'iban' ? 'Copié' : 'Copier'}</button></dd></div>
+              {regl.bic_dk && <div><dt>BIC</dt><dd><code>{regl.bic_dk}</code></dd></div>}
+              <div><dt>Montant</dt><dd>{tarif}</dd></div>
+              <div><dt>Libellé à écrire</dt><dd><code>COTIS {p.numero_membre}</code> <button className="lien" onClick={() => copier(`COTIS ${p.numero_membre}`, 'ref')}>{copie === 'ref' ? 'Copié' : 'Copier'}</button></dd></div>
+            </dl>
+            <p className="small muted" style={{ margin: 0 }}>Le libellé avec votre numéro de membre permet à la trésorerie de reconnaître votre virement et de vous envoyer votre reçu.</p>
+            {virement
+              ? <p className="small" style={{ margin: 0 }}>Vous avez indiqué l’avoir mis en place le {fmtDate(virement, { dateStyle: 'long' })}. <button className="lien" onClick={() => declarer(false)}>Je l’ai arrêté</button></p>
+              : <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => declarer(true)}>J’ai mis en place mon virement</button>}
+          </>) : (
+            <p style={{ margin: 0 }} className="muted">Disponible dès l’ouverture du compte bancaire de la maison. Les coordonnées s’afficheront ici.</p>
+          )}
+        </div>
+      </div>
+      {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </section>
   );
 }
 
@@ -829,6 +898,8 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
           <PayerEnLigne objet={p.formule === 'senior' ? 'cotisation_senior' : 'cotisation_mensuelle'} libelle="Payer ma cotisation en ligne" />
         </div>
       )}
+
+      {valide && (cotisant || ['cotisant', 'senior'].includes(p.formule_souhaitee)) && <CotisationChaqueMois p={p} />}
 
       <div className="es-infos">
         <div className="es-info"><span>Ma formule</span><b>{FORMULES[valide ? p.formule : p.formule_souhaitee] ?? FORMULES.carte_seule}</b>

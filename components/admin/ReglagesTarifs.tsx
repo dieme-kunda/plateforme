@@ -67,3 +67,53 @@ export default function ReglagesTarifs() {
     </section>
   );
 }
+
+// Coordonnées bancaires de la maison, affichées aux membres pour le virement permanent (administrateurs seulement).
+export function ReglagesBanque() {
+  const sb = createClient();
+  const { admin } = useAdmin();
+  const [iban, setIban] = useState('');
+  const [bic, setBic] = useState('');
+  const [init, setInit] = useState({ iban: '', bic: '' });
+  const [envoi, setEnvoi] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    sb.from('reglages').select('cle,valeur').in('cle', ['iban_dk', 'bic_dk']).then(({ data }) => {
+      const m = Object.fromEntries((data ?? []).map((x: { cle: string; valeur: string }) => [x.cle, x.valeur ?? '']));
+      setIban(m.iban_dk ?? ''); setBic(m.bic_dk ?? ''); setInit({ iban: m.iban_dk ?? '', bic: m.bic_dk ?? '' });
+    });
+  }, [sb]);
+  const i = iban.replace(/\s+/g, '').toUpperCase(), b = bic.replace(/\s+/g, '').toUpperCase();
+  const erreur = i && !/^FR\d{2}[0-9A-Z]{23}$/.test(i) ? 'Un IBAN français commence par FR et compte 27 caractères.'
+    : b && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(b) ? 'Le BIC compte 8 ou 11 caractères.' : '';
+  const change = i !== init.iban.replace(/\s+/g, '').toUpperCase() || b !== init.bic.replace(/\s+/g, '').toUpperCase();
+  const enregistrer = async () => {
+    if (erreur || !change) return;
+    setEnvoi(true); setErr(''); setMsg('');
+    const res = await sb.from('reglages').upsert([
+      { cle: 'iban_dk', valeur: i, libelle: 'IBAN du compte de Diémé Kunda (virement permanent)' },
+      { cle: 'bic_dk', valeur: b, libelle: 'BIC du compte de Diémé Kunda' },
+    ]).select('cle');
+    setEnvoi(false);
+    if (res.error || !res.data?.length) { setErr(res.error ? messageErreur(res.error) : 'Enregistrement refusé : seul un administrateur peut modifier les coordonnées bancaires.'); return; }
+    setInit({ iban: i, bic: b });
+    setMsg(i ? 'Coordonnées enregistrées : les membres voient maintenant le virement permanent dans leur espace.' : 'Coordonnées retirées : le virement permanent est masqué.');
+  };
+  return (
+    <section className="ad-reglages" aria-labelledby="t-banque">
+      <h2 id="t-banque" className="ad-h2">Compte bancaire de la maison</h2>
+      <p>Ces coordonnées s’affichent dans l’espace des membres pour qu’ils mettent en place un virement permanent. Laissez vide tant que le compte n’est pas ouvert.{!admin ? ' Seul un administrateur peut les modifier.' : ''}</p>
+      <div className="panneau ad-reglage-ligne">
+        <label className="champ"><span>IBAN</span>
+          <input className="input" value={iban} autoComplete="off" spellCheck={false} onChange={(e) => setIban(e.target.value.toUpperCase())} placeholder="FR76 …" /></label>
+        <label className="champ"><span>BIC</span>
+          <input className="input" value={bic} autoComplete="off" spellCheck={false} onChange={(e) => setBic(e.target.value.toUpperCase())} /></label>
+      </div>
+      {erreur && <p className="erreur" role="alert">{erreur}</p>}
+      {err && <p className="erreur" role="alert">{err}</p>}
+      {msg && <p role="status" style={{ color: 'var(--ok)', fontWeight: 600 }}>{msg}</p>}
+      <div><button className="btn" disabled={!!erreur || !change || envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button></div>
+    </section>
+  );
+}

@@ -31,11 +31,23 @@ const org = () => encodeURIComponent(process.env.HELLOASSO_ORG_SLUG!);
 
 export type Intention = { id: number; redirectUrl: string };
 
+/** Dates des mensualités suivantes (AAAA-MM-JJ), au même jour du mois, plafonné au 28 pour exister chaque mois. */
+export function datesMensuelles(k: number, depuis = new Date()): string[] {
+  const j = Math.min(28, depuis.getDate());
+  return Array.from({ length: k }, (_, i) => {
+    const d = new Date(Date.UTC(depuis.getFullYear(), depuis.getMonth() + i + 1, j));
+    return d.toISOString().slice(0, 10);
+  });
+}
+
 export async function creerCheckout(p: {
   montantCents: number; libelle: string; don: boolean; ref: string;
+  /** Nombre de mensualités (1 = paiement simple). La 1re est débitée tout de suite, les suivantes le même jour des mois suivants. */
+  echeances?: number;
   retour: string; erreur: string; abandon: string;
   payeur?: { prenom?: string | null; nom?: string | null; email?: string | null };
 }): Promise<Intention> {
+  const n = Math.min(12, Math.max(1, Math.round(p.echeances ?? 1)));
   const payer: Record<string, string> = {};
   if (p.payeur?.prenom) payer.firstName = p.payeur.prenom;
   if (p.payeur?.nom) payer.lastName = p.payeur.nom;
@@ -44,7 +56,8 @@ export async function creerCheckout(p: {
     method: 'POST',
     headers: { Authorization: `Bearer ${await jetonAcces()}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      totalAmount: p.montantCents, initialAmount: p.montantCents, itemName: p.libelle.slice(0, 250),
+      totalAmount: p.montantCents * n, initialAmount: p.montantCents, itemName: p.libelle.slice(0, 250),
+      ...(n > 1 ? { terms: datesMensuelles(n - 1).map((date) => ({ amount: p.montantCents, date })) } : {}),
       backUrl: p.abandon, errorUrl: p.erreur, returnUrl: p.retour, containsDonation: p.don,
       ...(Object.keys(payer).length ? { payer } : {}),
       metadata: { ref: p.ref },
@@ -58,8 +71,22 @@ export async function creerCheckout(p: {
 // L'état fait foi seulement s'il vient de HelloAsso : une commande (order) existe quand le paiement est autorisé
 export type Checkout = {
   id: number; totalAmount?: number; metadata?: Record<string, unknown>;
-  order?: { id: number; payments?: { state?: string }[] } | null;
+  order?: { id: number; payments?: { id?: number; amount?: number; state?: string }[] } | null;
 };
+
+/** Écrit le reçu (paiement simple) ou ouvre l'échéancier puis un reçu par mensualité encaissée. Rejouable sans doublon. */
+export async function confirmerTout(sb: { rpc: (f: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string } | null }> }, intent: number, c: Checkout) {
+  const { data, error } = await sb.rpc('confirmer_paiement_en_ligne', argumentsConfirmation(intent, c));
+  if (error) throw new Error(error.message);
+  let recu = (data as string | null) ?? null;
+  for (const x of c.order?.payments ?? []) {
+    if (!x.id || !(x.state === 'Authorized' || x.state === 'Registered')) continue;
+    const e = await sb.rpc('confirmer_echeance', { p_intent: intent, p_payment: x.id, p_montant_cents: x.amount ?? 0, p_jeton: jetonRapprochement() });
+    if (e.error && !/confirmer_echeance|PGRST202/.test(e.error.message)) throw new Error(e.error.message);
+    if (!recu && e.data) recu = e.data as string;
+  }
+  return recu;
+}
 
 // Payé = une commande existe ET un paiement est autorisé (un prélèvement SEPA en attente ne compte pas)
 export const paiementAutorise = (c: Checkout) => !!c.order?.id && !!c.order.payments?.some((x) => x.state === 'Authorized' || x.state === 'Registered');

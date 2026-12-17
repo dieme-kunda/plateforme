@@ -1,7 +1,7 @@
 // Retour de HelloAsso : on vérifie le paiement auprès de HelloAsso avant d'écrire le reçu
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { argumentsConfirmation, helloassoActif, jetonRapprochement, lireCheckout, paiementAutorise } from '@/lib/helloasso';
+import { confirmerTout, helloassoActif, jetonRapprochement, lireCheckout, paiementAutorise } from '@/lib/helloasso';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,9 +31,9 @@ export async function GET(req: Request) {
     if (!intent) return vers(echec ? 'echec' : 'attente');
     const c = await lireCheckout(intent);
     if (!paiementAutorise(c)) return vers(echec ? 'echec' : 'attente');
-    const { data: recu, error } = await sb.rpc('confirmer_paiement_en_ligne', argumentsConfirmation(intent, c));
-    if (error || !recu) return vers('attente');
-    return vers('ok', recu as string);
+    const recu = await confirmerTout(sb, intent, c);
+    if (!recu) return vers('attente');
+    return vers('ok', recu);
   } catch {
     return vers('attente');
   }

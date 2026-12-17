@@ -2,7 +2,7 @@
 // Le contenu reçu n'est jamais cru tel quel : on relit le paiement chez HelloAsso avant d'écrire le reçu.
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { argumentsConfirmation, helloassoActif, jetonRapprochement, lireCheckout, paiementAutorise } from '@/lib/helloasso';
+import { confirmerTout, helloassoActif, jetonRapprochement, lireCheckout, paiementAutorise } from '@/lib/helloasso';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,12 +21,15 @@ export async function POST(req: Request) {
       const { data } = await sb.rpc('intention_du_paiement', { p_ref: ref, p_jeton: jetonRapprochement() });
       intent = data ? Number(data) : null;
     }
+    // Mensualités suivantes d'un échéancier : on retrouve l'intention par la commande HelloAsso
+    const commande = Number(n?.data?.order?.id ?? (n?.eventType === 'Order' ? n?.data?.id : null)) || null;
+    if (!intent && commande) {
+      const { data } = await sb.rpc('intention_de_la_commande', { p_order: commande, p_jeton: jetonRapprochement() });
+      intent = data ? Number(data) : null;
+    }
     if (!intent) return NextResponse.json({ ok: true });
     const c = await lireCheckout(intent);
-    if (paiementAutorise(c)) {
-      const { error } = await sb.rpc('confirmer_paiement_en_ligne', argumentsConfirmation(intent, c));
-      if (error) { console.error('[helloasso] notification :', error.message); return NextResponse.json({ ok: false }, { status: 500 }); }
-    }
+    if (paiementAutorise(c)) await confirmerTout(sb, intent, c);
   } catch (e) {
     console.error('[helloasso] notification :', (e as Error).message);
     return NextResponse.json({ ok: false }, { status: 500 }); // HelloAsso renverra la notification
