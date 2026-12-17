@@ -17,7 +17,7 @@ const POLES = [
   { n: 'Juridique & Protection des familles', t: 'Vos droits, vos papiers, votre banque.', s: 'demarches', i: '<path d="M24 6v34M14 40h20M10 12h28M10 12l-6 14h12zM38 12l-6 14h12z"/>', o: ['Bilan protection : assurances, rapatriement', 'Retraite, loyer, CAF, impôts', 'Succession, maison au pays', 'Permanence avec l’avocate'] },
   { n: 'Solidarité', t: 'Personne ne traverse seul une épreuve.', s: 'sante', i: '<path d="M8 26c6-8 12-8 16-2 4-6 10-6 16 2-6 8-16 14-16 14S14 34 8 26z"/>', o: ['Visites aux parents isolés', 'Appels réguliers aux anciens', 'Permanences d’information', 'Cellule recueillement et protocole du deuil'] },
   { n: 'Finances & Développement', t: 'Une maison qui tient ses comptes.', s: 'adhesion', i: '<circle cx="24" cy="24" r="16"/><path d="M24 14v20M19 18h8a3 3 0 010 6h-6a3 3 0 000 6h9"/>', o: ['Carte, cotisations, reçus', 'Avantages chez les partenaires', 'Places de CSE pour les sorties', 'Ateliers budget pour les jeunes'] },
-  { n: 'Éducation & Jeunesse', t: 'Accompagner nos enfants toute l’année.', s: 'jeunesse', i: '<path d="M4 18l20-10 20 10-20 10zM12 22v10c6 5 18 5 24 0V22"/>', o: ['Cours du soir en visio', 'Stages et découverte des métiers', 'Sorties ; colonies et bootcamps bientôt', 'Voyage des jeunes au pays'] },
+  { n: 'Éducation & Jeunesse', t: 'Préparer le prochain pas.', s: 'jeunesse', i: '<path d="M4 18l20-10 20 10-20 10zM12 22v10c6 5 18 5 24 0V22"/>', o: ['Orientation et avenir : de la 3e aux études, stages et alternance', 'Programme citoyen : visiter les institutions', 'Culture et sorties toute l’année', 'Voyage Sénégal 2027 pour les 18-23 ans'] },
   { n: 'Culture & Patrimoine', t: 'Le nom, la langue, le village.', s: 'culture', i: '<path d="M10 40V18l14-10 14 10v22M18 40V28h12v12"/>', o: ['Cours de joola', 'Mémoire des anciens', 'Coutumes : baptême, mariage, deuil', 'Registre et arbre des familles'] },
   { n: 'Communication, Média & Édition', t: 'Que chacun sache ce qui se passe.', s: 'adhesion', i: '<path d="M8 20h8l14-8v24l-14-8H8zM36 18c3 3 3 9 0 12"/>', o: ['Annonces et comptes rendus', 'Vidéos pour les parents', 'Magazine et podcast', 'Archives photo et vidéo'] },
   { n: 'Entrepreneuriat', t: 'Commencer avec ce qu’on a.', s: 'projet', i: '<path d="M6 40l12-14 8 8 16-20M32 14h10v10"/>', o: ['Accompagnement de projet', 'Statut, dossier de financement', 'Annuaire des services des membres', 'Offres de stages et d’emplois'] },
@@ -310,7 +310,7 @@ export default function Site() {
         <div>
           <h2 className="revele">Votre carte, toujours sur vous</h2>
           <p className="muted revele">Après la charte et la fiche famille, vous recevez votre carte. Elle s’ajoute à l’écran de votre téléphone, s’ouvre en plein écran d’un geste, même sans réseau, et sert de billet au forum et aux sorties.</p>
-          <ul className="revele"><li>Connexion par un code reçu par e-mail, sans mot de passe.</li><li>Votre famille, votre arbre et le répertoire des membres.</li><li>Demandes d’accompagnement suivies pas à pas.</li><li>Inscriptions aux sorties et aux cours du soir, au bon tarif.</li></ul>
+          <ul className="revele"><li>Un e-mail et un mot de passe, et vous restez connecté.</li><li>Votre famille, votre arbre et le répertoire des membres.</li><li>Demandes d’accompagnement suivies pas à pas.</li><li>Inscriptions aux sorties et aux cours du soir, au bon tarif.</li></ul>
           <Link className="btn revele" href={entrer}>Prendre ma carte</Link>
         </div>
       </div></section>

@@ -809,7 +809,7 @@ const MOTIFS: Record<string, string[]> = {
   sante: ['Hospitalisation', 'Maladie', 'Deuil', 'Besoin de présence', 'Visite à un parent', 'Autre chose'],
   emploi: ['Trouver un stage', 'Trouver un emploi', 'Préparer un entretien', 'Faire mon CV', 'Autre chose'],
   projet: ['Créer mon entreprise', 'Choisir un statut', 'Monter un dossier de financement', 'Autre chose'],
-  jeunesse: ['Orientation', 'Cours du soir', 'Aide aux devoirs', 'Sorties', 'Autre chose'],
+  jeunesse: ['Orientation et stages', 'Programme citoyen', 'Culture et sorties', 'Voyage Sénégal 2027', 'Cours du soir', 'Autre chose'],
   famille: ['Naissance', 'Baptême', 'Mariage', 'Célébration', 'Autre chose'],
   culture: ['Apprendre le joola', 'Histoire de ma famille', 'Récits des anciens', 'Autre chose'],
   village: ['Séjour au pays', 'Projet au village', 'Autre chose'],
