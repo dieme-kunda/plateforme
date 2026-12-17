@@ -19,7 +19,7 @@ alter table inscriptions add column if not exists lien_maison text;
 alter table inscriptions add column if not exists contact_ok boolean not null default false;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'inscriptions_lien_maison_chk') then
-    alter table inscriptions add constraint inscriptions_lien_maison_chk check (lien_maison is null or lien_maison in ('dieme','joola','ami','autre'));
+    alter table inscriptions add constraint inscriptions_lien_maison_chk check (lien_maison is null or lien_maison in ('dieme','ami','autre'));
   end if;
 end $$;
 
@@ -29,7 +29,7 @@ create table if not exists inscription_personnes (
   prenom text not null check (char_length(prenom) between 1 and 80),
   nom text check (char_length(nom) <= 80),
   telephone text check (char_length(telephone) <= 30),
-  lien_maison text check (lien_maison is null or lien_maison in ('dieme','joola','ami','autre')),
+  lien_maison text check (lien_maison is null or lien_maison in ('dieme','ami','autre')),
   created_at timestamptz not null default now()
 );
 alter table inscription_personnes enable row level security;
@@ -48,7 +48,7 @@ begin
     insert into inscription_personnes (inscription_id, prenom, nom, telephone, lien_maison)
     values (p_inscription, left(btrim(x->>'prenom'), 80), left(nullif(btrim(coalesce(x->>'nom', '')), ''), 80),
             left(nullif(btrim(coalesce(x->>'telephone', '')), ''), 30),
-            case when x->>'lien' in ('dieme','joola','ami','autre') then x->>'lien' end);
+            case when x->>'lien' in ('dieme','ami','autre') then x->>'lien' end);
     n := n + 1;
   end loop;
   return n;
@@ -62,7 +62,7 @@ begin
   code := inscrire_evenement(ev_slug, p_nom, p_tel, p_email, 1 + n);
   select i.* into ins from inscriptions i join evenements e on e.id = i.evenement_id where e.slug = ev_slug and i.code = code;
   if ins.id is null then return code; end if;
-  update inscriptions set lien_maison = case when p_lien in ('dieme','joola','ami','autre') then p_lien end,
+  update inscriptions set lien_maison = case when p_lien in ('dieme','ami','autre') then p_lien end,
          contact_ok = coalesce(p_contact_ok, false) where id = ins.id;
   if ins.profil_id is null or ins.profil_id = auth.uid() then perform _ecrire_personnes(ins.id, p_personnes); end if;
   return code;
