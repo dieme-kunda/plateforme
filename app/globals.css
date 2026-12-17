@@ -210,3 +210,15 @@ textarea.input { min-height: 120px; resize: vertical; }
 .mots-grille .usage { margin: 0; font-size: 18px; color: var(--soft); }
 .mots-grille .rep { margin: 0; font-size: 18px; }
 .mots-grille .rep b { font-family: var(--titre); color: var(--navy); }
+/* Carte illustrée (sans photo) : l'illustration de la maison à droite, le texte en marine sur crème à gauche */
+.fil-carte.illus { background: #FFF9EC; color: var(--navy); border: 1px solid var(--line); }
+.fil-carte.illus .fil-img { object-position: right center; }
+.fil-carte.illus .fil-voile { background: linear-gradient(90deg, #FFF9EC 0%, rgba(255,249,236,.96) 38%, rgba(255,249,236,.55) 62%, rgba(255,249,236,0) 80%); }
+@media (max-width: 600px) { .fil-carte.illus .fil-voile { background: linear-gradient(180deg, rgba(255,249,236,.2) 0%, rgba(255,249,236,.9) 45%, #FFF9EC 70%); } .fil-carte.illus .fil-img { object-position: 85% top; height: 55%; } }
+.fil-carte.illus .fil-corps h3 { color: var(--navy); }
+.fil-carte.illus .fil-quand { color: var(--bronze-t, #7A5D40); }
+.fil-carte.illus .fil-texte { color: var(--ink, #1F1F1F); opacity: 1; }
+.fil-carte.illus .fil-etiquettes span { background: var(--navy); color: #FFF9EC; backdrop-filter: none; }
+.fil-carte.illus .fil-etiquettes .fil-une { background: var(--bronze, #947352); color: #FFF9EC; }
+.fil-carte.illus .fil-pole { background: var(--fc) !important; }
+.fil-carte.illus .btn.cr { background: var(--navy); color: #FFF9EC; border-color: var(--navy); }

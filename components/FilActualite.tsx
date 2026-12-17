@@ -4,10 +4,14 @@
 // au focus, et jamais si la personne a demandé moins d'animations).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Picto, aVenir, datesDe, dateLongue, nomCourt, prochaineDate, usePolesCouleurs, type R } from '@/components/activites/commun';
+import { aVenir, datesDe, dateLongue, nomCourt, prochaineDate, usePolesCouleurs, type R } from '@/components/activites/commun';
 
 type Item = { cle: string; genre: 'evenement' | 'annonce'; titre: string; texte?: string; quand?: string; lieu?: string;
   image?: string | null; couleur?: string; pole?: string; une: boolean; date: number; src: R };
+
+// Illustration par défaut selon le pôle (quand l'activité ou l'annonce n'a pas de photo)
+const ILLUS: Record<string, string> = { culture: '/img/objets-culture.webp', education: '/img/cours-du-soir.webp', village: '/img/rizieres.webp', solidarite: '/img/hutte.webp' };
+const illusDe = (pole?: string) => (pole && ILLUS[pole]) || '/img/pirogue.webp';
 
 const COLS_EV = 'id,slug,titre,accroche,lieu,debut,fin,seances,type,pole_id,photo_url,statut,public';
 const COLS_PUB = 'id,titre,resume,publie_le,action,action_libelle,action_url,pole_id,evenement_id';
@@ -100,9 +104,9 @@ export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonc
           const pole = poles.find((p) => p.id === it.pole);
           const coul = pole?.couleur || '#1B283B';
           return (
-            <article key={it.cle} className={`fil-carte${it.image ? ' avec-image' : ''}`} style={{ ['--fc' as any]: coul }}
+            <article key={it.cle} className={`fil-carte${it.image ? ' avec-image' : ' illus'}`} style={{ ['--fc' as any]: coul }}
               aria-roledescription="diapositive" aria-label={`${k + 1} sur ${items.length}`}>
-              {it.image ? <img className="fil-img" src={it.image} alt="" loading={k ? 'lazy' : 'eager'} /> : <div className="fil-motif" aria-hidden="true"><Picto n={it.genre === 'evenement' ? (it.src.type || 'evenement') : 'cloche'} taille={150} /></div>}
+              <img className="fil-img" src={it.image || illusDe(it.pole)} alt="" loading={k ? 'lazy' : 'eager'} />
               <div className="fil-voile" aria-hidden="true" />
               <div className="fil-corps">
                 <div className="fil-etiquettes">
