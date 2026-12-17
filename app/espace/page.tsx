@@ -766,7 +766,7 @@ function RetourPaiement() {
     if (etat) { setR({ etat, recu: q.get('recu') ?? undefined }); q.delete('paiement'); q.delete('recu'); history.replaceState(history.state, '', `${location.pathname}${q.toString() ? `?${q}` : ''}${location.hash}`); }
   }, []);
   if (!r) return null;
-  if (r.etat === 'ok') return <p className="succes" role="status">Merci, votre paiement est bien reçu{r.recu ? ` (reçu ${r.recu})` : ''}. Votre carte est à jour.</p>;
+  if (r.etat === 'ok') return <p className="succes" role="status">Merci, le paiement est bien reçu{r.recu ? ` (reçu ${r.recu})` : ''}. La carte concernée est à jour.</p>;
   if (r.etat === 'echec') return <p className="erreur" role="alert">Le paiement n’a pas abouti : rien n’a été débité. Vous pouvez réessayer, ou payer au forum.</p>;
   return <p className="small" role="status">Votre paiement est en cours de vérification. Votre reçu apparaîtra ici dans quelques minutes.</p>;
 }
@@ -865,6 +865,86 @@ function CotisationChaqueMois({ p }: { p: R }) {
   );
 }
 
+// Payer pour un proche (père, mère, oncle, tante…) : on le retrouve avec le numéro et le nom écrits sur sa carte.
+// Il reçoit le reçu et la carte à son nom ; le payeur garde la trace de ce qu'il a réglé.
+function PayerPourUnProche({ p }: { p: R }) {
+  const sb = createClient();
+  const [ouvert, setOuvert] = useState(false);
+  const [numero, setNumero] = useState('');
+  const [nom, setNom] = useState('');
+  const [proche, setProche] = useState<R | null>(null);
+  const [actif, setActif] = useState<{ actif: boolean; test?: boolean } | null>(null);
+  const [envoi, setEnvoi] = useState('');
+  const [err, setErr] = useState('');
+  const [faits, setFaits] = useState<R[]>([]);
+  useEffect(() => {
+    fetch('/api/paiement').then((r) => r.json()).then(setActif).catch(() => setActif({ actif: false }));
+    sb.from('paiements_en_ligne').select('id, objet, montant, echeances, numero_recu, pour_libelle, paye_le').eq('payeur_id', p.id).eq('statut', 'paye')
+      .order('paye_le', { ascending: false }).limit(20).then(({ data }) => setFaits(data ?? []));
+  }, [sb, p.id]);
+  const chercher = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(''); setProche(null);
+    if (!numero.trim() || !nom.trim()) { setErr('Indiquez son numéro de membre et son nom de famille, tels qu’écrits sur sa carte.'); return; }
+    setEnvoi('chercher');
+    const { data, error } = await sb.rpc('trouver_proche', { p_numero: numero.trim(), p_nom: nom.trim() });
+    setEnvoi('');
+    if (error) { setErr(/numéro|propre|Connectez/.test(error.message) ? error.message : 'La recherche n’a pas fonctionné. Réessayez dans un instant.'); return; }
+    setProche(data as R);
+  };
+  const payer = async (pour: 'carte' | 'cotisation_mensuelle', echeances = 1) => {
+    setErr(''); setEnvoi(`${pour}-${echeances}`);
+    try {
+      const r = await fetch('/api/paiement', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ objet: 'pour_proche', numero: numero.trim(), nom: nom.trim(), pour, echeances }) });
+      const j = await r.json();
+      if (!r.ok || !j.url) { setErr(j.erreur ?? 'Le paiement n’a pas pu s’ouvrir.'); setEnvoi(''); return; }
+      location.href = j.url;
+    } catch { setErr('Pas de réseau. Réessayez dans un instant.'); setEnvoi(''); }
+  };
+  const eurs = (n: any) => `${Number(n ?? 0).toLocaleString('fr-FR')} €`;
+  const qui = proche ? `${proche.prenom} ${proche.initiale}.` : '';
+  return (
+    <section className="panneau es-proche" aria-labelledby="t-proche">
+      <h3 id="t-proche">Payer pour un proche</h3>
+      <p style={{ margin: 0 }}>Réglez la carte ou la cotisation de votre père, de votre mère, d’un oncle ou d’une tante. Le reçu et la carte sont à son nom.</p>
+      {!ouvert ? <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Payer pour un proche</button> : (<>
+        <form className="es-proche-f" onSubmit={chercher} noValidate>
+          <label className="champ"><span>Son numéro de membre</span>
+            <input className="input" value={numero} onChange={(e) => { setNumero(e.target.value.toUpperCase()); setProche(null); }} placeholder="DK-2026-0012" autoCapitalize="characters" autoComplete="off" /></label>
+          <label className="champ"><span>Son nom de famille</span>
+            <input className="input" value={nom} onChange={(e) => { setNom(e.target.value); setProche(null); }} autoComplete="off" /></label>
+          <button className="btn" disabled={envoi === 'chercher'}>{envoi === 'chercher' ? 'Recherche…' : 'Retrouver'}</button>
+        </form>
+        <p className="small muted" style={{ margin: 0 }}>Le numéro est écrit sur sa carte. Votre proche n’a pas encore de compte ? L’accueil peut l’inscrire avec vous, au forum ou auprès du bureau : il reçoit son numéro, puis vous payez ici.</p>
+        {proche && (
+          <div className="es-proche-r" role="status">
+            <b>{qui}</b>
+            <span>{proche.suspendue ? 'Carte suspendue : voir avec le bureau.' : !proche.charte ? 'N’a pas encore signé la charte : l’accueil peut l’aider.'
+              : proche.carte_valide ? `Carte active jusqu’au ${fmtDate(proche.carte_jusquau, { dateStyle: 'long' })}.${proche.cotisation_jusquau && proche.cotisation_jusquau >= auj() ? ` Cotisation réglée jusqu’au ${fmtDate(proche.cotisation_jusquau, { dateStyle: 'long' })}.` : ''}`
+              : 'Carte pas encore active.'}</span>
+            {!actif?.actif ? <p className="small muted" style={{ margin: 0 }}>Le paiement en ligne n’est pas encore ouvert : réglez au forum ou auprès de la trésorerie, en donnant son numéro.</p>
+              : proche.charte && !proche.suspendue && (
+              <div className="es-proche-b">
+                {!proche.carte_valide && <button className="btn" disabled={!!envoi} onClick={() => payer('carte')}>{envoi === 'carte-1' ? 'Ouverture…' : `Payer sa carte (${eurs(proche.tarif_carte)} pour un an)`}</button>}
+                {proche.carte_valide && <button className="btn" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle')}>{envoi === 'cotisation_mensuelle-1' ? 'Ouverture…' : `Payer un mois de cotisation (${eurs(proche.tarif_cotisation)})`}</button>}
+                {proche.carte_valide && !proche.plan_actif && <button className="btn o" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle', 12)}>{envoi === 'cotisation_mensuelle-12' ? 'Ouverture…' : `Sa cotisation chaque mois sur ma carte (${eurs(proche.tarif_cotisation)} × 12)`}</button>}
+                {proche.plan_actif && <p className="small" style={{ margin: 0 }}>Sa cotisation par carte est déjà en place.</p>}
+                <p className="small muted" style={{ margin: 0 }}>Paiement sécurisé par HelloAsso, avec votre carte bancaire.{proche.senior ? ' Tarif senior appliqué.' : ''}{actif.test ? ' (Mode test : aucun débit réel.)' : ''}</p>
+              </div>)}
+          </div>
+        )}
+        {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
+      </>)}
+      {faits.length > 0 && (
+        <div className="es-proche-h">
+          <span className="es-lab">Ce que j’ai payé pour mes proches</span>
+          {faits.map((f) => <p key={f.id} style={{ margin: 0 }}>{f.pour_libelle} · {f.objet === 'carte' ? 'carte' : f.echeances > 1 ? 'cotisation chaque mois' : 'cotisation'} · {eurs(f.montant)}{f.echeances > 1 ? '/mois' : ''}{f.numero_recu ? ` · reçu ${f.numero_recu}` : ''} · {fmtDate(f.paye_le, { dateStyle: 'medium' })}</p>)}
+        </div>
+      )}
+    </section>
+  );
+}
+
 function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: string | null }) {
   const sb = createClient();
   const [recus, setRecus] = useState<R[] | null>(null);
@@ -906,9 +986,9 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
           <p>{cotisant ? `Votre cotisation vous donne jusqu’à −${pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Elle ne donne pas de droit à une aide du fonds : chaque aide est décidée sur dossier.` : `Avec la carte (30 € par an), vous accédez à toutes les activités et à l’accompagnement. Avec la cotisation (30 €/mois), facultative, jusqu’à −${pct} % sur les sorties, cours et ateliers. Seniors (à partir de ${ageSenior} ans) : 10 €/mois, même remise que les cotisants. Les prix varient selon l’activité.`}</p></div>
         <div className="es-info"><span>Validité</span><b>{valide && p.carte_valide_jusquau ? fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' }) : 'Non active'}</b>
           {cotisant && p.cotisation_a_jour_jusquau && <p>Cotisation réglée jusqu’au {fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}.</p>}</div>
-        <div className="es-info"><span>Payer pour un parent</span><b>C’est possible</b>
-          <p>Vous pouvez régler la carte ou la cotisation de votre père, de votre mère, d’un oncle ou d’une tante. Ils reçoivent leur carte à leur nom. Parlez-en à la trésorerie.</p></div>
       </div>
+
+      {p.charte_signee_le && <PayerPourUnProche p={p} />}
 
       <section aria-labelledby="t-recus">
         <p className="es-lab" id="t-recus">Mes reçus</p>
