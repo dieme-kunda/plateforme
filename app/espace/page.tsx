@@ -945,6 +945,40 @@ function PayerPourUnProche({ p }: { p: R }) {
   );
 }
 
+// Don au fonds d'avenir, en ligne (HelloAsso). Montant libre de 1 € à 5 000 €.
+function FaireUnDon() {
+  const [actif, setActif] = useState<{ actif: boolean; test?: boolean } | null>(null);
+  const [montant, setMontant] = useState('20');
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { fetch('/api/paiement').then((r) => r.json()).then(setActif).catch(() => setActif({ actif: false })); }, []);
+  if (!actif?.actif) return null;
+  const m = Number(montant.replace(',', '.'));
+  const donner = async () => {
+    if (!(m >= 1 && m <= 5000)) { setErr('Indiquez un don entre 1 € et 5 000 €.'); return; }
+    setEnvoi(true); setErr('');
+    try {
+      const r = await fetch('/api/paiement', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ objet: 'don', montant: m }) });
+      const j = await r.json();
+      if (!r.ok || !j.url) { setErr(j.erreur ?? 'Le don n’a pas pu s’ouvrir.'); setEnvoi(false); return; }
+      location.href = j.url;
+    } catch { setErr('Pas de réseau. Réessayez dans un instant.'); setEnvoi(false); }
+  };
+  return (
+    <section id="don" className="panneau es-don" aria-labelledby="t-don">
+      <h3 id="t-don">Faire un don au fonds d’avenir</h3>
+      <p style={{ margin: 0 }}>Il aide les jeunes de la famille : permis, formation, projet. Les aides sont attribuées sur dossier par la commission.</p>
+      <div className="es-don-choix" role="group" aria-label="Montant du don">
+        {['10', '20', '50', '100'].map((v) => <button key={v} type="button" className={`btn sm ${montant === v ? '' : 'o'}`} aria-pressed={montant === v} onClick={() => setMontant(v)}>{v} €</button>)}
+        <label className="es-don-autre"><span className="sr">Autre montant</span><input className="input" inputMode="decimal" value={montant} onChange={(e) => setMontant(e.target.value.replace(/[^\d,.]/g, '').slice(0, 7))} aria-label="Montant en euros" /> €</label>
+      </div>
+      <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi} onClick={donner}>{envoi ? 'Ouverture…' : `Donner ${Number.isFinite(m) && m > 0 ? `${m.toLocaleString('fr-FR')} €` : ''}`}</button>
+      <p className="small muted" style={{ margin: 0 }}>Paiement sécurisé par HelloAsso. Votre reçu arrive dans votre espace.{actif.test ? ' (Mode test : aucun débit réel.)' : ''}</p>
+      {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </section>
+  );
+}
+
 function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: string | null }) {
   const sb = createClient();
   const [recus, setRecus] = useState<R[] | null>(null);
@@ -989,6 +1023,7 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
       </div>
 
       {p.charte_signee_le && <PayerPourUnProche p={p} />}
+      <FaireUnDon />
 
       <section aria-labelledby="t-recus">
         <p className="es-lab" id="t-recus">Mes reçus</p>

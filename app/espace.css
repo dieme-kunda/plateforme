@@ -465,3 +465,9 @@
 .es-proche-r > b { font: 700 22px var(--cond); color: var(--navy); }
 .es-proche-b { display: grid; gap: 8px; justify-items: start; }
 .es-proche-h { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--line); }
+
+.es-don { display: grid; gap: 12px; }
+.es-don-choix { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.es-don-autre { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.es-don-autre .input { width: 110px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
