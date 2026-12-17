@@ -57,3 +57,17 @@
 .cg-autre .input { width: 110px; }
 .cg-qui { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
 .cg-partage { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Fiche d'activité */
+.act-infos { display: grid; gap: 0; margin: 0; border-top: 1px solid var(--line); }
+.act-infos > div { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.act-infos dt { font: 700 16px var(--cond); letter-spacing: .05em; text-transform: uppercase; color: var(--bronze-t, #8A5A2B); }
+.act-infos dd { margin: 0; font-size: 19px; }
+.act-infos ul { margin: 6px 0 0; padding-left: 20px; }
+@media (max-width: 520px) { .act-infos > div { grid-template-columns: 1fr; gap: 4px; } }
+.act-inscr { display: grid; gap: 14px; border-left: 6px solid var(--navy); }
+.act-inscr h2 { font-size: 30px; }
+.act-inscr-champs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); align-items: end; }
+.billet { border-radius: 18px; background: var(--navy); color: var(--creme); padding: 22px; display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 360px; }
+.billet img { background: #fff; border-radius: 12px; padding: 10px; }
+.billet .code { font: 900 30px var(--titre); letter-spacing: .1em; color: var(--sable); }

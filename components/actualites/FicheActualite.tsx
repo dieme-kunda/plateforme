@@ -44,7 +44,7 @@ export default function FicheActualite({ slug }: { slug: string }) {
   );
   const pole = POLES.find((p) => p.id === a.pole_id)?.nom;
   const lien = typeof window !== 'undefined' ? location.href.split('?')[0] : '';
-  const actionHref = a.action === 'inscription' && ev ? (connecte ? `/espace?activite=${encodeURIComponent(ev.slug)}` : `/connexion?suite=${encodeURIComponent(`/espace?activite=${ev.slug}`)}`)
+  const actionHref = a.action === 'inscription' && ev ? `/activites/${encodeURIComponent(ev.slug)}`
     : a.action_url || null;
   return (
     <article className="fa">

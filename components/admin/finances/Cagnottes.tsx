@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { ENVELOPPES, nomEnveloppe } from '@/lib/rubriques';
 import { Chargement, Feuille, Ico, eur, messageErreur, useAdmin, type R } from '../outils';
 import { dateFr } from './commun';
+import ChoixMembre from '../ChoixMembre';
 
 const MOYENS: [string, string][] = [['especes', 'Espèces'], ['cheque', 'Chèque'], ['virement', 'Virement'], ['carte_bancaire', 'Carte bancaire']];
 const STATUTS: Record<string, string> = { a_valider: 'À valider', validee: 'Validée, à payer', payee: 'Payée', refusee: 'Refusée' };
@@ -51,15 +52,16 @@ export default function Cagnottes() {
 
 function FormCagnotte({ fermer, fini }: { fermer: () => void; fini: (slug: string) => void }) {
   const sb = createClient();
-  const [v, setV] = useState({ titre: '', texte: '', numero: '', publication: '', public: true });
+  const [v, setV] = useState({ titre: '', texte: '', publication: '', public: true });
+  const [referent, setReferent] = useState<R | null>(null);
   const [pubs, setPubs] = useState<R[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { sb.from('publications').select('id,titre,rubrique').eq('rubrique', 'carnet').order('created_at', { ascending: false }).limit(30).then(({ data }) => setPubs(data ?? [])); }, [sb]);
-  const ok = v.titre.trim().length >= 3 && /^DK-\d{4}-\d{3,}$/i.test(v.numero.trim());
+  const ok = v.titre.trim().length >= 3 && !!referent?.numero_membre;
   const enregistrer = async () => {
     setEnvoi(true); setErr('');
-    const { data, error } = await sb.rpc('creer_cagnotte', { p_titre: v.titre.trim(), p_texte: v.texte.trim(), p_numero_referent: v.numero.trim(), p_publication: v.publication || null, p_public: v.public });
+    const { data, error } = await sb.rpc('creer_cagnotte', { p_titre: v.titre.trim(), p_texte: v.texte.trim(), p_numero_referent: referent?.numero_membre ?? '', p_publication: v.publication || null, p_public: v.public });
     setEnvoi(false);
     if (error) { setErr(messageErreur(error)); return; }
     fini(String(data));
@@ -70,8 +72,8 @@ function FormCagnotte({ fermer, fini }: { fermer: () => void; fini: (slug: strin
       <div className="ad-pile">
         <label className="champ"><span>Titre</span><input className="input" value={v.titre} onChange={(e) => setV({ ...v, titre: e.target.value })} maxLength={140} placeholder="Recueillement pour …" /></label>
         <label className="champ"><span>Quelques mots pour les donateurs (facultatif)</span><textarea className="input" value={v.texte} onChange={(e) => setV({ ...v, texte: e.target.value })} maxLength={3000} /></label>
-        <label className="champ"><span>Numéro de membre du référent de la famille</span><input className="input" value={v.numero} onChange={(e) => setV({ ...v, numero: e.target.value.toUpperCase() })} placeholder="DK-2026-0012" autoCapitalize="characters" />
-          <small>Le référent est obligatoirement membre. C’est lui qui reçoit les virements « courses » et « l’après ». Son RIB se donne à la trésorerie, jamais sur le site.</small></label>
+        <ChoixMembre valeur={referent} changer={setReferent} libelle="Le référent de la famille (membre)"
+          aide="Tapez son nom : la liste montre son numéro de carte, sa ville et son année de naissance pour ne pas se tromper de personne. Le référent reçoit les virements « courses » et « l’après » ; son RIB se donne à la trésorerie, jamais sur le site." />
         <label className="champ"><span>Avis de décès lié (facultatif)</span>
           <select className="input" value={v.publication} onChange={(e) => setV({ ...v, publication: e.target.value })}><option value="">Aucun</option>{pubs.map((p) => <option key={p.id} value={p.id}>{p.titre}</option>)}</select>
           <small>La cagnotte s’affiche sous l’avis, dans la fiche d’actualité.</small></label>

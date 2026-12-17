@@ -457,7 +457,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
       </section>
 
       <FilActualite publicSeul={false} titre="À la une"
-        ouvrirEvenement={(e) => { history.replaceState(history.state, '', `/espace?activite=${encodeURIComponent(e.slug)}`); aller('agenda'); }}
+        ouvrirEvenement={(e) => { location.href = `/activites/${encodeURIComponent(e.slug)}`; }}
         ouvrirAnnonce={() => document.getElementById('t-annonces')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
 
       <section className="es-trois" aria-label="Où j’en suis">

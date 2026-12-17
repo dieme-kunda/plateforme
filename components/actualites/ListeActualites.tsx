@@ -28,7 +28,7 @@ export default function ListeActualites() {
         href: `/actualites/${a.slug}`, image: a.image_url, pole: a.pole_id, membres: !a.public }));
       const evs: Ligne[] = ((e.data ?? []) as any[]).filter((x) => aVenir(x) && x.slug !== 'forum-2027-cache').map((x) => ({ cle: `e${x.id}`, rubrique: rubriqueActivite(x.type), titre: x.titre, texte: x.accroche,
         date: +new Date(prochaineDate(x)), quand: dateLongue(prochaineDate(x)),
-        href: x.slug === 'forum-2027' ? '/#forum' : co ? `/espace?activite=${encodeURIComponent(x.slug)}` : `/connexion?suite=${encodeURIComponent(`/espace?activite=${x.slug}`)}`,
+        href: x.slug === 'forum-2027' ? '/#forum' : `/activites/${encodeURIComponent(x.slug)}`,
         image: x.photo_url, pole: x.pole_id, membres: !x.public }));
       setL([...pubs, ...evs]);
     })();

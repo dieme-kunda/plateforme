@@ -94,50 +94,6 @@ const FORUM_DEBUT = new Date('2027-01-10T12:00:00+01:00');
 const FORUM_FIN = new Date('2027-01-10T17:00:00+01:00');
 const FORUM_ADRESSE = 'École Plaisir d’Enfance, 56 rue du Pré-Saint-Gervais, 75019 Paris';
 const FORUM_CARTE = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('56 rue du Pré-Saint-Gervais 75019 Paris')}`;
-const FORUM_PLAN: [string, string][] = [
-  ['Accueil', 'Inscription, carte de membre, plan du forum'],
-  ['Salle 1', 'Communication, Média & Édition'],
-  ['Salle 2', 'Solidarité'],
-  ['Salle 3', 'Finances & Juridique'],
-  ['Grande salle', 'Culture & Patrimoine · Éducation & Jeunesse · Entrepreneuriat & Réseau'],
-  ['Restauration', 'À table, en famille'],
-];
-type Affiche = { src: string; vignette: string; titre: string };
-const FORUM_AFFICHES: [string, string][] = [
-  ['accueil', 'Accueil'], ['communication', 'Communication'], ['solidarite', 'Solidarité'], ['finances-juridique', 'Finances & Juridique'],
-  ['culture', 'Culture & Patrimoine'], ['education', 'Éducation & Jeunesse'], ['entrepreneuriat', 'Entrepreneuriat & Réseau'], ['restauration', 'Restauration'],
-];
-const AFFICHES_SALLES: Affiche[] = FORUM_AFFICHES.map(([f, t]) => ({ src: `/forum/kakemono-${f}-grand.webp`, vignette: `/forum/kakemono-${f}.webp`, titre: t }));
-const AFFICHES_EDUCATION: Affiche[] = ['Éducation & Jeunesse', 'Orientation et avenir', 'Programme citoyen', 'Culture et sorties', 'Voyage Sénégal 2027', 'Cours du soir']
-  .map((titre, k) => ({ src: `/forum/education-${k + 1}-grand.webp`, vignette: `/forum/education-${k + 1}.webp`, titre }));
-
-// Visionneuse plein écran : affiche nette, précédente / suivante, fermeture par Échap ou en touchant le fond
-function Visionneuse({ vue, fermer, changer }: { vue: { liste: Affiche[]; k: number } | null; fermer: () => void; changer: (k: number) => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { const d = ref.current; if (!d) return; if (vue && !d.open) d.showModal(); if (!vue && d.open) d.close(); }, [vue]);
-  useEffect(() => {
-    if (!vue) return;
-    const t = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') changer((vue.k + 1) % vue.liste.length); if (e.key === 'ArrowLeft') changer((vue.k - 1 + vue.liste.length) % vue.liste.length); };
-    window.addEventListener('keydown', t); return () => window.removeEventListener('keydown', t);
-  }, [vue, changer]);
-  const a = vue?.liste[vue.k];
-  return (
-    <dialog className="visionneuse" ref={ref} onClose={fermer} onClick={(e) => { if (e.target === e.currentTarget) fermer(); }} aria-label={a ? `Affiche : ${a.titre}` : 'Affiche'}>
-      {vue && a && (<>
-        <img src={a.src} alt={`Affiche : ${a.titre}`} />
-        <div className="vis-barre">
-          <button type="button" className="btn sm" onClick={() => changer((vue.k - 1 + vue.liste.length) % vue.liste.length)} aria-label="Affiche précédente">‹</button>
-          <span>{a.titre} · {vue.k + 1}/{vue.liste.length}</span>
-          <button type="button" className="btn sm" onClick={() => changer((vue.k + 1) % vue.liste.length)} aria-label="Affiche suivante">›</button>
-          <a className="btn o sm" href={a.src} download>Télécharger</a>
-          <button type="button" className="btn o sm" onClick={fermer}>Fermer</button>
-        </div>
-      </>)}
-    </dialog>
-  );
-}
-
-
 // Heure courante, rafraîchie chaque minute (le bloc du forum disparaît seul après la journée)
 function useMaintenant() {
   const [t, setT] = useState(() => Date.now());
@@ -199,7 +155,6 @@ export default function Site() {
     window.addEventListener('keydown', touche); window.addEventListener('resize', large);
     return () => { window.removeEventListener('keydown', touche); window.removeEventListener('resize', large); };
   }, [menu]);
-  const [vue, setVue] = useState<{ liste: Affiche[]; k: number } | null>(null);
   const maintenant = useMaintenant();
   const forumAVenir = maintenant < FORUM_FIN.getTime();
   const jours = Math.max(0, Math.ceil((FORUM_DEBUT.getTime() - maintenant) / 864e5));
@@ -256,7 +211,7 @@ export default function Site() {
 
       <section className="fil-sec" id="actualites"><div className="w">
         <FilActualite publicSeul={!connecte} titre="Actualités de la maison"
-          ouvrirEvenement={(e) => { if (e.slug === 'forum-2027') { ouvrir(); return; } const suite = `/espace?activite=${encodeURIComponent(e.slug)}`; location.href = connecte ? suite : `/connexion?suite=${encodeURIComponent(suite)}`; }}
+          ouvrirEvenement={(e) => { if (e.slug === 'forum-2027') { ouvrir(); return; } location.href = `/activites/${encodeURIComponent(e.slug)}`; }}
           ouvrirAnnonce={() => { location.href = connecte ? '/espace' : '/connexion'; }} />
       </div></section>
 
@@ -267,32 +222,16 @@ export default function Site() {
             <h2 className="revele">Le forum des familles</h2>
             <p className="revele">Toutes les familles se retrouvent pour découvrir les pôles, poser leurs questions et prendre leur carte de membre. Entrée libre, venez avec les enfants et les anciens.</p>
             <p className="forum-lieu revele"><b>{FORUM_ADRESSE}</b> <a className="lien" href={FORUM_CARTE} target="_blank" rel="noopener">Itinéraire</a></p>
-            <ul className="forum-plan revele" aria-label="Le plan du forum">
-              {FORUM_PLAN.map(([lieu, quoi]) => <li key={lieu}><b>{lieu}</b><span>{quoi}</span></li>)}
-            </ul>
             <div className="ctas2 revele">
               <button className="btn" onClick={ouvrir}>Je m’inscris au forum</button>
-              <a className="btn o" href="/forum/depliant-dieme-kunda.pdf" target="_blank" rel="noopener">Le dépliant (PDF)</a>
+              <a className="btn o" href="/forum/depliant-dieme-kunda.pdf" target="_blank" rel="noopener" download>Télécharger le dépliant</a>
+              <a className="btn o" href="/forum/programmes-forum-dieme-kunda.pdf" target="_blank" rel="noopener" download>Télécharger les programmes</a>
             </div>
             {inscrits !== null && inscrits > 0 && <p className="small revele">{inscrits} personnes déjà inscrites.</p>}
           </div>
           <img className="forum-dessin revele" src="/forum/forum-accueil.webp" alt="Une famille accueillie au forum" loading="lazy" />
         </div>
 
-        <h3 className="forum-sous revele">Les affiches des salles</h3>
-        <div className="forum-galerie" role="list">
-          {FORUM_AFFICHES.map(([f, t], k) => (
-            <button key={f} type="button" role="listitem" className="forum-affiche" onClick={() => setVue({ liste: AFFICHES_SALLES, k })} aria-label={`Agrandir l’affiche : ${t}`}>
-              <img src={`/forum/kakemono-${f}.webp`} alt={`Affiche : ${t}`} loading="lazy" width={440} height={1035} /><span>{t}</span></button>))}
-        </div>
-
-        <h3 className="forum-sous revele">Éducation & Jeunesse : les programmes</h3>
-        <div className="forum-galerie a4" role="list">
-          {AFFICHES_EDUCATION.map((a, k) => (
-            <button key={a.src} type="button" role="listitem" className="forum-affiche" onClick={() => setVue({ liste: AFFICHES_EDUCATION, k })} aria-label={`Agrandir l’affiche : ${a.titre}`}>
-              <img src={a.vignette} alt={`Affiche : ${a.titre}`} loading="lazy" width={520} height={735} /><span>{a.titre}</span></button>))}
-        </div>
-        <p className="small"><a className="lien" href="/forum/affiches-education-jeunesse.pdf" target="_blank" rel="noopener">Télécharger les affiches Éducation & Jeunesse (PDF)</a></p>
       </div></section>
 
       <section className="minute" id="maison"><div className="w minute-grille">
@@ -451,7 +390,6 @@ export default function Site() {
         <div><p>Contact : <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a></p><p>Vos données ne sont ni vendues ni transmises. Vous pouvez les consulter et les corriger depuis votre espace, et les faire supprimer sur simple demande par e-mail.</p></div>
       </div></footer>
 
-      <Visionneuse vue={vue} fermer={() => setVue(null)} changer={(k) => setVue((v) => (v ? { ...v, k } : v))} />
       <InscriptionForum refFen={fen} connecte={connecte} onInscrit={() => setInscrits((n) => (n ?? 0) + 1)} />
     </>
   );

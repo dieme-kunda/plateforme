@@ -29,7 +29,7 @@ export default function ActivitesPubliques({ connecte, exclure = ['forum-2027'] 
         const d = datesDe(e);
         const px = prixDe(e, false);
         const reste = e.capacite ? places[e.id] : null;
-        const suite = `/espace?activite=${encodeURIComponent(e.slug)}`;
+        const suite = `/activites/${encodeURIComponent(e.slug)}`;
         return (
           <article key={e.id} className="e act-pub" style={stylePole(pole?.couleur)}>
             <div className="act-pub-visuel">
@@ -45,7 +45,7 @@ export default function ActivitesPubliques({ connecte, exclure = ['forum-2027'] 
               {e.accroche && <p>{e.accroche}</p>}
               {(e.lieu || publicDe(e)) && <p className="small">{[e.lieu, publicDe(e) ? `pour ${publicDe(e)}` : ''].filter(Boolean).join(' · ')}</p>}
               <div className="prix">{px ? `${euros(px.plein)}${px.reduit < px.plein ? ` · cotisants et seniors ${euros(px.reduit)} (−${pctEconomie(px.plein, px.reduit)} %)` : ''}` : (e.tarif || 'Entrée libre')}{e.capacite && reste !== 0 ? ` · ${textePlaces(e, reste)}` : ''}</div>
-              {reste === 0 ? <span className="pastille att" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>Complet</span> : <Link className="btn sm" href={connecte ? suite : `/connexion?suite=${encodeURIComponent(suite)}`}>{connecte ? 'Je m’inscris' : 'Se connecter pour s’inscrire'}</Link>}
+              {reste === 0 ? <span className="pastille att" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>Complet</span> : <Link className="btn sm" href={suite}>Voir et s’inscrire</Link>}
             </div>
           </article>
         );
