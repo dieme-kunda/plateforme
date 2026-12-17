@@ -14,7 +14,7 @@ import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 const URGENCE = '06 52 35 89 60';
 const URGENCE_TEL = '+33652358960';
 
-const POLES = [
+const POLES: { n: string; t: string; s: string; i: string; o: string[]; bientot?: boolean }[] = [
   { n: 'Juridique & Protection des familles', t: 'Vos droits, vos papiers, votre banque.', s: 'demarches', i: '<path d="M24 6v34M14 40h20M10 12h28M10 12l-6 14h12zM38 12l-6 14h12z"/>', o: ['Bilan protection : assurances, rapatriement', 'Retraite, loyer, CAF, impôts', 'Succession, maison au pays', 'Permanence avec l’avocate'] },
   { n: 'Solidarité', t: 'Personne ne traverse seul une épreuve.', s: 'sante', i: '<path d="M8 26c6-8 12-8 16-2 4-6 10-6 16 2-6 8-16 14-16 14S14 34 8 26z"/>', o: ['Visites aux parents isolés', 'Appels réguliers aux anciens', 'Permanences d’information', 'Cellule recueillement et protocole du deuil'] },
   { n: 'Finances & Développement', t: 'Une maison qui tient ses comptes.', s: 'adhesion', i: '<circle cx="24" cy="24" r="16"/><path d="M24 14v20M19 18h8a3 3 0 010 6h-6a3 3 0 000 6h9"/>', o: ['Carte, cotisations, reçus', 'Avantages chez les partenaires', 'Places de CSE pour les sorties', 'Ateliers budget pour les jeunes'] },
@@ -22,7 +22,7 @@ const POLES = [
   { n: 'Culture & Patrimoine', t: 'Le nom, la langue, le village.', s: 'culture', i: '<path d="M10 40V18l14-10 14 10v22M18 40V28h12v12"/>', o: ['Cours de joola', 'Mémoire des anciens', 'Coutumes : baptême, mariage, deuil', 'Registre et arbre des familles'] },
   { n: 'Communication, Média & Édition', t: 'Que chacun sache ce qui se passe.', s: 'adhesion', i: '<path d="M8 20h8l14-8v24l-14-8H8zM36 18c3 3 3 9 0 12"/>', o: ['Annonces et comptes rendus', 'Vidéos pour les parents', 'Magazine et podcast', 'Archives photo et vidéo'] },
   { n: 'Entrepreneuriat', t: 'Commencer avec ce qu’on a.', s: 'projet', i: '<path d="M6 40l12-14 8 8 16-20M32 14h10v10"/>', o: ['Accompagnement de projet', 'Statut, dossier de financement', 'Annuaire des services des membres', 'Offres de stages et d’emplois'] },
-  { n: 'Village & Développement', t: 'La Casamance, notre adresse.', s: 'village', i: '<path d="M24 42s-14-12-14-24a14 14 0 0128 0c0 12-14 24-14 24z"/><circle cx="24" cy="18" r="5"/>', o: ['Séjours en familles coordonnés', 'Projets au village', 'Partenariats Casamance et Gambie', 'Fiches pratiques : terrain, construction'] },
+  { n: 'Village & Développement', bientot: true, t: 'La Casamance, notre adresse. Un pôle en préparation.', s: 'village', i: '<path d="M24 42s-14-12-14-24a14 14 0 0128 0c0 12-14 24-14 24z"/><circle cx="24" cy="18" r="5"/>', o: ['Séjours en familles coordonnés', 'Projets au village', 'Partenariats Casamance et Gambie', 'Fiches pratiques : terrain, construction'] },
 ];
 
 const ETAPES = [
@@ -90,6 +90,10 @@ function useRevele() {
 }
 
 // Forum des familles du 10 janvier 2027 : plan des espaces (7 pôles présents) et affiches des salles
+const FORUM_DEBUT = new Date('2027-01-10T12:00:00+01:00');
+const FORUM_FIN = new Date('2027-01-10T17:00:00+01:00');
+const FORUM_ADRESSE = 'École Plaisir d’Enfance, 56 rue du Pré-Saint-Gervais, 75019 Paris';
+const FORUM_CARTE = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('56 rue du Pré-Saint-Gervais 75019 Paris')}`;
 const FORUM_PLAN: [string, string][] = [
   ['Accueil', 'Inscription, carte de membre, plan du forum'],
   ['Salle 1', 'Communication, Média & Édition'],
@@ -98,10 +102,48 @@ const FORUM_PLAN: [string, string][] = [
   ['Grande salle', 'Culture & Patrimoine · Éducation & Jeunesse · Entrepreneuriat & Réseau'],
   ['Restauration', 'À table, en famille'],
 ];
+type Affiche = { src: string; vignette: string; titre: string };
 const FORUM_AFFICHES: [string, string][] = [
   ['accueil', 'Accueil'], ['communication', 'Communication'], ['solidarite', 'Solidarité'], ['finances-juridique', 'Finances & Juridique'],
   ['culture', 'Culture & Patrimoine'], ['education', 'Éducation & Jeunesse'], ['entrepreneuriat', 'Entrepreneuriat & Réseau'], ['restauration', 'Restauration'],
 ];
+const AFFICHES_SALLES: Affiche[] = FORUM_AFFICHES.map(([f, t]) => ({ src: `/forum/kakemono-${f}-grand.webp`, vignette: `/forum/kakemono-${f}.webp`, titre: t }));
+const AFFICHES_EDUCATION: Affiche[] = ['Éducation & Jeunesse', 'Orientation et avenir', 'Programme citoyen', 'Culture et sorties', 'Voyage Sénégal 2027', 'Cours du soir']
+  .map((titre, k) => ({ src: `/forum/education-${k + 1}-grand.webp`, vignette: `/forum/education-${k + 1}.webp`, titre }));
+
+// Visionneuse plein écran : affiche nette, précédente / suivante, fermeture par Échap ou en touchant le fond
+function Visionneuse({ vue, fermer, changer }: { vue: { liste: Affiche[]; k: number } | null; fermer: () => void; changer: (k: number) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (!d) return; if (vue && !d.open) d.showModal(); if (!vue && d.open) d.close(); }, [vue]);
+  useEffect(() => {
+    if (!vue) return;
+    const t = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') changer((vue.k + 1) % vue.liste.length); if (e.key === 'ArrowLeft') changer((vue.k - 1 + vue.liste.length) % vue.liste.length); };
+    window.addEventListener('keydown', t); return () => window.removeEventListener('keydown', t);
+  }, [vue, changer]);
+  const a = vue?.liste[vue.k];
+  return (
+    <dialog className="visionneuse" ref={ref} onClose={fermer} onClick={(e) => { if (e.target === e.currentTarget) fermer(); }} aria-label={a ? `Affiche : ${a.titre}` : 'Affiche'}>
+      {vue && a && (<>
+        <img src={a.src} alt={`Affiche : ${a.titre}`} />
+        <div className="vis-barre">
+          <button type="button" className="btn sm" onClick={() => changer((vue.k - 1 + vue.liste.length) % vue.liste.length)} aria-label="Affiche précédente">‹</button>
+          <span>{a.titre} · {vue.k + 1}/{vue.liste.length}</span>
+          <button type="button" className="btn sm" onClick={() => changer((vue.k + 1) % vue.liste.length)} aria-label="Affiche suivante">›</button>
+          <a className="btn o sm" href={a.src} download>Télécharger</a>
+          <button type="button" className="btn o sm" onClick={fermer}>Fermer</button>
+        </div>
+      </>)}
+    </dialog>
+  );
+}
+
+
+// Heure courante, rafraîchie chaque minute (le bloc du forum disparaît seul après la journée)
+function useMaintenant() {
+  const [t, setT] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setT(Date.now()), 60_000); return () => clearInterval(i); }, []);
+  return t;
+}
 
 export default function Site() {
   const sb = createClient();
@@ -157,11 +199,14 @@ export default function Site() {
     window.addEventListener('keydown', touche); window.addEventListener('resize', large);
     return () => { window.removeEventListener('keydown', touche); window.removeEventListener('resize', large); };
   }, [menu]);
+  const [vue, setVue] = useState<{ liste: Affiche[]; k: number } | null>(null);
+  const maintenant = useMaintenant();
+  const forumAVenir = maintenant < FORUM_FIN.getTime();
+  const jours = Math.max(0, Math.ceil((FORUM_DEBUT.getTime() - maintenant) / 864e5));
   const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['#accompagne', 'Accompagnement'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#questions', 'Questions']];
 
   return (
     <>
-      <div className="ban">Forum des familles · dimanche 10 janvier 2027, 12 h – 17 h, Paris 19e <button onClick={ouvrir}>Je m’inscris</button></div>
       <nav className="nav"><div className="w">
         <a className="marque" href="#haut"><img src="/img/monogramme.png" alt="" /><b>Diémé Kunda</b></a>
         <ul>{NAV.slice(0, 6).map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
@@ -179,12 +224,25 @@ export default function Site() {
         <div>
           <h1><span>Kunda,</span><span>c’est la maison.</span></h1>
           <p className="sous">Pas le bâtiment : les gens qui la tiennent debout. La famille Diémé et ses amis, ici et en Casamance, réunis pour s’entraider, transmettre et bâtir.</p>
-          <div className="ctas"><Link className="btn" href={entrer}>Entrer dans la maison</Link><a className="btn o" href="#maison">La maison en 1 minute</a></div>
-          <div className="preuve">
-            <div><b>8</b><span>pôles au service des familles</span></div>
-            {inscrits !== null && inscrits > 0 && <div><b>{inscrits}</b><span>personnes inscrites au forum</span></div>}
-            <div><b>10 min</b><span>pour entrer dans la maison</span></div>
+          <div className="ctas">
+            <Link className="btn" href={connecte ? '/espace' : creer}>{connecte ? 'Mon espace' : 'Entrer dans la maison'}</Link>
+            <a className="btn o" href="#maison">La maison en 1 minute</a>
           </div>
+          {forumAVenir ? (
+            <a className="hero-forum" href="#forum">
+              <span className="hero-forum-date"><b>10</b><span>janv.</span></span>
+              <span className="hero-forum-txt">
+                <b>Le forum des familles</b>
+                <span>Dimanche, de 12 h à 17 h · Paris 19e · Entrée libre</span>
+                <span className="hero-forum-plus">{jours > 1 ? `Dans ${jours} jours` : jours === 1 ? 'Demain' : 'Aujourd’hui'}{inscrits ? ` · ${inscrits} inscrits` : ''} · Voir le programme</span>
+              </span>
+            </a>
+          ) : (
+            <div className="preuve">
+              <div><b>7</b><span>pôles au service des familles</span></div>
+              <div><b>10 min</b><span>pour entrer dans la maison</span></div>
+            </div>
+          )}
         </div>
       </div>
         <div className="scene" aria-hidden="true">
@@ -200,6 +258,41 @@ export default function Site() {
         <FilActualite publicSeul={!connecte} titre="Actualités de la maison"
           ouvrirEvenement={(e) => { if (e.slug === 'forum-2027') { ouvrir(); return; } const suite = `/espace?activite=${encodeURIComponent(e.slug)}`; location.href = connecte ? suite : `/connexion?suite=${encodeURIComponent(suite)}`; }}
           ouvrirAnnonce={() => { location.href = connecte ? '/espace' : '/connexion'; }} />
+      </div></section>
+
+      <section className="forum" id="forum"><div className="w">
+        <div className="forum-haut">
+          <div className="forum-texte">
+            <p className="lab revele">Dimanche 10 janvier 2027 · 12 h – 17 h</p>
+            <h2 className="revele">Le forum des familles</h2>
+            <p className="revele">Toutes les familles se retrouvent pour découvrir les pôles, poser leurs questions et prendre leur carte de membre. Entrée libre, venez avec les enfants et les anciens.</p>
+            <p className="forum-lieu revele"><b>{FORUM_ADRESSE}</b> <a className="lien" href={FORUM_CARTE} target="_blank" rel="noopener">Itinéraire</a></p>
+            <ul className="forum-plan revele" aria-label="Le plan du forum">
+              {FORUM_PLAN.map(([lieu, quoi]) => <li key={lieu}><b>{lieu}</b><span>{quoi}</span></li>)}
+            </ul>
+            <div className="ctas2 revele">
+              <button className="btn" onClick={ouvrir}>Je m’inscris au forum</button>
+              <a className="btn o" href="/forum/depliant-dieme-kunda.pdf" target="_blank" rel="noopener">Le dépliant (PDF)</a>
+            </div>
+            {inscrits !== null && inscrits > 0 && <p className="small revele">{inscrits} personnes déjà inscrites.</p>}
+          </div>
+          <img className="forum-dessin revele" src="/forum/forum-accueil.webp" alt="Une famille accueillie au forum" loading="lazy" />
+        </div>
+
+        <h3 className="forum-sous revele">Les affiches des salles</h3>
+        <div className="forum-galerie" role="list">
+          {FORUM_AFFICHES.map(([f, t], k) => (
+            <button key={f} type="button" role="listitem" className="forum-affiche" onClick={() => setVue({ liste: AFFICHES_SALLES, k })} aria-label={`Agrandir l’affiche : ${t}`}>
+              <img src={`/forum/kakemono-${f}.webp`} alt={`Affiche : ${t}`} loading="lazy" width={440} height={1035} /><span>{t}</span></button>))}
+        </div>
+
+        <h3 className="forum-sous revele">Éducation & Jeunesse : les programmes</h3>
+        <div className="forum-galerie a4" role="list">
+          {AFFICHES_EDUCATION.map((a, k) => (
+            <button key={a.src} type="button" role="listitem" className="forum-affiche" onClick={() => setVue({ liste: AFFICHES_EDUCATION, k })} aria-label={`Agrandir l’affiche : ${a.titre}`}>
+              <img src={a.vignette} alt={`Affiche : ${a.titre}`} loading="lazy" width={520} height={735} /><span>{a.titre}</span></button>))}
+        </div>
+        <p className="small"><a className="lien" href="/forum/affiches-education-jeunesse.pdf" target="_blank" rel="noopener">Télécharger les affiches Éducation & Jeunesse (PDF)</a></p>
       </div></section>
 
       <section className="minute" id="maison"><div className="w minute-grille">
@@ -240,13 +333,13 @@ export default function Site() {
       </div></section>
 
       <section id="poles"><div className="w">
-        <div className="tete"><h2 className="revele">Huit pôles, une seule maison</h2><p className="revele">Chaque pôle a sa mission, son équipe et ce qu’il propose aux familles. Touchez une carte pour voir ce qu’il fait pour vous.</p></div>
+        <div className="tete"><h2 className="revele">Sept pôles, une seule maison</h2><p className="revele">Chaque pôle a sa mission, son équipe et ce qu’il propose aux familles. Touchez une carte pour voir ce qu’il fait pour vous.</p></div>
         {sansCarte && <p className="avis-carte" role="note">{AVIS_CARTE}</p>}
         <div className="pg">{POLES.map((p, k) => (
           <div key={p.n} className={`pole-c revele ${retourne.includes(k) ? 'on' : ''}`} style={{ transitionDelay: `${(k % 4) * 70}ms` }}>
             <div className="pole-c-in">
               <button className="f" inert={retourne.includes(k)} aria-expanded={retourne.includes(k)} aria-label={`${p.n} : voir ce que propose le pôle`} onClick={(e) => { const carte = e.currentTarget.closest('.pole-c'); setRetourne((r) => [...r, k]); requestAnimationFrame(() => carte?.querySelector<HTMLElement>('.b a')?.focus({ preventScroll: true })); }}>
-                <svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.i }} /><h3>{p.n}</h3><p>{p.t}</p><span className="voir">Voir ce qu’il propose</span></button>
+                <svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: p.i }} /><h3>{p.n}</h3><p>{p.t}</p>{p.bientot && <span className="pastille att">Ouvre plus tard</span>}<span className="voir">Voir ce qu’il propose</span></button>
               <div className="b" inert={!retourne.includes(k)}><div className="lab">Ce que le pôle propose</div><ul>{p.o.map((x) => <li key={x}>{x}</li>)}</ul>
                 <div className="b-actions">{sansCarte && <span className="pastille att">Carte requise</span>}<Link className="btn cr sm" href={demande(p.s)}>{sansCarte ? 'Découvrir ce service' : 'Faire une demande'}</Link><button className="lien clair" onClick={(e) => { const carte = e.currentTarget.closest('.pole-c'); setRetourne((r) => r.filter((x) => x !== k)); requestAnimationFrame(() => carte?.querySelector<HTMLElement>('.f')?.focus({ preventScroll: true })); }}>Retourner</button></div></div>
             </div>
@@ -279,40 +372,6 @@ export default function Site() {
 
       <section className="mots-sec"><div className="w">
         <MotsJoolaPublic grand titre="Quelques mots en joola" intro="La langue se transmet d’abord par les mots de tous les jours. Le pôle Culture & Patrimoine en ajoute régulièrement." />
-      </div></section>
-
-      <section className="forum" id="forum"><div className="w">
-        <div className="forum-haut">
-          <div className="forum-texte">
-            <p className="lab revele">Dimanche 10 janvier 2027 · 12 h – 17 h</p>
-            <h2 className="revele">Le forum des familles</h2>
-            <p className="revele">Toutes les familles se retrouvent à l’École Plaisir d’Enfance, 56 rue du Pré-Saint-Gervais, Paris 19e. On y découvre les pôles, on y pose ses questions, on y prend sa carte de membre. Entrée libre.</p>
-            <ul className="forum-plan revele" aria-label="Le plan du forum">
-              {FORUM_PLAN.map(([lieu, quoi]) => <li key={lieu}><b>{lieu}</b><span>{quoi}</span></li>)}
-            </ul>
-            <div className="ctas2 revele">
-              <button className="btn" onClick={ouvrir}>Je m’inscris au forum</button>
-              <a className="btn o" href="/forum/depliant-dieme-kunda.pdf" target="_blank" rel="noopener">Le dépliant (PDF)</a>
-            </div>
-            {inscrits !== null && inscrits > 0 && <p className="small revele">{inscrits} personnes déjà inscrites.</p>}
-          </div>
-          <img className="forum-dessin revele" src="/forum/forum-accueil.webp" alt="Une famille accueillie au forum" loading="lazy" />
-        </div>
-
-        <h3 className="forum-sous revele">Les affiches des salles</h3>
-        <div className="forum-galerie" role="list">
-          {FORUM_AFFICHES.map(([f, t]) => (
-            <a key={f} role="listitem" className="forum-affiche" href={`/forum/kakemono-${f}.webp`} target="_blank" rel="noopener">
-              <img src={`/forum/kakemono-${f}.webp`} alt={`Affiche : ${t}`} loading="lazy" /><span>{t}</span></a>))}
-        </div>
-
-        <h3 className="forum-sous revele">Éducation & Jeunesse : les programmes</h3>
-        <div className="forum-galerie a4" role="list">
-          {[1, 2, 3, 4, 5, 6].map((n) => (
-            <a key={n} role="listitem" className="forum-affiche" href="/forum/affiches-education-jeunesse.pdf" target="_blank" rel="noopener">
-              <img src={`/forum/education-${n}.webp`} alt={`Affiche Éducation & Jeunesse ${n}`} loading="lazy" /></a>))}
-        </div>
-        <p className="small"><a className="lien" href="/forum/affiches-education-jeunesse.pdf" target="_blank" rel="noopener">Télécharger les affiches Éducation & Jeunesse (PDF)</a></p>
       </div></section>
 
       <section className="sorties" id="sorties"><div className="w">
@@ -392,6 +451,7 @@ export default function Site() {
         <div><p>Contact : <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a></p><p>Vos données ne sont ni vendues ni transmises. Vous pouvez les consulter et les corriger depuis votre espace, et les faire supprimer sur simple demande par e-mail.</p></div>
       </div></footer>
 
+      <Visionneuse vue={vue} fermer={() => setVue(null)} changer={(k) => setVue((v) => (v ? { ...v, k } : v))} />
       <InscriptionForum refFen={fen} connecte={connecte} onInscrit={() => setInscrits((n) => (n ?? 0) + 1)} />
     </>
   );

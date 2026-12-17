@@ -23,7 +23,7 @@
   .menu-mobile .btn { margin-top: 12px; }
 }
 @media (max-width: 520px) { .nav .w { gap: 10px; } .nav .btn.sm { padding: 0 14px; font-size: 16px; min-height: 44px; white-space: nowrap; flex: none; } .marque b { font-size: 19px; } }
-@media (max-width: 380px) { .marque b { display: none; } }
+@media (max-width: 430px) { .marque b { display: none; } }
 .burger span { transition: transform .25s var(--ease), opacity .2s; }
 .burger.ouvert span:nth-child(1) { transform: translateY(10.75px) rotate(45deg); }
 .burger.ouvert span:nth-child(2) { opacity: 0; }
@@ -297,7 +297,7 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
 .forum-sous { margin: 56px 0 18px; font-size: 28px; }
 .forum-galerie { display: grid; grid-auto-flow: column; grid-auto-columns: 170px; gap: 14px; overflow-x: auto; padding-bottom: 10px; scroll-snap-type: x mandatory; }
 .forum-galerie.a4 { grid-auto-columns: 210px; }
-.forum-affiche { display: grid; gap: 8px; text-decoration: none; color: inherit; scroll-snap-align: start; }
+.forum-affiche { display: grid; gap: 8px; text-decoration: none; color: inherit; scroll-snap-align: start; background: none; border: 0; padding: 0; cursor: zoom-in; font: inherit; text-align: center; }
 .forum-affiche img { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 6px 18px rgba(28, 40, 70, .14); background: #fff; }
 .forum-affiche span { font: 600 16px var(--cond); text-align: center; }
 @media (max-width: 860px) {
@@ -305,3 +305,27 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
   .forum-dessin { order: -1; max-width: 420px; justify-self: center; }
   .forum-plan li { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Haut de page : le forum à la une */
+.hero-forum { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 34px; max-width: 520px; padding: 14px 18px 14px 14px; border-radius: 18px; background: rgba(255,249,236,.94); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(27,40,59,.10); text-decoration: none; color: var(--ink); opacity: 0; animation: monte 1s 1s forwards; }
+.hero-forum:hover { border-color: var(--bronze); }
+.hero-forum-date { display: grid; place-items: center; width: 76px; height: 76px; border-radius: 14px; background: var(--navy); color: var(--ivoire); line-height: 1; }
+.hero-forum-date b { font: 900 34px var(--titre); }
+.hero-forum-date span { font: 600 16px var(--cond); letter-spacing: .06em; color: var(--sable); }
+.hero-forum-txt { display: grid; gap: 4px; }
+.hero-forum-txt > b { font: 800 24px/1.15 var(--titre); color: var(--navy); }
+.hero-forum-txt > span { font-size: 17px; color: var(--soft); }
+.hero-forum-plus { font: 600 17px var(--cond) !important; letter-spacing: .03em; color: var(--bronze-t, #8A5A2B) !important; }
+@media (max-width: 520px) { .hero-forum { gap: 12px; padding: 12px; } .hero-forum-date { width: 62px; height: 62px; } .hero-forum-date b { font-size: 28px; } .hero-forum-txt > b { font-size: 21px; } }
+.forum-lieu { margin: 0; font-size: 19px; }
+.forum-affiche:focus-visible { outline: 3px solid var(--bronze); outline-offset: 4px; border-radius: 12px; }
+/* Visionneuse */
+.visionneuse { border: 0; padding: 0; margin: auto; max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; background: rgba(17,24,36,.94); color: var(--ivoire); }
+.visionneuse[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+.visionneuse::backdrop { background: rgba(17,24,36,.6); }
+.visionneuse img { justify-self: center; align-self: center; max-width: 100%; max-height: 100%; object-fit: contain; padding: 14px; }
+.vis-barre { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); }
+.vis-barre span { font: 600 18px var(--cond); letter-spacing: .03em; min-width: 12ch; text-align: center; }
+.vis-barre .btn.o { color: var(--ivoire); border-color: rgba(255,249,236,.5); }
+
+@media (max-width: 900px) { .forum-dessin { order: 2; max-height: 340px; object-fit: cover; object-position: 50% 30%; } }
