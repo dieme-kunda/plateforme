@@ -53,9 +53,13 @@ const ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 const UNE_MINUTE = [
   ['Qui sommes-nous ?', 'L’organisation familiale des Diémé et de leurs amis, ici en France et en Casamance. « Kunda », en joola, c’est la maison : pas les murs, les gens qui la tiennent debout.'],
-  ['Pourquoi nous organiser ?', 'Nos parents vieillissent, nos enfants grandissent loin du village et, seul, chacun s’épuise. Ensemble, nous nous entraidons, nous transmettons la langue et les coutumes, et nous bâtissons des projets.'],
-  ['Qui fait vivre la maison ?', 'Un gouvernement : le bureau et huit pôles, chacun avec son responsable de pôle. Des intervenants rémunérés pour les cours du soir, les visites aux parents et les permanences. Des bénévoles pour les événements, et les jeunes de la relève qui apprennent à nos côtés.'],
-  ['Ce que nous ne sommes pas', 'Nous ne remplaçons ni l’avocat, ni le notaire, ni l’assistante sociale. Nous informons, expliquons, orientons, mettons en relation et accompagnons.'],
+  ['Pourquoi nous organiser ?', 'Nos parents vieillissent, nos enfants grandissent loin du village et, seul, chacun s’épuise. Ensemble, on va plus loin.'],
+  ['Qui fait vivre la maison ?', 'Un gouvernement : le bureau et sept pôles, chacun avec son responsable (un huitième, Village & Développement, ouvrira plus tard). Des intervenants rémunérés pour les cours, les visites aux parents et les permanences ; des bénévoles pour les événements ; et les jeunes de la relève.'],
+];
+const GESTES: [string, string][] = [
+  ['S’entraider', 'Une visite aux parents, une démarche qui avance, une présence dans l’épreuve. On oublie qui a envoyé l’argent ; on n’oublie jamais qui est venu.'],
+  ['Transmettre', 'Le nom, la langue joola, les coutumes, le village. Ce que nous ne disons pas à nos enfants, personne ne le leur dira.'],
+  ['Bâtir', 'Les études, le permis, un projet, une maison. Un fonds d’avenir attribué sur dossier par une commission, sur des critères écrits.'],
 ];
 
 const ACCOMPAGNE = [
@@ -235,22 +239,23 @@ export default function Site() {
 
       </div></section>
 
-      <section className="minute" id="maison"><div className="w minute-grille">
-        <div className="minute-texte">
-          <p className="lab revele">La maison en 1 minute</p>
-          <h2 className="revele">Une famille qui s’organise pour durer.</h2>
-          <dl>{UNE_MINUTE.map(([q, r], k) => <div key={q} className="revele" style={{ transitionDelay: `${k * 80}ms` }}><dt>{q}</dt><dd>{r}</dd></div>)}</dl>
-          <div className="ctas2 revele"><Link className="btn" href={entrer}>Entrer dans la maison</Link><a className="btn o" href="#accompagne">Comment on vous accompagne</a></div>
+      <section className="minute" id="maison"><div className="w">
+        <div className="minute-grille">
+          <div className="minute-texte">
+            <p className="lab revele">La maison en 1 minute</p>
+            <h2 className="revele">Une famille qui s’organise pour durer.</h2>
+            <dl>{UNE_MINUTE.map(([q, r], k) => <div key={q} className="revele" style={{ transitionDelay: `${k * 80}ms` }}><dt>{q}</dt><dd>{r}</dd></div>)}</dl>
+          </div>
+          <div className="minute-image revele"><img src="/img/rassemblement.webp" alt="Des familles, vues de dos, marchent ensemble vers un grand baobab orné de fanions" loading="lazy" /></div>
         </div>
-        <div className="minute-image revele"><img src="/img/rassemblement.webp" alt="Des familles, vues de dos, marchent ensemble vers un grand baobab orné de fanions" loading="lazy" /></div>
+        <ol className="minute-gestes" aria-label="Nos trois gestes">
+          {GESTES.map(([t, x], k) => <li key={t} className="revele" style={{ transitionDelay: `${k * 110}ms` }}><h3>{t}</h3><p>{x}</p></li>)}
+        </ol>
+        <div className="minute-bas revele">
+          <p><b>Ce que nous ne sommes pas :</b> nous ne remplaçons ni l’avocat, ni le notaire, ni l’assistante sociale. Nous informons, expliquons, orientons, mettons en relation et accompagnons.</p>
+          <div className="ctas2"><Link className="btn" href={connecte ? '/espace' : creer}>{connecte ? 'Mon espace' : 'Entrer dans la maison'}</Link><a className="btn o" href="#accompagne">Comment on vous accompagne</a></div>
+        </div>
       </div></section>
-
-      <div className="gestes"><div className="w">
-        {[['S’entraider', 'Une visite aux parents, une démarche qui avance, une présence dans l’épreuve. On oublie qui a envoyé l’argent ; on n’oublie jamais qui est venu.'],
-          ['Transmettre', 'Le nom, la langue joola, les coutumes, le village. Ce que nous ne disons pas à nos enfants, personne ne le leur dira.'],
-          ['Bâtir', 'Les études, le permis, un projet, une maison. Un fonds d’avenir attribué sur dossier par une commission, sur des critères écrits.']].map(([t, x], k) => (
-          <div key={t} className="revele" style={{ transitionDelay: `${k * 120}ms` }}><h3>{t}</h3><p>{x}</p></div>))}
-      </div></div>
 
       <section className="accompagne" id="accompagne"><div className="w">
         <div className="acc-haut">
