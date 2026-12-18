@@ -7,7 +7,14 @@ import { FichePersonne, Personne, PICTOS, RolePersonne, datesTexte, messageErreu
 type Lien = { de: string; vers: string; type: 'parent' | 'conjoint'; qualite?: string | null };
 type Donnees = { racine: string; generations: number; noeuds: Personne[] | null; liens: Lien[] };
 type Case = { k: string; vide?: false; p: Personne } | { k: string; vide: true; role: 'pere' | 'mere' | 'enfant'; pour?: string | null; libelle: string };
-type Trait = { d: string; conj?: boolean };
+/** « john » → « John », « badji » → « BADJI » (l'affichage seulement). */
+const beauPrenom = (x?: string | null) => (x ?? '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
+const beauNom = (p: Partial<Personne>) => [beauPrenom(p.prenom), (p.nom_usage || p.nom || '').toUpperCase().replace(/\s*\/\s*/g, ' / ')].filter(Boolean).join(' ');
+type Trait = { d: string; conj?: boolean; c?: string };
+/** Couleurs des couples : une par union, aux couleurs du site. */
+const COULEURS = ['#1B283B', '#55663A', '#A0573C', '#6B4C7A', '#2F6F7A', '#8A6A2E', '#3E5C8A'];
+const MON_COUPLE = '#947352';
+const cleCouple = (a: string, b?: string) => (b ? [a, b].sort().join('|') : a);
 /** Famille d'un frère ou d'une sœur : son conjoint et ses enfants (chargée à part, repliée par défaut). */
 type SousFamille = { noeuds: Personne[]; liens: Lien[]; conjoints: number; enfants: number };
 
@@ -32,10 +39,17 @@ export default function Arbre() {
   const zoneEditeur = useRef<HTMLDivElement>(null);
   const [traits, setTraits] = useState<Trait[]>([]);
   const [taille, setTaille] = useState({ w: 0, h: 0 });
+  // « Tout voir » : l'arbre entier tient dans la largeur de l'écran ; toucher une fiche l'agrandit
+  const [toutVoir, setToutVoir] = useState(true);
+  const [largeur, setLargeur] = useState(0);
+  const [viser, setViser] = useState<string | null>(null);
+  const cadre = useRef<HTMLDivElement>(null);
+  // Voir l'arbre d'une autre personne (frère, épouse, enfant…) ; null = le mien
+  const [centre, setCentre] = useState<{ id: string; nom: string } | null>(null);
 
   const charger = useCallback(async () => {
     setChargement(true);
-    const { data: d, error } = await sb.rpc('arbre', { p_personne: null, p_generations: gens, p_collateraux: collat });
+    const { data: d, error } = await sb.rpc('arbre', { p_personne: centre?.id ?? null, p_generations: gens, p_collateraux: collat });
     setChargement(false);
     if (error) { setErr(messageErreur(error)); setData(null); return; }
     const donnees = d as Donnees;
@@ -62,7 +76,7 @@ export default function Arbre() {
         conjoints: [...conj].filter((c) => c !== R).length, enfants: [...enf].filter((c) => c !== R).length };
     });
     setSous(m);
-  }, [sb, gens, collat]);
+  }, [sb, gens, collat, centre]);
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { if (editeur) setTimeout(() => zoneEditeur.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }, [editeur]);
 
@@ -96,8 +110,8 @@ export default function Arbre() {
   }, [data, sous, deplies]);
 
   /* ---------- Mise en rangées (génération par génération, couples côte à côte) ---------- */
-  const { rangees, parentsDe, conjointsDe, liensRacine, freresSet } = useMemo(() => {
-    const vide = { rangees: [] as [number, Case[]][], parentsDe: new Map<string, string[]>(), conjointsDe: new Map<string, string[]>(), liensRacine: new Map<string, string>(), freresSet: new Set<string>() };
+  const { rangees, parentsDe, conjointsDe, liensRacine, freresSet, couleur, bande, teinte, couples } = useMemo(() => {
+    const vide = { rangees: [] as [number, Case[]][], parentsDe: new Map<string, string[]>(), conjointsDe: new Map<string, string[]>(), liensRacine: new Map<string, string>(), freresSet: new Set<string>(), couleur: new Map<string, string>(), bande: new Map<string, string>(), teinte: new Map<string, string>(), couples: [] as { cle: string; noms: string; c: string }[] };
     const data = vue;
     if (!data?.noeuds) return vide;
     const noeuds = data.noeuds;
@@ -192,11 +206,43 @@ export default function Arbre() {
       if (g === -1) cases.push({ k: 'v-enfant', vide: true, role: 'enfant', libelle: 'Ajouter un enfant' });
       if (cases.length) rangees.push([g, cases]);
     });
-    return { rangees, parentsDe, conjointsDe, liensRacine, freresSet: freres };
+    // Couleurs : chaque couple (ou parent seul) a la sienne ; mon couple est en bronze
+    const couleur = new Map<string, string>();
+    const unions: { cle: string; g: number; ids: string[] }[] = [];
+    const vu = new Set<string>();
+    const ajouterUnion = (ids: string[]) => {
+      const cle = cleCouple(ids[0], ids[1]); if (vu.has(cle)) return; vu.add(cle);
+      const g = Math.max(...ids.map((i) => parId.get(i)?.generation ?? 0));
+      unions.push({ cle, g, ids });
+    };
+    conjointsDe.forEach((cs, a) => cs.forEach((b) => ajouterUnion([a, b])));
+    parentsDe.forEach((ps) => ajouterUnion(ps.slice(0, 2)));
+    unions.sort((a, b) => (b.g - a.g) || ((pos.get(a.ids[0]) ?? 0) - (pos.get(b.ids[0]) ?? 0)));
+    let k = 0;
+    unions.forEach((u) => {
+      if (u.ids.includes(R) && u.ids.length === 2) couleur.set(u.cle, MON_COUPLE);
+      else couleur.set(u.cle, COULEURS[k++ % COULEURS.length]);
+    });
+    const bande = new Map<string, string>(), teinte = new Map<string, string>();
+    noeuds.forEach((n) => {
+      const ps = parentsDe.get(n.id) ?? [];
+      if (ps.length) bande.set(n.id, couleur.get(cleCouple(ps[0], ps[1]))!);
+      const cs = conjointsDe.get(n.id) ?? [];
+      if (cs.length === 1) teinte.set(n.id, couleur.get(cleCouple(n.id, cs[0]))!);
+      else if (!cs.length && ps.length) teinte.set(n.id, couleur.get(cleCouple(ps[0], ps[1]))!);
+      if (!ps.length && cs.length === 1) bande.set(n.id, couleur.get(cleCouple(n.id, cs[0]))!);
+    });
+    const prenom = (id: string) => beauPrenom(parId.get(id)?.prenom) || '…';
+    const couples = unions.filter((u) => u.ids.length === 2 || [...parentsDe.values()].some((ps) => ps.length === 1 && ps[0] === u.ids[0]))
+      .map((u) => ({ cle: u.cle, noms: u.ids.length === 2 ? `${prenom(u.ids[0])} et ${prenom(u.ids[1])}` : `${prenom(u.ids[0])} · autre union`, c: couleur.get(u.cle)! }));
+    return { rangees, parentsDe, conjointsDe, liensRacine, freresSet: freres, couleur, bande, teinte, couples };
   }, [vue]);
 
   /* Rangée des enfants : « neveux et nièces » quand la famille d'un frère ou d'une sœur est dépliée */
-  const nomRangee = (g: number, cases: Case[]) => g === -1 && cases.some((c) => !c.vide && /^(Neveu|Nièce)$/.test(liensRacine.get(c.p.id) ?? ''))
+  // Sur l'arbre d'une autre personne : « Son père », « Ses enfants »…
+  const sien = (t: string) => (centre ? t.replace(/^Moi$/, centre.nom).replace(/^Mon /, 'Son ').replace(/^Ma /, 'Sa ').replace(/^Mes /, 'Ses ') : t);
+  const nomRangee = (g: number, cases: Case[]) => sien(nomRangee0(g, cases));
+  const nomRangee0 = (g: number, cases: Case[]) => g === -1 && cases.some((c) => !c.vide && /^(Neveu|Nièce)$/.test(liensRacine.get(c.p.id) ?? ''))
     ? 'Mes enfants, neveux et nièces' : NOM_GEN(g, collat);
 
   /* ---------- Traits entre les cartes (mesurés après rendu) ---------- */
@@ -210,7 +256,7 @@ export default function Arbre() {
       const A = boite(a), B = boite(b); if (!A || !B || Math.abs(A.y - B.y) > 4) return;
       const [g, d] = A.x < B.x ? [A, B] : [B, A];
       const y = g.y + Math.min(g.h, d.h) / 2;
-      t.push({ d: `M${g.x + g.w} ${y} H${d.x}`, conj: true });
+      t.push({ d: `M${g.x + g.w} ${y} H${d.x}`, conj: true, c: couleur.get(cleCouple(a, b)) });
     }));
     parentsDe.forEach((ps, enfant) => {
       const E = boite(enfant); if (!E) return;
@@ -220,11 +266,11 @@ export default function Arbre() {
       const sources = couple ? [{ x: (P[0].x + P[0].w / 2 + P[1].x + P[1].w / 2) / 2, y: Math.max(P[0].y + P[0].h, P[1].y + P[1].h) }] : P.map((p) => ({ x: p.x + p.w / 2, y: p.y + p.h }));
       sources.forEach((s) => {
         const x2 = E.x + E.w / 2, y2 = E.y, m = (s.y + y2) / 2;
-        t.push({ d: `M${s.x} ${s.y} C${s.x} ${m} ${x2} ${m} ${x2} ${y2}` });
+        t.push({ d: `M${s.x} ${s.y} C${s.x} ${m} ${x2} ${m} ${x2} ${y2}`, c: couleur.get(cleCouple(ps[0], ps[1])) });
       });
     });
     setTraits(t); setTaille({ w: el.scrollWidth, h: el.scrollHeight });
-  }, [data, vue, parentsDe, conjointsDe]);
+  }, [data, vue, parentsDe, conjointsDe, couleur]);
   useLayoutEffect(() => { mesurer(); }, [mesurer, rangees]);
   useEffect(() => {
     const el = plan.current; if (!el || typeof ResizeObserver === 'undefined') return;
@@ -232,10 +278,18 @@ export default function Arbre() {
   }, [mesurer]);
   // centrer la vue sur « Moi » à l'ouverture
   useEffect(() => {
-    const el = plan.current; if (!el || !data) return;
-    const moi = el.querySelector<HTMLElement>(`[data-id="${data.racine}"]`);
-    const sc = el.parentElement; if (moi && sc) sc.scrollLeft = moi.offsetLeft - sc.clientWidth / 2 + moi.offsetWidth / 2;
-  }, [data]);
+    const el = plan.current; if (!el || !data || toutVoir) return;
+    const cible = el.querySelector<HTMLElement>(`[data-id="${viser ?? data.racine}"]`);
+    const sc = cadre.current; if (cible && sc) sc.scrollLeft = cible.offsetLeft - sc.clientWidth / 2 + cible.offsetWidth / 2;
+    if (viser && cible) cible.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+  }, [data, toutVoir, viser]);
+  useEffect(() => {
+    const sc = cadre.current; if (!sc || typeof ResizeObserver === 'undefined') return;
+    const utile = () => { const cs = getComputedStyle(sc); return sc.clientWidth - parseFloat(cs.paddingLeft || '0') - parseFloat(cs.paddingRight || '0'); };
+    const ro = new ResizeObserver(() => setLargeur(utile())); ro.observe(sc); setLargeur(utile()); return () => ro.disconnect();
+  }, []);
+  const echelle = toutVoir && taille.w > 0 && largeur > 0 ? Math.min(1, (largeur - 2) / taille.w) : 1;
+  const reduit = echelle < 0.98;
 
   const ouvrirCase = async (c: Case) => {
     setMsg('');
@@ -248,6 +302,7 @@ export default function Arbre() {
       return;
     }
     const p = c.p;
+    if (centre) return;
     if (p.niveau !== 'complet' || p.modifiable === false || p.est_membre || p.id === data?.racine) return;
     const g = p.generation ?? 0;
     const monEnfant = (parentsDe.get(p.id) ?? []).includes(data!.racine);
@@ -270,31 +325,52 @@ export default function Arbre() {
         </div>
         <button type="button" className="puce-choix" aria-pressed={collat} onClick={() => setCollat(!collat)}>Oncles et tantes</button>
       </div>
-      <p className="small" style={{ margin: 0 }}>Faites glisser l’arbre de côté avec le doigt. Touchez une fiche pour la compléter, ou « Voir sa famille » sous un frère ou une sœur.</p>
+      <div className="fa-arbre-outils">
+        <div className="puces" role="group" aria-label="Affichage">
+          <button type="button" className="puce-choix" aria-pressed={toutVoir} onClick={() => { setViser(null); setToutVoir(true); }}>Tout voir</button>
+          <button type="button" className="puce-choix" aria-pressed={!toutVoir} onClick={() => setToutVoir(false)}>Agrandir</button>
+        </div>
+        {centre && <button type="button" className="btn o sm" onClick={() => { setCentre(null); setDeplies(new Set()); }}>Revenir à mon arbre</button>}
+      </div>
+      {centre && <p className="fa-arbre-centre">Vous regardez l’arbre de <b>{centre.nom}</b>.</p>}
+      <p className="small" style={{ margin: 0 }}>{toutVoir && reduit ? 'Tout l’arbre tient dans l’écran : touchez une personne pour agrandir autour d’elle.' : 'Faites glisser l’arbre de côté avec le doigt. Touchez une fiche pour la compléter, ou « Voir son arbre » pour ouvrir la famille d’une personne.'}</p>
       {msg && <p className="succes" role="status">{msg}</p>}
 
-      <div className="fa-arbre-scroll" aria-busy={chargement}>
+      <div className={`fa-arbre-scroll${reduit ? ' reduit' : ''}`} ref={cadre} aria-busy={chargement}>
         {!data ? <p className="muted" style={{ margin: 0 }}>Nous dessinons votre arbre…</p> : (
-          <div className="fa-arbre-plan" ref={plan} key={`${gens}-${collat}-${vue?.noeuds?.length ?? 0}`}>
+          <div style={reduit ? { width: taille.w * echelle, height: taille.h * echelle } : undefined}
+            onClickCapture={(e) => {
+              if (!reduit) return;
+              const id = (e.target as HTMLElement).closest('[data-id]')?.getAttribute('data-id');
+              e.preventDefault(); e.stopPropagation();
+              setViser(id ?? null); setToutVoir(false);
+            }}>
+          <div className="fa-arbre-plan" ref={plan} key={`${gens}-${collat}-${centre?.id ?? ''}-${vue?.noeuds?.length ?? 0}`}
+            style={reduit ? { transform: `scale(${echelle})`, transformOrigin: '0 0', minWidth: 0 } : undefined}>
             <svg className="fa-arbre-svg" width={taille.w} height={taille.h} aria-hidden="true">
-              {traits.map((t, i) => <path key={i} d={t.d} className={t.conj ? 'conj' : ''} pathLength={1} />)}
+              {traits.map((t, i) => <path key={i} d={t.d} className={t.conj ? 'conj' : ''} style={t.c ? { stroke: t.c } : undefined} pathLength={1} />)}
             </svg>
             {rangees.map(([g, cases]) => (
               <div className="fa-gen" key={g} role="group" aria-label={nomRangee(g, cases)}>
                 <span>{nomRangee(g, cases)}</span>
                 <div className="fa-gen-ligne">
-                  {cases.map((c, i) => c.vide ? (
+                  {cases.filter((c) => !centre || !c.vide).map((c, i) => c.vide ? (
                     <button key={c.k} type="button" className="fa-noeud vide" style={{ ['--i' as any]: i }} onClick={() => ouvrirCase(c)}>{PICTOS.plus}{c.libelle}</button>
-                  ) : <Noeud key={c.k} p={c.p} i={i} racine={c.p.id === data.racine} lien={liensRacine.get(c.p.id) ?? ''} onOuvrir={() => ouvrirCase(c)}
+                  ) : <Noeud key={c.k} p={c.p} i={i} racine={c.p.id === data.racine} lien={sien(liensRacine.get(c.p.id) ?? '')} onOuvrir={() => ouvrirCase(c)}
                     famille={freresSet.has(c.p.id) ? sous[c.p.id] : undefined} deplie={deplies.has(c.p.id)}
-                    onDeplier={() => setDeplies((d) => { const n = new Set(d); if (n.has(c.p.id)) n.delete(c.p.id); else n.add(c.p.id); return n; })} />)}
+                    onDeplier={() => setDeplies((d) => { const n = new Set(d); if (n.has(c.p.id)) n.delete(c.p.id); else n.add(c.p.id); return n; })}
+                    bande={bande.get(c.p.id)} teinte={teinte.get(c.p.id)}
+                    onVoirArbre={c.p.id === data.racine || c.p.niveau === 'masque' || c.p.masque ? undefined : () => { setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre({ id: c.p.id, nom: beauNom(c.p) || 'cette personne' }); }} />)}
                 </div>
               </div>))}
+          </div>
           </div>)}
       </div>
       <div className="fa-arbre-legende" aria-hidden="true">
-        <span><i />parent et enfant</span><span><i className="c" />couple</span><span>† nous a quittés</span>
+        {couples.map((u) => <span key={u.cle}><i className="c" style={{ borderColor: u.c }} />{u.noms}</span>)}
+        <span>† nous a quittés</span>
       </div>
+      <p className="small" style={{ margin: 0 }}>Chaque couple a sa couleur. Le bandeau en haut d’une fiche dit de quel couple la personne est née : des demi-frères et demi-sœurs n’ont pas la même. Un foyer (le couple et ses enfants) partage la même teinte.</p>
       <p className="small" style={{ margin: 0 }}>Les fiches rayées sont privées : la personne, ou son parent, n’a pas choisi de les montrer à la famille.</p>
 
       {editeur && (
@@ -307,17 +383,20 @@ export default function Arbre() {
   );
 }
 
-function Noeud({ p, i, racine, lien, onOuvrir, famille, deplie, onDeplier }: {
+function Noeud({ p, i, racine, lien, onOuvrir, famille, deplie, onDeplier, bande, teinte, onVoirArbre }: {
   p: Personne; i: number; racine: boolean; lien: string; onOuvrir: () => void;
   famille?: SousFamille; deplie?: boolean; onDeplier?: () => void;
+  bande?: string; teinte?: string; onVoirArbre?: () => void;
 }) {
+  const couleurs = { ['--i' as any]: i, ...(bande ? { ['--bande' as any]: bande } : {}), ...(teinte ? { ['--teinte' as any]: teinte } : {}) };
+  const voir = onVoirArbre ? <button type="button" className="lien fa-voir-arbre" onClick={(e) => { e.stopPropagation(); onVoirArbre(); }}>Voir son arbre</button> : null;
   const masque = p.niveau === 'masque' || p.masque;
   const cliquable = !racine && p.niveau === 'complet' && p.modifiable !== false && !p.est_membre;
   const cls = `fa-noeud ${racine ? 'racine' : ''} ${p.decede ? 'defunt' : ''} ${masque ? 'masque' : ''}`;
   const nee = !masque && p.niveau !== 'mineur' ? neeTexte(p) : '';
   const contenu = (<>
     <span className="fa-lien">{lien}</span>
-    <b>{masque ? 'Fiche privée' : p.niveau === 'mineur' ? p.prenom : nomComplet(p) || '—'}</b>
+    <b>{masque ? 'Fiche privée' : p.niveau === 'mineur' ? beauPrenom(p.prenom) : beauNom(p) || '—'}</b>
     {nee && <span className="fa-nee">{nee}</span>}
     {!masque && <span className="fa-dates">{[datesTexte(p), p.village].filter(Boolean).join(' · ')}</span>}
     {p.est_membre && !racine && <span className="pastille ok">Membre</span>}
@@ -327,14 +406,18 @@ function Noeud({ p, i, racine, lien, onOuvrir, famille, deplie, onDeplier }: {
     const compteur = [famille.conjoints ? (famille.conjoints > 1 ? `${famille.conjoints} conjoints` : '1 conjoint') : '',
       famille.enfants ? `${famille.enfants} enfant${famille.enfants > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ');
     return (
-      <div className={cls} data-id={p.id} style={{ ['--i' as any]: i }}>
+      <div className={cls} data-id={p.id} style={couleurs}>
         {contenu}
         {cliquable && <button type="button" className="lien fa-modifier" onClick={onOuvrir} aria-label={`Compléter la fiche de ${nomComplet(p)}`}>Compléter sa fiche</button>}
         <button type="button" className="fa-deplier" aria-expanded={!!deplie} onClick={onDeplier}>
           {deplie ? 'Replier sa famille' : `Voir sa famille · ${compteur}`}</button>
+        {voir}
       </div>);
   }
   return cliquable
-    ? <button type="button" className={cls} data-id={p.id} style={{ ['--i' as any]: i }} onClick={onOuvrir} aria-label={`${lien} : ${nomComplet(p)}. Modifier la fiche`}>{contenu}</button>
-    : <div className={cls} data-id={p.id} style={{ ['--i' as any]: i }}>{contenu}</div>;
+    ? <div className={cls} data-id={p.id} style={couleurs}>
+        <button type="button" className="fa-noeud-ouvrir" onClick={onOuvrir} aria-label={`${lien} : ${nomComplet(p)}. Modifier la fiche`}>{contenu}</button>
+        {voir}
+      </div>
+    : <div className={cls} data-id={p.id} style={couleurs}>{contenu}{voir}</div>;
 }

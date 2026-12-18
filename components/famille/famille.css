@@ -161,3 +161,18 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-proche-choisi { display: grid; grid-template-columns: 48px 1fr; gap: 8px 14px; align-items: center; padding: 14px 16px; border-radius: 14px; background: var(--card); border: 2px solid var(--navy); }
 .fa-proche-choisi p, .fa-proche-choisi .lien { grid-column: 1 / -1; margin: 0; }
 .fa-proche-choisi .lien { justify-self: start; min-height: 48px; }
+
+/* Arbre : couleurs des couples, bandeau de naissance, teinte du foyer, traits épais, « Tout voir » */
+.fa-arbre-svg path { stroke-width: 3.5; }
+.fa-arbre-svg path.conj { stroke-width: 5; }
+.fa-noeud { border-top: 7px solid var(--bande, var(--line)); background: color-mix(in srgb, var(--teinte, #fff) 9%, #fff); border-color: color-mix(in srgb, var(--teinte, var(--line)) 45%, var(--line)); border-top-color: var(--bande, var(--line)); }
+.fa-noeud.racine { border-top-color: var(--bande, var(--navy)); }
+.fa-noeud-ouvrir { display: grid; gap: 4px; align-content: start; padding: 0; margin: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.fa-noeud .fa-voir-arbre { justify-self: start; min-height: 40px; padding: 6px 0 0; font: 600 16px var(--cond); letter-spacing: .03em; }
+.fa-arbre-scroll.reduit { overflow-x: hidden; }
+.fa-arbre-scroll.reduit .fa-noeud, .fa-arbre-scroll.reduit .fa-noeud * { cursor: zoom-in; }
+.fa-arbre-scroll.reduit .fa-gen > span { position: static; }
+.fa-arbre-centre { margin: 0; padding: 10px 14px; border-radius: var(--r); background: var(--ivoire); border: 1px solid var(--bronze-l); }
+.fa-arbre-legende i.c { border-top-width: 5px; }
+.fa-arbre { grid-template-columns: minmax(0, 1fr); } .fa-arbre > * { min-width: 0; }
+.fa-arbre-scroll { contain: inline-size; width: 100%; box-sizing: border-box; }
