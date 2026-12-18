@@ -75,10 +75,23 @@ export function periodeDe(cle: CleP, debut?: string, fin?: string): Periode {
     case 'mois': return { cle, debut: iso(a, mm, 1), fin: iso(a, mm + 1, 0) };
     case 'mois_prec': return { cle, debut: iso(a, mm - 1, 1), fin: iso(a, mm, 0) };
     case 'trimestre': { const t = Math.floor(mm / 3) * 3; return { cle, debut: iso(a, t, 1), fin: iso(a, t + 3, 0) }; }
-    case 'annee': return { cle, debut: iso(a, 0, 1), fin: iso(a, 11, 31) };
-    case 'annee_prec': return { cle, debut: iso(a - 1, 0, 1), fin: iso(a - 1, 11, 31) };
+    case 'annee': { const e = exerciceDe(aujourdhui()); return { cle, debut: e.debut, fin: e.fin }; }
+    case 'annee_prec': { const e = exerciceDe(exerciceDe(aujourdhui()).debut, -1); return { cle, debut: e.debut, fin: e.fin }; }
     default: return { cle: 'perso', debut: debut ?? iso(a, 0, 1), fin: fin ?? aujourdhui() };
   }
+}
+/* Exercice comptable : clos au 31 décembre ; l'exercice 1 va du 4 octobre 2026 au 31 décembre 2027. */
+const DEBUT_EX1 = '2026-10-04', FIN_EX1 = '2027-12-31';
+export type Exercice = { libelle: string; debut: string; fin: string; premier: boolean };
+/** L'exercice qui contient la date ; `decalage = -1` donne le précédent. */
+export function exerciceDe(jour: string, decalage = 0): Exercice {
+  let a = Number(jour.slice(0, 4));
+  const ex = (an: number): Exercice => an <= 2027
+    ? { libelle: 'Exercice 1 (2026-2027)', debut: DEBUT_EX1, fin: FIN_EX1, premier: true }
+    : { libelle: `Exercice ${an}`, debut: `${an}-01-01`, fin: `${an}-12-31`, premier: false };
+  if (jour <= FIN_EX1) a = 2027;
+  if (decalage < 0) a = a <= 2027 ? 2027 : a - 1;
+  return ex(a);
 }
 export const libPeriode = (p: Periode) => `du ${dateFr(p.debut)} au ${dateFr(p.fin)}`;
 /** Période partagée entre les onglets (gardée pendant la session). */
@@ -92,7 +105,10 @@ export function usePeriode(defaut: CleP = 'mois', partage = true) {
 export function ChoixPeriode({ p, changer, sansMois }: { p: Periode; changer: (p: Periode) => void; sansMois?: boolean }) {
   const options: [CleP, string][] = [
     ...(sansMois ? [] : [['mois', 'Ce mois'], ['mois_prec', 'Mois dernier']] as [CleP, string][]),
-    ['trimestre', 'Ce trimestre'], ['annee', `Exercice ${aujourdhui().slice(0, 4)}`], ['annee_prec', `Exercice ${Number(aujourdhui().slice(0, 4)) - 1}`], ['perso', 'Personnalisée'],
+    ['trimestre', 'Ce trimestre'], ['annee', exerciceDe(aujourdhui()).premier ? 'Exercice 1' : `Exercice ${exerciceDe(aujourdhui()).fin.slice(0, 4)}`],
+    // l'exercice précédent n'existe qu'à partir de 2028
+    ...(exerciceDe(aujourdhui()).premier ? [] : [['annee_prec', exerciceDe(exerciceDe(aujourdhui()).debut, -1).premier ? 'Exercice 1' : `Exercice ${exerciceDe(exerciceDe(aujourdhui()).debut, -1).fin.slice(0, 4)}`]] as [CleP, string][]),
+    ['perso', 'Personnalisée'],
   ];
   return (
     <div className="fin-periode">

@@ -8,6 +8,7 @@ import {
   BarresMois, ChoixPeriode, Donut, PALETTE, Tuile, couleurCategorie, couleurObjet, controleJournal, dateFr, infoPole, libCategorie, libMoyen, libObjet, toutesLesLignes, usePeriode, type Ecriture, type Part,
 } from './commun';
 import type { Onglet } from './Finances';
+import { CartesARenouveler, FondsSolidarite } from './Exercice';
 
 const ORDRE_MOYENS = ['especes', 'cheque', 'virement', 'helloasso', 'carte_bancaire', 'prelevement'];
 const jours = (d?: string | null) => (d ? Math.max(0, Math.floor((Date.now() - +new Date(`${d}T12:00:00`)) / 864e5)) : 0);
@@ -91,6 +92,8 @@ export default function TableauFinances({ vers }: { vers: (o: Onglet, s?: string
             <Tuile libelle="Cotisations attendues par mois" valeur={eur(t.adhesion?.cotisations_mensuelles_attendues)} detail="Mensuelles et seniors, cartes actives" />
           </div>
         </section>
+        <FondsSolidarite debut={p.debut} fin={p.fin} />
+        <CartesARenouveler />
       </>)}
     </section>
   );

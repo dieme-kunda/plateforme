@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   const ref = p.id as string;
   try {
     const intention = await creerCheckout({
-      montantCents: Math.round(Number(p.montant) * 100), libelle: Number(p.echeances) > 1 ? `${p.libelle} (12 mois, débitée chaque mois)` : p.libelle,
+      montantCents: Math.round(Number(p.montant) * 100), libelle: Number(p.echeances) > 1 ? `${p.libelle} (${p.echeances} mois, jusqu’en décembre)` : p.libelle,
       don: corps.objet === 'don' || cagnotte, ref, echeances: Number(p.echeances ?? 1),
       retour: `${origine}/paiement/retour?ref=${ref}${slugCagnotte ? `&c=${slugCagnotte}` : ''}`,
       erreur: `${origine}/paiement/retour?ref=${ref}&echec=1${slugCagnotte ? `&c=${slugCagnotte}` : ''}`,

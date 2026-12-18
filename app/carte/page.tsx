@@ -88,8 +88,8 @@ export default function PresenterMaCarte() {
   };
 
   const billet = carte?.billets?.find((b) => b.slug === vue);
-  // Même règle que la base : 15 jours de grâce après l'échéance
-  const expiree = !!carte?.valide_jusquau && new Date(carte.valide_jusquau).getTime() + 16 * 864e5 < Date.now();
+  // Même règle que la base : la carte expire le soir du 31 décembre, sans délai de grâce
+  const expiree = !!carte?.valide_jusquau && new Date(`${String(carte.valide_jusquau).slice(0, 10)}T23:59:59`).getTime() < Date.now();
   const active = carte?.statut === 'active' && !expiree;
   const valeur = billet ? billet.code : carte?.jeton ? `https://diemekunda.com/verif/${carte.jeton}` : '';
 

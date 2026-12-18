@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Chargement, Ico, Puces, Vide, exporterCsv, messageErreur, type R } from '../outils';
 import { ChoixPeriode, controleJournal, dateFr, eur2, libCategorie, libMoyen, libObjet, montantCsv, toutesLesLignes, usePeriode, type Ecriture } from './commun';
+import { Exercices } from './Exercice';
 
 type Sous = 'journal' | 'grandlivre' | 'plan';
 const JOURNAUX: Record<string, string> = { CA: 'Caisse', BQ: 'Banque', HA: 'HelloAsso', OD: 'Opérations diverses' };
@@ -26,6 +27,7 @@ export default function Comptabilite() {
   return (
     <section className="ad-pile" aria-label="Comptabilité">
       <Puces label="Rubrique" valeur={sous} changer={setSous} options={[['journal', 'Journal et export'], ['grandlivre', 'Grand livre'], ['plan', 'Plan comptable']]} />
+      {sous === 'journal' && <Exercices />}
       {sous === 'plan' ? <PlanComptable /> : (<>
         <div className="fin-entete"><ChoixPeriode p={p} changer={setP} /><button className="btn o sm" onClick={charger}>Actualiser</button></div>
         <p className="erreur" role="alert">{err}</p>

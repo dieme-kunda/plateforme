@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
 import { usePolesCouleurs } from '@/components/activites/commun';
-import { Chargement, Ico, eur, exporterCsv, messageErreur, type R } from '../outils';
+import { Chargement, Ico, aujourdhui, eur, exporterCsv, messageErreur, type R } from '../outils';
 import {
-  BarreH, BarresMois, C_DEPENSES, C_RECETTES, ChoixPeriode, Donut, Tuile, cents, couleurCategorie, couleurObjet, dateFr, eur2, infoPole, libCategorie, libMois, libObjet, libPeriode, montantCsv, usePeriode, type Part,
+  BarreH, BarresMois, exerciceDe, C_DEPENSES, C_RECETTES, ChoixPeriode, Donut, Tuile, cents, couleurCategorie, couleurObjet, dateFr, eur2, infoPole, libCategorie, libMois, libObjet, libPeriode, montantCsv, usePeriode, type Part,
 } from './commun';
 
 const trier = (o?: Record<string, number>) => Object.entries(o ?? {}).map(([k, v]) => [k, Number(v)] as [string, number]).sort((a, b) => b[1] - a[1]);
@@ -14,7 +14,8 @@ const trier = (o?: Record<string, number>) => Object.entries(o ?? {}).map(([k, v
 export default function AssembleeGenerale() {
   const sb = createClient();
   const poles = usePolesCouleurs();
-  const [p, setP] = usePeriode('annee_prec', false);
+  // pendant l'exercice 1, il n'y a pas encore d'exercice précédent
+  const [p, setP] = usePeriode(exerciceDe(aujourdhui()).premier ? 'annee' : 'annee_prec', false);
   const [r, setR] = useState<R | null>(null);
   const [err, setErr] = useState('');
   const zone = useRef<HTMLDivElement>(null);

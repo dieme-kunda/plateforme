@@ -55,12 +55,11 @@ export const correspond = (q: string, ...champs: any[]) => {
   return t.split(/\s+/).every((mot) => h.includes(mot));
 };
 
-// Statut de carte tel qu'il se vit (une carte « active » dont la date est passée de plus de 15 jours est expirée)
+// Statut de carte tel qu'il se vit (une carte « active » dont le 31 décembre est passé est expirée)
 export function etatCarte(m: R): { cle: string; libelle: string; ton: 'ok' | 'att' | 'err' } {
   let cle = m.statut ?? 'sans_carte';
   if (cle === 'active' && m.carte_valide_jusquau) {
-    const fin = new Date(m.carte_valide_jusquau); fin.setDate(fin.getDate() + 15);
-    if (fin.toISOString().slice(0, 10) < aujourdhui()) cle = 'expiree';
+    if (String(m.carte_valide_jusquau).slice(0, 10) < aujourdhui()) cle = 'expiree';
   }
   return { cle, libelle: STATUTS_CARTE[cle] ?? cle, ton: cle === 'active' ? 'ok' : cle === 'sans_carte' ? 'att' : 'err' };
 }

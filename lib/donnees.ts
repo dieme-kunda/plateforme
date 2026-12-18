@@ -78,10 +78,18 @@ export const fmtDate = (d: string | Date, opts: Intl.DateTimeFormatOptions = { d
 export const fmtHeure = (d: string | Date) =>
   new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
 
-/** Carte valable aujourd'hui : même règle que la base (carte_valide) — statut « active » et date de fin + 15 jours de grâce non dépassée. */
+/** Carte valable aujourd'hui : même règle que la base (carte_valide) — statut « active » et 31 décembre non dépassé (pas de délai de grâce). */
 export function carteValable(p?: { statut?: string | null; carte_valide_jusquau?: string | null } | null): boolean {
   if (!p || p.statut !== 'active') return false;
   if (!p.carte_valide_jusquau) return true;
-  const fin = new Date(`${p.carte_valide_jusquau}T12:00:00`); fin.setDate(fin.getDate() + 15);
-  return fin.toISOString().slice(0, 10) >= new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  return p.carte_valide_jusquau.slice(0, 10) >= new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 }
+
+/** Fin de validité d'une carte payée tel jour : payée avant le 1er octobre, jusqu'au 31/12 de l'année ; à partir du 1er octobre, jusqu'au 31/12 de l'année suivante. */
+export function finCarte(jour?: string): string {
+  const d = jour ?? new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const [a, m] = d.split('-').map(Number);
+  return `${m >= 10 ? a + 1 : a}-12-31`;
+}
+/** Mois restants jusqu'en décembre, mois en cours compris. */
+export const moisJusquADecembre = () => 13 - Number(new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', month: 'numeric' }).format(new Date()));

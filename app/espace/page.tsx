@@ -19,7 +19,7 @@ import QuestionsGuide from '@/components/guides/QuestionsGuide';
 import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
-import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure, carteValable } from '@/lib/donnees';
+import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
 import '../espace.css';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
@@ -432,6 +432,8 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   }, [sb, p.id]);
   const [nouveauxRapports, setNouveauxRapports] = useState<R[]>([]);
   useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setNouveauxRapports(((data as R[]) ?? []).filter((x) => x.nouveaux > 0))); }, [sb]);
+  const [rappel, setRappel] = useState<R | null>(null);
+  useEffect(() => { sb.rpc('mon_rappel_carte').then(({ data }) => setRappel((data as R) ?? null)); }, [sb]);
   const lire = (id: string) => { const n = [...new Set([...lues, id])]; setLues(n); try { localStorage.setItem('dk-lues', JSON.stringify(n)); } catch { /* rien */ } };
 
   const valide = carteValable(p);
@@ -443,7 +445,8 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   if (!p.mot_de_passe_le) actions.push({ t: 'Créer mon mot de passe', d: 'Pour entrer depuis n’importe quel téléphone ou ordinateur sans attendre de code. Vous restez connecté sur cet appareil.', b: 'Créer', f: () => { location.href = '/mot-de-passe'; } });
   if (!p.formule_souhaitee) actions.push({ t: 'Choisir ma participation', d: 'Carte seule, cotisation ou senior : choisissez ce qui vous convient, en deux touchers.', b: 'Choisir', f: () => { location.href = '/bienvenue?etape=participation'; } });
   if (!p.fiche_complete) actions.push({ t: 'Terminer ma fiche', d: 'Il reste quelques questions. Tout ce que vous avez déjà rempli est gardé.', b: 'Reprendre', f: () => { location.href = '/bienvenue'; } });
-  if (!valide) actions.push({ t: 'Activer ma carte', d: 'Votre carte s’active dès que vos 30 € sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu.', b: 'Voir comment', f: () => aller('carte') });
+  if (valide && rappel) actions.push({ t: 'Renouveler ma carte', d: `Votre carte expire le 31 décembre. Renouvelée maintenant, elle est valable jusqu’au ${fmtDate(rappel.nouvelle_fin, { dateStyle: 'long' })}.`, b: 'Renouveler', f: () => aller('carte') });
+  if (!valide) actions.push({ t: 'Activer ma carte', d: `Votre carte s’active dès que vos 30 € sont réglés, et vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}. Au forum, payez en espèces à l’accueil et repartez avec un reçu.`, b: 'Voir comment', f: () => aller('carte') });
   if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Voir ma carte', f: () => aller('carte') });
   if (prochain && !estInscrit && prochain.inscriptions_ouvertes) actions.push({ t: `M’inscrire : ${prochain.titre}`, d: 'Un toucher, et votre billet QR arrive dans votre espace.', b: 'M’inscrire', f: () => aller('agenda') });
   nouveauxRapports.forEach((x) => actions.unshift({ t: `Nouveau rapport : ${x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'un proche'}`, d: `${x.nouveaux} rapport${x.nouveaux > 1 ? 's' : ''} de la maison sur votre proche.`, b: 'Lire', f: () => aller('suivi') }));
@@ -771,6 +774,24 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
 }
 
 /* ================================================================ Ma carte */
+// Rappel de renouvellement, à partir du 1er octobre, pour une carte qui expire le 31 décembre
+// (la base garde la date de chaque rappel vu : preuve pour l'article 10 des statuts)
+function RappelRenouvellement() {
+  const sb = createClient();
+  const [r, setR] = useState<R | null>(null);
+  useEffect(() => { sb.rpc('mon_rappel_carte').then(({ data }) => setR((data as R) ?? null)); }, [sb]);
+  if (!r) return null;
+  const dernier = r.rappel === '1er_decembre';
+  return (
+    <div className="panneau" role="status" style={{ display: 'grid', gap: 10, borderLeft: `6px solid var(${dernier ? '--err' : '--bronze'})` }}>
+      <h3>{dernier ? 'Votre carte expire le 31 décembre' : 'C’est le moment de renouveler votre carte'}</h3>
+      <p style={{ margin: 0 }}>Votre carte est valable jusqu’au {fmtDate(r.fin, { dateStyle: 'long' })}. Renouvelée maintenant, elle vaut jusqu’au {fmtDate(r.nouvelle_fin, { dateStyle: 'long' })} : vous ne perdez rien en vous y prenant tôt.{dernier ? ' Après le 31 décembre, la carte n’est plus valable, il n’y a pas de délai supplémentaire.' : ''}</p>
+      <PayerEnLigne objet="carte" libelle="Renouveler ma carte en ligne" />
+      <p className="small muted" style={{ margin: 0 }}>Vous pouvez aussi régler en espèces ou par chèque auprès de la trésorerie.</p>
+    </div>
+  );
+}
+
 function RetourPaiement() {
   const [r, setR] = useState<{ etat: string; recu?: string } | null>(null);
   useEffect(() => {
@@ -803,14 +824,14 @@ function PayerEnLigne({ objet, libelle }: { objet: string; libelle: string }) {
     <div style={{ display: 'grid', gap: 6 }}>
       <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi} onClick={payer}>{envoi ? 'Ouverture du paiement…' : libelle}</button>
       <p className="small muted" style={{ margin: 0 }}>{objet === 'cotisation_par_carte'
-        ? 'Paiement sécurisé par HelloAsso : vous entrez votre carte une seule fois, chez HelloAsso. Le premier mois est débité aujourd’hui, puis le même jour chaque mois pendant 12 mois. Chaque mois, un reçu numéroté arrive dans votre espace.'
+        ? 'Paiement sécurisé par HelloAsso : vous entrez votre carte une seule fois, chez HelloAsso. Le premier mois est débité aujourd’hui, puis le même jour chaque mois jusqu’en décembre. En janvier, vous relancez la cotisation pour l’année. Chaque mois, un reçu numéroté arrive dans votre espace.'
         : 'Paiement sécurisé par HelloAsso, par carte bancaire. Votre reçu numéroté arrive dans votre espace.'}{etat.test ? ' (Mode test : aucun débit réel.)' : ''}</p>
       {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
     </div>
   );
 }
 
-// Cotisation mensuelle : par carte (échéancier HelloAsso de 12 mois) ou par virement permanent depuis sa banque.
+// Cotisation mensuelle : par carte (échéancier HelloAsso jusqu'en décembre) ou par virement permanent depuis sa banque.
 // Le site ne demande jamais le RIB des familles.
 function CotisationChaqueMois({ p }: { p: R }) {
   const sb = createClient();
@@ -937,9 +958,9 @@ function PayerPourUnProche({ p }: { p: R }) {
             {!actif?.actif ? <p className="small muted" style={{ margin: 0 }}>Le paiement en ligne n’est pas encore ouvert : réglez au forum ou auprès de la trésorerie, en donnant son numéro.</p>
               : proche.charte && !proche.suspendue && (
               <div className="es-proche-b">
-                {!proche.carte_valide && <button className="btn" disabled={!!envoi} onClick={() => payer('carte')}>{envoi === 'carte-1' ? 'Ouverture…' : `Payer sa carte (${eurs(proche.tarif_carte)} pour un an)`}</button>}
+                {!proche.carte_valide && <button className="btn" disabled={!!envoi} onClick={() => payer('carte')}>{envoi === 'carte-1' ? 'Ouverture…' : `Payer sa carte (${eurs(proche.tarif_carte)}, valable jusqu’au 31/12/${finCarte().slice(0, 4)})`}</button>}
                 {proche.carte_valide && <button className="btn" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle')}>{envoi === 'cotisation_mensuelle-1' ? 'Ouverture…' : `Payer un mois de cotisation (${eurs(proche.tarif_cotisation)})`}</button>}
-                {proche.carte_valide && !proche.plan_actif && <button className="btn o" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle', 12)}>{envoi === 'cotisation_mensuelle-12' ? 'Ouverture…' : `Sa cotisation chaque mois sur ma carte (${eurs(proche.tarif_cotisation)} × 12)`}</button>}
+                {proche.carte_valide && !proche.plan_actif && <button className="btn o" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle', 12)}>{envoi === 'cotisation_mensuelle-12' ? 'Ouverture…' : `Sa cotisation chaque mois sur ma carte (${eurs(proche.tarif_cotisation)} par mois, jusqu’en décembre)`}</button>}
                 {proche.plan_actif && <p className="small" style={{ margin: 0 }}>Sa cotisation par carte est déjà en place.</p>}
                 <p className="small muted" style={{ margin: 0 }}>Paiement sécurisé par HelloAsso, avec votre carte bancaire.{proche.senior ? ' Tarif senior appliqué.' : ''}{actif.test ? ' (Mode test : aucun débit réel.)' : ''}</p>
               </div>)}
@@ -1002,6 +1023,7 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
   return (
     <div className="es-pile">
       <RetourPaiement />
+      {valide && <RappelRenouvellement />}
       <div className="es-titre"><h2>Ma carte</h2><p>Montrez-la à l’entrée des événements et chez les partenaires. Le QR permet à l’équipe de vérifier qu’elle est valide.</p></div>
       <div className="es-carte-zone">
         <CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.formule, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton, lignee }} onPresenter={presenter} />
@@ -1012,7 +1034,7 @@ function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: st
       {!valide && (
         <div className="panneau" style={{ display: 'grid', gap: 10, borderLeft: '6px solid var(--bronze)' }}>
           <h3>Activer ma carte</h3>
-          <p style={{ margin: 0 }}>Votre carte s’active dès que vos 30 € sont réglés. Au forum du 10 janvier, payez en espèces à l’accueil : un reçu numéroté vous est remis et la carte s’active tout de suite.</p>
+          <p style={{ margin: 0 }}>Votre carte s’active dès que vos 30 € sont réglés. Payée aujourd’hui, elle est valable jusqu’au 31 décembre {finCarte().slice(0, 4)}. Au forum du 10 janvier, payez en espèces à l’accueil : un reçu numéroté vous est remis et la carte s’active tout de suite.</p>
           <PayerEnLigne objet="carte" libelle="Payer ma carte en ligne" />
           <p style={{ margin: 0 }} className="muted">En attendant, vous lisez les annonces et vous vous inscrivez aux événements ouverts.</p>
         </div>
