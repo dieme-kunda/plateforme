@@ -122,8 +122,8 @@ export function ReglagesBanque() {
 const CLES_ACCOMP: [string, string, string][] = [
   ['accomp_seuil', 'Participants couverts par le premier accompagnateur', 'Ex. 10 : jusqu’à 10 participants, un seul accompagnateur'],
   ['accomp_palier', 'Un accompagnateur de plus par tranche de', 'Ex. 5 : 11 à 15 participants, 2 ; 16 à 20, 3'],
-  ['indemnite_accomp_jour', 'Indemnité par journée (€)', 'Payée sur facture aux accompagnateurs rémunérés'],
-  ['indemnite_accomp_demi', 'Indemnité par demi-journée, moins de 4 h (€)', ''],
+  ['indemnite_accomp_jour', 'Indemnité facturée par journée (€)', 'Montant de la facture ; l’accompagnateur en garde environ 74 %'],
+  ['indemnite_accomp_demi', 'Indemnité facturée par demi-journée, moins de 4 h (€)', ''],
 ];
 export function ReglagesAccompagnement() {
   const sb = createClient();
@@ -147,7 +147,7 @@ export function ReglagesAccompagnement() {
   return (
     <section className="ad-reglages" aria-labelledby="t-accomp-regl">
       <h2 id="t-accomp-regl" className="ad-h2">Accompagnateurs des sorties</h2>
-      <p>Le nombre d’accompagnateurs se calcule seul pour chaque sortie. Avec des mineurs, on ne descend jamais sous 1 adulte pour 8 enfants de moins de 6 ans et 1 pour 12 de 6 ans et plus. Les indemnités suivent le minimum légal d’un animateur occasionnel (contrat d’engagement éducatif) : 4,3 fois le SMIC horaire par jour, soit 53,79 € depuis le 1er décembre 2026. À mettre à jour quand le SMIC change.</p>
+      <p>Le nombre d’accompagnateurs se calcule seul pour chaque sortie. Avec des mineurs, on ne descend jamais sous 1 adulte pour 8 enfants de moins de 6 ans et 1 pour 12 de 6 ans et plus. Les indemnités sont fixées pour que l’accompagnateur garde en net le minimum légal d’un animateur occasionnel (4,3 fois le SMIC horaire par jour, soit 53,79 € depuis le 1er décembre 2026), après ses cotisations d’auto-entrepreneur (25,8 %) : 72,49 € facturés la journée, 36,25 € la demi-journée. Calcul : net voulu ÷ 0,742. À mettre à jour quand le SMIC ou le taux change.</p>
       <div className="panneau ad-reglage-ligne" style={{ flexWrap: 'wrap' }}>
         {CLES_ACCOMP.map(([k, l, a]) => (
           <label key={k} className="champ" style={{ minWidth: 200 }}><span>{l}</span>

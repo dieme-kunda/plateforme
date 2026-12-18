@@ -95,7 +95,7 @@ function CarteSortie({ s, vehicule, recharger }: { s: Sortie; vehicule: boolean;
       <p className="res-meta">
         <span>{s.participants} inscrit{s.participants > 1 ? 's' : ''}{s.mineurs ? `, dont ${s.mineurs} mineur${s.mineurs > 1 ? 's' : ''}` : ''}</span>
         <span>{s.requis} accompagnateur{s.requis > 1 ? 's' : ''} nécessaire{s.requis > 1 ? 's' : ''}{manque > 0 ? ` · il en manque ${manque}` : ' · complet'}</span>
-        {s.indemnite > 0 && <span className="res-gratuit">Indemnité : {euros(s.indemnite)} sur facture</span>}
+        {s.indemnite > 0 && <span className="res-gratuit">Indemnité : {euros(s.indemnite)} sur facture, soit environ {euros(Math.round(s.indemnite * 0.742 * 100) / 100)} net pour vous</span>}
       </p>
       {s.mon_statut && <p className={s.mon_statut === 'retenu' ? 'succes' : 'small'} style={{ margin: 0 }}>{STATUT[s.mon_statut]}</p>}
       {ouvert ? (
