@@ -483,3 +483,14 @@
 .sv-bilan li { display: grid; gap: 2px; padding: 10px 14px; border-radius: var(--r); background: var(--creme2, #F4ECE1); }
 .sv-seances li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .sv-seances li:last-child { border-bottom: 0; }
+
+/* Pensé pour vous : activités qui concernent la famille */
+.es-pourvous { display: grid; gap: 10px; }
+.es-pourvous ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.es-pourvous li { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; justify-content: space-between; padding: 16px 18px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--bronze-l); }
+.es-pourvous li.nouv { border-left-color: var(--bronze); background: var(--ivoire); }
+.es-pourvous li > div { display: grid; gap: 3px; min-width: min(100%, 260px); flex: 1; }
+.es-pourvous li b { font: 700 21px/1.25 var(--titre); color: var(--navy); }
+.es-pourvous li span { font-size: 17px; color: var(--soft); }
+.es-pourvous .pv-pour { color: var(--bronze-t); font-weight: 600; }
+.es-pourvous .pastille { justify-self: start; }

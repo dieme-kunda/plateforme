@@ -422,6 +422,39 @@ function Installer({ evt, toujours }: { evt: any; toujours?: boolean }) {
 }
 
 /* ================================================================ Accueil */
+/** Activités publiées qui concernent ce membre : l'âge d'un enfant du foyer, ou un besoin d'accompagnateurs. */
+function PourVous({ aller }: { aller: Aller }) {
+  const sb = useMemo(() => createClient(), []);
+  const [l, setL] = useState<R[]>([]);
+  useEffect(() => {
+    sb.rpc('mes_sollicitations').then(({ data }) => {
+      const x = (data ?? []) as R[]; setL(x);
+      if (x.some((s) => s.nouvelle)) setTimeout(() => sb.rpc('marquer_sollicitations_vues'), 1500);
+    });
+  }, [sb]);
+  if (!l.length) return null;
+  const age = (s: R) => s.age_min != null && s.age_max != null ? `${s.age_min} à ${s.age_max} ans` : s.age_min != null ? `dès ${s.age_min} ans` : s.age_max != null ? `jusqu’à ${s.age_max} ans` : '';
+  return (
+    <section className="es-pourvous" aria-labelledby="t-pourvous">
+      <p className="es-lab" id="t-pourvous">Pensé pour vous</p>
+      <ul>{l.map((s) => (
+        <li key={s.id} className={s.nouvelle ? 'nouv' : ''}>
+          <div>
+            {s.nouvelle && <span className="pastille att">Nouveau</span>}
+            <b>{s.titre}</b>
+            <span>{fmtDate(s.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(s.debut)}{s.lieu ? ` · ${s.lieu}` : ''}</span>
+            <span className="pv-pour">{s.raison === 'accompagner'
+              ? 'La maison cherche des accompagnateurs pour cette sortie.'
+              : `Pour ${(s.pour ?? []).join(', ').replace(/, ([^,]*)$/, ' et $1')}${age(s) ? ` (${age(s)})` : ''}.`}</span>
+          </div>
+          {s.raison === 'accompagner'
+            ? <button className="btn sm" onClick={() => aller('accompagner')}>Je peux accompagner</button>
+            : <a className="btn sm" href={`/activites/${encodeURIComponent(s.slug)}`}>Voir et inscrire</a>}
+        </li>))}</ul>
+    </section>
+  );
+}
+
 function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any }) {
   const sb = createClient();
   const [annonces, setAnnonces] = useState<R[] | null>(null);
@@ -489,6 +522,8 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
           <a className="btn plein" href="/carte"><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
         </div>
       </section>
+
+      <PourVous aller={aller} />
 
       <FilActualite publicSeul={false} titre="À la une"
         ouvrirEvenement={(e) => { location.href = `/activites/${encodeURIComponent(e.slug)}`; }}

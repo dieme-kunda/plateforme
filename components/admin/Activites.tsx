@@ -669,6 +669,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
         </>)}
       </section>
 
+      {e.statut === 'publie' && <Prevenus id={e.id} />}
       {e.type === 'sortie' && <AccompagnementSortie id={e.id} gere={gere} />}
 
       {/* Émargement par séance */}
@@ -740,4 +741,20 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
 function BoutonCopier({ texte, libelle }: { texte: string; libelle: string }) {
   const [ok, setOk] = useState(false);
   return <button className="btn o" onClick={async () => { setOk(await copier(texte)); setTimeout(() => setOk(false), 2500); }}>{ok ? 'Copié' : libelle}</button>;
+}
+
+/** Combien de familles et d'accompagnateurs la maison a prévenus automatiquement à la publication. */
+function Prevenus({ id }: { id: string }) {
+  const sb = useMemo(() => createClient(), []);
+  const [l, setL] = useState<R[] | null>(null);
+  useEffect(() => { sb.rpc('sollicitations_evenement', { p_evt: id }).then(({ data }) => setL((data ?? []) as R[])); }, [sb, id]);
+  if (!l || !l.length) return null;
+  const f = l.find((x) => x.raison === 'pour_ma_famille'), a = l.find((x) => x.raison === 'accompagner');
+  return (
+    <p className="small" style={{ margin: 0, padding: '12px 14px', borderRadius: 12, background: 'var(--ivoire)', border: '1px solid var(--line)' }}>
+      <b>Prévenus automatiquement à la publication :</b>{' '}
+      {[f && `${f.prevenus} famille${f.prevenus > 1 ? 's' : ''} dont un enfant a l’âge (${f.vus} l’ont vu)`,
+        a && `${a.prevenus} accompagnateur${a.prevenus > 1 ? 's' : ''} (${a.vus} l’ont vu)`].filter(Boolean).join(' · ')}.
+    </p>
+  );
 }
