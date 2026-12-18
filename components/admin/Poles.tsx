@@ -8,6 +8,7 @@ import { ACTIVITES, BESOINS, LOGEMENTS } from '@/components/famille/commun';
 import Demandes from './Demandes';
 import { DepensesPole } from './finances/Depenses';
 import Activites, { OngletsPole, useCouleurPole } from './Activites';
+import RessourcesPole from './Ressources';
 import { Chargement, Ico, Puces, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 
 type Def = [string, string]; // clé, libellé
@@ -15,7 +16,7 @@ type Def = [string, string]; // clé, libellé
 const CHIFFRES: Record<string, Def[]> = {
   education: [['jeunes', 'jeunes de moins de 26 ans'], ['scolarises', 'à l’école ou étudiants'], ['soutien_scolaire', 'besoin de soutien scolaire'],
     ['orientation', 'besoin d’orientation'], ['stage_alternance', 'cherchent un stage ou une alternance'], ['activites', 'activités et sorties'], ['garde', 'garde d’enfant']],
-  solidarite: [['aines_65', 'aînés de 65 ans et plus'], ['retraites', 'à la retraite'], ['au_pays', 'aînés vivant hors de France']],
+  solidarite: [['aines_65', 'aînés de 65 ans et plus'], ['retraites', 'à la retraite'], ['au_pays', 'aînés vivant hors de France'], ['handicap', 'handicap, TDAH ou DYS']],
   juridique: [['retraites', 'à la retraite'], ['proprietaires', 'propriétaires'], ['locataires', 'locataires'], ['heberges', 'hébergés']],
   entrepreneuriat: [['recherche_emploi', 'cherchent un emploi'], ['stage_alternance', 'cherchent un stage ou une alternance'], ['en_activite', 'en activité']],
   culture: [['villages_a_valider', 'villages à valider'], ['defunts_registre', 'défunts au registre']],
@@ -37,7 +38,7 @@ const age = (l: R) => (l.age != null ? `${l.age} ans` : '');
 const COLONNES: Record<string, Col[]> = {
   education: [['age', 'Âge', age], ['classe', 'Classe', (l) => l.classe ?? ''], ['etablissement', 'Établissement', (l) => l.etablissement ?? ''],
     ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? '']],
-  solidarite: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['ville', 'Ville', (l) => l.ville ?? ''], ['pays', 'Pays', (l) => l.pays ?? '']],
+  solidarite: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? ''], ['pays', 'Pays', (l) => l.pays ?? '']],
   juridique: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['metier', 'Métier', (l) => l.metier ?? ''],
     ['logement', 'Logement', (l) => lib(LOGEMENTS, l.logement)], ['ville', 'Ville', (l) => l.ville ?? '']],
   entrepreneuriat: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['metier', 'Métier', (l) => l.metier ?? ''],
@@ -271,6 +272,8 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
           </section>
         )}
         {!cols.length && !v.noms && <p className="muted">Les noms sont visibles par le responsable et l’adjoint du pôle.</p>}
+
+        {!['communication', 'finances'].includes(pole) && <RessourcesPole pole={pole} />}
 
         {(gouv || tresorerie || moi?.dirige) && <DepensesPole pole={pole} />}
 

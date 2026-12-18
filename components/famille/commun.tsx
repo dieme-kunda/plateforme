@@ -41,7 +41,7 @@ export const ACTIVITES: [Activite, string][] = [
 export const LOGEMENTS: [Logement, string][] = [['proprietaire', 'Propriétaire'], ['locataire', 'Locataire'], ['heberge', 'Hébergé(e)'], ['autre', 'Autre']];
 export const BESOINS: [string, string][] = [
   ['soutien_scolaire', 'Soutien scolaire'], ['orientation', 'Orientation'], ['stage_alternance', 'Stage ou alternance'],
-  ['activites', 'Activités et sorties'], ['garde', 'Garde d’enfant'], ['autre', 'Autre besoin'],
+  ['activites', 'Activités et sorties'], ['garde', 'Garde d’enfant'], ['handicap', 'Handicap, TDAH ou DYS'], ['autre', 'Autre besoin'],
 ];
 export const TYPES_VILLAGE2: Record<string, string> = { maternel: 'village de la mère', origine: 'village d’origine', alliance: 'autre village', autre: 'autre village' };
 export const libActivite = (a?: string | null) => ACTIVITES.find(([k]) => k === a)?.[1] ?? '';
@@ -763,6 +763,8 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             <Champ label="Ce qui l’aiderait" facultatif aide="Touchez tout ce qui compte. La maison propose selon ses moyens.">
               <Puces label="Besoins" valeur={f.besoins} onChange={(v) => maj('besoins', v)} options={BESOINS} />
             </Champ>
+            {f.besoins.includes('handicap') && (
+              <p className="fa-note" role="note">{PICTOS.lettre}<span>Cette information est sensible. En la cochant, vous acceptez que le pôle Solidarité la voie, pour vous proposer des aides et des organismes adaptés (MDPH, associations TDAH et DYS…). Elle n’apparaît nulle part ailleurs, ni dans le répertoire. Vous pouvez la retirer à tout moment.</span></p>)}
           </div>
         </details>)}
 
