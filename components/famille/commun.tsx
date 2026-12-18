@@ -8,6 +8,7 @@ import { ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import ChoixVillage from '@/components/ChoixVillage';
 import './famille.css';
+import { AvisDoublon, chercherDoublons, signalerChangementFamille, type Doublon } from './Doublons';
 
 /* ---------- Types renvoyés par ma_fiche_famille() / arbre() ---------- */
 export type Personne = {
@@ -403,7 +404,7 @@ const RELATION_DE: Record<RolePersonne, string> = { pere: 'parent', mere: 'paren
 export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPere = true, aMere = true, nomDefaut = '', prefill, onFini, onAnnuler, libelleBouton }: {
   role: RolePersonne; initial?: Personne | null; pour?: string | null; titre?: string;
   conjoints?: Personne[]; aPere?: boolean; aMere?: boolean; nomDefaut?: string; prefill?: { prenom?: string; nom?: string };
-  onFini: (id: string | null) => void; onAnnuler?: () => void; libelleBouton?: string;
+  onFini: (id: string | null, note?: string) => void; onAnnuler?: () => void; libelleBouton?: string;
 }) {
   const uid = useId().replace(/:/g, '');
   const estParent = role === 'pere' || role === 'mere';
@@ -451,6 +452,9 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [errG, setErrG] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  // fiches presque pareilles : undefined = pas encore cherché ; null = « quelqu'un d'autre » ; id = même personne
+  const [doublons, setDoublons] = useState<Doublon[]>([]);
+  const [memeQue, setMemeQue] = useState<string | null | undefined>(undefined);
   const boite = useRef<HTMLDivElement>(null);
   const maj = (k: keyof typeof f, v: any) => { setF((x) => ({ ...x, [k]: v })); setErrs((e) => ({ ...e, [k]: '' })); };
   const majeur = role === 'enfant' && f.dateN && !estMineurDate(f.dateN);
@@ -494,8 +498,9 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     return e;
   };
 
-  const enregistrer = async () => {
+  const enregistrer = async (choix?: string | null) => {
     setErrG('');
+    const decision = choix !== undefined ? choix : memeQue;
     const e = valider(); setErrs(e);
     if (Object.keys(e).length) {
       requestAnimationFrame(() => boite.current?.querySelector<HTMLElement>('.fa-en-erreur')?.closest('details')?.setAttribute('open', ''));
@@ -533,6 +538,16 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       else if (initial?.origine) { d.origine = ''; d.origine_precision = ''; } // accord retiré : on efface tout
     }
     setEnvoi(true);
+    // Avant d'ajouter quelqu'un : une fiche presque pareille existe-t-elle déjà ?
+    if (creation && !f.membre && decision === undefined) {
+      const an = f.anneeN ?? (f.dateN ? Number(f.dateN.slice(0, 4)) : null);
+      const trouves = await chercherDoublons(d.prenom, d.nom, an);
+      if (trouves.length) {
+        setEnvoi(false); setDoublons(trouves);
+        requestAnimationFrame(() => boite.current?.querySelector('.fa-doublon')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+        return;
+      }
+    }
     let id: string | null = initial?.id ?? null;
     let res: { data: any; error: any } = { data: null, error: null };
     if (initial) res = await sb.rpc('modifier_personne', { p_id: initial.id, p_donnees: d });
@@ -555,8 +570,16 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
         : { p_relation: RELATION_DE[role], p_numero_membre: f.numero.trim().toUpperCase(), p_personne_locale: id });
       if (r.error) { setEnvoi(false); return setErrG(`La fiche est enregistrée, mais la demande de rattachement n’a pas pu partir : ${messageErreur(r.error)}`); }
     }
+    let note: string | undefined;
+    if (creation && decision && id) {
+      const r = await sb.rpc('proposer_fusion', { p_nouvelle: id, p_existante: decision });
+      if (r.error) { setEnvoi(false); return setErrG(`La fiche est enregistrée, mais nous n’avons pas pu la réunir avec l’autre : ${messageErreur(r.error)}`); }
+      note = r.data === 'fusionnee' ? 'C’est la même personne : les deux fiches n’en font plus qu’une.'
+        : 'C’est enregistré. La personne qui avait ajouté l’autre fiche confirmera depuis son espace que c’est la même personne.';
+      signalerChangementFamille();
+    }
     setEnvoi(false);
-    onFini(id);
+    onFini(id, note);
   };
 
   const etatTuiles: OptionTuile[] = role === 'mere'
@@ -793,9 +816,11 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             : 'Cette personne est d’accord pour apparaître dans le registre de la famille.'}</span></label>
       )}
 
+      {doublons.length > 0 && memeQue === undefined && (
+        <AvisDoublon doublons={doublons} occupe={envoi} choisir={(id) => { setMemeQue(id); enregistrer(id); }} />)}
       {errG && <p className="erreur" role="alert">{errG}</p>}
       <div className="fa-actions">
-        <button type="button" className="btn" disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : libelleBouton ?? (initial ? 'Enregistrer' : 'Ajouter')}</button>
+        <button type="button" className="btn" disabled={envoi} onClick={() => enregistrer()}>{envoi ? 'Enregistrement…' : libelleBouton ?? (initial ? 'Enregistrer' : 'Ajouter')}</button>
         {onAnnuler && <button type="button" className="lien" onClick={onAnnuler}>Annuler</button>}
       </div>
     </div>

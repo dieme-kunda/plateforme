@@ -5,6 +5,7 @@ import { createClient } from '@/lib/supabase/client';
 import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, correspond, estCotisant, etatCarte, eur, exporterCsv, initiales, messageErreur, nomDe, useAdmin, type R } from './outils';
 import { phraseJournal, useNomsJournal } from './Journal';
+import DoublonsArbre from './Doublons';
 
 type Filtre = 'tous' | 'sans_carte' | 'active' | 'expiree' | 'suspendue' | 'cotisants' | 'seniors' | 'echeance' | 'benevoles' | 'intervenants' | 'gouvernement' | 'reprendre' | 'inacheves';
 
@@ -59,6 +60,7 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
         <div><p className="lab">La maison</p><h1>Membres <span className="ad-titre-n">{signes.length}</span></h1></div>
         <button className="btn o sm" onClick={exporter}><Ico n="export" /> Exporter en tableur</button>
       </header>
+      <DoublonsArbre />
       <input className="input ad-grande-recherche" type="search" placeholder="Rechercher un nom, un téléphone, un numéro, une ville…" value={q}
         onChange={(e) => { setQ(e.target.value); setN(50); }} aria-label="Rechercher un membre" />
       <Puces<Filtre> label="Filtrer les membres" valeur={filtre} changer={(f) => { setFiltre(f); setN(50); }} options={[

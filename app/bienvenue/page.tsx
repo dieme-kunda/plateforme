@@ -6,6 +6,7 @@
    modifier_personne, ajouter_parent / _conjoint / _enfant / _frere_soeur.
    N'écrit plus les anciens textes : pere, mere, conjoint, enfants, fratrie, langues, apport.
    ===================================================================== */
+import { DejaDansLArbre } from '@/components/famille/Doublons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DECALOGUE, ENGAGEMENT, RUPTURES } from '@/lib/charte';
@@ -456,6 +457,7 @@ export default function Bienvenue() {
           {ecran === 'parents' && (<>
             <h1 className="bv-titre">Vos parents</h1>
             <p className="bv-lead">Pour vous retrouver dans le registre et l’arbre de la famille. S’ils sont déjà membres, cochez la case et tapez leur prénom et leur nom : nous les retrouvons parmi les membres.</p>
+            {!mineur && <DejaDansLArbre onRelie={chargerFiche} />}
             {mineurFamille || (['pere', 'mere'] as const).map((role) => {
               const x = role === 'pere' ? pere : mere;
               const ancien = role === 'pere' ? p.pere : p.mere;

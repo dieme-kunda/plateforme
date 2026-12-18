@@ -3,6 +3,7 @@
    Données : arbre(p_personne, p_generations, p_collateraux) — la base filtre ce que chacun voit. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FichePersonne, Personne, PICTOS, RolePersonne, datesTexte, messageErreur, neeTexte, nomComplet, sbClient } from './commun';
+import { useChangementFamille } from './Doublons';
 
 type Lien = { de: string; vers: string; type: 'parent' | 'conjoint'; qualite?: string | null };
 type Donnees = { racine: string; generations: number; noeuds: Personne[] | null; liens: Lien[] };
@@ -78,6 +79,7 @@ export default function Arbre() {
     setSous(m);
   }, [sb, gens, collat, centre]);
   useEffect(() => { charger(); }, [charger]);
+  useChangementFamille(charger);
   useEffect(() => { if (editeur) setTimeout(() => zoneEditeur.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }, [editeur]);
 
   /* ---------- Vue : la famille des frères et sœurs n'apparaît que dépliée ---------- */
@@ -384,7 +386,7 @@ export default function Arbre() {
         <div ref={zoneEditeur}>
           <FichePersonne key={`${editeur.role}-${editeur.initial?.id ?? 'n'}-${editeur.pour ?? ''}`} role={editeur.role} initial={editeur.initial} pour={editeur.pour} titre={editeur.titre}
             conjoints={conjointsMoi} aPere aMere onAnnuler={() => setEditeur(null)}
-            onFini={async () => { setEditeur(null); setMsg('C’est enregistré : l’arbre grandit.'); await charger(); }} />
+            onFini={async (_, note) => { setEditeur(null); setMsg(note ?? 'C’est enregistré : l’arbre grandit.'); await charger(); }} />
         </div>)}
     </div>
   );

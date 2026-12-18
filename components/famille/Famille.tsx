@@ -7,6 +7,7 @@ import {
   ChercherProche, Champ, Fiche, FichePersonne, type Proche, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
   datesTexte, estMineurDate, initiales, libActivite, manquesPersonne, messageErreur, neeTexte, nomComplet, sbClient,
 } from './commun';
+import { DejaDansLArbre, PropositionsFusion, useChangementFamille } from './Doublons';
 
 type Editeur = { zone: 'foyer' | 'racines' | 'fratrie'; role: RolePersonne; initial?: Personne | null; pour?: string | null; titre?: string; prefill?: { prenom?: string; nom?: string } } | null;
 
@@ -34,6 +35,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
     setErrChargement(''); setFiche(data as Fiche);
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
+  useChangementFamille(charger);
   const dejaOuvert = useRef(false);
   useEffect(() => {
     if (!fiche || !aOuvrir || dejaOuvert.current || estMineurDate(profil?.date_naissance)) return;
@@ -103,7 +105,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
       <FichePersonne key={`${editeur.role}-${editeur.initial?.id ?? 'n'}-${editeur.pour ?? ''}`} role={editeur.role} initial={editeur.initial} pour={editeur.pour} titre={editeur.titre}
         conjoints={fiche.conjoints.filter((c) => c.niveau !== 'masque')} aPere={!!pere} aMere={!!mere} nomDefaut={monNom}
         prefill={editeur.prefill} onAnnuler={() => setEditeur(null)}
-        onFini={() => fini(editeur.initial ? 'Fiche mise à jour.' : 'C’est enregistré : la famille s’agrandit.')} />
+        onFini={(_, note) => fini(note ?? (editeur.initial ? 'Fiche mise à jour.' : 'C’est enregistré : la famille s’agrandit.'))} />
     </div>) : null;
 
   const carte = ({ p, role, moiMeme, zone, roleFiche, extra }: { p: Personne; role: string; moiMeme?: boolean; zone: 'foyer' | 'racines' | 'fratrie'; roleFiche?: RolePersonne; extra?: React.ReactNode }) => {
@@ -147,6 +149,9 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
   return (
     <div className="fa-famille">
       {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status" aria-live="polite">{msg.t}</p>}
+
+      {!mineur && <DejaDansLArbre />}
+      {!mineur && <PropositionsFusion />}
 
       {/* ---------- Demandes de rattachement ---------- */}
       {(recues.length > 0 || envoyees.length > 0) && (
