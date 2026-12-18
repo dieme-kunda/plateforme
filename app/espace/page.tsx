@@ -1,4 +1,5 @@
 'use client';
+import MonProjet from '@/components/avenir/MonProjet';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import FilActualite from '@/components/FilActualite';
 import MotDuJour from '@/components/joola/MotDuJour';
@@ -80,6 +81,7 @@ const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'demandes', l: 'Mes demandes', court: 'Demandes', d: 'Demander un accompagnement' },
   { k: 'accompagner', l: 'Accompagner des sorties', court: 'Accompagner', d: 'Me positionner sur les sorties qui cherchent des adultes' },
   { k: 'ressources', l: 'Pour ma famille', court: 'Idées', d: 'Aides, sorties, formations, organismes utiles' },
+  { k: 'projet', l: 'Mon projet', court: 'Projet', d: 'Permis, études, logement : se faire aider par le fonds d’avenir' },
   { k: 'suivi', l: 'Suivi de mes proches', court: 'Suivi', d: 'Rapports sur mes parents, présence de mes enfants' },
   { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
   { k: 'repertoire', l: 'Répertoire', d: 'Retrouver la famille' },
@@ -207,7 +209,7 @@ export default function Espace() {
   const aDesPoles = !!acces?.poles?.length;
   const benevole = !!(acces?.benevole ?? p.benevole) || aDesPoles;
   const backOffice = gouv || benevole;
-  const rubs = RUB.filter((r) => (r.k !== 'benevole' || benevole) && (r.k !== 'accompagner' || !estMineurDate(p.date_naissance)));
+  const rubs = RUB.filter((r) => (r.k !== 'benevole' || benevole) && (!['accompagner', 'projet'].includes(r.k) || !estMineurDate(p.date_naissance)));
 
   return (
     <>
@@ -235,6 +237,7 @@ export default function Espace() {
             {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
             {onglet === 'suivi' && <SuiviProches aller={aller} />}
             {onglet === 'ressources' && <MesRessources />}
+            {onglet === 'projet' && <MonProjet />}
             {onglet === 'accompagner' && <Accompagner />}
             {onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
             {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} />}
