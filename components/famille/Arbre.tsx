@@ -173,12 +173,19 @@ export default function Arbre() {
     const oncles = new Set([...gp].flatMap((g) => enfantsDe.get(g) ?? []).filter((x) => !mesParents.includes(x)));
     const neveux = new Set([...freres].flatMap((s) => enfantsDe.get(s) ?? []));
     const beaux = new Set([...freres].flatMap((s) => conjointsDe.get(s) ?? []).filter((x) => x !== R));
+    // L'autre parent d'un demi-frère ou d'une demi-sœur : « Mère de Hawa »
+    const autresParents = new Map<string, string[]>();
+    [...freres].forEach((s) => (parentsDe.get(s) ?? []).filter((p) => p !== R && !mesParents.includes(p)).forEach((p) => {
+      autresParents.set(p, [...(autresParents.get(p) ?? []), beauPrenom(parId.get(s)?.prenom) || '…']);
+    }));
+    const deQui = (l: string[]) => l.length > 2 ? `${l.slice(0, -1).join(', ')} et ${l[l.length - 1]}` : l.join(' et ');
     noeuds.forEach((n) => {
       const id = n.id;
       liensRacine.set(id, id === R ? 'Moi' : mesParents.includes(id) ? f(n, 'Mon père', 'Ma mère') : freres.has(id) ? f(n, 'Mon frère', 'Ma sœur')
         : (conjointsDe.get(R) ?? []).includes(id) ? f(n, 'Mon conjoint', 'Ma conjointe') : enf.has(id) ? f(n, 'Mon fils', 'Ma fille')
           : pEnf.has(id) ? f(n, 'Petit-fils', 'Petite-fille') : gp.has(id) ? f(n, 'Grand-père', 'Grand-mère') : oncles.has(id) ? f(n, 'Oncle', 'Tante')
             : neveux.has(id) ? f(n, 'Neveu', 'Nièce') : beaux.has(id) ? f(n, 'Beau-frère', 'Belle-sœur')
+            : autresParents.has(id) ? f(n, `Père de ${deQui(autresParents.get(id)!)}`, `Mère de ${deQui(autresParents.get(id)!)}`)
             : (n.generation ?? 0) >= 3 ? 'Aïeul' : 'Famille');
     });
 

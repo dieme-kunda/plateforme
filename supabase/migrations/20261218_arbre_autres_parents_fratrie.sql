@@ -1,0 +1,4 @@
+-- Arbre : montrer l'autre parent d'un demi-frère / d'une demi-sœur (autre union d'un parent)
+-- Appliquée en production le 18/12/2026 : ajout du CTE « autres » dans public.arbre(uuid,int,boolean).
+-- autres as (select l.de_id id, c.g + 1 g from coll c join liens l on l.vers_id = c.id
+--            and l.type = 'parent' and l.qualite is distinct from 'alliance')
