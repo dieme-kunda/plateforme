@@ -147,7 +147,7 @@ export function ReglagesAccompagnement() {
   return (
     <section className="ad-reglages" aria-labelledby="t-accomp-regl">
       <h2 id="t-accomp-regl" className="ad-h2">Accompagnateurs des sorties</h2>
-      <p>Le nombre d’accompagnateurs se calcule seul pour chaque sortie. Avec des mineurs, on ne descend jamais sous 1 adulte pour 8 enfants de moins de 6 ans et 1 pour 12 de 6 ans et plus. Pour comparaison, le minimum légal d’un animateur en contrat d’engagement éducatif est d’environ 52 € brut par jour.</p>
+      <p>Le nombre d’accompagnateurs se calcule seul pour chaque sortie. Avec des mineurs, on ne descend jamais sous 1 adulte pour 8 enfants de moins de 6 ans et 1 pour 12 de 6 ans et plus. Les indemnités suivent le minimum légal d’un animateur occasionnel (contrat d’engagement éducatif) : 4,3 fois le SMIC horaire par jour, soit 53,79 € depuis le 1er décembre 2026. À mettre à jour quand le SMIC change.</p>
       <div className="panneau ad-reglage-ligne" style={{ flexWrap: 'wrap' }}>
         {CLES_ACCOMP.map(([k, l, a]) => (
           <label key={k} className="champ" style={{ minWidth: 200 }}><span>{l}</span>
