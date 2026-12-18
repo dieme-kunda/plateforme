@@ -4,6 +4,7 @@ import Link from 'next/link';
 import ActivitesPubliques, { FILTRES_AGENDA } from '@/components/activites/ActivitesPubliques';
 import FilActualite from '@/components/FilActualite';
 import MotsJoolaPublic from '@/components/MotsJoolaPublic';
+import MotDuJour from '@/components/joola/MotDuJour';
 import CarteMembre from './CarteMembre';
 import QR from './QR';
 import { DECALOGUE } from '@/lib/charte';
@@ -311,7 +312,12 @@ export default function Site() {
       </div></section>
 
       <section className="mots-sec"><div className="w">
-        <MotsJoolaPublic grand titre="Quelques mots en joola" intro="La langue se transmet d’abord par les mots de tous les jours. Le pôle Culture & Patrimoine en ajoute régulièrement." />
+        <div className="tete"><h2 className="revele">Notre langue, le diola fogny</h2>
+          <p className="revele">La langue se transmet d’abord par les mots de tous les jours. Le pôle Culture & Patrimoine les vérifie avec les anciens, en publie un chaque jour, et organise l’initiation pour les petits comme pour les grands.</p></div>
+        <MotDuJour public connecte={connecte} />
+        <MotsJoolaPublic titre="Quelques mots du lexique" limite={6} />
+        <p className="mots-cours"><Link className="btn o" href={demande('culture', 'Apprendre le joola')}>Initiation au joola : je m’inscris</Link>
+          <span>Pour les enfants comme pour les parents, en petits groupes. Dites-nous qui veut apprendre : la Culture vous recontacte.</span></p>
       </div></section>
 
       <section className="sorties" id="sorties"><div className="w">

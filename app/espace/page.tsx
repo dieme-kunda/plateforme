@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import FilActualite from '@/components/FilActualite';
-import MotsJoolaPublic from '@/components/MotsJoolaPublic';
+import MotDuJour from '@/components/joola/MotDuJour';
 import { useRouter } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
@@ -570,7 +570,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
         </div>
       </section>
 
-      <MotsJoolaPublic titre="Un mot en joola" limite={3} />
+      <MotDuJour connecte />
 
       <section aria-labelledby="t-tout" className="es-seulement-mobile">
         <p className="es-lab" id="t-tout">Toutes les rubriques</p>
