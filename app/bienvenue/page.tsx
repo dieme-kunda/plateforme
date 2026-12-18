@@ -14,6 +14,7 @@ import Signature from '@/components/Signature';
 import CarteMembre from '@/components/CarteMembre';
 import EnTete from '@/components/EnTete';
 import ChoixVillage from '@/components/ChoixVillage';
+import { ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
 import {
   APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
   Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, neeTexte, nomComplet, nomDepartement, sbClient, useRefs,
@@ -409,7 +410,9 @@ export default function Bienvenue() {
             <h2 className="bv-sous">Où je vis</h2>
             <p className="small bv-pourquoi">Pour les visites, les permanences et les sorties près de chez vous.</p>
             <Champ id="ville" label="Ma ville" erreur={errs.ville}>
-              <input className="input" autoComplete="address-level2" value={p.ville ?? ''} placeholder="Par exemple : Montreuil" aria-invalid={!!errs.ville || undefined} onChange={(e) => maj('ville', e.target.value)} />
+              <ChampSuggestions id="ville-saisie" valeur={p.ville ?? ''} autoComplete="address-level2" placeholder="Tapez votre ville ou votre code postal" invalide={!!errs.ville}
+                onChange={(v) => maj('ville', v)} chercher={chercherVilles} onChoisir={(s) => s.donnees?.departement && maj('departement', s.donnees.departement)} />
+              <small>En choisissant votre ville dans la liste, le département se remplit tout seul.</small>
             </Champ>
             <Champ label="Mon département" facultatif>
               <Puces multiple={false} label="Département en Île-de-France" valeur={DEPARTEMENTS_IDF.some(([c]) => c === p.departement) ? p.departement : ''} onChange={(v) => maj('departement', v || null)}

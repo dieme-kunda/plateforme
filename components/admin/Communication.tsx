@@ -1,4 +1,5 @@
 'use client';
+import { ChampSuggestions, chercherAdresses } from '@/components/saisie/Suggestions';
 import { COLS_EV } from '../activites/commun';
 // Communication : annonces (publications avec bouton d'action) et événements (tarifs, capacité, inscriptions), inscrits + export.
 import { useCallback, useEffect, useState } from 'react';
@@ -265,7 +266,7 @@ function FormEvenement({ depart, fermer, fini }: { depart: R; fermer: () => void
           <label className="champ"><span>Début</span><input className="input" type="datetime-local" value={e.debut} onChange={(x) => ch('debut', x.target.value)} /></label>
           <label className="champ"><span>Fin (facultatif)</span><input className="input" type="datetime-local" value={e.fin} min={e.debut} onChange={(x) => ch('fin', x.target.value)} /></label>
           <label className="champ"><span>Lieu</span><input className="input" value={e.lieu} onChange={(x) => ch('lieu', x.target.value)} /></label>
-          <label className="champ"><span>Adresse</span><input className="input" value={e.adresse} onChange={(x) => ch('adresse', x.target.value)} /></label>
+          <label className="champ"><span>Adresse</span><ChampSuggestions valeur={e.adresse} onChange={(v) => ch('adresse', v)} chercher={chercherAdresses} min={4} placeholder="Tapez l’adresse : numéro, rue, ville" /></label>
           <label className="champ"><span>Capacité (places)</span><input className="input" inputMode="numeric" value={e.capacite} onChange={(x) => ch('capacite', x.target.value.replace(/\D/g, ''))} placeholder="Sans limite" /></label>
           <label className="champ"><span>Tarif affiché</span><input className="input" value={e.tarif} onChange={(x) => ch('tarif', x.target.value)} placeholder="Par exemple : Entrée libre" /></label>
           <label className="champ"><span>Prix carte (€)</span><input className="input" inputMode="decimal" value={e.prix_carte} onChange={(x) => ch('prix_carte', x.target.value)} placeholder="Vide = sans prix" /><small>Porteur de la carte seule : prix plein.</small></label>

@@ -235,3 +235,10 @@ textarea.input { min-height: 120px; resize: vertical; }
 .acc-personne .lien { justify-self: start; }
 .fa-format { padding: 4px 12px; border-radius: 999px; background: var(--navy); color: var(--ivoire); }
 .acc-enfants { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* Saisie avec suggestions */
+.sug { position: relative; }
+.sug-liste { position: absolute; z-index: 40; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 6px; list-style: none; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; box-shadow: 0 12px 28px rgba(27,40,59,.16); max-height: 320px; overflow-y: auto; }
+.sug-liste li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 8px; cursor: pointer; font: 400 17px/1.3 var(--serif); }
+.sug-liste li small { font-size: 14px; color: var(--soft); }
+.sug-liste li[aria-selected=true], .sug-liste li:hover { background: rgba(148,115,82,.12); }

@@ -115,30 +115,8 @@ export const RELATIONS: Record<string, string> = { parent: 'son parent', enfant:
 export const RELATIONS_DEMANDE: Record<string, string> = { parent: 'Mon père ou ma mère', enfant: 'Mon fils ou ma fille', conjoint: 'Mon conjoint', frere_soeur: 'Mon frère ou ma sœur' };
 
 /* ---------- Départements (Île-de-France en tête, puis tous, puis hors de France) ---------- */
-export const DEPARTEMENTS_IDF: [string, string][] = [
-  ['75', 'Paris'], ['77', 'Seine-et-Marne'], ['78', 'Yvelines'], ['91', 'Essonne'], ['92', 'Hauts-de-Seine'],
-  ['93', 'Seine-Saint-Denis'], ['94', 'Val-de-Marne'], ['95', 'Val-d’Oise'],
-];
-export const DEPARTEMENTS_AUTRES: [string, string][] = [
-  ['01', 'Ain'], ['02', 'Aisne'], ['03', 'Allier'], ['04', 'Alpes-de-Haute-Provence'], ['05', 'Hautes-Alpes'], ['06', 'Alpes-Maritimes'],
-  ['07', 'Ardèche'], ['08', 'Ardennes'], ['09', 'Ariège'], ['10', 'Aube'], ['11', 'Aude'], ['12', 'Aveyron'], ['13', 'Bouches-du-Rhône'],
-  ['14', 'Calvados'], ['15', 'Cantal'], ['16', 'Charente'], ['17', 'Charente-Maritime'], ['18', 'Cher'], ['19', 'Corrèze'],
-  ['2A', 'Corse-du-Sud'], ['2B', 'Haute-Corse'], ['21', 'Côte-d’Or'], ['22', 'Côtes-d’Armor'], ['23', 'Creuse'], ['24', 'Dordogne'],
-  ['25', 'Doubs'], ['26', 'Drôme'], ['27', 'Eure'], ['28', 'Eure-et-Loir'], ['29', 'Finistère'], ['30', 'Gard'], ['31', 'Haute-Garonne'],
-  ['32', 'Gers'], ['33', 'Gironde'], ['34', 'Hérault'], ['35', 'Ille-et-Vilaine'], ['36', 'Indre'], ['37', 'Indre-et-Loire'], ['38', 'Isère'],
-  ['39', 'Jura'], ['40', 'Landes'], ['41', 'Loir-et-Cher'], ['42', 'Loire'], ['43', 'Haute-Loire'], ['44', 'Loire-Atlantique'], ['45', 'Loiret'],
-  ['46', 'Lot'], ['47', 'Lot-et-Garonne'], ['48', 'Lozère'], ['49', 'Maine-et-Loire'], ['50', 'Manche'], ['51', 'Marne'], ['52', 'Haute-Marne'],
-  ['53', 'Mayenne'], ['54', 'Meurthe-et-Moselle'], ['55', 'Meuse'], ['56', 'Morbihan'], ['57', 'Moselle'], ['58', 'Nièvre'], ['59', 'Nord'],
-  ['60', 'Oise'], ['61', 'Orne'], ['62', 'Pas-de-Calais'], ['63', 'Puy-de-Dôme'], ['64', 'Pyrénées-Atlantiques'], ['65', 'Hautes-Pyrénées'],
-  ['66', 'Pyrénées-Orientales'], ['67', 'Bas-Rhin'], ['68', 'Haut-Rhin'], ['69', 'Rhône'], ['70', 'Haute-Saône'], ['71', 'Saône-et-Loire'],
-  ['72', 'Sarthe'], ['73', 'Savoie'], ['74', 'Haute-Savoie'], ['76', 'Seine-Maritime'], ['79', 'Deux-Sèvres'], ['80', 'Somme'], ['81', 'Tarn'],
-  ['82', 'Tarn-et-Garonne'], ['83', 'Var'], ['84', 'Vaucluse'], ['85', 'Vendée'], ['86', 'Vienne'], ['87', 'Haute-Vienne'], ['88', 'Vosges'],
-  ['89', 'Yonne'], ['90', 'Territoire de Belfort'], ['971', 'Guadeloupe'], ['972', 'Martinique'], ['973', 'Guyane'], ['974', 'La Réunion'],
-  ['975', 'Saint-Pierre-et-Miquelon'], ['976', 'Mayotte'],
-];
-export const DEPT_HORS_FRANCE: [string, string] = ['99', 'Hors de France'];
-export const nomDepartement = (c?: string | null) =>
-  c ? ([...DEPARTEMENTS_IDF, ...DEPARTEMENTS_AUTRES, DEPT_HORS_FRANCE].find(([k]) => k === c)?.[1] ?? c) : '';
+export { DEPARTEMENTS_IDF, DEPARTEMENTS_AUTRES, DEPT_HORS_FRANCE, nomDepartement } from '@/lib/departements';
+import { ChampSuggestions, chercherEcoles, chercherVilles } from '@/components/saisie/Suggestions';
 
 export const DISPONIBILITES: [string, string][] = [
   ['soir_semaine', 'Soirs de semaine'], ['weekend', 'Week-ends'], ['vacances', 'Vacances'], ['ponctuel', 'Ponctuellement'], ['a_distance', 'À distance'],
@@ -759,7 +737,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
           <div className="fa-bloc-corps">
             <div className="grille2">
               <Champ label="Classe" facultatif><input className="input" value={f.classe} maxLength={60} onChange={(e) => maj('classe', e.target.value)} placeholder="CM2, 3e, BTS…" /></Champ>
-              <Champ label="Établissement" facultatif><input className="input" value={f.etablissement} maxLength={120} onChange={(e) => maj('etablissement', e.target.value)} placeholder="Nom de l’école ou de la ville" /></Champ>
+              <Champ label="Établissement" facultatif aide="Tapez quelques lettres du nom : la liste des écoles, collèges et lycées de France s’affiche."><ChampSuggestions valeur={f.etablissement} maxLength={120} onChange={(v) => maj('etablissement', v)} chercher={chercherEcoles()} min={3} placeholder="Par exemple : collège Jean Jaurès" /></Champ>
             </div>
             <Champ label="Ce qui l’aiderait" facultatif aide="Touchez tout ce qui compte. La maison propose selon ses moyens.">
               <Puces label="Besoins" valeur={f.besoins} onChange={(v) => maj('besoins', v)} options={BESOINS} />
@@ -778,7 +756,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
               <Champ label="Téléphone" facultatif><input className="input" type="tel" inputMode="tel" maxLength={30} value={f.telephone} onChange={(e) => maj('telephone', e.target.value)} placeholder="06 12 34 56 78" /></Champ>
               <Champ id={`${uid}-em`} label="E-mail" facultatif erreur={errs.email}><input className="input" type="email" inputMode="email" maxLength={120} value={f.email} onChange={(e) => maj('email', e.target.value)} aria-invalid={!!errs.email || undefined} /></Champ>
             </div>
-            <Champ label="Ville" facultatif><input className="input" value={f.ville} maxLength={80} onChange={(e) => maj('ville', e.target.value)} placeholder="Par exemple : Montreuil, Ziguinchor" /></Champ>
+            <Champ label="Ville" facultatif><ChampSuggestions valeur={f.ville} maxLength={80} onChange={(v) => maj('ville', v)} chercher={chercherVilles} placeholder="Par exemple : Montreuil, Ziguinchor" /></Champ>
             {estParent && (
               <Champ label={`Pays où ${pron} vit`} facultatif>
                 <div className="puces" role="group" aria-label="Pays de résidence">

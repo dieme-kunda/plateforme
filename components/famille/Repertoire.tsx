@@ -2,7 +2,8 @@
 /* Répertoire des membres : recherche + filtres en puces. Données : repertoire(...) (porteurs de la carte, majeurs, consentants). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ChoixVillage from '@/components/ChoixVillage';
-import { DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, PICTOS, Puces, estMineurDate, initiales, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
+import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
+import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, initiales, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
 
 type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null;
   cote_mere?: string | null; village2?: string | null; telephone?: string | null };
@@ -94,6 +95,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
         <div className="fa-filtre"><span>Près de chez moi</span>
           <Puces multiple={false} label="Département" valeur={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? dept : ''} onChange={setDept}
             options={DEPARTEMENTS_IDF.map(([c, n]) => [c, `${c} · ${n}`])} />
+          <ChampDepartement code={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? '' : dept} onChange={setDept} label="Autre département" placeholder="Autre département : tapez 13, Nord, Gironde…" />
         </div>
         <div className="fa-filtre"><span>Parle</span>
           <Puces multiple={false} label="Langue" valeur={langue} onChange={setLangue} options={refs.langues.filter((l) => l.code !== 'autre').map((l) => [l.code, l.libelle])} />
@@ -109,14 +111,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
               <Puces multiple={false} label={cat} valeur={competence} onChange={setCompetence}
                 options={refs.competences.filter((c) => c.categorie === cat).map((c) => [c.code, c.libelle])} />
             </div>))}
-          <div className="grille2">
-            <label className="champ"><span>Ville</span><input className="input" value={ville} onChange={(e) => setVille(e.target.value)} placeholder="Par exemple : Montreuil" /></label>
-            <label className="champ"><span>Autre département</span>
-              <select className="input" value={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? '' : dept} onChange={(e) => setDept(e.target.value)}>
-                <option value="">Tous</option>
-                {[...DEPARTEMENTS_AUTRES, DEPT_HORS_FRANCE].map(([c, n]) => <option key={c} value={c}>{c} · {n}</option>)}
-              </select></label>
-          </div>
+          <label className="champ"><span>Ville</span><ChampSuggestions valeur={ville} onChange={setVille} chercher={chercherVilles} placeholder="Par exemple : Montreuil" /></label>
         </>)}
         {filtres > 0 && <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={effacer}>Effacer les filtres ({filtres})</button>}
       </div>
