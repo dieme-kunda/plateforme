@@ -18,8 +18,8 @@ const COLS_EV = 'id,slug,titre,accroche,lieu,debut,fin,seances,type,pole_id,phot
 const COLS_PUB = 'id,titre,resume,publie_le,action,action_libelle,action_url,pole_id,evenement_id';
 const COLS_PUB_PLUS = ',slug,rubrique';
 
-export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonce, titre = 'À la une' }: {
-  publicSeul: boolean; ouvrirEvenement: (e: R) => void; ouvrirAnnonce?: (a: R) => void; titre?: string;
+export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonce, titre = 'À la une', exclure = [] }: {
+  publicSeul: boolean; ouvrirEvenement: (e: R) => void; ouvrirAnnonce?: (a: R) => void; titre?: string; exclure?: string[];
 }) {
   const sb = createClient();
   const poles = usePolesCouleurs();
@@ -47,7 +47,7 @@ export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonc
       if (pub.error) pub = await lirePub(',image_url,a_la_une');
       if (ev.error) ev = await lireEv('');
       if (pub.error) pub = await lirePub('');
-      const evs: Item[] = ((ev.data ?? []) as R[]).filter((e) => aVenir(e) && e.slug !== 'forum-2027-cache').map((e) => {
+      const evs: Item[] = ((ev.data ?? []) as R[]).filter((e) => aVenir(e) && e.slug !== 'forum-2027-cache' && !exclure.includes(e.slug)).map((e) => {
         const d = datesDe(e);
         return { cle: `e${e.id}`, genre: 'evenement', titre: e.titre, texte: e.accroche, lieu: e.lieu,
           quand: d.length > 1 ? `${d.length} séances, dès le ${dateLongue(d[0])}` : dateLongue(prochaineDate(e)),

@@ -20,12 +20,12 @@ export const POLES: Pole[] = [
 ];
 
 export const SERVICES: Service[] = [
-  { id: 'demarches', nom: 'Démarches & droits', description: 'Papiers, nationalité, retraite, banque, assurance, courrier', pole_id: 'juridique', ordre: 1 },
+  { id: 'demarches', nom: 'Démarches & droits', description: 'Papiers français et sénégalais, nationalité, biens au pays, retraite, banque, courrier', pole_id: 'juridique', ordre: 1 },
   { id: 'sante', nom: 'Santé & solidarité', description: 'Maladie, hospitalisation, décès, besoin de présence', pole_id: 'solidarite', ordre: 2 },
   { id: 'emploi', nom: 'Emploi & stage', description: 'Trouver un stage, un emploi, préparer un entretien', pole_id: 'entrepreneuriat', ordre: 3 },
   { id: 'projet', nom: 'Projet & financement', description: 'Structurer un projet, un statut, un dossier de financement', pole_id: 'entrepreneuriat', ordre: 4 },
   { id: 'jeunesse', nom: 'Jeunesse & activités', description: 'Orientation, stages, programme citoyen, sorties, voyage Sénégal 2027', pole_id: 'education', ordre: 5 },
-  { id: 'famille', nom: 'Famille & événements', description: 'Naissance, baptême, mariage, célébrations', pole_id: 'solidarite', ordre: 6 },
+  { id: 'famille', nom: 'Famille & événements', description: 'Fonder un foyer, naissance, baptême, mariage, célébrations', pole_id: 'solidarite', ordre: 6 },
   { id: 'culture', nom: 'Culture & mémoire', description: 'Récits, langue joola, ressources, histoire des familles', pole_id: 'culture', ordre: 7 },
   { id: 'village', nom: 'Village & voyage', description: 'Séjour au pays, projets au village', pole_id: 'village', ordre: 8 },
   { id: 'adhesion', nom: 'Adhésion & carte', description: "Carte d'adhérent, cotisation, informations", pole_id: 'finances', ordre: 9 },

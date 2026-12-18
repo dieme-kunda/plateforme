@@ -151,8 +151,9 @@ export default function Espace() {
     if (new URLSearchParams(location.search).get('activite')) setOnglet('agenda');
     // Lien « Faire une demande » du site public : /espace?service=xxx#demandes ouvre le formulaire sur le bon service
     const service = new URLSearchParams(location.search).get('service');
+    const motif = new URLSearchParams(location.search).get('motif') ?? undefined;
     if (service && SERVICES.some((s: R) => s.id === service)) {
-      setOnglet('demandes'); setExtra({ service });
+      setOnglet('demandes'); setExtra({ service, motif });
       history.replaceState(null, '', '/espace#demandes');
     }
     addEventListener('hashchange', surHash);
@@ -386,13 +387,15 @@ const ETAPES_ACCOMP: [string, string][] = [
 const ETAPES_COURTES = ['Vous nous dites ce qui se passe.', 'Une personne de la maison vous recontacte.', 'Nous cherchons la solution avec vous.', 'Nous faisons le point ensemble.'];
 
 function Installer({ evt, toujours }: { evt: any; toujours?: boolean }) {
-  const [etat, setEtat] = useState<{ installe: boolean; ios: boolean; masque: boolean } | null>(null);
+  const [etat, setEtat] = useState<{ installe: boolean; ios: boolean; autreNav: boolean; masque: boolean } | null>(null);
   const [fait, setFait] = useState(false);
   useEffect(() => {
     const installe = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    // Sur iPhone, Chrome, Firefox ou Edge passent aussi par « Partager » (iOS 16.4 et plus), mais le bouton est en haut
+    const autreNav = ios && /crios|fxios|edgios/i.test(navigator.userAgent);
     let masque = false; try { masque = localStorage.getItem('dk-install-masque') === '1'; } catch { /* rien */ }
-    setEtat({ installe, ios, masque });
+    setEtat({ installe, ios, autreNav, masque });
   }, []);
   if (!etat) return null;
   if (etat.installe || fait) return toujours ? <div className="es-installer"><b>L’application est installée</b><p style={{ margin: 0 }}>Retrouvez Diémé Kunda sur l’écran d’accueil de votre téléphone. Un appui long sur l’icône ouvre directement « Ma carte ».</p></div> : null;
@@ -406,9 +409,11 @@ function Installer({ evt, toujours }: { evt: any; toujours?: boolean }) {
       {evt ? <button className="btn" style={{ justifySelf: 'start' }} onClick={installer}>Installer l’application</button>
         : etat.ios ? (
           <ol>
-            <li>Dans Safari, touchez le bouton <b>Partager</b> <Picto n="partager" /> en bas de l’écran.</li>
-            <li>Faites défiler et touchez <b>« Sur l’écran d’accueil »</b>.</li>
-            <li>Touchez <b>« Ajouter »</b> en haut à droite. C’est fait.</li>
+            {etat.autreNav
+              ? <li>Touchez le bouton <b>Partager</b> <Picto n="partager" /> en haut, à côté de l’adresse du site.</li>
+              : <li>Dans Safari, touchez le bouton <b>Partager</b> <Picto n="partager" /> en bas de l’écran. Sur les iPhone récents, il est dans le menu <b>« ··· »</b>.</li>}
+            <li>Faites défiler et touchez <b>« Sur l’écran d’accueil »</b> (ou « Ajouter à l’écran d’accueil »).</li>
+            <li>Touchez <b>« Ajouter »</b> en haut à droite. L’icône Diémé Kunda apparaît sur votre écran.</li>
           </ol>
         ) : <p style={{ margin: 0 }}>Ouvrez le menu de votre navigateur (les trois points), puis choisissez <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b>.</p>}
       {!toujours && <button className="lien" style={{ justifySelf: 'start' }} onClick={masquer}>Plus tard</button>}
@@ -1102,12 +1107,12 @@ function Agenda({ p, aller }: { p: R; aller: Aller }) {
 
 /* ================================================================ Demandes */
 const MOTIFS: Record<string, string[]> = {
-  demarches: ['Retraite', 'CAF', 'Logement', 'Impôts', 'Banque', 'Assurance', 'Courrier à comprendre', 'Papiers', 'Autre chose'],
+  demarches: ['Retraite', 'CAF', 'Logement', 'Impôts', 'Banque', 'Assurance', 'Courrier à comprendre', 'Papiers français', 'Papiers sénégalais', 'Biens au Sénégal', 'Autre chose'],
   sante: ['Hospitalisation', 'Maladie', 'Deuil', 'Besoin de présence', 'Visite à un parent', 'Autre chose'],
   emploi: ['Trouver un stage', 'Trouver un emploi', 'Préparer un entretien', 'Faire mon CV', 'Autre chose'],
   projet: ['Créer mon entreprise', 'Choisir un statut', 'Monter un dossier de financement', 'Autre chose'],
   jeunesse: ['Orientation et stages', 'Programme citoyen', 'Culture et sorties', 'Voyage Sénégal 2027', 'Cours du soir', 'Autre chose'],
-  famille: ['Naissance', 'Baptême', 'Mariage', 'Célébration', 'Autre chose'],
+  famille: ['Fonder un foyer', 'Naissance', 'Baptême', 'Mariage', 'Célébration', 'Autre chose'],
   culture: ['Apprendre le joola', 'Histoire de ma famille', 'Récits des anciens', 'Autre chose'],
   village: ['Séjour au pays', 'Projet au village', 'Autre chose'],
   adhesion: ['Ma carte', 'Ma cotisation', 'Payer pour un parent', 'Une question', 'Autre chose'],
@@ -1153,7 +1158,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
     </div>
   );
 
-  if (vue === 'nouvelle') return <NouvelleDemande p={p} services={services} depart={extra.service} pour={extra.pour} annuler={() => setVue('liste')}
+  if (vue === 'nouvelle') return <NouvelleDemande p={p} services={services} depart={extra.service} motifDepart={extra.motif} pour={extra.pour} annuler={() => setVue('liste')}
     fini={(id) => { charger(); setVoir(id); setVue('detail'); }} />;
 
   const d = liste?.find((x) => x.id === voir);
@@ -1195,11 +1200,11 @@ function Frise({ statut }: { statut: string }) {
   );
 }
 
-function NouvelleDemande({ p, services, depart, pour, annuler, fini }: { p: R; services: R[]; depart?: string; pour?: string; annuler: () => void; fini: (id: string) => void }) {
+function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini }: { p: R; services: R[]; depart?: string; motifDepart?: string; pour?: string; annuler: () => void; fini: (id: string) => void }) {
   const sb = createClient();
   const [etape, setEtape] = useState(depart ? 2 : 1);
   const [sens, setSens] = useState<'d' | 'g'>('d');
-  const [f, setF] = useState({ service_id: depart ?? '', objet: '', motif: '', precisions: '', urgente: false as boolean | null,
+  const [f, setF] = useState({ service_id: depart ?? '', objet: motifDepart ?? '', motif: motifDepart ?? '', precisions: '', urgente: false as boolean | null,
     mode: p.telephone ? 'appel' : 'email', tel: p.telephone ?? '', email: p.email ?? '', creneaux: [] as string[] });
   const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [envoyee, setEnvoyee] = useState<string | null>(null);

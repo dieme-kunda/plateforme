@@ -26,16 +26,17 @@ const POLES: { n: string; t: string; s: string; i: string; o: string[]; bientot?
   { n: 'Village & Développement', bientot: true, t: 'La Casamance, notre adresse. Un pôle en préparation.', s: 'village', i: '<path d="M24 42s-14-12-14-24a14 14 0 0128 0c0 12-14 24-14 24z"/><circle cx="24" cy="18" r="5"/>', o: ['Séjours en familles coordonnés', 'Projets au village', 'Partenariats Casamance et Gambie', 'Fiches pratiques : terrain, construction'] },
 ];
 
+// Étape de vie → service et motif précis de la demande (le formulaire s'ouvre sur les bonnes questions)
 const ETAPES = [
-  ['Dès la naissance', 'Naître', 'Annonce à la famille, baptême, ouverture de la fiche du foyer.', 'famille'],
-  ['Enfance', 'Grandir', 'Cours de joola, sorties, rencontres entre cousins.', 'culture'],
-  ['Collège, lycée', 'Apprendre', 'Cours du soir en visio, aide aux devoirs, club de lecture.', 'jeunesse'],
-  ['3e et après', 'S’orienter', 'Découverte des métiers, stages, rencontres avec des professionnels.', 'emploi'],
-  ['Premiers pas', 'Travailler, entreprendre', 'Réseau, offres d’emploi, projet accompagné, bourse permis.', 'projet'],
-  ['Vie de couple', 'Fonder un foyer', 'Mariage, protection du conjoint, droits de la famille.', 'demarches'],
-  ['Projets', 'Bâtir', 'Logement, accès à la propriété, terrain au pays.', 'village'],
-  ['À la retraite', 'Vieillir entouré', 'Retraite en France et au pays, visites, sorties des parents.', 'demarches'],
-  ['Toujours', 'Transmettre', 'Témoignages, archives, succession préparée sereinement.', 'culture'],
+  ['Dès la naissance', 'Naître', 'Annonce à la famille, baptême, ouverture de la fiche du foyer.', 'famille', 'Naissance'],
+  ['Enfance', 'Grandir', 'Cours de joola, sorties, rencontres entre cousins.', 'culture', 'Apprendre le joola'],
+  ['Collège, lycée', 'Apprendre', 'Cours du soir en visio, aide aux devoirs, club de lecture.', 'jeunesse', 'Aide aux devoirs'],
+  ['3e et après', 'S’orienter', 'Découverte des métiers, stages, rencontres avec des professionnels.', 'jeunesse', 'Orientation'],
+  ['Premiers pas', 'Travailler, entreprendre', 'Réseau, offres d’emploi, projet accompagné, bourse permis.', 'projet', 'Créer mon entreprise'],
+  ['Vie de couple', 'Fonder un foyer', 'Mariage ou PACS, livret de famille, protection du conjoint, logement du couple.', 'famille', 'Fonder un foyer'],
+  ['Projets', 'Bâtir', 'Logement en France, terrain et maison au pays : vérifier avant d’acheter.', 'demarches', 'Biens au Sénégal'],
+  ['À la retraite', 'Vieillir entouré', 'Retraite en France et au pays, visites, sorties des parents.', 'demarches', 'Retraite'],
+  ['Toujours', 'Transmettre', 'Témoignages, archives, succession préparée sereinement.', 'culture', 'Récits des anciens'],
 ];
 
 // Exemples seulement : les prix varient selon l'activité ; le prix cotisant se calcule avec la remise en vigueur.
@@ -149,7 +150,7 @@ export default function Site() {
   const ouvrir = () => fen.current?.showModal();
   const entrer = connecte ? '/espace' : '/connexion';
   const creer = connecte ? '/espace' : '/connexion?creer=1'; // les boutons d'inscription ouvrent directement « Créer mon compte »
-  const demande = (s: string) => (connecte ? `/espace?service=${s}#demandes` : `/connexion?suite=${encodeURIComponent(`/espace?service=${s}#demandes`)}`);
+  const demande = (s: string, m?: string) => { const u = `/espace?service=${s}${m ? `&motif=${encodeURIComponent(m)}` : ''}#demandes`; return connecte ? u : `/connexion?suite=${encodeURIComponent(u)}`; };
   // Connecté sans carte active : on le dit AVANT le clic (la demande s'ouvre dès que la carte est activée)
   const sansCarte = connecte && carteActive === false;
   const AVIS_CARTE = 'Votre carte est en attente : les demandes s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau). Vous pouvez déjà découvrir chaque service.';
@@ -215,7 +216,7 @@ export default function Site() {
       </header>
 
       <section className="fil-sec" id="actualites"><div className="w">
-        <FilActualite publicSeul={!connecte} titre="Actualités de la maison"
+        <FilActualite publicSeul={!connecte} titre="Actualités de la maison" exclure={forumAVenir ? ['forum-2027'] : []}
           ouvrirEvenement={(e) => { if (e.slug === 'forum-2027') { ouvrir(); return; } location.href = `/activites/${encodeURIComponent(e.slug)}`; }}
           ouvrirAnnonce={() => { location.href = connecte ? '/espace' : '/connexion'; }} />
       </div></section>
@@ -279,8 +280,8 @@ export default function Site() {
         </div>
 
         <h3 className="acc-sous revele" id="vie">À chaque étape de la vie</h3>
-        <ul className="acc-vie">{ETAPES.map(([a2, t, x, s2]) => (
-          <li key={t} className="revele"><Link href={demande(s2)}><span className="lab">{a2}</span><b>{t}</b><span>{x}</span></Link></li>))}
+        <ul className="acc-vie">{ETAPES.map(([a2, t, x, s2, m2]) => (
+          <li key={t} className="revele"><Link href={demande(s2, m2)}><span className="lab">{a2}</span><b>{t}</b><span>{x}</span></Link></li>))}
         </ul>
 
         <h3 className="acc-sous revele">Comment ça se passe</h3>
@@ -318,7 +319,7 @@ export default function Site() {
           <div><p className="muted revele" style={{ marginTop: 0 }}>Sorties, cours et rendez-vous des pôles. Touchez une activité pour tout lire et vous inscrire.</p>
           <div className="chips" role="group" aria-label="Afficher">{FILTRES_AGENDA.map(([v, l]) => <button key={v} aria-pressed={filtre === v} onClick={() => setFiltre(v)}>{l}</button>)}</div></div></div>
         <div className="ev">
-          <ActivitesPubliques connecte={connecte} filtre={filtre} />
+          <ActivitesPubliques connecte={connecte} filtre={filtre} exclure={forumAVenir ? ['forum-2027'] : []} />
         </div>
         <div className="agenda-bas revele">
           <p><b>Les nouvelles de la maison</b> (naissances, mariages, deuils, annonces des pôles) sont dans les actualités.</p>
