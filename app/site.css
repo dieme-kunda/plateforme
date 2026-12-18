@@ -364,3 +364,12 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
 .sorties .tete .chips { margin-top: 14px; }
 .agenda-bas { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; padding: 20px 24px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); }
 .agenda-bas p { margin: 0; font-size: 19px; max-width: 60ch; }
+
+/* ---------- Faire vivre la maison ---------- */
+.donner { background: var(--creme2); }
+.donner h2 { margin-bottom: 14px; }
+.donner > .w > p.muted { max-width: 68ch; margin: 0 0 36px; }
+.donner-g > div { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); padding: 24px 26px; }
+.caisses-source { margin: 36px 0 0; max-width: 68ch; }
+.pied-liens { columns: 2; column-gap: 24px; }
+.pied-liens p { break-inside: avoid; }

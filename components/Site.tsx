@@ -46,7 +46,7 @@ const ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const UNE_MINUTE = [
   ['Qui sommes-nous ?', 'L’organisation familiale des Diémé et de leurs amis, ici en France et en Casamance. « Kunda », en joola, c’est la maison : pas les murs, les gens qui la tiennent debout.'],
   ['Pourquoi nous organiser ?', 'Nos parents vieillissent, nos enfants grandissent loin du village et, seul, chacun s’épuise. Ensemble, on va plus loin.'],
-  ['Qui fait vivre la maison ?', 'Un gouvernement : le bureau et sept pôles, chacun avec son responsable (un huitième, Village & Développement, ouvrira plus tard). Des intervenants rémunérés pour les cours, les visites aux parents et les permanences ; des bénévoles pour les événements ; et les jeunes de la relève.'],
+  ['Qui fait vivre la maison ?', 'Un gouvernement : le bureau et sept pôles, chacun avec son responsable (un huitième, Village & Développement, ouvrira plus tard). Des intervenants rémunérés pour les cours, les visites aux parents et les permanences ; des accompagnateurs pour les sorties ; des bénévoles pour les événements ; et les jeunes de la relève.'],
 ];
 const GESTES: [string, string][] = [
   ['S’entraider', 'Une visite aux parents, une démarche qui avance, une présence dans l’épreuve. On oublie qui a envoyé l’argent ; on n’oublie jamais qui est venu.'],
@@ -65,14 +65,24 @@ const ENTRER = [
   ['Je crée mon compte', 'Mon e-mail et un mot de passe, choisis une fois. Je reste connecté sur mon téléphone.'],
   ['Je signe la charte', 'Je lis ou j’écoute le Décalogue, puis je signe avec le doigt. Je reçois mon numéro de membre.'],
   ['Je présente ma famille', 'Mes parents, mon village, mon foyer. Presque tout se fait en touchant des cases, et je peux compléter plus tard.'],
-  ['Je reçois ma carte', 'Elle s’active quand je règle mes 30 € : en espèces au forum, ou en ligne dès que le paiement sera ouvert.'],
+  ['Je reçois ma carte', 'Elle s’active dès que je règle mes 30 € : en ligne par carte bancaire, ou en espèces au forum. Elle vaut jusqu’au 31 décembre.'],
+];
+
+// Secteur 6 : faire vivre la maison
+const DONNER: [string, string, string][] = [
+  ['Rémunéré ou bénévole', 'Accompagner les sorties', 'Encadrer les jeunes et les familles. 30 € net la demi-journée, 60 € net la journée sur facture, la voiture remboursée au kilomètre ; ou en bénévole, frais remboursés. Chaque sortie vous est proposée, vous vous positionnez.'],
+  ['Selon votre métier', 'Intervenir', 'Un cours de joola, du soutien scolaire, une visite aux parents, une permanence sur la retraite ou le logement : les intervenants sont rémunérés.'],
+  ['Pour toutes les familles', 'Partager une bonne adresse', 'Une aide, une sortie gratuite, une formation, une association utile : proposez-la depuis votre espace. Le pôle la vérifie, puis chaque famille concernée la voit.'],
 ];
 
 const FAQ = [
   ['Je ne suis pas Diémé. Puis-je entrer ?', 'Oui. Les amis de la maison sont les bienvenus : à l’inscription, vous indiquez simplement la personne qui vous présente.'],
   ['Je n’ai pas d’e-mail, ou mes parents n’en ont pas.', 'Au forum ou à la maison, une personne de l’équipe peut faire l’inscription avec vous. Un proche peut aussi créer le compte avec vous, à côté de vous.'],
   ['Combien ça coûte vraiment ?', 'La carte coûte 30 € par an et ouvre les services. La cotisation est facultative : 30 € par mois, ou, pour les seniors (à partir de {AGE} ans), 10 €/mois, même remise que les cotisants. Elle donne jusqu’à −{PCT} % sur les sorties, les cours et les ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité.'],
-  ['Qui voit mes informations ?', 'Votre fiche n’est vue que par vous et par le gouvernement. Vous n’apparaissez dans le répertoire des membres que si vous le choisissez. Les enfants n’y apparaissent jamais. Aucune question ne porte sur la religion.'],
+  ['Jusqu’à quand ma carte est-elle valable ?', 'Jusqu’au 31 décembre. Si vous la prenez à partir du 1er octobre, elle vaut aussi pour toute l’année suivante : vous ne perdez rien à la prendre tôt. Le 1er octobre et le 1er décembre, un rappel apparaît dans votre espace. Après le 31 décembre, il n’y a pas de délai supplémentaire. Les cartes prises en 2026 valent jusqu’au 31 décembre 2027.'],
+  ['Où va l’argent des cotisations ?', 'La moitié de chaque cotisation, carte comprise, va au fonds de solidarité ; l’autre moitié fait tourner la maison. Dans le fonds, 30 % restent en réserve pour les épreuves. Chaque paiement donne un reçu numéroté, et les comptes sont présentés chaque année en assemblée générale.'],
+  ['Puis-je accompagner les sorties, et être payé ?', 'Oui, et la maison en a besoin : un accompagnateur jusqu’à 10 participants, puis un de plus par tranche de 5. Rémunéré sur facture (avec un statut d’auto-entrepreneur), vous gardez 30 € net la demi-journée et 60 € net la journée, et la voiture est remboursée au kilomètre. Vous pouvez aussi venir en bénévole, avec vos frais remboursés. Indiquez-le dans votre espace : chaque sortie vous est proposée et vous vous positionnez vous-même.'],
+  ['Qui voit mes informations ?', 'Votre fiche n’est vue que par vous et par le gouvernement. Les pôles ne voient les familles que si vous leur donnez votre accord, pour vous proposer ce qui vous concerne. Un besoin lié au handicap, au TDAH ou aux troubles DYS n’est vu que par le pôle Solidarité. Vous n’apparaissez dans le répertoire que si vous le choisissez ; les enfants n’y apparaissent jamais. Aucune question ne porte sur la religion.'],
   ['La cotisation donne-t-elle droit à une aide ?', 'Non. Elle donne des prix réduits. Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, dans la limite des fonds disponibles.'],
 ];
 
@@ -319,13 +329,13 @@ export default function Site() {
       <section className="adh" id="adherer"><div className="w">
         <div>
           <h2 className="revele">Votre participation</h2>
-          <p className="muted revele" style={{ marginTop: 16 }}>Le site est ouvert à tous. Avec la carte (30 € par an), vous accédez à toutes les activités et à l’accompagnement. Avec la cotisation (30 €/mois) — ou 10 €/mois pour les seniors, à partir de {ageSenior} ans — jusqu’à −{pct} % sur les sorties, cours et ateliers. Les prix varient selon l’activité. Rien n’est gratuit, pour que la maison tourne et rémunère ceux qui la font vivre.</p>
+          <p className="muted revele" style={{ marginTop: 16 }}>Le site est ouvert à tous. Avec la carte (30 € par an, jusqu’au 31 décembre), vous accédez à toutes les activités et à l’accompagnement. Avec la cotisation (30 €/mois) — ou 10 €/mois pour les seniors, à partir de {ageSenior} ans — jusqu’à −{pct} % sur les sorties, cours et ateliers. Les prix varient selon l’activité. Rien n’est gratuit, pour que la maison tourne et rémunère ceux qui la font vivre.</p>
           <div className="fm">
-            <div className="fo req revele"><b>Carte d’adhésion</b><div className="p">30 €<small> /an</small></div><span>Obligatoire pour les services : espace membre, messagerie, demandes d’accompagnement, carte QR.</span></div>
-            <div className="fo revele"><b>Cotisation mensuelle</b><div className="p">30 €<small> /mois</small></div><span>Facultative, pour ceux qui le peuvent. Jusqu’à −{pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs.</span></div>
+            <div className="fo req revele"><b>Carte d’adhésion</b><div className="p">30 €<small> /an</small></div><span>Obligatoire pour les services : espace membre, messagerie, demandes d’accompagnement, carte QR. Valable jusqu’au 31 décembre ; prise à partir du 1er octobre, elle vaut aussi l’année suivante.</span></div>
+            <div className="fo revele"><b>Cotisation mensuelle</b><div className="p">30 €<small> /mois</small></div><span>Facultative, pour ceux qui le peuvent, chaque mois jusqu’en décembre. Jusqu’à −{pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs.</span></div>
             <div className="fo revele"><b>Cotisation senior</b><div className="p">10 €<small> /mois</small></div><span>Seniors (à partir de {ageSenior} ans) : 10 €/mois, même remise que les cotisants : jusqu’à −{pct} %. Facultative.</span></div>
           </div>
-          <p className="revele"><b>Comment payer ?</b> En espèces à l’accueil du forum, avec un reçu numéroté : la carte s’active tout de suite. Le paiement en ligne et le prélèvement arrivent bientôt.</p>
+          <p className="revele"><b>Comment payer ?</b> En ligne par carte bancaire depuis votre espace, ou en espèces à l’accueil du forum. Chaque paiement donne un reçu numéroté et la carte s’active tout de suite. La moitié de chaque cotisation va au fonds de solidarité.</p>
           <Link className="btn revele" href={creer}>Créer mon compte</Link>
         </div>
         <div className="sim revele" aria-live="polite">
@@ -349,6 +359,7 @@ export default function Site() {
             ['Ouvertes au cas par cas', 'Les cagnottes', 'Le recueillement après un décès, en trois enveloppes suivies en direct : les courses, les obsèques ou le rapatriement, et l’après. L’argent va à la famille.']].map(([l, t, x], k) => (
             <div key={t} className="revele" style={{ transitionDelay: `${k * 110}ms` }}><span className="lab">{l}</span><h3>{t}</h3><p>{x}</p></div>))}
         </div>
+        <p className="muted revele caisses-source">D’où vient l’argent : la moitié de chaque cotisation, carte comprise, va au fonds de solidarité. Chaque paiement a son reçu numéroté, les comptes sont tenus par exercice, du 1er janvier au 31 décembre, et présentés chaque année en assemblée générale.</p>
         <p className="principe revele">Diémé Kunda ne remplace pas les professionnels : elle informe, explique, oriente, met en relation et accompagne.</p>
       </div></section>
 
@@ -357,8 +368,22 @@ export default function Site() {
         <div>
           <h2 className="revele">Votre carte, toujours sur vous</h2>
           <p className="muted revele">Après la charte et la fiche famille, vous recevez votre carte. Elle s’ajoute à l’écran de votre téléphone, s’ouvre en plein écran d’un geste, même sans réseau, et sert de billet au forum et aux sorties.</p>
-          <ul className="revele"><li>Un e-mail et un mot de passe, et vous restez connecté.</li><li>Votre famille, votre arbre et le répertoire des membres.</li><li>Demandes d’accompagnement suivies pas à pas.</li><li>Inscriptions aux sorties et aux cours du soir, au bon tarif.</li></ul>
+          <ul className="revele"><li>Un e-mail et un mot de passe, et vous restez connecté.</li><li>Votre famille, votre arbre et le répertoire des membres.</li><li>Demandes d’accompagnement suivies pas à pas.</li><li>Inscriptions aux sorties et aux cours du soir, au bon tarif.</li><li>Des idées choisies pour votre foyer : aides, sorties, formations, organismes utiles.</li></ul>
           <Link className="btn revele" href={creer}>Prendre ma carte</Link>
+        </div>
+      </div></section>
+
+      <section className="donner" id="donner"><div className="w">
+        <p className="lab revele">Faire vivre la maison</p>
+        <h2 className="revele">Chacun peut donner un peu de ce qu’il a.</h2>
+        <p className="muted revele">La maison ne tient que par ceux qui la font vivre. Votre temps, votre voiture, une bonne adresse : tout compte, et le travail est reconnu.</p>
+        <div className="cg donner-g">
+          {DONNER.map(([l, t, x], k) => (
+            <div key={t} className="revele" style={{ transitionDelay: `${k * 110}ms` }}><span className="lab">{l}</span><h3>{t}</h3><p>{x}</p></div>))}
+        </div>
+        <div className="ctas2 revele" style={{ marginTop: 30 }}>
+          <Link className="btn" href={connecte ? '/espace#accompagner' : `/connexion?suite=${encodeURIComponent('/espace#accompagner')}`}>Je veux accompagner des sorties</Link>
+          <Link className="btn o" href={connecte ? '/espace#ressources' : creer}>Partager une bonne adresse</Link>
         </div>
       </div></section>
 
@@ -374,7 +399,7 @@ export default function Site() {
       <footer className="pied"><div className="w">
         <div><b>Diémé Kunda</b><p>Organisation familiale · Héritage, culture, solidarité, transmission.</p><p>Siège : Deuil-la-Barre (Val-d’Oise) · RNA W952016533</p>
           <p>Urgence décès ou hospitalisation : <a href={`tel:${URGENCE_TEL}`}>{URGENCE}</a></p></div>
-        <div className="pied-liens"><p><a href="#maison">La maison en 1 minute</a></p><p><a href="#accompagne">Comment on vous accompagne</a></p><p><a href="#poles">Les pôles</a></p><p><a href="#sorties">Agenda</a></p><p><Link href={entrer}>Mon espace</Link></p><p><Link href="/mentions-legales">Mentions légales et données</Link></p></div>
+        <div className="pied-liens"><p><a href="#maison">La maison en 1 minute</a></p><p><a href="#accompagne">Comment on vous accompagne</a></p><p><a href="#poles">Les pôles</a></p><p><a href="#sorties">Agenda</a></p><p><a href="#adherer">Adhérer</a></p><p><a href="#donner">Faire vivre la maison</a></p><p><a href="#questions">Vos questions</a></p><p><Link href={entrer}>Mon espace</Link></p><p><Link href="/mentions-legales">Mentions légales et données</Link></p></div>
         <div><p>Contact : <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a></p><p>Vos données ne sont ni vendues ni transmises. Vous pouvez les consulter et les corriger depuis votre espace, et les faire supprimer sur simple demande par e-mail.</p></div>
       </div></footer>
 
