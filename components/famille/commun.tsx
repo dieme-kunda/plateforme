@@ -147,6 +147,7 @@ export const APPORTS: [string, string, string][] = [
   ['temps', 'Du temps', 'Une après-midi, une visite, un coup de main'],
   ['competence', 'Une compétence', 'Mon métier, mon savoir-faire'],
   ['trajet', 'Un trajet', 'Ma voiture pour une sortie, une visite'],
+  ['accompagner', 'Accompagner des sorties', 'Encadrer les jeunes ou les familles pendant les sorties, bénévole ou rémunéré'],
   ['materiel', 'Du matériel', 'Un local, des tables, une sono…'],
   ['don', 'Un don', 'Selon mes moyens réels'],
   ['reseau', 'Mon réseau', 'Des contacts utiles à la famille'],

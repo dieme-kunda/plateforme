@@ -10,6 +10,7 @@ import EnTete from '@/components/EnTete';
 import QR from '@/components/QR';
 import Famille from '@/components/famille/Famille';
 import MesRessources from '@/components/ressources/MesRessources';
+import Accompagner from '@/components/accompagnement/Accompagner';
 import Arbre from '@/components/famille/Arbre';
 import Repertoire from '@/components/famille/Repertoire';
 import ChoixVillage from '@/components/ChoixVillage';
@@ -43,6 +44,7 @@ const I: Record<string, string> = {
   repertoire: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7M9 12h7M9 16h4M3 7h3M3 12h3M3 17h3"/>',
   fiche: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
   accompagne: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  accompagner: '<circle cx="8" cy="6" r="2.5"/><circle cx="16.5" cy="8.5" r="2"/><path d="M4 21v-5a4 4 0 0 1 8 0v5M13.5 21v-3.5a3 3 0 0 1 6 0V21"/><path d="M11.5 12.5l2.5 1.5"/>',
   ressources: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
   suivi: '<path d="M12 21s-7-4.4-7-9.6A4.1 4.1 0 0 1 12 8.6a4.1 4.1 0 0 1 7 2.8c0 5.2-7 9.6-7 9.6z"/><path d="M8 13h2.2l1.2-2 1.8 4 1.2-2H16"/>',
   aide: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17h.01"/>',
@@ -76,6 +78,7 @@ const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'oncles', l: 'Mes oncles', d: 'Côté mère : la famille de ma mère' },
   { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
   { k: 'demandes', l: 'Mes demandes', court: 'Demandes', d: 'Demander un accompagnement' },
+  { k: 'accompagner', l: 'Accompagner des sorties', court: 'Accompagner', d: 'Me positionner sur les sorties qui cherchent des adultes' },
   { k: 'ressources', l: 'Pour ma famille', court: 'Idées', d: 'Aides, sorties, formations, organismes utiles' },
   { k: 'suivi', l: 'Suivi de mes proches', court: 'Suivi', d: 'Rapports sur mes parents, présence de mes enfants' },
   { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
@@ -203,7 +206,7 @@ export default function Espace() {
   const aDesPoles = !!acces?.poles?.length;
   const benevole = !!(acces?.benevole ?? p.benevole) || aDesPoles;
   const backOffice = gouv || benevole;
-  const rubs = RUB.filter((r) => r.k !== 'benevole' || benevole);
+  const rubs = RUB.filter((r) => (r.k !== 'benevole' || benevole) && (r.k !== 'accompagner' || !estMineurDate(p.date_naissance)));
 
   return (
     <>
@@ -231,6 +234,7 @@ export default function Espace() {
             {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
             {onglet === 'suivi' && <SuiviProches aller={aller} />}
             {onglet === 'ressources' && <MesRessources />}
+            {onglet === 'accompagner' && <Accompagner />}
             {onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
             {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} />}
             {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
@@ -436,6 +440,11 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   }, [sb, p.id]);
   const [nouveauxRapports, setNouveauxRapports] = useState<R[]>([]);
   useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setNouveauxRapports(((data as R[]) ?? []).filter((x) => x.nouveaux > 0))); }, [sb]);
+  const [aAccompagner, setAAccompagner] = useState<{ n: number; profil: boolean }>({ n: 0, profil: true });
+  useEffect(() => {
+    Promise.all([sb.rpc('mon_profil_accompagnateur'), sb.rpc('sorties_a_accompagner')]).then(([a, b]) =>
+      setAAccompagner({ profil: !!a.data, n: ((b.data as R[]) ?? []).filter((s) => !s.mon_statut && s.requis > s.retenus).length }));
+  }, [sb]);
   const [recos, setRecos] = useState(0);
   useEffect(() => { sb.from('recommandations').select('id', { count: 'exact', head: true }).eq('destinataire', p.id).is('vu_le', null).then(({ count }) => setRecos(count ?? 0)); }, [sb, p.id]);
   const [rappel, setRappel] = useState<R | null>(null);
@@ -451,6 +460,8 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   if (!p.mot_de_passe_le) actions.push({ t: 'Créer mon mot de passe', d: 'Pour entrer depuis n’importe quel téléphone ou ordinateur sans attendre de code. Vous restez connecté sur cet appareil.', b: 'Créer', f: () => { location.href = '/mot-de-passe'; } });
   if (!p.formule_souhaitee) actions.push({ t: 'Choisir ma participation', d: 'Carte seule, cotisation ou senior : choisissez ce qui vous convient, en deux touchers.', b: 'Choisir', f: () => { location.href = '/bienvenue?etape=participation'; } });
   if (!p.fiche_complete) actions.push({ t: 'Terminer ma fiche', d: 'Il reste quelques questions. Tout ce que vous avez déjà rempli est gardé.', b: 'Reprendre', f: () => { location.href = '/bienvenue'; } });
+  if (aAccompagner.n > 0) actions.push({ t: aAccompagner.n > 1 ? `${aAccompagner.n} sorties cherchent des accompagnateurs` : 'Une sortie cherche un accompagnateur', d: 'Regardez la date et positionnez-vous si vous êtes disponible.', b: 'Voir', f: () => aller('accompagner') });
+  if (!aAccompagner.profil && (p.apport_codes ?? []).includes('accompagner')) actions.push({ t: 'Mon profil d’accompagnateur', d: 'Vous avez dit pouvoir accompagner des sorties : indiquez votre permis, votre voiture et comment vous êtes payé.', b: 'Compléter', f: () => aller('accompagner') });
   if (recos > 0) actions.push({ t: recos > 1 ? `${recos} idées recommandées pour votre famille` : 'Une idée recommandée pour votre famille', d: 'Un pôle de la maison a repéré quelque chose d’utile pour vous : une aide, une sortie, une formation.', b: 'Voir', f: () => aller('ressources') });
   if (valide && rappel) actions.push({ t: 'Renouveler ma carte', d: `Votre carte expire le 31 décembre. Renouvelée maintenant, elle est valable jusqu’au ${fmtDate(rappel.nouvelle_fin, { dateStyle: 'long' })}.`, b: 'Renouveler', f: () => aller('carte') });
   if (!valide) actions.push({ t: 'Activer ma carte', d: `Votre carte s’active dès que vos 30 € sont réglés, et vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}. Au forum, payez en espèces à l’accueil et repartez avec un reçu.`, b: 'Voir comment', f: () => aller('carte') });

@@ -117,3 +117,46 @@ export function ReglagesBanque() {
     </section>
   );
 }
+
+// Accompagnateurs des sorties : règle du nombre d'accompagnateurs et indemnités (sur facture)
+const CLES_ACCOMP: [string, string, string][] = [
+  ['accomp_seuil', 'Participants couverts par le premier accompagnateur', 'Ex. 10 : jusqu’à 10 participants, un seul accompagnateur'],
+  ['accomp_palier', 'Un accompagnateur de plus par tranche de', 'Ex. 5 : 11 à 15 participants, 2 ; 16 à 20, 3'],
+  ['indemnite_accomp_jour', 'Indemnité par journée (€)', 'Payée sur facture aux accompagnateurs rémunérés'],
+  ['indemnite_accomp_demi', 'Indemnité par demi-journée, moins de 4 h (€)', ''],
+];
+export function ReglagesAccompagnement() {
+  const sb = createClient();
+  const [v, setV] = useState<Record<string, string>>({});
+  const [envoi, setEnvoi] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    sb.from('reglages').select('cle,valeur').in('cle', CLES_ACCOMP.map(([k]) => k)).then(({ data }) =>
+      setV(Object.fromEntries((data ?? []).map((x: { cle: string; valeur: string }) => [x.cle, x.valeur ?? '']))));
+  }, [sb]);
+  const enregistrer = async () => {
+    setErr(''); setMsg('');
+    if (CLES_ACCOMP.some(([k]) => !/^\d+([.,]\d{1,2})?$/.test((v[k] ?? '').trim()))) return setErr('Indiquez des nombres.');
+    setEnvoi(true);
+    const res = await sb.from('reglages').upsert(CLES_ACCOMP.map(([cle, libelle]) => ({ cle, valeur: (v[cle] ?? '').trim().replace(',', '.'), libelle: `Accompagnateurs : ${libelle}` }))).select('cle');
+    setEnvoi(false);
+    if (res.error || !res.data?.length) return setErr(res.error ? messageErreur(res.error) : 'Enregistrement refusé : réservé au bureau.');
+    setMsg('Réglages des accompagnateurs enregistrés.');
+  };
+  return (
+    <section className="ad-reglages" aria-labelledby="t-accomp-regl">
+      <h2 id="t-accomp-regl" className="ad-h2">Accompagnateurs des sorties</h2>
+      <p>Le nombre d’accompagnateurs se calcule seul pour chaque sortie. Avec des mineurs, on ne descend jamais sous 1 adulte pour 8 enfants de moins de 6 ans et 1 pour 12 de 6 ans et plus. Pour comparaison, le minimum légal d’un animateur en contrat d’engagement éducatif est d’environ 52 € brut par jour.</p>
+      <div className="panneau ad-reglage-ligne" style={{ flexWrap: 'wrap' }}>
+        {CLES_ACCOMP.map(([k, l, a]) => (
+          <label key={k} className="champ" style={{ minWidth: 200 }}><span>{l}</span>
+            <input className="input" inputMode="decimal" value={v[k] ?? ''} onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))} />
+            {a && <small>{a}</small>}</label>))}
+      </div>
+      {err && <p className="erreur" role="alert">{err}</p>}
+      {msg && <p role="status" style={{ color: 'var(--ok)', fontWeight: 600 }}>{msg}</p>}
+      <div><button className="btn" disabled={envoi} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button></div>
+    </section>
+  );
+}

@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { deposerPhoto } from '@/components/activites/commun';
 import { POLES, SITE, fmtDate, fmtHeure } from '@/lib/donnees';
 import Activites from './Activites';
-import ReglagesTarifs from './ReglagesTarifs';
+import ReglagesTarifs, { ReglagesAccompagnement } from './ReglagesTarifs';
 import Contacts from './Contacts';
 import { RUBRIQUES, nomRubrique } from '@/lib/rubriques';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, eur, exporterCsv, messageErreur, RIEN_ENREGISTRE, useAdmin, type R } from './outils';
@@ -23,7 +23,7 @@ export default function Communication({ param }: { param?: string }) {
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Communication</p><h1>Annonces et événements</h1></div></header>
       <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['contacts', 'Contacts'], ['evenements', 'Événements (ancien formulaire)'], ...(gouv ? [['reglages', 'Remise et âge senior'] as [Onglet, string]] : [])]} />
-      {onglet === 'contacts' ? <Contacts /> : onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <ReglagesTarifs /> : <Activites vue="communication" prefixe="activites" />}
+      {onglet === 'contacts' ? <Contacts /> : onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <><ReglagesTarifs /><ReglagesAccompagnement /></> : <Activites vue="communication" prefixe="activites" />}
     </div>
   );
 }

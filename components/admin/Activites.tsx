@@ -13,6 +13,7 @@ import {
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, RIEN_ENREGISTRE, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 import Emargement from './Emargement';
+import AccompagnementSortie from './AccompagnementSortie';
 import { FeuilleRembourser } from './finances/Registre';
 import { pctEconomie, prixCotisantDe, useRemise } from '@/lib/remise';
 
@@ -666,6 +667,8 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
           </ul>
         </>)}
       </section>
+
+      {e.type === 'sortie' && <AccompagnementSortie id={e.id} gere={gere} />}
 
       {/* Émargement par séance */}
       <Emargement e={e} />
