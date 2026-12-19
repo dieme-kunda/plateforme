@@ -8,6 +8,7 @@ import '@fontsource/eb-garamond/600.css';
 import '@fontsource/barlow-condensed/500.css';
 import '@fontsource/barlow-condensed/600.css';
 import './globals.css';
+import MiseAJour from '@/components/MiseAJour';
 
 export const metadata: Metadata = {
   title: 'Diémé Kunda — la maison familiale',
@@ -24,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* Taille du texte choisie dans « Moi » : posée avant l'affichage pour éviter un saut */}
         <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('dk-texte')==='grand')document.documentElement.dataset.texte='grand'}catch(e){}" }} />
       </head>
-      <body>{children}</body>
+      <body>{children}<MiseAJour /></body>
     </html>
   );
 }
