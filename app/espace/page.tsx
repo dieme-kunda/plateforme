@@ -15,6 +15,7 @@ import MesRessources from '@/components/ressources/MesRessources';
 import Accompagner from '@/components/accompagnement/Accompagner';
 import Arbre from '@/components/famille/Arbre';
 import Repertoire from '@/components/famille/Repertoire';
+import ApprendreJoola from '@/components/joola/Apprendre';
 import { Avatar, ChoixPhoto, PHOTOS_ACTIVES } from '@/components/famille/Photo';
 import ChoixVillage from '@/components/ChoixVillage';
 import AgendaActivites from '@/components/activites/AgendaActivites';
@@ -71,6 +72,7 @@ const I: Record<string, string> = {
   'famille-s': '<path d="M3 11l9-7 9 7v9H3z"/><path d="M12 17.5s-3-1.8-3-4a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.2-3 4-3 4z"/>',
   culture: '<path d="M6 4h12l-2.5 7h-7z"/><path d="M8.5 11l1 9h5l1-9M6 4c2 1.2 10 1.2 12 0M9.5 15h5"/>',
   village: '<path d="M2.5 12L12 4l9.5 8"/><path d="M5 10.5V20h14v-9.5M10 20v-5h4v5"/>',
+  joola: '<path d="M4 5.5h9a3 3 0 0 1 3 3V15H8l-4 3.5z"/><path d="M16 9.5h2.5A1.5 1.5 0 0 1 20 11v8l-3-2.5h-5.5A1.5 1.5 0 0 1 10 15v-.2"/><path d="M7.5 9.2h5M7.5 12h3"/>',
   moi: '<circle cx="12" cy="8.2" r="3.8"/><path d="M4.5 20c.8-3.8 3.9-6 7.5-6s6.7 2.2 7.5 6"/>',
   paiements: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 10.8h6.5M7 13.4h6.5"/>',
   adhesion: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
@@ -95,12 +97,13 @@ const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
   { k: 'accompagner', l: 'Accompagner des sorties', d: 'Me positionner sur les sorties qui cherchent des adultes' },
   { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
+  { k: 'joola', l: 'Apprendre le joola', d: 'Mots, dialogues et phrases du diola fogny' },
   { k: 'moi', l: 'Moi', d: 'Mon profil, mes réglages' },
   { k: 'fiche', l: 'Mes informations', d: 'Ce que la maison sait de moi' },
   { k: 'benevole', l: 'Espace bénévole', d: 'Mon rôle, mes disponibilités, mes pôles' },
   { k: 'aide', l: 'Aide', d: 'Questions fréquentes, installer l’application' },
 ];
-/** Les 7 entrées du menu ; chacune regroupe des rubriques (sous-onglets). */
+/** Les entrées du menu ; chacune regroupe des rubriques (sous-onglets). */
 const GROUPES: { k: string; l: string; court: string; d: string; sous: string[] }[] = [
   { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Où j’en suis, ce qui se passe', sous: ['accueil'] },
   { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, côté mère, retrouver quelqu’un', sous: ['famille', 'oncles', 'repertoire', 'suivi'] },
@@ -108,6 +111,7 @@ const GROUPES: { k: string; l: string; court: string; d: string; sous: string[] 
   { k: 'demandes', l: 'Demandes', court: 'Demandes', d: 'Demander de l’aide, fonds d’avenir, bons plans', sous: ['demandes', 'projet', 'ressources', 'accompagne'] },
   { k: 'agenda', l: 'Agenda', court: 'Agenda', d: 'Événements, billets, sorties à accompagner', sous: ['agenda', 'accompagner'] },
   { k: 'messages', l: 'Messages', court: 'Messages', d: 'Les salons de la maison', sous: ['messages'] },
+  { k: 'joola', l: 'Apprendre le joola', court: 'Joola', d: 'Mots, dialogues et phrases du diola fogny', sous: ['joola'] },
   { k: 'moi', l: 'Moi', court: 'Moi', d: 'Mon profil, mes réglages, l’aide', sous: ['moi', 'fiche', 'benevole', 'aide'] },
 ];
 const groupeDe = (k: string) => GROUPES.find((g) => g.sous.includes(k)) ?? GROUPES[0];
@@ -259,6 +263,7 @@ export default function Espace() {
                 {sousVisibles.map((k) => <button key={k} type="button" aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>{lib(k).l}</button>)}
               </nav>)}
             {groupe.k === 'moi' && onglet !== 'moi' && <button type="button" className="lien es-retour" onClick={() => aller('moi')}>← Moi</button>}
+            {onglet === 'joola' && <ApprendreJoola membre={p.id} />}
             {onglet === 'moi' && <Moi p={p} lignee={lignee} aller={aller} benevole={benevole} installEvt={installEvt} sortir={sortir} recharger={async () => { await charger(); }} />}
             {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} />}
             {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} />}
@@ -746,6 +751,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
       </section>
 
       <MotDuJour connecte />
+      <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('joola')}>Apprendre le joola</button>
 
       <Notifications />
       <Installer evt={installEvt} />
