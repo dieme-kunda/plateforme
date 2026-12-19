@@ -87,3 +87,5 @@
   .billets .billet { max-width: none; background: #fff !important; color: #000 !important; border: 1.5px dashed #555; break-inside: avoid; }
   .billets .billet .lab, .billets .billet .code { color: #000 !important; }
 }
+.pp-haut nav a:not(.btn) { white-space: nowrap; }
+@media (max-width: 430px) { .pp-haut nav { gap: 10px; } .pp-haut nav a:not(.btn) { font-size: 16px; } .pp-haut nav a[href="/actualites"] { display: none; } }

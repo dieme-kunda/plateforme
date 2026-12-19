@@ -39,13 +39,23 @@ export default function ReseauMaison({ d, peutTraiter }: { d: R; peutTraiter: bo
     setReponses((rel as R[]) ?? []);
   }, [sb, d.id, peutTraiter]);
   useEffect(() => { charger(); }, [charger]);
+  // Message par défaut préparé une seule fois par demande : on n'écrase pas ce que le pôle est en train d'écrire
   useEffect(() => {
-    if (!d.pour_personne_id) { setMessage(messageParDefaut(d)); return; }
+    if (!d.pour_personne_id) { setMessage((m) => m || messageParDefaut(d)); return; }
     sb.from('personnes').select('date_naissance,annee_naissance').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => {
       const a = data?.date_naissance ? Math.floor((Date.now() - new Date(data.date_naissance).getTime()) / 31557600000) : data?.annee_naissance ? new Date().getFullYear() - data.annee_naissance : null;
-      setAge(a); setMessage(messageParDefaut(d, a));
+      setAge(a); setMessage((m) => m || messageParDefaut(d, a));
     });
-  }, [sb, d]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sb, d.id, d.pour_personne_id]);
+  const [offre, setOffre] = useState<R | null>(null);
+  useEffect(() => {
+    if (!d.offre_id) return;
+    sb.from('offres_pro').select('id,titre,type,structure,ville').eq('id', d.offre_id).maybeSingle().then(({ data }) => {
+      if (!data) return;
+      sb.rpc('auteur_offre', { p_offre: d.offre_id }).then(({ data: a }) => setOffre({ ...data, auteur: ((a as R[]) ?? [])[0] ?? null }));
+    });
+  }, [sb, d.offre_id]);
   const libres = useMemo(() => (aidants ?? []).filter((a) => !a.statut_relais), [aidants]);
   const tousChoisis = libres.length > 0 && libres.every((a) => choix.has(a.profil_id));
   const solliciter = async () => {
@@ -72,8 +82,11 @@ export default function ReseauMaison({ d, peutTraiter }: { d: R; peutTraiter: bo
           {age != null && <div><dt>Âge</dt><dd>{age} ans{age < 18 ? ' · mineur : rien ne part sans l’accord du parent' : ''}</dd></div>}
           {r.aide_cv && <div><dt>CV</dt><dd>Demande de l’aide pour le CV et la lettre</dd></div>}
         </dl>
-        <h3 className="ad-h3">CV et lettre</h3>
-        <PiecesDemande demande={d.id} modifiable={peutTraiter} />
+        {offre && (
+          <div className="em-offre famille"><span className="em-badge or">Offre de la famille</span>
+            <span className="em-offre-txt"><b>{offre.titre}</b><small>{[libType(offre.type), offre.structure, offre.ville].filter(Boolean).join(' · ')}</small>
+              {offre.auteur && <small>Proposée par <b>{offre.auteur.nom}</b>{offre.auteur.telephone ? ` · ${offre.auteur.telephone}` : ''}{offre.auteur.email ? ` · ${offre.auteur.email}` : ''}</small>}</span></div>)}
+        {peutTraiter && <><h3 className="ad-h3">CV et lettre</h3><PiecesDemande demande={d.id} /></>}
       </section>
 
       <section className="panneau ad-pile em-admin">
@@ -110,7 +123,7 @@ export default function ReseauMaison({ d, peutTraiter }: { d: R; peutTraiter: bo
 
       <section className="panneau ad-pile em-admin">
         <h2 className="ad-h2">Offres et candidatures</h2>
-        <Candidatures demande={d.id} />
+        {peutTraiter ? <Candidatures demande={d.id} /> : <p className="muted">Les candidatures sont suivies par la personne du pôle qui traite la demande.</p>}
         <details className="em-details"><summary>Voir les offres qui correspondent</summary><OffresPour d={d} /></details>
       </section>
     </>

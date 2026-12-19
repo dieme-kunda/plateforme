@@ -17,6 +17,13 @@ export function PiecesDemande({ demande, modifiable = true }: { demande: string;
   const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const charger = useCallback(() => { sb.from('demande_pieces').select('*').eq('demande_id', demande).order('created_at', { ascending: false }).then(({ data }) => setPieces(data ?? [])); }, [sb, demande]);
   useEffect(() => { charger(); }, [charger]);
+  const retirer = async (x: R) => {
+    if (!window.confirm(`Retirer « ${x.nom_fichier} » ? Le fichier sera supprimé.`)) return;
+    setErr('');
+    const { error } = await sb.from('demande_pieces').delete().eq('id', x.id);
+    if (error) return setErr('Le fichier n’a pas pu être retiré.');
+    await sb.storage.from('pieces').remove([x.chemin]); charger();
+  };
   const ajouter = async (f: File | null) => {
     if (!f) return; setErr(''); setEnvoi(true);
     const e = await deposerPiece(demande, nature, f);
@@ -30,7 +37,8 @@ export function PiecesDemande({ demande, modifiable = true }: { demande: string;
             <span className="em-badge">{NATURES_PIECE.find(([k]) => k === x.nature)?.[1] ?? 'Pièce'}</span>
             <span className="em-piece-nom"><b>{x.nom_fichier}</b><small>{[tailleFichier(x.taille), fmt(x.created_at)].filter(Boolean).join(' · ')}</small></span>
             <span className="em-actions"><button type="button" className="btn o sm" onClick={() => ouvrirPiece(x)}>Ouvrir</button>
-              <button type="button" className="lien" onClick={() => ouvrirPiece(x, true)}>Télécharger</button></span>
+              <button type="button" className="lien" onClick={() => ouvrirPiece(x, true)}>Télécharger</button>
+              {modifiable && <button type="button" className="lien" onClick={() => retirer(x)}>Retirer</button>}</span>
           </li>))}</ul>
       ) : <p className="muted" style={{ margin: 0 }}>Pas encore de CV ni de lettre.</p>}
       {modifiable && (
@@ -54,7 +62,7 @@ export function Candidatures({ demande, ajoutExterne }: { demande: string; ajout
   useEffect(() => { charger(); }, [charger]);
   const ajouter = useCallback(async (o: R) => {
     setErr('');
-    const { error } = await sb.from('candidatures').insert({ demande_id: demande, intitule: String(o.intitule).slice(0, 200), structure: o.structure || null, lien: o.lien || null, source: o.source || null });
+    const { error } = await sb.from('candidatures').insert({ demande_id: demande, intitule: String(o.intitule).slice(0, 200), structure: o.structure || null, lien: o.lien || null, source: o.source || null, offre_id: o.offre_id ?? null });
     if (error) setErr('La candidature n’a pas été ajoutée. Réessayez.'); else charger();
   }, [sb, demande, charger]);
   useEffect(() => { ajoutExterne?.(ajouter); }, [ajoutExterne, ajouter]);
@@ -88,7 +96,7 @@ export function OffresPour({ d, ajouter }: { d: R; ajouter?: (o: R) => Promise<v
   const sb = createClient();
   const r: R = d.recherche ?? {};
   const [famille, setFamille] = useState<R[] | null>(null);
-  const [ext, setExt] = useState<{ offres: R[]; sources: R } | null>(null);
+  const [ext, setExt] = useState<{ offres: R[]; sources: R; enPanne?: boolean } | null>(null);
   const [ajoutees, setAjoutees] = useState<Set<string>>(new Set());
   useEffect(() => {
     let vif = true;
@@ -96,12 +104,12 @@ export function OffresPour({ d, ajouter }: { d: R; ajouter?: (o: R) => Promise<v
     if (r.type) q = q.eq('type', r.type);
     q.then(({ data }) => vif && setFamille(data ?? []));
     (async () => {
-      const p = new URLSearchParams({ type: r.type ?? '', mots: r.metier ?? '', dept: r.departement ?? '' });
+      const p = new URLSearchParams({ type: r.type ?? '', mots: r.metier ?? '', romes: r.romes ?? '', dept: r.departement ?? '' });
       if (r.insee && (r.type === 'alternance' || r.type === 'emploi')) { const c = await centreVille(r.insee); if (c) { p.set('lat', String(c.lat)); p.set('lon', String(c.lon)); } }
       try { const x = await fetch(`/api/offres?${p}`); if (vif) setExt(x.ok ? await x.json() : { offres: [], sources: {} }); } catch { if (vif) setExt({ offres: [], sources: {} }); }
     })();
     return () => { vif = false; };
-  }, [sb, r.type, r.metier, r.departement, r.insee]);
+  }, [sb, r.type, r.metier, r.romes, r.departement, r.insee]);
   const sites = useMemo(() => SITES.filter((s) => !r.type || s.types.includes(r.type)), [r.type]);
   const prendre = async (o: R, cle: string) => { if (!ajouter) return; await ajouter(o); setAjoutees((s) => new Set(s).add(cle)); };
   const branche = ext?.sources?.franceTravail || ext?.sources?.bonneAlternance;
@@ -114,7 +122,7 @@ export function OffresPour({ d, ajouter }: { d: R; ajouter?: (o: R) => Promise<v
             <span className="em-badge or">Famille</span>
             <span className="em-offre-txt"><b>{o.titre}</b><small>{[libType(o.type), o.structure, o.ville, o.debut ? `dès le ${fmt(o.debut)}` : ''].filter(Boolean).join(' · ')}</small>
               {o.description && <span className="em-offre-desc">{o.description}</span>}</span>
-            {ajouter && <button type="button" className="btn sm" disabled={ajoutees.has(o.id)} onClick={() => prendre({ intitule: o.titre, structure: o.structure, source: 'Offre de la famille' }, o.id)}>{ajoutees.has(o.id) ? 'Ajoutée' : 'Ça m’intéresse'}</button>}
+            {ajouter && <button type="button" className="btn sm" disabled={ajoutees.has(o.id)} onClick={() => prendre({ intitule: o.titre, structure: o.structure, source: 'Offre de la famille', offre_id: o.id }, o.id)}>{ajoutees.has(o.id) ? 'Ajoutée' : 'Ça m’intéresse'}</button>}
           </li>))}</ul>
       ) : <p className="muted" style={{ margin: 0 }}>Pas encore d’offre de la famille pour ce type. Le pôle peut solliciter les membres qui ont un réseau.</p>}
       {famille && famille.length > 0 && ajouter && <p className="muted em-note">« Ça m’intéresse » note l’offre dans vos candidatures ; le pôle fait le lien avec le membre qui la propose.</p>}
@@ -128,7 +136,7 @@ export function OffresPour({ d, ajouter }: { d: R; ajouter?: (o: R) => Promise<v
               <small>{[o.structure, o.lieu, o.contrat, fmt(o.date)].filter(Boolean).join(' · ')}</small></span>
             {ajouter && <button type="button" className="btn o sm" disabled={ajoutees.has(o.id)} onClick={() => prendre({ intitule: o.titre, structure: o.structure, lien: o.lien, source: o.source }, o.id)}>{ajoutees.has(o.id) ? 'Ajoutée' : 'Je postule'}</button>}
           </li>))}</ul>
-      ) : <p className="muted" style={{ margin: 0 }}>{branche ? 'Aucune offre publique ne correspond pour l’instant. Essayez un métier plus large, ou les sites ci-dessous.' : 'Cherchez directement sur les sites publics ci-dessous.'}</p>}
+      ) : <p className="muted" style={{ margin: 0 }}>{ext.enPanne ? 'Le service France Travail ne répond pas en ce moment. Réessayez plus tard, ou cherchez sur les sites ci-dessous.' : branche ? 'Aucune offre publique ne correspond pour l’instant. Essayez un métier plus large, ou les sites ci-dessous.' : 'Cherchez directement sur les sites publics ci-dessous.'}</p>}
       <ul className="em-sites">{sites.map((s) => (
         <li key={s.nom}><a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.nom}</b><span>{s.texte}</span></a></li>))}</ul>
     </div>

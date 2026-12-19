@@ -67,7 +67,7 @@ export default function BlocRecherche({ r, changer, prenom }: { r: Recherche; ch
       )}
       <div className="champ"><span>CV et lettre de motivation (facultatif)</span>
         <div className="em-fichiers">{fichier('cv', 'CV')}{fichier('lettre', 'Lettre de motivation')}</div>
-        <small>PDF, Word ou photo, 10 Mo au plus. Seuls le pôle et vous les voyez ; ils ne partent chez un employeur qu’avec votre accord.</small>
+        <small>PDF, Word ou photo, 10 Mo au plus. Seuls vous et la personne du pôle qui suit la demande les voyez ; ils ne partent chez un employeur qu’avec votre accord.</small>
         <button type="button" className="tuile em-aide-cv" aria-pressed={r.aideCv} onClick={() => changer({ ...r, aideCv: !r.aideCv })}>
           <b>{r.cv ? 'Faire relire le CV par la maison' : 'Pas encore de CV ? La maison aide à le faire'}</b><span>Un membre du pôle vous aide pour le CV et la lettre.</span></button>
       </div>

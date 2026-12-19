@@ -1,8 +1,7 @@
-// Offres de stage, d'alternance et d'emploi venues des services publics, pour un membre connecté.
+// Offres de stage, d'alternance et d'emploi venues des services publics (page publique /emploi et espace membre).
 // France Travail (offres d'emploi v2) et La bonne alternance : les clés sont dans Vercel, jamais dans le code.
 // Sans clé, la route répond « indisponible » et l'espace propose les liens directs.
 import { NextResponse, type NextRequest } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -10,6 +9,12 @@ export const dynamic = 'force-dynamic';
 export type OffreExterne = { id: string; source: 'France Travail' | 'La bonne alternance'; titre: string; structure: string | null; lieu: string | null; contrat: string | null; date: string | null; lien: string | null; candidature_spontanee?: boolean };
 
 let jetonFT: { valeur: string; expire: number } | null = null;
+
+/** « Infirmier / Infirmière (IDE) » → « infirmier » : France Travail attend des mots simples séparés par des virgules. */
+function motsSimples(t?: string | null) {
+  const base = (t ?? '').split('/')[0].replace(/\([^)]*\)/g, ' ').replace(/[^\p{L}\p{N}\s-]/gu, ' ').trim();
+  return base.split(/\s+/).filter((m) => m.length > 2).slice(0, 3).join(',');
+}
 
 async function tokenFranceTravail(): Promise<string | null> {
   const id = process.env.FT_CLIENT_ID, secret = process.env.FT_CLIENT_SECRET;
@@ -30,8 +35,10 @@ async function franceTravail(p: URLSearchParams): Promise<OffreExterne[] | null>
   const jeton = await tokenFranceTravail();
   if (!jeton) return null;
   const q = new URLSearchParams({ range: '0-19', sort: '1' });
-  const mots = [p.get('mots'), p.get('type') === 'stage' || p.get('type') === 'stage_observation' ? 'stage' : ''].filter(Boolean).join(' ').trim();
-  if (mots) q.set('motsCles', mots.slice(0, 120));
+  const romes = (p.get('romes') ?? '').split(',').filter((c) => /^[A-N]\d{4}$/.test(c)).slice(0, 5);
+  if (romes.length) q.set('codeROME', romes.join(','));
+  else { const mots = motsSimples(p.get('mots')); if (mots) q.set('motsCles', mots); }
+  if (p.get('type') === 'stage' || p.get('type') === 'stage_observation') q.set('motsCles', [q.get('motsCles'), 'stage'].filter(Boolean).join(','));
   const dept = p.get('dept');
   if (dept && /^(\d{2}|2A|2B|97\d)$/.test(dept)) q.set('departement', dept);
   if (p.get('type') === 'alternance') q.set('natureContrat', 'E2,FS');
@@ -53,10 +60,12 @@ async function bonneAlternance(p: URLSearchParams): Promise<OffreExterne[] | nul
   const lat = Number(p.get('lat')), lon = Number(p.get('lon'));
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || !lat) return [];
   const q = new URLSearchParams({ latitude: String(lat), longitude: String(lon), radius: '30' });
+  const romes = (p.get('romes') ?? '').split(',').filter((c) => /^[A-N]\d{4}$/.test(c)).slice(0, 10);
+  if (romes.length) q.set('romes', romes.join(','));
   const r = await fetch(`https://api.apprentissage.beta.gouv.fr/api/job/v1/search?${q}`, { headers: { Authorization: `Bearer ${cle}`, Accept: 'application/json' }, cache: 'no-store' });
   if (!r.ok) return null;
   const j = await r.json();
-  const mots = (p.get('mots') ?? '').toLowerCase().split(/\s+/).filter((m) => m.length > 2);
+  const mots = romes.length ? [] : motsSimples(p.get('mots')).toLowerCase().split(',').filter(Boolean);
   const garde = (t: string) => !mots.length || mots.some((m) => t.toLowerCase().includes(m));
   const offres: OffreExterne[] = ((j.jobs ?? []) as any[]).filter((o) => garde(`${o.offer?.title ?? ''} ${o.offer?.description ?? ''}`)).slice(0, 20).map((o) => ({
     id: `lba-${o.identifier?.id}`, source: 'La bonne alternance', titre: o.offer?.title ?? 'Offre en alternance', structure: o.workplace?.name ?? o.workplace?.brand ?? null,
@@ -70,17 +79,17 @@ async function bonneAlternance(p: URLSearchParams): Promise<OffreExterne[] | nul
 }
 
 export async function GET(req: NextRequest) {
-  const sb = await createClient();
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) return NextResponse.json({ erreur: 'connexion' }, { status: 401 });
+  // Page publique /emploi : pas de compte exigé (condition de France Travail). Les réponses sont mises en cache
+  // 15 minutes par recherche, pour ménager les services publics.
   const p = req.nextUrl.searchParams;
   const type = p.get('type') ?? '';
   const [ft, lba] = await Promise.all([
     franceTravail(p).catch(() => null),
     type === 'alternance' || type === 'emploi' ? bonneAlternance(p).catch(() => null) : Promise.resolve([] as OffreExterne[]),
   ]);
+  const offres = [...(lba ?? []), ...(ft ?? [])];
+  const enPanne = ft === null && !!process.env.FT_CLIENT_ID;
   return NextResponse.json({
-    offres: [...(lba ?? []), ...(ft ?? [])],
-    sources: { franceTravail: ft !== null, bonneAlternance: lba !== null },
-  }, { headers: { 'Cache-Control': 'private, max-age=600' } });
+    offres, sources: { franceTravail: ft !== null, bonneAlternance: lba !== null }, enPanne,
+  }, { headers: { 'Cache-Control': offres.length ? 'public, s-maxage=900, max-age=300' : 'no-store' } });
 }

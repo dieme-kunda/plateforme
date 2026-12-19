@@ -12,6 +12,7 @@ export default function EnTetePublic() {
       <Link className="pp-marque" href="/"><img src="/img/monogramme.png" alt="" width={40} height={40} /><b>Diémé Kunda</b></Link>
       <nav aria-label="Navigation">
         <Link href="/actualites">Actualités</Link>
+        <Link href="/emploi">Emploi & stages</Link>
         <Link className="btn sm" href={connecte ? '/espace' : '/connexion'}>{connecte ? 'Mon espace' : 'Se connecter'}</Link>
       </nav>
     </div></header>

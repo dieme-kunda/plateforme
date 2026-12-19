@@ -29,7 +29,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const [err, setErr] = useState('');
   const charger = useCallback(async () => {
-    let q = sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,motif,reponses,description,urgente,statut,referent_id,created_at,updated_at,pour_personne_id');
+    let q = sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,motif,reponses,description,urgente,statut,referent_id,created_at,updated_at,pour_personne_id,recherche,secteurs,offre_id');
     if (dans) q = q.eq('pole_id', dans.pole);
     if (gouv) {
       // Bureau : suivi_demandes (santé : catégorie et statut seulement) + détail lisible

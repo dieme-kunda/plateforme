@@ -165,13 +165,13 @@ export default function Site() {
   const maintenant = useMaintenant();
   const forumAVenir = maintenant < FORUM_FIN.getTime();
   const jours = Math.max(0, Math.ceil((FORUM_DEBUT.getTime() - maintenant) / 864e5));
-  const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['/actualites', 'Actualités'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#accompagne', 'Accompagnement'], ['#questions', 'Questions']];
+  const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['/actualites', 'Actualités'], ['/emploi', 'Emploi & stages'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#accompagne', 'Accompagnement'], ['#questions', 'Questions']];
 
   return (
     <>
       <nav className="nav"><div className="w">
         <a className="marque" href="#haut"><img src="/img/monogramme.png" alt="" /><b>Diémé Kunda</b></a>
-        <ul>{NAV.slice(0, 6).map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
+        <ul>{NAV.slice(0, 7).map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
         <Link className="btn sm nav-entrer" href={entrer}>{connecte ? 'Mon espace' : 'Se connecter'}</Link>
         <button className={`burger ${menu ? 'ouvert' : ''}`} aria-expanded={menu} aria-controls="menu-mobile" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} onClick={() => setMenu(!menu)}><span /><span /><span /></button>
       </div>
@@ -257,6 +257,13 @@ export default function Site() {
           <p><b>Ce que nous ne sommes pas :</b> nous ne remplaçons ni l’avocat, ni le notaire, ni l’assistante sociale. Nous informons, expliquons, orientons, mettons en relation et accompagnons.</p>
           <div className="ctas2"><Link className="btn" href={connecte ? '/espace' : creer}>{connecte ? 'Mon espace' : 'Entrer dans la maison'}</Link><a className="btn o" href="#accompagne">Comment on vous accompagne</a></div>
         </div>
+      </div></section>
+
+      <section className="bande-emploi"><div className="w bande-emploi-in">
+        <div><p className="lab">Emploi & stages</p>
+          <h2>Votre enfant cherche un stage de 3e ? Une alternance ? Un premier emploi ?</h2>
+          <p>Cherchez les offres près de chez vous, sans compte. Et la maison vous accompagne : CV, lettre, entretien, et le réseau des familles.</p></div>
+        <Link className="btn" href="/emploi">Chercher un stage ou un emploi</Link>
       </div></section>
 
       <section className="accompagne" id="accompagne"><div className="w">

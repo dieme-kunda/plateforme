@@ -1198,7 +1198,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
   const [liste, setListe] = useState<R[] | null>(null);
   const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail'>(extra.service || extra.nouvelle ? 'nouvelle' : extra.voir ? 'detail' : 'liste');
   const [voir, setVoir] = useState<string | null>(extra.voir ?? null);
-  const [depart, setDepart] = useState<{ service?: string; motif?: string }>({ service: extra.service, motif: extra.motif });
+  const [depart, setDepart] = useState<{ service?: string; motif?: string; offre?: R }>({ service: extra.service, motif: extra.motif });
   // Sans carte : le service demandé (tuile de l'accueil, lien du site public) s'ouvre en feuille explicative
   const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
   const charger = useCallback(() => {
@@ -1229,7 +1229,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
     </div>
   );
 
-  if (vue === 'nouvelle') return <NouvelleDemande key={`${depart.service}-${depart.motif}`} p={p} services={services} depart={depart.service} motifDepart={depart.motif} pour={extra.pour} annuler={() => setVue('liste')}
+  if (vue === 'nouvelle') return <NouvelleDemande key={`${depart.service}-${depart.motif}`} p={p} services={services} depart={depart.service} motifDepart={depart.motif} offre={depart.offre} pour={extra.pour} annuler={() => setVue('liste')}
     fini={(id) => { charger(); setVoir(id); setVue('detail'); }} />;
 
   const d = liste?.find((x) => x.id === voir);
@@ -1256,7 +1256,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
           <button className="btn" onClick={() => { setDepart({}); setVue('nouvelle'); }}>Faire une demande</button></div>
       )}
       <button className="lien" style={{ justifySelf: 'start' }} onClick={() => aller('accompagne')}>Comment on vous accompagne →</button>
-      <CoinEmploi p={p} demander={(service, motif) => { setDepart({ service, motif }); setVue('nouvelle'); }} />
+      <CoinEmploi p={p} demander={(service, motif, offre) => { setDepart({ service, motif, offre }); setVue('nouvelle'); }} />
     </div>
   );
 }
@@ -1272,11 +1272,11 @@ function Frise({ statut }: { statut: string }) {
   );
 }
 
-function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini }: { p: R; services: R[]; depart?: string; motifDepart?: string; pour?: string; annuler: () => void; fini: (id: string) => void }) {
+function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annuler, fini }: { p: R; services: R[]; depart?: string; motifDepart?: string; offre?: R; pour?: string; annuler: () => void; fini: (id: string) => void }) {
   const sb = createClient();
   const [etape, setEtape] = useState(depart ? 2 : 1);
   const [sens, setSens] = useState<'d' | 'g'>('d');
-  const [f, setF] = useState({ service_id: depart ?? '', objet: motifDepart ?? '', motif: motifDepart ?? '', precisions: '', urgente: false as boolean | null,
+  const [f, setF] = useState({ service_id: depart ?? '', objet: offre ? `Offre de la famille : ${offre.titre}`.slice(0, 200) : motifDepart ?? '', motif: motifDepart ?? '', precisions: '', urgente: false as boolean | null,
     mode: p.telephone ? 'appel' : 'email', tel: p.telephone ?? '', email: p.email ?? '', creneaux: [] as string[] });
   const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [envoyee, setEnvoyee] = useState<string | null>(null);
@@ -1293,6 +1293,15 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
   const pourListe = [...(pourEnfants ? enfants : []), ...proches.filter((x) => !enfants.some((e) => e.personne_id === x.personne_id) || !pourEnfants)];
   const procheChoisi = pourListe.find((x) => x.personne_id === pourQui);
   const blocEmploi = estRechercheEmploi(f.service_id, f.motif);
+  // Le type suit le motif et la personne : « Trouver un stage » pour un enfant de 14 ans → stage de 3e
+  const enfantChoisi = enfants.find((x) => x.personne_id === pourQui);
+  useEffect(() => {
+    if (!blocEmploi) return;
+    const a = enfantChoisi?.age as number | undefined;
+    const t = offre?.type ?? (/stage/i.test(f.motif) ? (a != null && a < 16 ? 'stage_observation' : 'stage')
+      : /emploi/i.test(f.motif) ? (a != null && a < 18 ? 'job' : enfantChoisi ? typeSelonAge(a) : 'emploi') : null);
+    if (t) setRecherche((rr) => (rr.type === t ? rr : { ...rr, type: t }));
+  }, [blocEmploi, f.motif, enfantChoisi, offre]);
   const nomProche = (x: R) => (x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'mon proche');
   const objetRef = useRef<HTMLInputElement>(null);
   // Guides d'accompagnement : motifs proposés et questions posées tout de suite à la famille (sans guide : comme avant)
@@ -1304,6 +1313,8 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
     return () => { fini = true; };
   }, [sb]);
   const guide = guidePour(guides, f.service_id, f.motif);
+  // Le bloc « recherche » pose déjà le métier, le CV et la lettre : le guide ne les redemande pas
+  const guideAffiche = guide && blocEmploi ? { ...guide, questions: guide.questions.filter((q) => !/domaine|m[ée]tier|\bcv\b|lettre/i.test(q.label)) } : guide;
   const reponses = reponsesLisibles(guide, valeurs);
   const paires = pairesReponses(reponses, guide);
   const s = services.find((x) => x.id === f.service_id);
@@ -1329,6 +1340,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
     if (procheChoisi) ligne.pour_personne_id = procheChoisi.personne_id;
     if (guide && Object.keys(reponses).length) ligne.reponses = reponses;
     if (blocEmploi) { ligne.recherche = rechercheEnBase(recherche); ligne.secteurs = recherche.secteurs; }
+    if (offre?.id) ligne.offre_id = offre.id;
     const { data, error } = await sb.from('demandes').insert(ligne).select('id').single();
     if (!error && data?.id && blocEmploi) {
       const ennuis = (await Promise.all([recherche.cv && deposerPiece(data.id, 'cv', recherche.cv), recherche.lettre && deposerPiece(data.id, 'lettre', recherche.lettre)])).filter(Boolean);
@@ -1385,7 +1397,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
               <div className="puces" role="radiogroup" aria-label="Pour qui">
                 <button type="button" role="radio" className="puce-choix" aria-checked={!pourQui} aria-pressed={!pourQui} onClick={() => setPourQui('')}>Pour moi</button>
                 {pourListe.map((x) => <button key={x.personne_id} type="button" role="radio" className="puce-choix" aria-checked={pourQui === x.personne_id} aria-pressed={pourQui === x.personne_id}
-                  onClick={() => { setPourQui(x.personne_id); if (x.enfant) setRecherche((rr) => ({ ...rr, type: typeSelonAge(x.age) })); }}>Pour {nomProche(x)}{x.enfant && x.age != null ? ` (${x.age} ans)` : ''}</button>)}
+                  onClick={() => setPourQui(x.personne_id)}>Pour {nomProche(x)}{x.enfant && x.age != null ? ` (${x.age} ans)` : ''}</button>)}
               </div>
               {procheChoisi?.enfant && <small>Vous suivez la demande pour {nomProche(procheChoisi)}, même s’il n’a pas l’application.</small>}
               {procheChoisi && !procheChoisi.enfant && <small>{confidentiel ? 'Demande confidentielle : vous seul la suivez.' : `Les autres référents de ${nomProche(procheChoisi)} la suivent aussi, et les rapports arrivent dans « Suivi de mes proches ».`}</small>}</div>
@@ -1396,8 +1408,9 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
                 onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: '', motif: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: f.objet.trim() && f.objet !== f.motif ? f.objet : m, motif: m }); }}>{m}</button>))}</div></div>
           <label className="champ"><span>En une phrase</span>
             <input ref={objetRef} className="input" value={f.objet} maxLength={200} onChange={(e) => setF({ ...f, objet: e.target.value })} placeholder="Exemple : je n’ai pas reçu ma retraite de mars" aria-invalid={!!err && !f.objet.trim()} /></label>
+          {offre && <div className="es-conf" style={{ borderColor: 'var(--bronze)' }}><Picto n="emploi" />Pour l’offre de la famille : <b>{offre.titre}</b>{offre.structure ? ` (${offre.structure})` : ''}. Le pôle fait le lien avec le membre qui la propose.</div>}
           {blocEmploi && <BlocRecherche r={recherche} changer={setRecherche} prenom={procheChoisi ? nomProche(procheChoisi) : undefined} />}
-          {guide && <QuestionsGuide guide={guide} valeurs={valeurs} changer={setValeurs} />}
+          {guideAffiche && <QuestionsGuide guide={guideAffiche} valeurs={valeurs} changer={setValeurs} />}
           <label className="champ"><span>Précisions (facultatif)</span>
             <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })} placeholder="Ce qui s’est passé, les dates, ce que vous avez déjà essayé…" />
             <small>Sur téléphone, vous pouvez dicter avec le micro du clavier.</small></label>

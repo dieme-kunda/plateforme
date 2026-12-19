@@ -144,6 +144,7 @@ const ecolesPartout = (q: string, signal: AbortSignal) => chercherEcoles()(q, si
 export function sourcePourLibelle(label: string): ((q: string, signal: AbortSignal) => Promise<Suggestion[]>) | null {
   const l = sansAccent(label);
   if (/metier|domaine|poste|profession|filiere|interet/.test(l)) return chercherMetiers;
+  if (/senegal|village|region|pays/.test(l)) return null;
   if (/ville|commune|secteur geo|ou habite|lieu/.test(l)) return chercherVilles;
   if (/ecole|etablissement|lycee|college/.test(l)) return ecolesPartout;
   return null;

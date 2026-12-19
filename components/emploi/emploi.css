@@ -1,7 +1,7 @@
 /* Stages, emploi & orientation */
 .em-bloc { display: grid; gap: 18px; padding: 22px; border-radius: var(--r-l, 18px); border: 1.5px solid var(--line); background: #fff; }
 .em-bloc h3 { margin: 0; font: 900 24px/1.2 var(--titre); color: var(--navy); }
-.em-types { grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr)); }
+.tuiles.em-types { grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr)); }
 .em-types .tuile b { font-size: 18px; }
 .em-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 14px; }
 .em-fichiers { display: grid; gap: 10px; }
@@ -60,3 +60,16 @@
   .em-cand, .em-cand-form { grid-template-columns: 1fr; }
   .em-badge { justify-self: start; }
 }
+/* Page publique /emploi */
+.em-public { display: grid; gap: 22px; max-width: 980px; }
+.em-pub-tete { display: grid; gap: 10px; }
+.em-pub-tete h1 { margin: 0; font: 900 clamp(32px, 5vw, 52px)/1.05 var(--titre); color: var(--navy); max-width: 20ch; }
+.em-pub-tete p { margin: 0; font-size: 19px; max-width: 62ch; }
+.em-pub-sur { color: var(--bronze); font: 700 16px var(--cond); letter-spacing: .06em; }
+.em-pub-maison { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px 28px; align-items: center; padding: 28px; border-radius: var(--r-l, 18px); background: var(--navy); color: var(--creme); }
+.em-pub-maison h2 { margin: 0 0 8px; font: 900 28px/1.15 var(--titre); color: #fff; }
+.em-pub-maison p { margin: 0; }
+.em-pub-actions { display: grid; gap: 10px; justify-items: start; }
+.em-pub-maison .btn { background: var(--sable, #e8d9c0); color: var(--navy); border-color: var(--sable, #e8d9c0); }
+.em-pub-maison .btn.o { background: transparent; color: var(--creme); border-color: var(--creme); }
+@media (max-width: 760px) { .em-pub-maison { grid-template-columns: 1fr; } }

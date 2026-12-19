@@ -49,7 +49,7 @@ export const ACCEPTE_PIECES = '.pdf,.doc,.docx,.odt,.jpg,.jpeg,.png';
 export async function deposerPiece(demande: string, nature: string, f: File): Promise<string | null> {
   if (f.size > 10 * 1048576) return `« ${f.name} » dépasse 10 Mo.`;
   const sb = createClient();
-  const chemin = `demandes/${demande}/${Date.now()}-${propre(f.name)}`;
+  const chemin = `demandes/${demande}/${Date.now()}-${nature}-${propre(f.name)}`;
   const up = await sb.storage.from('pieces').upload(chemin, f, { contentType: f.type || undefined, upsert: false });
   if (up.error) return `« ${f.name} » n’a pas pu être déposé.`;
   const { error } = await sb.from('demande_pieces').insert({ demande_id: demande, nature, chemin, nom_fichier: f.name, type_mime: f.type || null, taille: f.size });

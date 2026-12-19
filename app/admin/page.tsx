@@ -20,6 +20,7 @@ import Journal from '@/components/admin/Journal';
 import Equipe from '@/components/admin/Equipe';
 import MotsJoola from '@/components/admin/MotsJoola';
 import FondsAvenir from '@/components/admin/FondsAvenir';
+import OffresFamille from '@/components/admin/OffresFamille';
 import DocumentsAdministratifs from '@/components/admin/DocumentsAdministratifs';
 import Documents from '@/components/admin/Documents';
 import { FeuilleEncaissement } from '@/components/admin/Encaissement';
@@ -34,18 +35,19 @@ type Niveau = 'gouv' | 'pole' | 'accueil';
 const GROUPES_GOUV: [string, [Vue, string, string][]][] = [
   ['Au quotidien', [['tableau', 'Tableau de bord', 'tableau'], ['forum', 'Accueil et scan', 'scan'], ['demandes', 'Demandes', 'demande']]],
   ['Les personnes', [['membres', 'Membres', 'carnet'], ['equipe', 'Équipe et rôles', 'equipe']]],
-  ['La vie de la maison', [['communication', 'Annonces et événements', 'annonce'], ['poles', 'Pôles', 'pole'], ['guides', 'Guides d’accompagnement', 'guide'], ['documents', 'Documents', 'dossier'], ['mots', 'Mots en joola', 'mots']]],
+  ['La vie de la maison', [['communication', 'Annonces et événements', 'annonce'], ['poles', 'Pôles', 'pole'], ['guides', 'Guides d’accompagnement', 'guide'], ['documents', 'Documents', 'dossier'], ['offres', 'Offres de la famille', 'pole'], ['mots', 'Mots en joola', 'mots']]],
   ['Gestion', [['administratif', 'Documents administratifs', 'dossier'], ['finances', 'Finances', 'caisse'], ['avenir', 'Fonds d’avenir', 'caisse'], ['villages', 'Villages', 'maison'], ['journal', 'Journal', 'journal']]],
 ];
 const NAV_GOUV: [Vue, string, string][] = GROUPES_GOUV.flatMap(([, l]) => l);
 const BAS_GOUV: [Vue, string, string][] = [['tableau', 'Tableau', 'tableau'], ['forum', 'Scanner', 'scan'], ['membres', 'Membres', 'carnet'], ['finances', 'Finances', 'caisse']];
 
-function navDe(niveau: Niveau, nbPoles: number, peutPointer: boolean, tresorerie: boolean, culture = false, dirige = false, commission = false): [Vue, string, string][] {
+function navDe(niveau: Niveau, nbPoles: number, peutPointer: boolean, tresorerie: boolean, culture = false, dirige = false, commission = false, entrepreneur = false): [Vue, string, string][] {
   if (niveau === 'gouv') return NAV_GOUV;
   const n: [Vue, string, string][] = [];
   if (niveau === 'pole') n.push(['pole', nbPoles > 1 ? 'Mes pôles' : 'Mon pôle', 'pole'], ['guides', 'Guides d’accompagnement', 'guide']);
   if (niveau === 'pole') n.push(['documents', 'Documents', 'dossier']);
   if (niveau === 'pole' && culture) n.push(['mots', 'Mots en joola', 'mots']);
+  if (niveau === 'pole' && entrepreneur) n.push(['offres', 'Offres de la famille', 'pole']);
   if (niveau === 'pole' && dirige) n.push(['equipe', 'Équipe et rôles', 'equipe']);
   if (tresorerie) n.push(['finances', 'Finances', 'caisse']);
   if (commission) n.push(['avenir', 'Fonds d’avenir', 'caisse']);
@@ -107,10 +109,11 @@ export default function Admin() {
   const tresorerie = !!(acces?.gouvernement || poles.some((p) => p.id === 'finances' && p.fonction !== 'jeune_releve'));
   // Pôle Culture (hors jeune de la relève) : gère les mots en joola ; responsable ou adjoint : compose son équipe
   const culture = poles.some((p) => p.id === 'culture' && p.fonction !== 'jeune_releve');
+  const entrepreneur = poles.some((p) => p.id === 'entrepreneuriat' && p.fonction !== 'jeune_releve');
   const dirige = poles.some((p) => p.fonction === 'responsable' || p.fonction === 'adjoint');
   // Commission du fonds d'avenir : bureau, trésorerie, et la personne qui dirige le pôle Juridique
   const commission = tresorerie || poles.some((p) => p.id === 'juridique' && (p.fonction === 'responsable' || p.fonction === 'adjoint'));
-  const nav = useMemo(() => (niveau === '?' || niveau === 'non' ? [] : navDe(niveau, poles.length, peutPointer, tresorerie, culture, dirige, commission)), [niveau, poles.length, peutPointer, tresorerie, culture, dirige, commission]);
+  const nav = useMemo(() => (niveau === '?' || niveau === 'non' ? [] : navDe(niveau, poles.length, peutPointer, tresorerie, culture, dirige, commission, entrepreneur)), [niveau, poles.length, peutPointer, tresorerie, culture, dirige, commission, entrepreneur]);
   const depart: Vue = niveau === '?' || niveau === 'non' ? 'tableau' : vueDepart(niveau);
 
   const rechargerMembres = useCallback(async () => {
@@ -198,6 +201,7 @@ export default function Admin() {
           {vue === 'avenir' && (gouv || commission) && <FondsAvenir decide={gouv || tresorerie} />}
           {vue === 'administratif' && gouv && <DocumentsAdministratifs />}
           {vue === 'documents' && (gouv || niveau === 'pole') && <Documents />}
+          {vue === 'offres' && (gouv || entrepreneur) && <OffresFamille />}
         </main>
 
         {vue === 'forum' && vueOk && <Forum evDepart={param} fermer={() => (gouv ? aller('tableau') : niveau === 'pole' ? aller('pole') : router.push('/espace'))} />}
@@ -208,7 +212,7 @@ export default function Admin() {
             <button aria-current={vue === 'guides' ? 'page' : undefined} onClick={() => aller('guides')}><Ico n="guide" /><span>Guides</span></button>
             {peutPointer && <button onClick={() => aller('forum')}><Ico n="scan" /><span>Scanner</span></button>}
             {tresorerie && <button aria-current={vue === 'finances' ? 'page' : undefined} onClick={() => aller('finances')}><Ico n="caisse" /><span>Finances</span></button>}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['mots', 'equipe', 'documents', 'avenir', 'administratif'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
+            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['mots', 'equipe', 'documents', 'avenir', 'administratif', 'offres'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>
         )}
 
@@ -217,7 +221,7 @@ export default function Admin() {
             {BAS_GOUV.map(([k, l, i]) => (
               <button key={k} aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span>{l}</span></button>
             ))}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal', 'equipe', 'mots', 'documents', 'avenir', 'administratif'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
+            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal', 'equipe', 'mots', 'documents', 'avenir', 'administratif', 'offres'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>
         )}
 

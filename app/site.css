@@ -375,3 +375,12 @@ dialog.fen::backdrop { background: rgba(27,40,59,.65); backdrop-filter: blur(3px
 .mots-cours { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin: 22px 0 0; }
 .mots-cours span { max-width: 52ch; color: var(--soft); }
 .mots-sec .mdj { margin-top: 22px; }
+
+/* Bandeau Emploi & stages (accueil) */
+.bande-emploi { background: var(--navy); color: var(--creme); padding: 44px 0; }
+.bande-emploi-in { display: grid; grid-template-columns: 1.6fr auto; gap: 20px 40px; align-items: center; }
+.bande-emploi .lab { color: var(--sable, #e8d9c0); margin: 0 0 8px; }
+.bande-emploi h2 { margin: 0 0 10px; font: 900 clamp(26px, 3.6vw, 38px)/1.1 var(--titre); color: #fff; max-width: 26ch; }
+.bande-emploi p { margin: 0; max-width: 60ch; }
+.bande-emploi .btn { background: var(--sable, #e8d9c0); color: var(--navy); border-color: var(--sable, #e8d9c0); }
+@media (max-width: 760px) { .bande-emploi-in { grid-template-columns: 1fr; } }

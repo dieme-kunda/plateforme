@@ -12,7 +12,7 @@ type R = Record<string, any>;
 const fmt = (d?: string | null, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => (d ? new Date(d).toLocaleDateString('fr-FR', o) : '');
 const vide = { type: 'stage', titre: '', structure: '', secteur: '', ville: '', departement: '', debut: '', fin: '', description: '' };
 
-export default function CoinEmploi({ p, demander }: { p: R; demander: (service: string, motif: string) => void }) {
+export default function CoinEmploi({ p, demander }: { p: R; demander: (service: string, motif: string, offre?: R) => void }) {
   const sb = createClient();
   const [relais, setRelais] = useState<R[]>([]);
   const [offres, setOffres] = useState<R[] | null>(null);
@@ -62,6 +62,7 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
         <button type="button" className="tuile" onClick={() => demander('emploi', 'Faire mon CV')}><b>Faire mon CV et ma lettre</b><span>Un membre du pôle vous aide</span></button>
         <button type="button" className="tuile" onClick={() => demander('jeunesse', 'Orientation et stages')}><b>Orientation</b><span>Choisir une filière, Parcoursup, découvrir des métiers</span></button>
       </div>
+      <a className="btn o" style={{ justifySelf: 'start' }} href="/emploi">Voir toutes les offres d’emploi et de stage</a>
 
       {relais.length > 0 && (
         <div className="panneau em-p em-relais">
@@ -87,7 +88,7 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
               <span className="em-badge or">{libType(o.type)}</span>
               <span className="em-offre-txt"><b>{o.titre}</b><small>{[o.structure, o.ville, o.debut ? `dès le ${fmt(o.debut)}` : ''].filter(Boolean).join(' · ')}</small>
                 {o.description && <span className="em-offre-desc">{o.description}</span>}</span>
-              <button type="button" className="btn sm" onClick={() => demander('emploi', o.type === 'emploi' || o.type === 'alternance' ? 'Trouver un emploi' : 'Trouver un stage')}>Ça m’intéresse</button>
+              <button type="button" className="btn sm" onClick={() => demander('emploi', o.type === 'emploi' || o.type === 'alternance' ? 'Trouver un emploi' : 'Trouver un stage', o)}>Ça m’intéresse</button>
             </li>))}</ul>
         ) : <p className="muted" style={{ margin: 0 }}>Pas encore d’offre. Vous avez une entreprise, un service, un commerce ? Proposez un stage ou un emploi à un jeune de la famille.</p>}
         {majeur && !form && <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => { setErr(''); setOk(''); setForm({ ...vide }); }}>Proposer un stage ou un emploi</button>}
@@ -103,7 +104,7 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
             </div>
             <div className="em-deux">
               <div className="champ"><label htmlFor="em-o-ville">Ville</label>
-                <ChampSuggestions id="em-o-ville" valeur={form.ville} chercher={chercherVilles} maxLength={80} onChange={(v) => setForm({ ...form, ville: v })}
+                <ChampSuggestions id="em-o-ville" valeur={form.ville} chercher={chercherVilles} maxLength={80} onChange={(v) => setForm({ ...form, ville: v, ...(v !== form.ville ? { departement: '' } : {}) })}
                   onChoisir={(s) => setForm({ ...form, ville: s.valeur, departement: s.donnees?.departement ?? '' })} placeholder="Ville ou code postal" /></div>
               <div className="em-deux">
                 <label className="champ"><span>Début</span><input className="input" type="date" value={form.debut} onChange={(e) => setForm({ ...form, debut: e.target.value })} /></label>
@@ -134,7 +135,7 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
           <ul className="em-liste">{evts.map((e) => (
             <li key={e.id} className="em-offre"><span className="em-badge">{fmt(e.debut, { day: 'numeric', month: 'short' })}</span>
               <span className="em-offre-txt"><b>{e.titre}</b><small>{e.lieu}</small></span>
-              <a className="lien" href={`/activites/${encodeURIComponent(e.slug)}`}>Voir</a></li>))}</ul>
+              {e.slug && <a className="lien" href={`/activites/${encodeURIComponent(e.slug)}`}>Voir</a>}</li>))}</ul>
         ) : <p className="muted" style={{ margin: 0 }}>Les prochains forums des métiers, visites d’entreprise et cours du soir de la maison s’afficheront ici.</p>}
         <ul className="em-sites">{SITES.map((s) => (
           <li key={s.nom}><a href={s.url} target="_blank" rel="noopener noreferrer"><b>{s.nom}</b><span>{s.texte}</span></a></li>))}
