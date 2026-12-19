@@ -463,3 +463,5 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .doc-dossier-ico svg { width: 30px; height: 30px; stroke: var(--bronze); fill: none; stroke-width: 1.6; }
 .doc-fil { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 17px; }
 .doc-fil b { color: var(--navy); }
+.doc-filtres .doc-recherche { width: 100%; max-width: none; }
+.doc-filtres .doc-recherche .input { width: 100%; }
