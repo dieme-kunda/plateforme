@@ -1,6 +1,7 @@
 'use client';
 // Back-office : barre latérale sur ordinateur, barre du bas sur téléphone, mode Forum plein écran.
 // Accès selon mes_acces() : bureau et administrateurs (tout + Pôles) · membres de pôle (Mon pôle + accueil) · bénévoles (accueil).
+import { envoyerNotifications } from '@/lib/push';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -96,6 +97,8 @@ export default function Admin() {
     })();
   }, [sb, router]);
 
+  // Notifications en attente (nouvelle activité, sollicitations) : envoyées dès que l'équipe ouvre l'outil, puis toutes les 2 minutes
+  useEffect(() => { envoyerNotifications(); const t = setInterval(envoyerNotifications, 120000); return () => clearInterval(t); }, []);
   const poles = useMemo(() => acces?.poles ?? [], [acces]);
   // Scanner : la base (peut_pointer) l'ouvre au bureau, aux bénévoles et à tout membre d'un pôle
   const peutPointer = !!(acces?.gouvernement || acces?.benevole || poles.length > 0);

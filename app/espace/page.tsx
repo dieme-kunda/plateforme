@@ -1,4 +1,5 @@
 'use client';
+import { activerNotifications, envoyerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
 import MonProjet from '@/components/avenir/MonProjet';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import FilActualite from '@/components/FilActualite';
@@ -143,7 +144,7 @@ export default function Espace() {
     } catch { setHorsLigne(true); }
   }, [sb, router, chargerLignee]);
 
-  useEffect(() => { charger(); enregistrerSW(); }, [charger]);
+  useEffect(() => { charger(); enregistrerSW(); envoyerNotifications(); }, [charger]);
   useEffect(() => {
     const lireHash = () => { const h = location.hash.slice(1); if (RUB.some((r) => r.k === h)) { setOnglet(h); return true; } return false; };
     lireHash();
@@ -389,6 +390,32 @@ const ETAPES_ACCOMP: [string, string][] = [
 ];
 const ETAPES_COURTES = ['Vous nous dites ce qui se passe.', 'Une personne de la maison vous recontacte.', 'Nous cherchons la solution avec vous.', 'Nous faisons le point ensemble.'];
 
+/** Activer les notifications sur ce téléphone (nouvelles activités, sorties, réponses de la maison). */
+function Notifications({ toujours }: { toujours?: boolean }) {
+  const sb = useMemo(() => createClient(), []);
+  const [etat, setEtat] = useState<EtatNotif | null>(null);
+  const [err, setErr] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => { etatNotifications().then(setEtat); }, []);
+  if (!etat || etat === 'indisponible') return null;
+  if (etat === 'actives') return toujours ? <div className="es-installer"><b>Notifications activées</b><p style={{ margin: 0 }}>Vous êtes prévenu sur ce téléphone des nouvelles activités et des sorties qui concernent votre famille.</p></div> : null;
+  if (etat === 'installer_iphone') return <div className="es-installer"><b>Être prévenu sur votre iPhone</b><p style={{ margin: 0 }}>Sur iPhone, les notifications marchent une fois Diémé Kunda ajouté à l’écran d’accueil (voir juste à côté). Ouvrez ensuite l’application depuis son icône et revenez ici.</p></div>;
+  if (etat === 'refusees') return toujours ? <div className="es-installer"><b>Notifications bloquées</b><p style={{ margin: 0 }}>Vous les avez refusées sur ce téléphone. Pour les recevoir, autorisez-les dans les réglages du téléphone (Notifications, Diémé Kunda).</p></div> : null;
+  const activer = async () => {
+    setEnvoi(true); setErr('');
+    try { await activerNotifications(sb); setEtat('actives'); } catch (e: any) { setErr(e?.message || 'Activation impossible pour l’instant.'); etatNotifications().then(setEtat); }
+    setEnvoi(false);
+  };
+  return (
+    <div className="es-installer">
+      <b>Être prévenu sur mon téléphone</b>
+      <p style={{ margin: 0 }}>Une nouvelle sortie, une activité pour votre enfant, une réponse de la maison : vous le savez tout de suite.</p>
+      {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
+      <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi} onClick={activer}>{envoi ? 'Activation…' : 'Activer les notifications'}</button>
+    </div>
+  );
+}
+
 function Installer({ evt, toujours }: { evt: any; toujours?: boolean }) {
   const [etat, setEtat] = useState<{ installe: boolean; ios: boolean; autreNav: boolean; masque: boolean } | null>(null);
   const [fait, setFait] = useState(false);
@@ -619,6 +646,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
       </section>
 
       <Installer evt={installEvt} />
+      <Notifications />
     </div>
   );
 }
@@ -1810,6 +1838,7 @@ function Aide({ aller, installEvt }: { aller: Aller; installEvt: any }) {
       <div className="es-titre"><h2>Aide</h2><p>Les questions qu’on nous pose le plus souvent.</p></div>
       <div className="es-faq">{Q.map(([q, r]) => <details key={q}><summary>{q}</summary><div>{r}</div></details>)}</div>
       <Installer evt={installEvt} toujours />
+      <Notifications toujours />
       <div className="panneau" style={{ display: 'grid', gap: 8 }}><h3>Nous écrire</h3>
         <p style={{ margin: 0 }}>Une question qui n’est pas ici ? Écrivez-nous à <a href={`mailto:${CONTACT}`}>{CONTACT}</a>, ou faites une demande « Adhésion & carte ».</p></div>
       <Urgence />

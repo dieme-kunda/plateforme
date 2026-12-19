@@ -153,3 +153,6 @@ textarea.input.gd-grand { min-height: 260px; }
 .gd-barre-enreg p { margin: 0; }
 .gd-barre-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 @media (min-width: 980px) { .gd-barre-enreg { bottom: 16px; } }
+.gd-deja label { background: var(--ok-bg); cursor: default; }
+.gd-deja span { display: grid; gap: 2px; }
+.gd-deja small { color: var(--ok); font-size: 15px; }

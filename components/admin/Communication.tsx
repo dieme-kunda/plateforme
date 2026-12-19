@@ -1,4 +1,5 @@
 'use client';
+import { envoyerNotifications } from '@/lib/push';
 import { ChampSuggestions, chercherAdresses } from '@/components/saisie/Suggestions';
 import { COLS_EV } from '../activites/commun';
 // Communication : annonces (publications avec bouton d'action) et événements (tarifs, capacité, inscriptions), inscrits + export.
@@ -253,6 +254,7 @@ function FormEvenement({ depart, fermer, fini }: { depart: R; fermer: () => void
     const { error } = e.id ? await sb.from('evenements').update(ligne).eq('id', e.id) : await sb.from('evenements').insert(ligne);
     setEnvoi(false);
     if (error) { setErr(/duplicate|unique/i.test(error.message) ? 'Cette adresse courte existe déjà : changez-la.' : messageErreur(error)); return; }
+    envoyerNotifications();
     fini(e.id ? 'Événement modifié.' : 'Événement créé.');
   };
   return (

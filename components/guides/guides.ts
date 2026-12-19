@@ -113,3 +113,37 @@ export function dateLongue(d?: string | null) {
   if (!m) return d;
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 }
+
+/* ---------- Questions déjà répondues ---------- */
+const VIDES = new Set(['quel', 'quelle', 'quels', 'quelles', 'avez', 'vous', 'elle', 'elles', 'il', 'ils', 'est', 'sont', 'une', 'des', 'les', 'pour', 'dans',
+  'avec', 'votre', 'vos', 'leur', 'deja', 'cela', 'quoi', 'comment', 'combien', 'quand', 'faut', 'etre', 'fait', 'faire', 'personne', 'encore', 'cette', 'quoi', 'ont', 'aussi']);
+/** Racines des mots utiles d'une phrase (« Avez-vous déjà un papier sénégalais ? » → papie, seneg). */
+export function racines(s: string): string[] {
+  return [...new Set(sansAccent(s).replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter((w) => w.length >= 4 && !VIDES.has(w)).map((w) => w.slice(0, 5)))];
+}
+export type Connu = { label: string; valeur: string; mots?: string[] };
+/**
+ * Pour chaque question à poser à l'appel, la réponse déjà donnée par la famille (formulaire de la demande ou fiche),
+ * quand la question porte clairement sur la même chose. Retourne index → réponse.
+ */
+export function dejaRepondues(questions: string[], connus: Connu[]): Map<number, string> {
+  const res = new Map<number, string>();
+  const plat = (x: string) => sansAccent(x).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const c = connus.filter((k) => k.valeur.trim()).map((k) => ({ ...k, propres: racines(k.label), mots: (k.mots ?? []).map((m) => sansAccent(m).slice(0, 5)), plat: plat(k.label) }));
+  questions.forEach((q, i) => {
+    const rq = racines(q), pq = ` ${plat(q)} `;
+    // Score : mots utiles en commun. Il en faut au moins 2 (ou le seul mot utile de la question du formulaire),
+    // ou bien la question du formulaire mot pour mot (« Pour qui »), ou un synonyme connu (ville ↔ habite).
+    const notes = c.map((k) => {
+      const communs = k.propres.filter((x) => rq.includes(x)).length;
+      if (k.propres.length && communs >= Math.min(2, k.propres.length)) return communs;
+      if (k.plat.length >= 6 && pq.includes(` ${k.plat} `)) return 1;
+      if (k.mots.some((m) => rq.includes(m))) return 1;
+      return 0;
+    });
+    const max = Math.max(0, ...notes);
+    if (!max) return;
+    res.set(i, c.filter((_, j) => notes[j] === max).map((k) => `${k.label.replace(/\s*\?$/, '')} : ${k.valeur}`).join(' · '));
+  });
+  return res;
+}

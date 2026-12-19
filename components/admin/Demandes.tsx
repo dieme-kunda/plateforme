@@ -336,7 +336,10 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             </button>
             <h2 className="ad-h2 ad-aide-titre"><Ico n="lampe" /> Fiche d’aide</h2>
             <div id="ad-aide-corps" className="ad-aide-corps" data-ouvert={aideOuverte}>
-              {ficheAide ? <FicheAide fiche={ficheAide} motif={guide.motif} prenom={prenomAuteur || undefined} inserer={peutTraiter ? inserer : undefined} /> : <Chargement />}
+              {ficheAide ? <FicheAide fiche={ficheAide} motif={guide.motif} prenom={prenomAuteur || undefined} inserer={peutTraiter ? inserer : undefined}
+                connus={[...paires.map(([label, valeur]) => ({ label, valeur })),
+                  ...(contact?.ville ? [{ label: 'Ville', valeur: String(contact.ville), mots: ['habite', 'domicile', 'adresse'] }] : []),
+                  ...(d.urgente != null ? [{ label: 'Urgent', valeur: d.urgente ? 'oui' : 'non', mots: ['urgence', 'urgent', 'presse'] }] : [])]} /> : <Chargement />}
               {peutModifierGuide && <button type="button" className="lien" onClick={() => aller('guides', guide.cle)}>Modifier ce guide</button>}
             </div>
           </aside>
