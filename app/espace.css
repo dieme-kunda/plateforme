@@ -630,3 +630,4 @@
 .moi-avatar-b { position: relative; background: none; border: 0; padding: 0; cursor: pointer; border-radius: 50%; }
 .moi-avatar-b i { position: absolute; right: -2px; bottom: -2px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--bronze-t); color: var(--creme); font-style: normal; font-size: 14px; box-shadow: 0 0 0 2px var(--navy); }
 .moi-photo { display: grid; gap: 10px; }
+.es-mini-haut span.es-mini-av { color: var(--navy); font: 700 17px var(--cond); letter-spacing: .03em; }
