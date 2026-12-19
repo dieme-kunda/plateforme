@@ -47,38 +47,6 @@ const COLONNES: Record<string, Col[]> = {
 
 const pluriel = (n: number, s: string, p = `${s}s`) => `${n} ${n > 1 ? p : s}`;
 
-// Niveau scolaire théorique, calculé d'après l'année de naissance (rpc effectifs_scolaires, sans aucun nom)
-const NIVEAUX: { titre: string; n: [string, string][] }[] = [
-  { titre: 'Petite enfance', n: [['creche', 'Moins de 3 ans']] },
-  { titre: 'Maternelle', n: [['ps', 'Petite section'], ['ms', 'Moyenne section'], ['gs', 'Grande section']] },
-  { titre: 'École primaire', n: [['cp', 'CP'], ['ce1', 'CE1'], ['ce2', 'CE2'], ['cm1', 'CM1'], ['cm2', 'CM2']] },
-  { titre: 'Collège', n: [['6e', '6e'], ['5e', '5e'], ['4e', '4e'], ['3e', '3e']] },
-  { titre: 'Lycée', n: [['2nde', 'Seconde'], ['1re', 'Première'], ['tle', 'Terminale']] },
-  { titre: 'Après le bac', n: [['sup', '18 à 25 ans']] },
-];
-function EnfantsParClasse() {
-  const sb = createClient();
-  const [e, setE] = useState<Record<string, number> | null>(null);
-  useEffect(() => { sb.rpc('effectifs_scolaires').then(({ data, error }) => setE(error ? null : ((data as Record<string, number>) ?? {}))); }, [sb]);
-  if (!e) return null;
-  const total = Object.values(e).reduce((a, b) => a + Number(b), 0);
-  return (
-    <div className="panneau ad-pile">
-      <h3 className="ad-h2" style={{ margin: 0 }}>Les enfants et les jeunes par classe <span className="ad-compte">{total}</span></h3>
-      <p className="muted" style={{ margin: 0 }}>Classe calculée d’après l’année de naissance, pour savoir à qui proposer un cours ou une sortie (par exemple un rattrapage pour les 6e). Une classe réelle différente (avance, redoublement) se lit dans la fiche.</p>
-      <div className="ad-niveaux">
-        {NIVEAUX.map((g) => {
-          const st = g.n.reduce((a, [k]) => a + Number(e[k] ?? 0), 0);
-          return (
-            <div key={g.titre} className="ad-niveau">
-              <b>{g.titre} <span>{st}</span></b>
-              <ul className="ad-repartition">{g.n.map(([k, l]) => <li key={k}><span>{l}</span><b>{Number(e[k] ?? 0)}</b></li>)}</ul>
-            </div>);
-        })}
-      </div>
-    </div>
-  );
-}
 
 export function MentionAccord({ n }: { n?: number | null }) {
   return (
@@ -259,7 +227,6 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
             {(CHIFFRES[pole] ?? Object.entries(v.chiffres ?? {}).filter(([, x]) => typeof x === 'number').map(([k]) => [k, k] as Def)).map(([k, l]) => (
               <div key={k} className="ad-chiffre"><b>{Number(v.chiffres?.[k] ?? 0)}</b><span>{l}</span></div>))}
           </div>
-          {pole === 'education' && <EnfantsParClasse />}
           {(REPARTITIONS[pole] ?? []).map(([k, l]) => {
             const o = Object.entries((v.chiffres?.[k] as Record<string, number>) ?? {}).sort((a, b) => b[1] - a[1]);
             return (

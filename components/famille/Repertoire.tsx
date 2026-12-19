@@ -8,9 +8,6 @@ import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, initiales, messageErreu
 type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null;
   cote_mere?: string | null; village2?: string | null; telephone?: string | null };
 const PAGE = 30;
-// Le filtre par âge s'allume quand la base sait filtrer par tranche (migration repertoire_age_niveaux)
-const FILTRE_AGE = false;
-const TRANCHES: [string, string][] = [['18-25', '18 à 25 ans'], ['26-40', '26 à 40 ans'], ['41-60', '41 à 60 ans'], ['61+', 'Plus de 60 ans']];
 
 export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
   const sb = sbClient();
@@ -20,7 +17,6 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
   const [dept, setDept] = useState('');
   const [langue, setLangue] = useState('');
   const [competence, setCompetence] = useState('');
-  const [tranche, setTranche] = useState('');
   const [ville, setVille] = useState('');
   const [village, setVillage] = useState<{ nom: string; id: number | null }>({ nom: '', id: null });
   const [ouvert, setOuvert] = useState('');
@@ -45,14 +41,13 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
     const { data, error } = await sb.rpc('repertoire', {
       p_recherche: q.trim() || null, p_ville: ville.trim() || null, p_departement: dept || null, p_village_id: village.id,
       p_competence: competence || null, p_langue: langue || null, p_limite: PAGE, p_decalage: decalage,
-      ...(tranche ? { p_tranche: tranche } : {}),
     });
     if (n !== tour.current) return;
     setChargement(false);
     if (error) return setErr(messageErreur(error));
     const r = (data ?? []) as Membre[];
     setListe((l) => decalage ? [...l, ...r] : r); setFin(r.length < PAGE);
-  }, [sb, q, ville, dept, village.id, competence, langue, tranche]);
+  }, [sb, q, ville, dept, village.id, competence, langue]);
   useEffect(() => { if (!actif) return; const t = setTimeout(() => chercher(0), 300); return () => clearTimeout(t); }, [actif, chercher]);
 
   const apparaitre = async () => {
@@ -68,7 +63,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
     window.dispatchEvent(new CustomEvent('dk:conversation', { detail: { canal: data, avec: `${m.prenom ?? ''} ${m.nom ?? ''}`.trim() } }));
     setInfo(`Conversation ouverte avec ${m.prenom ?? 'ce membre'} : retrouvez-la dans vos messages.`);
   };
-  const effacer = () => { setQ(''); setDept(''); setLangue(''); setCompetence(''); setVille(''); setTranche(''); setVillage({ nom: '', id: null }); };
+  const effacer = () => { setQ(''); setDept(''); setLangue(''); setCompetence(''); setVille(''); setVillage({ nom: '', id: null }); };
 
   if (!porteCarte) return (
     <div className="panneau fa-vide">{PICTOS.carte}
@@ -80,7 +75,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
     <div className="panneau fa-vide">{PICTOS.maison}<p style={{ margin: 0 }}>Le répertoire est réservé aux membres majeurs. Vos parents peuvent vous aider à retrouver un membre de la famille.</p></div>);
   if (!moi) return <p className="muted">Chargement du répertoire…</p>;
 
-  const filtres = [dept, langue, competence, ville, village.id, tranche].filter(Boolean).length;
+  const filtres = [dept, langue, competence, ville, village.id].filter(Boolean).length;
   const categories = [...new Set(refs.competences.map((c) => c.categorie))];
 
   return (
@@ -103,16 +98,20 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
           <button type="button" className="puce-choix" aria-pressed={!filtres && !q} onClick={() => { effacer(); setQ(''); setOuvert(''); }}>Tout le monde</button>
           {q && <button type="button" className="puce-choix fa-actif" onClick={() => setQ('')} aria-label={`Retirer la recherche ${q}`}>« {q} » <i aria-hidden="true">✕</i></button>}
           {ville && <button type="button" className="puce-choix fa-actif" onClick={() => setVille('')} aria-label={`Retirer le filtre ville ${ville}`}>Ville : {ville} <i aria-hidden="true">✕</i></button>}
-          {dept && <button type="button" className="puce-choix fa-actif" onClick={() => setDept('')} aria-label="Retirer le filtre département">{nomDepartement(dept) || dept} <i aria-hidden="true">✕</i></button>}
+          {dept && !DEPARTEMENTS_IDF.some(([c]) => c === dept) && <button type="button" className="puce-choix fa-actif" onClick={() => setDept('')} aria-label="Retirer le filtre département">{nomDepartement(dept) || dept} <i aria-hidden="true">✕</i></button>}
           {village.id && <button type="button" className="puce-choix fa-actif" onClick={() => setVillage({ nom: '', id: null })} aria-label="Retirer le filtre village">Village : {village.nom} <i aria-hidden="true">✕</i></button>}
           {competence && <button type="button" className="puce-choix fa-actif" onClick={() => setCompetence('')} aria-label="Retirer le filtre compétence">{refs.competences.find((c) => c.code === competence)?.libelle ?? competence} <i aria-hidden="true">✕</i></button>}
-          {tranche && <button type="button" className="puce-choix fa-actif" onClick={() => setTranche('')} aria-label="Retirer le filtre âge">{TRANCHES.find(([k]) => k === tranche)?.[1]} <i aria-hidden="true">✕</i></button>}
           {langue && <button type="button" className="puce-choix fa-actif" onClick={() => setLangue('')} aria-label="Retirer le filtre langue">Parle {refs.langues.find((l) => l.code === langue)?.libelle ?? langue} <i aria-hidden="true">✕</i></button>}
         </div>
         <div className="fa-ajouter">
-          <span>Filtrer par</span>
+          <span>Département</span>
+          <Puces multiple={false} label="Département" valeur={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? dept : ''} onChange={(v: string) => setDept(v)}
+            options={DEPARTEMENTS_IDF.map(([c, n]) => [c, `${c} · ${n}`])} />
+        </div>
+        <div className="fa-ajouter">
+          <span>Ajouter un filtre</span>
           <div className="puces" role="group" aria-label="Ajouter un filtre">
-            {(([['ville', 'Ville'], ['dept', 'Département'], ['village', 'Village'], ['competence', 'Métier ou savoir-faire'], ['langue', 'Langue'], ['age', 'Âge']] as [string, string][]).filter(([k]) => k !== 'age' || FILTRE_AGE)).map(([k, l]) => (
+            {([['ville', 'Ville'], ['dept', 'Autre département'], ['village', 'Village'], ['competence', 'Métier ou savoir-faire'], ['langue', 'Langue']] as [string, string][]).map(([k, l]) => (
               <button key={k} type="button" className="puce-choix" aria-expanded={ouvert === k} onClick={() => setOuvert(ouvert === k ? '' : k)}>{l}</button>))}
           </div>
         </div>
@@ -122,9 +121,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
             <div className="es-actions"><button className="btn sm" disabled={!villeSaisie.trim()} onClick={() => { setVille(villeSaisie.trim()); setVilleSaisie(''); setOuvert(''); }}>Filtrer</button></div>
           </div>)}
         {ouvert === 'dept' && (
-          <div className="fa-filtre panneau"><span>Département</span>
-            <Puces multiple={false} label="Département" valeur={dept} onChange={(v: string) => { setDept(v); if (v) setOuvert(''); }}
-              options={DEPARTEMENTS_IDF.map(([c, n]) => [c, `${c} · ${n}`])} />
+          <div className="fa-filtre panneau"><span>Autre département</span>
             <ChampDepartement code={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? '' : dept} onChange={(v: string) => { setDept(v); if (v) setOuvert(''); }} label="Autre département" placeholder="Autre département : tapez 13, Nord, Gironde…" />
           </div>)}
         {ouvert === 'village' && (
@@ -139,11 +136,6 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
                 <Puces multiple={false} label={cat} valeur={competence} onChange={(v: string) => { setCompetence(v); if (v) setOuvert(''); }}
                   options={refs.competences.filter((c) => c.categorie === cat).map((c) => [c.code, c.libelle])} />
               </div>))}
-          </div>)}
-        {ouvert === 'age' && (
-          <div className="fa-filtre panneau"><span>Âge</span>
-            <Puces multiple={false} label="Âge" valeur={tranche} onChange={(v: string) => { setTranche(v); if (v) setOuvert(''); }} options={TRANCHES} />
-            <small className="aide">Seule la tranche sert au filtre : la date de naissance n’est jamais affichée.</small>
           </div>)}
         {ouvert === 'langue' && (
           <div className="fa-filtre panneau"><span>Parle</span>
