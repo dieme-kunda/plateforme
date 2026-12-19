@@ -90,7 +90,12 @@ export async function GET(req: NextRequest) {
     franceTravail(p).catch(() => null),
     type === 'alternance' || type === 'emploi' ? bonneAlternance(p).catch(() => null) : Promise.resolve([] as OffreExterne[]),
   ]);
-  const offres = [...(lba ?? []), ...(ft ?? [])];
+  // Une même offre peut venir deux fois (deux partenaires) : on ne la montre qu'une fois
+  const vues = new Set<string>();
+  const offres = [...(lba ?? []), ...(ft ?? [])].filter((o) => {
+    const k = `${o.titre}|${o.structure ?? ''}|${o.lieu ?? ''}`.toLowerCase();
+    if (vues.has(k)) return false; vues.add(k); return true;
+  });
   const enPanne = ft === null && !!process.env.FT_CLIENT_ID && etatFT === 'panne';
   return NextResponse.json({
     offres, sources: { franceTravail: ft !== null, bonneAlternance: lba !== null }, enPanne,
