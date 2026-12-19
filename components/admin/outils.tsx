@@ -5,7 +5,7 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir';
+export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif';
 
 /** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
 export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };

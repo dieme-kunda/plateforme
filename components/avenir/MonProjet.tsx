@@ -13,7 +13,7 @@ const ETAPES: [string, string][] = [
   ['Vous préparez', 'Votre projet, ce qu’il coûte, les aides publiques déjà demandées. Un membre du pôle concerné peut vous aider à remplir.'],
   ['La commission étudie', 'Le président, la trésorière et le pôle Juridique lisent votre dossier. S’il manque quelque chose, vous le voyez ici.'],
   ['Vous défendez votre projet', 'Vingt minutes en famille : vous présentez votre projet, la commission pose ses questions et vous donne des conseils. Huis clos ou visio si vous préférez.'],
-  ['La commission décide', 'Vote sans vous, décision écrite et motivée sous 8 jours. Quelqu’un de votre proche famille ne vote jamais sur votre dossier.'],
+  ['La commission décide', 'Vote sans vous, décision écrite et motivée sous 15 jours. Quelqu’un de votre proche famille ne vote jamais sur votre dossier.'],
   ['La maison paie directement', 'L’auto-école, l’école, le bailleur ou le fournisseur : jamais d’argent liquide.'],
   ['Vous rendez ce qui est prêté', 'Une part est donnée, une part est prêtée à 0 %, sans frais. En remboursant, vous permettez d’aider le suivant.'],
 ];

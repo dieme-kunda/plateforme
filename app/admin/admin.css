@@ -429,3 +429,37 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .forum-fiche-montant { font: 700 20px var(--cond); white-space: nowrap; }
 .forum-fiche-vide { margin: 0; color: var(--sable); font-size: 18px; }
 .forum-onglets .tuile { min-height: 72px; }
+
+/* Documents administratifs */
+.dadm-outils { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.dadm-outils .input { flex: 1; min-width: 220px; }
+.dadm-liste { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.dadm-doc { display: grid; grid-template-columns: 56px 1fr auto; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.dadm-ico { width: 56px; height: 64px; border-radius: 8px 18px 8px 8px; background: var(--navy); color: var(--sable); display: grid; place-items: center; font: 700 14px/1 var(--cond); letter-spacing: .06em; }
+.dadm-txt { display: grid; gap: 3px; min-width: 0; }
+.dadm-txt b { font: 700 19px/1.25 var(--titre); color: var(--navy); }
+.dadm-txt span { color: var(--soft); font-size: 15px; }
+.dadm-txt small { color: var(--soft); }
+.dadm-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+@media (max-width: 640px) { .dadm-doc { grid-template-columns: 44px 1fr; } .dadm-ico { width: 44px; height: 52px; } .dadm-act { grid-column: 1 / -1; justify-content: flex-start; } }
+.dadm-depot { display: grid; gap: 4px; place-items: center; text-align: center; padding: 26px 18px; border: 2px dashed var(--bronze-l); border-radius: 16px; background: var(--ivoire); cursor: pointer; }
+.dadm-depot.glisse { background: var(--creme2); border-color: var(--bronze); }
+.dadm-depot input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.dadm-depot b { font: 700 18px/1.3 var(--titre); color: var(--navy); }
+.dadm-depot span { color: var(--soft); font-size: 15px; }
+.dadm-depot:focus-within { outline: 3px solid var(--bronze); outline-offset: 3px; }
+
+/* Documents : on arrive sur des dossiers, on clique pour entrer */
+.doc-dossiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); gap: 14px; }
+.doc-dossier { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 4px; align-content: start; padding: 18px 18px 16px; min-height: 132px; border-radius: 6px 18px 18px 18px; background: var(--card); border: 1px solid var(--line); border-top: 10px solid var(--bronze-l); }
+.doc-dossier:hover, .doc-dossier:focus-visible { border-color: var(--bronze); box-shadow: 0 8px 22px rgba(27,40,59,.10); }
+.doc-dossier:focus-visible { outline: 3px solid var(--bronze); outline-offset: 3px; }
+.doc-dossier b { font: 700 19px/1.25 var(--titre); color: var(--navy); }
+.doc-dossier > span:not(.doc-dossier-ico) { color: var(--soft); font-size: 15px; }
+.doc-dossier.vide { opacity: .72; }
+.doc-dossier.admin { background: var(--navy); border-color: var(--navy); border-top-color: var(--bronze); }
+.doc-dossier.admin b { color: #FFFDFA; }
+.doc-dossier.admin > span:not(.doc-dossier-ico) { color: var(--sable); }
+.doc-dossier-ico svg { width: 30px; height: 30px; stroke: var(--bronze); fill: none; stroke-width: 1.6; }
+.doc-fil { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 17px; }
+.doc-fil b { color: var(--navy); }

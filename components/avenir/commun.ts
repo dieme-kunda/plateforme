@@ -28,15 +28,15 @@ export const STATUTS_DOSSIER: Record<string, [string, string]> = {
 export const libStatut = (k: string) => STATUTS_DOSSIER[k]?.[0] ?? k;
 export const tonStatut = (k: string) => STATUTS_DOSSIER[k]?.[1] ?? 'att';
 
-/** Grille de la commission : 7 critères, 100 points. */
+/** Grille de la commission : les 7 critères de l'annexe C du règlement intérieur, pondérés sur 100. */
 export const CRITERES: [string, string, number, string][] = [
-  ['besoin', 'Besoin et situation', 25, 'Revenus du foyer, charges, urgence'],
-  ['utilite', 'Utilité pour l’avenir', 20, 'Emploi, diplôme, autonomie, logement stable'],
-  ['preparation', 'Sérieux et préparation', 15, 'Devis, calendrier, démarches déjà faites'],
-  ['efforts', 'Efforts personnels', 15, 'Aides publiques demandées, épargne, travail'],
-  ['remboursement', 'Remboursement possible', 10, 'Mensualité supportable (si prêt)'],
-  ['engagement', 'Vie de la maison', 10, 'Participation, entraide : un bonus, jamais une condition'],
-  ['audition', 'Audition', 5, 'Clarté, motivation, réponses'],
+  ['besoin', 'Besoin réel', 20, 'La situation décrite est exacte et complète'],
+  ['solidite', 'Solidité', 20, 'Chiffres vérifiables, devis, étapes réalistes'],
+  ['personne', 'La personne à sa place', 15, 'Compétences, temps et volonté de porter le projet'],
+  ['impact', 'Impact durable', 20, 'Débloque, forme, équipe, libère'],
+  ['urgence', 'Urgence', 10, 'Maladie, deuil, rapatriement : prioritaires'],
+  ['historique', 'Historique', 10, 'Comptes rendus d’usage des aides précédentes honorés'],
+  ['equilibre', 'Équilibre du fonds', 5, 'Dans le plafond, la réserve des épreuves préservée'],
 ];
 
 export const euros = (n: any) => `${Number(n ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;

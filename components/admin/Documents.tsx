@@ -20,12 +20,14 @@ const propre = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 export default function Documents() {
   const sb = createClient();
-  const { gouv, poles: mesPoles } = useAdmin();
+  const { gouv, poles: mesPoles, aller } = useAdmin();
+  // Navigation par dossiers : rien n'est ouvert en arrivant ; on choisit une armoire, puis un type de document
+  const [dossier, setDossier] = useState<string | null>(null);
   const [tousPoles, setTousPoles] = useState<R[]>([]);
   const [docs, setDocs] = useState<R[] | null>(null);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
-  const [armoire, setArmoire] = useState<string>('tout');
+  const [armoire, setArmoire] = useState<string>('');
   const [q, setQ] = useState('');
   const [voirArchives, setVoirArchives] = useState(false);
   const [f, setF] = useState<R | null>(null);
@@ -51,7 +53,7 @@ export default function Documents() {
 
   const charger = useCallback(async () => {
     const [{ data, error }, ps] = await Promise.all([
-      sb.from('documents').select('*').order('created_at', { ascending: false }),
+      sb.from('documents').select('*').eq('administratif', false).order('created_at', { ascending: false }),
       sb.from('poles').select('id, nom, ordre').order('ordre'),
     ]);
     if (error) setErr(messageErreur(error)); else { setDocs(data ?? []); setErr(''); }
@@ -61,8 +63,9 @@ export default function Documents() {
 
   const liste = useMemo(() => (docs ?? []).filter((d) =>
     (voirArchives ? d.archive : !d.archive)
-    && (armoire === 'tout' || (armoire === MAISON ? !d.pole_id : d.pole_id === armoire))
-    && (!q.trim() || correspond(q, d.titre, d.description, d.nom_fichier, LIB[d.categorie]))), [docs, voirArchives, armoire, q]);
+    && (q.trim() ? correspond(q, d.titre, d.description, d.nom_fichier, LIB[d.categorie])
+        : (armoire === 'tout' || (armoire === MAISON ? !d.pole_id : d.pole_id === armoire)) && (!dossier || d.categorie === dossier))), [docs, voirArchives, armoire, q, dossier]);
+  const dansArmoire = (id: string) => (docs ?? []).filter((d) => (voirArchives ? d.archive : !d.archive) && (id === MAISON ? !d.pole_id : d.pole_id === id));
 
   const ouvrir = async (d: R, imprimer = false) => {
     const fen = window.open('', '_blank');
@@ -76,8 +79,8 @@ export default function Documents() {
 
   const nouveau = () => {
     setErrF(''); setMsg(''); setFichier(null);
-    const defaut = armoire !== 'tout' && deposables.some(([id]) => id === armoire) ? armoire : deposables[0]?.[0];
-    setF({ titre: '', categorie: 'autre', description: '', format: '', pole: defaut ?? MAISON, archive: false });
+    const defaut = armoire && deposables.some(([id]) => id === armoire) ? armoire : deposables[0]?.[0];
+    setF({ titre: '', categorie: dossier ?? 'autre', description: '', format: '', pole: defaut ?? MAISON, archive: false });
   };
 
   const enregistrer = async () => {
@@ -129,7 +132,6 @@ export default function Documents() {
     setF(null); charger();
   };
 
-  const parCategorie = CATEGORIES_DOC.map(([c, l]) => [c, l, liste.filter((d) => d.categorie === c)] as const).filter(([, , l]) => l.length);
 
   return (
     <div className="ad-page">
@@ -148,42 +150,70 @@ export default function Documents() {
 
       <div className="doc-filtres">
         <label className="champ doc-recherche"><span className="sr">Rechercher un document</span>
-          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher : bulletin, forum, CAF…" /></label>
-        <div className="puces" role="group" aria-label="Armoire">
-          {visibles.map(([id, nom]) => <button key={id} type="button" className="puce-choix" aria-pressed={armoire === id} onClick={() => setArmoire(id)}>{nom}</button>)}
-        </div>
+          <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher dans tous les dossiers : bulletin, forum, CAF…" /></label>
+        {!q.trim() && (armoire || dossier) && (
+          <nav className="doc-fil" aria-label="Où je suis">
+            <button className="lien" onClick={() => { setArmoire(''); setDossier(null); }}>Documents</button>
+            {armoire && <><span aria-hidden="true">›</span><button className="lien" onClick={() => setDossier(null)}>{nomPole(armoire === MAISON ? null : armoire)}</button></>}
+            {dossier && <><span aria-hidden="true">›</span><b>{LIB[dossier]}</b></>}
+          </nav>)}
         <button type="button" className="lien" aria-pressed={voirArchives} onClick={() => setVoirArchives(!voirArchives)}>
           {voirArchives ? 'Revenir aux documents en cours' : 'Voir les archives'}</button>
       </div>
 
-      {!docs ? <Chargement /> : !liste.length ? (
-        <Vide titre={voirArchives ? 'Aucune archive dans cette armoire.' : q ? 'Aucun document ne correspond.' : 'Cette armoire est vide.'}
-          texte={voirArchives ? 'Les documents rangés aux archives apparaissent ici.' : 'Déposez le premier document : un dépliant, un bulletin ou un questionnaire à imprimer.'}>
-          {!voirArchives && !q && deposables.length > 0 && <button className="btn plein" onClick={nouveau}>Déposer un document</button>}
-        </Vide>
-      ) : parCategorie.map(([c, l, ds]) => (
-        <section key={c} aria-label={l}>
-          <h2 className="ad-h2">{l}</h2>
-          <ul className="doc-liste">
-            {ds.map((d) => (
-              <li key={d.id} className="doc-carte">
-                <span className="doc-type" aria-hidden="true">{(d.nom_fichier?.split('.').pop() ?? 'doc').slice(0, 4).toUpperCase()}</span>
-                <div className="doc-corps">
-                  <b>{d.titre}</b>
-                  <span className="muted">{[nomPole(d.pole_id), d.format, taille(d.taille), new Date(d.created_at).toLocaleDateString('fr-FR')].filter(Boolean).join(' · ')}</span>
-                  {d.description && <span className="doc-desc">{d.description}</span>}
-                </div>
-                <div className="doc-actions">
-                  <button className="btn" onClick={() => ouvrir(d)}>Ouvrir</button>
-                  {d.type_mime === 'application/pdf' && <button className="btn" onClick={() => ouvrir(d, true)}>Imprimer</button>}
-                  {peutGerer(d) && <button className="lien" onClick={() => basculerArchive(d)}>{d.archive ? 'Sortir des archives' : 'Archiver'}</button>}
-                  {peutGerer(d) && <button className="lien" onClick={() => { setErrF(''); setMsg(''); setFichier(null); setF({ ...d, pole: d.pole_id ?? MAISON }); }}>Modifier</button>}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      {!docs ? <Chargement /> : !q.trim() && !armoire ? (
+        <div className="doc-dossiers">
+          {gouv && (
+            <button type="button" className="doc-dossier admin" onClick={() => aller('administratif')}>
+              <span className="doc-dossier-ico" aria-hidden="true"><Ico n="dossier" taille={30} /></span>
+              <b>Documents administratifs</b><span>Statuts, PV, Journal officiel, SIREN, banque, assurances, organigramme · réservé au bureau</span>
+            </button>)}
+          {visibles.filter(([id]) => id !== 'tout').map(([id, nom]) => {
+            const n = dansArmoire(id).length;
+            return (
+              <button key={id} type="button" className={`doc-dossier${n ? '' : ' vide'}`} onClick={() => { setArmoire(id); setDossier(null); }}>
+                <span className="doc-dossier-ico" aria-hidden="true"><Ico n="dossier" taille={30} /></span>
+                <b>{nom}</b><span>{n ? `${n} document${n > 1 ? 's' : ''}` : 'Vide pour l’instant'}</span>
+              </button>);
+          })}
+        </div>
+      ) : !q.trim() && !dossier ? (() => {
+        const ds = dansArmoire(armoire);
+        const cats = CATEGORIES_DOC.map(([c, l]) => [c, l, ds.filter((d) => d.categorie === c).length] as const).filter(([, , n]) => n);
+        return cats.length ? (
+          <div className="doc-dossiers">
+            {cats.map(([c, l, n]) => (
+              <button key={c} type="button" className="doc-dossier" onClick={() => setDossier(c)}>
+                <span className="doc-dossier-ico" aria-hidden="true"><Ico n="dossier" taille={30} /></span>
+                <b>{l}</b><span>{n} document{n > 1 ? 's' : ''}</span>
+              </button>))}
+          </div>
+        ) : (
+          <Vide titre={voirArchives ? 'Aucune archive dans ce dossier.' : 'Ce dossier est vide.'} texte="Déposez le premier document de ce pôle.">
+            {!voirArchives && deposables.some(([id]) => id === armoire) && <button className="btn plein" onClick={nouveau}>Déposer un document</button>}
+          </Vide>);
+      })() : !liste.length ? (
+        <Vide titre={q ? 'Aucun document ne correspond.' : 'Ce dossier est vide.'} texte={q ? 'Essayez un autre mot.' : ''} />
+      ) : (
+        <ul className="doc-liste">
+          {liste.map((d) => (
+            <li key={d.id} className="doc-carte">
+              <span className="doc-type" aria-hidden="true">{(d.nom_fichier?.split('.').pop() ?? 'doc').slice(0, 4).toUpperCase()}</span>
+              <div className="doc-corps">
+                <b>{d.titre}</b>
+                <span className="muted">{[q.trim() ? nomPole(d.pole_id) : null, LIB[d.categorie], d.format, taille(d.taille), new Date(d.created_at).toLocaleDateString('fr-FR')].filter(Boolean).join(' · ')}</span>
+                {d.description && <span className="doc-desc">{d.description}</span>}
+              </div>
+              <div className="doc-actions">
+                <button className="btn" onClick={() => ouvrir(d)}>Ouvrir</button>
+                {d.type_mime === 'application/pdf' && <button className="btn" onClick={() => ouvrir(d, true)}>Imprimer</button>}
+                {peutGerer(d) && <button className="lien" onClick={() => basculerArchive(d)}>{d.archive ? 'Sortir des archives' : 'Archiver'}</button>}
+                {peutGerer(d) && <button className="lien" onClick={() => { setErrF(''); setMsg(''); setFichier(null); setF({ ...d, pole: d.pole_id ?? MAISON }); }}>Modifier</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <Feuille titre={f?.id ? `Modifier « ${f.titre} »` : 'Déposer un document'} ouverte={!!f} fermer={() => setF(null)}
         pied={<><p className="erreur" role="alert">{errF}</p>

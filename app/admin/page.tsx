@@ -20,6 +20,7 @@ import Journal from '@/components/admin/Journal';
 import Equipe from '@/components/admin/Equipe';
 import MotsJoola from '@/components/admin/MotsJoola';
 import FondsAvenir from '@/components/admin/FondsAvenir';
+import DocumentsAdministratifs from '@/components/admin/DocumentsAdministratifs';
 import Documents from '@/components/admin/Documents';
 import { FeuilleEncaissement } from '@/components/admin/Encaissement';
 import { effacerCarte } from '@/app/carte/cache';
@@ -34,7 +35,7 @@ const GROUPES_GOUV: [string, [Vue, string, string][]][] = [
   ['Au quotidien', [['tableau', 'Tableau de bord', 'tableau'], ['forum', 'Accueil et scan', 'scan'], ['demandes', 'Demandes', 'demande']]],
   ['Les personnes', [['membres', 'Membres', 'carnet'], ['equipe', 'Équipe et rôles', 'equipe']]],
   ['La vie de la maison', [['communication', 'Annonces et événements', 'annonce'], ['poles', 'Pôles', 'pole'], ['guides', 'Guides d’accompagnement', 'guide'], ['documents', 'Documents', 'dossier'], ['mots', 'Mots en joola', 'mots']]],
-  ['Gestion', [['finances', 'Finances', 'caisse'], ['avenir', 'Fonds d’avenir', 'caisse'], ['villages', 'Villages', 'maison'], ['journal', 'Journal', 'journal']]],
+  ['Gestion', [['administratif', 'Documents administratifs', 'dossier'], ['finances', 'Finances', 'caisse'], ['avenir', 'Fonds d’avenir', 'caisse'], ['villages', 'Villages', 'maison'], ['journal', 'Journal', 'journal']]],
 ];
 const NAV_GOUV: [Vue, string, string][] = GROUPES_GOUV.flatMap(([, l]) => l);
 const BAS_GOUV: [Vue, string, string][] = [['tableau', 'Tableau', 'tableau'], ['forum', 'Scanner', 'scan'], ['membres', 'Membres', 'carnet'], ['finances', 'Finances', 'caisse']];
@@ -195,6 +196,7 @@ export default function Admin() {
           {vue === 'equipe' && (gouv || dirige) && <Equipe />}
           {vue === 'mots' && (gouv || culture) && <MotsJoola />}
           {vue === 'avenir' && (gouv || commission) && <FondsAvenir decide={gouv || tresorerie} />}
+          {vue === 'administratif' && gouv && <DocumentsAdministratifs />}
           {vue === 'documents' && (gouv || niveau === 'pole') && <Documents />}
         </main>
 
@@ -206,7 +208,7 @@ export default function Admin() {
             <button aria-current={vue === 'guides' ? 'page' : undefined} onClick={() => aller('guides')}><Ico n="guide" /><span>Guides</span></button>
             {peutPointer && <button onClick={() => aller('forum')}><Ico n="scan" /><span>Scanner</span></button>}
             {tresorerie && <button aria-current={vue === 'finances' ? 'page' : undefined} onClick={() => aller('finances')}><Ico n="caisse" /><span>Finances</span></button>}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['mots', 'equipe', 'documents', 'avenir'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
+            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['mots', 'equipe', 'documents', 'avenir', 'administratif'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>
         )}
 
@@ -215,7 +217,7 @@ export default function Admin() {
             {BAS_GOUV.map(([k, l, i]) => (
               <button key={k} aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span>{l}</span></button>
             ))}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal', 'equipe', 'mots', 'documents', 'avenir'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
+            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal', 'equipe', 'mots', 'documents', 'avenir', 'administratif'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>
         )}
 
