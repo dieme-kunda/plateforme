@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FichePersonne, Personne, PICTOS, RolePersonne, datesTexte, messageErreur, neeTexte, nomComplet, sbClient } from './commun';
 import { useChangementFamille } from './Doublons';
+import { Avatar } from './Photo';
 
 type Lien = { de: string; vers: string; type: 'parent' | 'conjoint'; qualite?: string | null };
 type Donnees = { racine: string; generations: number; noeuds: Personne[] | null; liens: Lien[] };
@@ -23,7 +24,7 @@ const NOM_GEN = (g: number, collat: boolean) => g === 0 ? 'Ma génération' : g 
   : g === 2 ? 'Mes grands-parents' : g === 3 ? 'Mes arrière-grands-parents' : g === -1 ? 'Mes enfants' : g === -2 ? 'Mes petits-enfants'
     : g > 0 ? `${g} générations au-dessus` : `${-g} générations en dessous`;
 
-export default function Arbre() {
+export default function Arbre({ depart }: { depart?: { id: string; nom: string } | null } = {}) {
   const sb = sbClient();
   // Le foyer et les parents d'abord : 2 générations, sans oncles ni tantes ; on élargit à la demande.
   const [gens, setGens] = useState(2);
@@ -46,7 +47,7 @@ export default function Arbre() {
   const [viser, setViser] = useState<string | null>(null);
   const cadre = useRef<HTMLDivElement>(null);
   // Voir l'arbre d'une autre personne (frère, épouse, enfant…) ; null = le mien
-  const [centre, setCentre] = useState<{ id: string; nom: string } | null>(null);
+  const [centre, setCentre] = useState<{ id: string; nom: string } | null>(depart ?? null);
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -404,6 +405,7 @@ function Noeud({ p, i, racine, lien, onOuvrir, famille, deplie, onDeplier, bande
   const cls = `fa-noeud ${racine ? 'racine' : ''} ${p.decede ? 'defunt' : ''} ${masque ? 'masque' : ''}`;
   const nee = !masque && p.niveau !== 'mineur' ? neeTexte(p) : '';
   const contenu = (<>
+    {!masque && p.niveau !== 'mineur' && p.photo && <Avatar className="fa-noeud-av" photo={p.photo} initiales="" />}
     <span className="fa-lien">{lien}</span>
     <b>{masque ? 'Fiche privée' : p.niveau === 'mineur' ? beauPrenom(p.prenom) : beauNom(p) || '—'}</b>
     {nee && <span className="fa-nee">{nee}</span>}

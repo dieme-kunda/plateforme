@@ -19,7 +19,11 @@ export const viewport: Viewport = { themeColor: '#1B283B', width: 'device-width'
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr">
+    <html lang="fr" suppressHydrationWarning>
+      <head>
+        {/* Taille du texte choisie dans « Moi » : posée avant l'affichage pour éviter un saut */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('dk-texte')==='grand')document.documentElement.dataset.texte='grand'}catch(e){}" }} />
+      </head>
       <body>{children}</body>
     </html>
   );

@@ -15,6 +15,7 @@ import MesRessources from '@/components/ressources/MesRessources';
 import Accompagner from '@/components/accompagnement/Accompagner';
 import Arbre from '@/components/famille/Arbre';
 import Repertoire from '@/components/famille/Repertoire';
+import { Avatar, ChoixPhoto, PHOTOS_ACTIVES } from '@/components/famille/Photo';
 import ChoixVillage from '@/components/ChoixVillage';
 import AgendaActivites from '@/components/activites/AgendaActivites';
 import SuiviProches from '@/components/suivi/SuiviProches';
@@ -70,6 +71,7 @@ const I: Record<string, string> = {
   'famille-s': '<path d="M3 11l9-7 9 7v9H3z"/><path d="M12 17.5s-3-1.8-3-4a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.2-3 4-3 4z"/>',
   culture: '<path d="M6 4h12l-2.5 7h-7z"/><path d="M8.5 11l1 9h5l1-9M6 4c2 1.2 10 1.2 12 0M9.5 15h5"/>',
   village: '<path d="M2.5 12L12 4l9.5 8"/><path d="M5 10.5V20h14v-9.5M10 20v-5h4v5"/>',
+  moi: '<circle cx="12" cy="8.2" r="3.8"/><path d="M4.5 20c.8-3.8 3.9-6 7.5-6s6.7 2.2 7.5 6"/>',
   paiements: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 10.8h6.5M7 13.4h6.5"/>',
   adhesion: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
 };
@@ -80,24 +82,36 @@ const pictoService = (id: string) => (id === 'famille' ? 'famille-s' : id);
 /* ---------------------------------------------------------------- Rubriques */
 const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'accueil', l: 'Accueil', d: 'Où j’en suis, ce qui se passe' },
+  { k: 'famille', l: 'Mon foyer', court: 'Famille', d: 'Mon foyer, mes racines, mon fromager' },
+  { k: 'oncles', l: 'Côté mère', d: 'La famille de ma mère' },
+  { k: 'repertoire', l: 'Retrouver quelqu’un', d: 'Retrouver la famille par ville, village, métier' },
+  { k: 'suivi', l: 'Suivi de mes proches', court: 'Suivi', d: 'Rapports sur mes parents, présence de mes enfants' },
   { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte, prête à présenter' },
   { k: 'paiements', l: 'Mes paiements', court: 'Paiements', d: 'Cotisation, reçus, ce qui reste à régler' },
-  { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, mes racines, mon arbre' },
-  { k: 'oncles', l: 'Mes oncles', d: 'Côté mère : la famille de ma mère' },
+  { k: 'demandes', l: 'Mes demandes', court: 'Demandes', d: 'Demander de l’aide à la maison' },
+  { k: 'projet', l: 'Fonds d’avenir', d: 'Permis, études, logement : se faire aider sur dossier' },
+  { k: 'ressources', l: 'Aides et bons plans', d: 'Aides, sorties, formations, organismes utiles' },
+  { k: 'accompagne', l: 'Comment ça marche', d: 'Ce qui se passe après une demande' },
   { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
-  { k: 'demandes', l: 'Mes demandes', court: 'Demandes', d: 'Demander un accompagnement' },
-  { k: 'accompagner', l: 'Accompagner des sorties', court: 'Accompagner', d: 'Me positionner sur les sorties qui cherchent des adultes' },
-  { k: 'ressources', l: 'Pour ma famille', court: 'Idées', d: 'Aides, sorties, formations, organismes utiles' },
-  { k: 'projet', l: 'Mon projet', court: 'Projet', d: 'Permis, études, logement : se faire aider par le fonds d’avenir' },
-  { k: 'suivi', l: 'Suivi de mes proches', court: 'Suivi', d: 'Rapports sur mes parents, présence de mes enfants' },
+  { k: 'accompagner', l: 'Accompagner des sorties', d: 'Me positionner sur les sorties qui cherchent des adultes' },
   { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
-  { k: 'repertoire', l: 'Répertoire', d: 'Retrouver la famille' },
-  { k: 'fiche', l: 'Ma fiche', d: 'Mes informations, mes choix' },
+  { k: 'moi', l: 'Moi', d: 'Mon profil, mes réglages' },
+  { k: 'fiche', l: 'Mes informations', d: 'Ce que la maison sait de moi' },
   { k: 'benevole', l: 'Espace bénévole', d: 'Mon rôle, mes disponibilités, mes pôles' },
-  { k: 'accompagne', l: 'Comment on vous accompagne', d: 'Ce qui se passe après une demande' },
   { k: 'aide', l: 'Aide', d: 'Questions fréquentes, installer l’application' },
 ];
-const BAS = ['accueil', 'famille', 'carte', 'agenda', 'demandes'];
+/** Les 7 entrées du menu ; chacune regroupe des rubriques (sous-onglets). */
+const GROUPES: { k: string; l: string; court: string; d: string; sous: string[] }[] = [
+  { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Où j’en suis, ce qui se passe', sous: ['accueil'] },
+  { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, côté mère, retrouver quelqu’un', sous: ['famille', 'oncles', 'repertoire', 'suivi'] },
+  { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte et mes paiements', sous: ['carte', 'paiements'] },
+  { k: 'demandes', l: 'Demandes', court: 'Demandes', d: 'Demander de l’aide, fonds d’avenir, bons plans', sous: ['demandes', 'projet', 'ressources', 'accompagne'] },
+  { k: 'agenda', l: 'Agenda', court: 'Agenda', d: 'Événements, billets, sorties à accompagner', sous: ['agenda', 'accompagner'] },
+  { k: 'messages', l: 'Messages', court: 'Messages', d: 'Les salons de la maison', sous: ['messages'] },
+  { k: 'moi', l: 'Moi', court: 'Moi', d: 'Mon profil, mes réglages, l’aide', sous: ['moi', 'fiche', 'benevole', 'aide'] },
+];
+const groupeDe = (k: string) => GROUPES.find((g) => g.sous.includes(k)) ?? GROUPES[0];
+const BAS = ['accueil', 'famille', 'carte', 'demandes', 'moi'];
 const lib = (k: string) => RUB.find((r) => r.k === k)!;
 /** mes_acces() : niveau d'accès de la personne connectée (bénévole, pôles, gouvernement). */
 type Acces = { role?: string; gouvernement?: boolean; admin?: boolean; benevole?: boolean; intervenant?: boolean; consentement_poles?: boolean;
@@ -105,6 +119,7 @@ type Acces = { role?: string; gouvernement?: boolean; admin?: boolean; benevole?
 const FONCTION_POLE: Record<string, string> = { responsable: 'Responsable du pôle', adjoint: 'Adjoint', charge_mission: 'Chargé de mission', jeune_releve: 'Jeune de la relève' };
 /** ma_lignee() → « Diémé Kunda · Assempoul Badji » (seulement si la personne l'accepte). */
 type Lignee = { kunda?: string; cote_mere?: string | null; afficher_cote_mere?: boolean; village?: string | null; village2?: string | null; village2_type?: string | null };
+const initialesDe = (a?: string | null, b?: string | null) => `${(a ?? '').trim().charAt(0)}${(b ?? '').trim().charAt(0)}`.toUpperCase() || '·';
 const texteLignee = (l?: Lignee | null) => (l?.cote_mere && l.afficher_cote_mere !== false ? `${l.kunda || 'Diémé Kunda'} · Assempoul ${l.cote_mere}` : null);
 
 /* ================================================================ Page */
@@ -152,7 +167,7 @@ export default function Espace() {
 
   useEffect(() => { charger(); enregistrerSW(); envoyerNotifications(); }, [charger]);
   useEffect(() => {
-    const lireHash = () => { const h = location.hash.slice(1); if (RUB.some((r) => r.k === h)) { setOnglet(h); return true; } return false; };
+    const lireHash = () => { const h = location.hash.slice(1) || 'accueil'; if (RUB.some((r) => r.k === h)) { setOnglet(h); return true; } return false; };
     lireHash();
     // Changement d'ancre ensuite (lien #demandes, bouton retour) : rubrique remontée à neuf, sans reliquat d'un autre service
     const surHash = () => { if (lireHash()) { setExtra({}); setNav((n) => n + 1); } };
@@ -167,7 +182,7 @@ export default function Espace() {
     }
     addEventListener('hashchange', surHash);
     // « Écrire » depuis le répertoire : ouvrir Messages directement sur la conversation créée
-    const versMessages = (e: Event) => { setExtra({ canal: (e as CustomEvent).detail?.canal ?? null }); setOnglet('messages'); setNav((n) => n + 1); history.replaceState(null, '', '#messages'); window.scrollTo({ top: 0 }); };
+    const versMessages = (e: Event) => { setExtra({ canal: (e as CustomEvent).detail?.canal ?? null }); setOnglet('messages'); setNav((n) => n + 1); if (location.hash !== '#messages') history.pushState(null, '', '#messages'); window.scrollTo({ top: 0 }); };
     addEventListener('dk:conversation', versMessages);
     const garder = (e: Event) => { e.preventDefault(); setInstallEvt(e); };
     addEventListener('beforeinstallprompt', garder);
@@ -181,7 +196,7 @@ export default function Espace() {
       return k;
     });
     setExtra(x); setNav((n) => n + 1); setMenu(false);
-    history.replaceState(null, '', `#${k}`);
+    if (location.hash !== `#${k}`) history.pushState(null, '', `#${k}`);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
@@ -217,6 +232,9 @@ export default function Espace() {
   const benevole = !!(acces?.benevole ?? p.benevole) || aDesPoles;
   const backOffice = gouv || benevole;
   const rubs = RUB.filter((r) => (r.k !== 'benevole' || benevole) && (!['accompagner', 'projet'].includes(r.k) || !estMineurDate(p.date_naissance)));
+  const visibles = new Set(rubs.map((r) => r.k));
+  const groupe = groupeDe(onglet);
+  const sousVisibles = groupe.sous.filter((k) => visibles.has(k));
 
   return (
     <>
@@ -224,9 +242,9 @@ export default function Espace() {
       <main className="w app-corps">
         <div className="es">
           <nav className="es-cote" aria-label="Mon espace">
-            {rubs.map((r) => (
-              <button key={r.k} className={r.k === 'carte' ? '' : undefined} aria-current={onglet === r.k ? 'page' : undefined} onClick={() => aller(r.k)}>
-                <Picto n={r.k} />{r.l}</button>))}
+            {GROUPES.map((g) => (
+              <button key={g.k} aria-current={groupe.k === g.k ? 'page' : undefined} onClick={() => aller(g.k)}>
+                <Picto n={g.k} />{g.l}</button>))}
             <a className="btn es-cote-carte" href="/carte" style={{ marginTop: 10 }}><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
             <hr />
             <a className="es-urgence compact es-urg" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit' }}>
@@ -236,6 +254,12 @@ export default function Espace() {
           </nav>
 
           <div key={`${onglet}:${nav}`} className="es-vue" data-sens={sens}>
+            {groupe.k !== 'moi' && sousVisibles.length > 1 && (
+              <nav className="es-sous" aria-label={groupe.l}>
+                {sousVisibles.map((k) => <button key={k} type="button" aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>{lib(k).l}</button>)}
+              </nav>)}
+            {groupe.k === 'moi' && onglet !== 'moi' && <button type="button" className="lien es-retour" onClick={() => aller('moi')}>← Moi</button>}
+            {onglet === 'moi' && <Moi p={p} lignee={lignee} aller={aller} benevole={benevole} installEvt={installEvt} sortir={sortir} recharger={async () => { await charger(); }} />}
             {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} />}
             {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} />}
             {onglet === 'oncles' && <OngletOncles valide={valide} aller={aller} />}
@@ -259,20 +283,151 @@ export default function Espace() {
 
       <nav className="es-bas" aria-label="Navigation principale">
         {BAS.map((k) => k === 'carte' ? (
-          <button key={k} className="es-bas-carte" aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>
+          <button key={k} className="es-bas-carte" aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}>
             <i><Picto n="carte" /></i><span>Ma carte</span></button>
+        ) : k === 'moi' ? (
+          <button key={k} className="es-bas-moi" aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}>
+            <i aria-hidden="true">{initialesDe(p.prenom, p.nom)}</i>Moi</button>
         ) : (
-          <button key={k} aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>
-            <Picto n={k} />{lib(k).court ?? lib(k).l}</button>))}
+          <button key={k} aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}>
+            <Picto n={k} />{GROUPES.find((g) => g.k === k)?.court ?? lib(k).l}</button>))}
       </nav>
 
-      {menu && <Feuille onglet={onglet} aller={aller} fermer={() => setMenu(false)} gouv={gouv} backOffice={backOffice} rubs={rubs} sortir={sortir} />}
+      {menu && <Feuille onglet={groupe.k} aller={aller} fermer={() => setMenu(false)} gouv={gouv} backOffice={backOffice} sortir={sortir} />}
     </>
   );
 }
 
+/** Une ligne de réglage, comme dans les paramètres d'un téléphone. */
+function Ligne({ n, t, d, f, href }: { n: string; t: string; d?: string; f?: () => void; href?: string }) {
+  const corps = <><Picto n={n} /><span><b>{t}</b>{d && <small>{d}</small>}</span><i aria-hidden="true">›</i></>;
+  return <li>{href ? <a href={href}>{corps}</a> : <button type="button" onClick={f}>{corps}</button>}</li>;
+}
+function Inter({ choix, basculer, champ, t, d, off }: { choix: R; basculer: (c: string) => void; champ: string; t: string; d?: string; off?: boolean }) {
+  return (
+    <li><label className="moi-inter">
+      <span><b>{t}</b>{d && <small>{d}</small>}</span>
+      <input type="checkbox" role="switch" checked={!!choix[champ]} disabled={off} onChange={() => basculer(champ)} />
+    </label></li>);
+}
+
+/* ================================================================ Moi : mon profil et mes réglages (comme dans une appli de banque) */
+function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger }: { p: R; lignee: Lignee | null; aller: Aller; benevole: boolean; installEvt: any; sortir: () => void; recharger: () => Promise<void> }) {
+  const sb = createClient();
+  const valide = carteValable(p);
+  const [taille, setTaille] = useState<'normal' | 'grand'>('normal');
+  useEffect(() => { setTaille(document.documentElement.dataset.texte === 'grand' ? 'grand' : 'normal'); }, []);
+  const choisirTaille = (t: 'normal' | 'grand') => {
+    setTaille(t);
+    if (t === 'grand') document.documentElement.dataset.texte = 'grand'; else delete document.documentElement.dataset.texte;
+    try { localStorage.setItem('dk-texte', t); } catch { /* rien */ }
+  };
+  // Ce que les autres voient : des interrupteurs, enregistrés tout de suite
+  const [choix, setChoix] = useState<R>({});
+  useEffect(() => { setChoix({ visible_annuaire: !!p.visible_annuaire, telephone_visible: !!p.telephone_visible, afficher_cote_mere: p.afficher_cote_mere !== false,
+    consentement_poles_le: !!p.consentement_poles_le, consentement_image: !!p.consentement_image, consentement_nouvelles: !!p.consentement_nouvelles }); }, [p]);
+  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  const basculer = async (champ: string) => {
+    const v = !choix[champ]; setChoix((c: R) => ({ ...c, [champ]: v })); setErr(''); setOk('');
+    const valeur = champ === 'consentement_poles_le' ? (v ? new Date().toISOString() : null) : v;
+    const { error } = await sb.from('profils').update({ [champ]: valeur }).eq('id', p.id);
+    if (error) { setChoix((c: R) => ({ ...c, [champ]: !v })); setErr(messageErreur(error)); return; }
+    setOk('C’est enregistré.'); await recharger();
+  };
+  const [donnees, setDonnees] = useState(false);
+  // Ma photo : portée par ma fiche de personne (celle du fromager)
+  const [moiP, setMoiP] = useState<{ id: string; photo?: string | null } | null>(null);
+  const [photoOuverte, setPhotoOuverte] = useState(false);
+  const chargerMoi = useCallback(() => { sb.rpc('ma_fiche_famille').then(({ data }) => { const m = (data as FicheFamille | null)?.moi; if (m) setMoiP({ id: m.id, photo: m.photo }); }); }, [sb]);
+  useEffect(() => { chargerMoi(); }, [chargerMoi]);
+  const telecharger = async () => {
+    setDonnees(true);
+    const [a, b, c] = await Promise.all([sb.from('profils').select('*').eq('id', p.id).maybeSingle(), sb.rpc('ma_fiche_famille'),
+      sb.from('paiements').select('numero_recu,objet,montant,moyen,sens,created_at').eq('profil_id', p.id)]);
+    const { charte_signature, carte_jeton, ...profil } = (a.data ?? {}) as R;
+    const blob = new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), profil, famille: b.data, paiements: c.data }, null, 2)], { type: 'application/json' });
+    const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = 'mes-donnees-dieme-kunda.json'; l.click();
+    setTimeout(() => URL.revokeObjectURL(l.href), 2000); setDonnees(false);
+  };
+  const lig = texteLignee(lignee) ?? (lignee?.kunda || 'Diémé Kunda');
+  return (
+    <div className="es-pile moi">
+      <section className="moi-tete" aria-label="Mon profil">
+        <button type="button" className="moi-avatar-b" disabled={!PHOTOS_ACTIVES} onClick={() => setPhotoOuverte(!photoOuverte)} aria-expanded={photoOuverte} aria-label={moiP?.photo ? 'Changer ma photo' : 'Ajouter ma photo'}>
+          <Avatar className="moi-avatar" photo={moiP?.photo} initiales={initialesDe(p.prenom, p.nom)} />
+          {PHOTOS_ACTIVES && <i aria-hidden="true">✎</i>}
+        </button>
+        <div>
+          <h2>{p.prenom} {(p.nom ?? '').toUpperCase()}</h2>
+          <p>N° {p.numero_membre} · {lig}</p>
+          <span className={`pastille ${valide ? 'ok' : 'att'}`}>{valide && p.carte_valide_jusquau ? `Carte active jusqu’au ${fmtDate(p.carte_valide_jusquau, { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Carte à activer'}</span>
+        </div>
+      </section>
+
+      {PHOTOS_ACTIVES && (photoOuverte || (moiP && !moiP.photo)) && moiP && (
+        <div className="panneau moi-photo">
+          {!moiP.photo && <p style={{ margin: 0 }}>Ajoutez votre photo : la famille vous reconnaîtra dans le fromager et le répertoire. Seuls les membres la voient, jamais le site public.</p>}
+          <ChoixPhoto personneId={moiP.id} actuelle={moiP.photo} onFini={() => { chargerMoi(); setPhotoOuverte(false); }} />
+        </div>)}
+
+      <CompleterFiche p={p} aller={aller} />
+
+      <section aria-labelledby="moi-compte"><p className="es-lab" id="moi-compte">Mon compte</p>
+        <ul className="moi-liste">
+          <Ligne n="fiche" t="Mes informations" d="Coordonnées, situation, villages, ce que j’apporte" f={() => aller('fiche')} />
+          <Ligne n="famille" t="Ma famille et mon fromager" f={() => aller('famille')} />
+          <Ligne n="carte" t="Ma carte" d={valide ? 'Prête à présenter' : 'À activer'} f={() => aller('carte')} />
+          <Ligne n="paiements" t="Mes paiements et mes reçus" f={() => aller('paiements')} />
+        </ul>
+      </section>
+
+      <section aria-labelledby="moi-voient"><p className="es-lab" id="moi-voient">Ce que les autres voient</p>
+        <ul className="moi-liste">
+          <Inter choix={choix} basculer={basculer} champ="visible_annuaire" t="Apparaître dans le répertoire" d="Les porteurs de la carte peuvent vous retrouver" />
+          <Inter choix={choix} basculer={basculer} champ="telephone_visible" t="Montrer mon téléphone" d={p.telephone ? 'Dans le répertoire, aux porteurs de la carte' : 'Ajoutez d’abord votre téléphone dans « Mes informations »'} off={!p.telephone} />
+          {lignee?.cote_mere && <Inter choix={choix} basculer={basculer} champ="afficher_cote_mere" t={`Afficher mon côté mère (Assempoul ${lignee.cote_mere})`} d="Sur ma carte et dans le répertoire" />}
+          <Inter choix={choix} basculer={basculer} champ="consentement_poles_le" t="Partager ma fiche avec les pôles" d="Pour que la maison aide mieux votre famille ; les noms ne sont vus que du responsable et de l’adjoint" />
+          <Inter choix={choix} basculer={basculer} champ="consentement_image" t="Photos et vidéos de la maison" d="J’accepte d’apparaître sur les photos des événements" />
+          <Inter choix={choix} basculer={basculer} champ="consentement_nouvelles" t="Nouvelles par e-mail" />
+        </ul>
+        {ok && <p className="succes" role="status">{ok}</p>}
+        {err && <p className="erreur" role="alert">{err}</p>}
+      </section>
+
+      <section aria-labelledby="moi-reglages"><p className="es-lab" id="moi-reglages">Réglages</p>
+        <ul className="moi-liste">
+          <li><div className="moi-taille"><span><b>Taille du texte</b><small>« Grand » écrit tout plus gros, sur ce téléphone</small></span>
+            <div className="puces" role="group" aria-label="Taille du texte">
+              <button type="button" className="puce-choix" aria-pressed={taille === 'normal'} onClick={() => choisirTaille('normal')}>Normal</button>
+              <button type="button" className="puce-choix" aria-pressed={taille === 'grand'} onClick={() => choisirTaille('grand')} style={{ fontSize: 21 }}>Grand</button>
+            </div></div></li>
+          <Ligne n="cadenas" t={p.mot_de_passe_le ? 'Changer mon mot de passe' : 'Créer mon mot de passe'} href="/mot-de-passe" />
+          <li><button type="button" onClick={telecharger} disabled={donnees}><Picto n="fiche" /><span><b>Télécharger mes données</b><small>Tout ce que la maison garde sur vous, dans un fichier</small></span><i aria-hidden="true">›</i></button></li>
+        </ul>
+        <div className="moi-blocs"><Notifications toujours /><Installer evt={installEvt} toujours /></div>
+      </section>
+
+      {benevole && (
+        <section aria-labelledby="moi-engage"><p className="es-lab" id="moi-engage">Mon engagement</p>
+          <ul className="moi-liste"><Ligne n="benevole" t="Espace bénévole" d="Mon rôle, mes disponibilités, mes pôles" f={() => aller('benevole')} /></ul>
+        </section>)}
+
+      <section aria-labelledby="moi-aide"><p className="es-lab" id="moi-aide">Aide</p>
+        <ul className="moi-liste">
+          <Ligne n="aide" t="Questions fréquentes" f={() => aller('aide')} />
+          <Ligne n="accompagne" t="Comment la maison accompagne" f={() => aller('accompagne')} />
+          <li><a href={URGENCE_TEL} className="moi-urgence"><Picto n="aide" /><span><b>Décès, hospitalisation</b><small>Appeler la maison : {URGENCE}</small></span><i aria-hidden="true">›</i></a></li>
+        </ul>
+        <p className="muted small" style={{ margin: '12px 0 0' }}>Pour faire effacer votre compte, écrivez à contactdiemekunda@gmail.com.</p>
+      </section>
+
+      <button type="button" className="btn o plein moi-sortir" onClick={sortir}>Se déconnecter</button>
+    </div>
+  );
+}
+
 /* ---------------------------------------------------------------- Feuille « Toutes les rubriques » */
-function Feuille({ onglet, aller, fermer, gouv, backOffice, rubs, sortir }: { onglet: string; aller: Aller; fermer: () => void; gouv: boolean; backOffice: boolean; rubs: typeof RUB; sortir: () => void }) {
+function Feuille({ onglet, aller, fermer, gouv, backOffice, sortir }: { onglet: string; aller: Aller; fermer: () => void; gouv: boolean; backOffice: boolean; sortir: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('button')?.focus();
@@ -289,11 +444,11 @@ function Feuille({ onglet, aller, fermer, gouv, backOffice, rubs, sortir }: { on
         <div className="es-feuille-tete"><h2>Mon espace</h2><button className="es-fermer" onClick={fermer} aria-label="Fermer">×</button></div>
         <ul>
           <li><a href="/carte"><Picto n="qr" /><span>Présenter ma carte<small>En plein écran, même sans réseau</small></span></a></li>
-          {rubs.map((r) => (
-            <li key={r.k}><button aria-current={onglet === r.k ? 'page' : undefined} onClick={() => aller(r.k)}>
-              <Picto n={r.k} /><span>{r.l}<small>{r.d}</small></span></button></li>))}
+          {GROUPES.map((g) => (
+            <li key={g.k}><button aria-current={onglet === g.k ? 'page' : undefined} onClick={() => aller(g.k)}>
+              <Picto n={g.k} /><span>{g.l}<small>{g.d}</small></span></button></li>))}
           <li><a href="/"><Picto n="accueil" /><span>Le site de la maison<small>Ce que voient les visiteurs : les pôles, le forum, l’agenda</small></span></a></li>
-          {backOffice && <li><a href="/admin"><Picto n="fiche" /><span>Back-office<small>{gouv ? 'Espace du gouvernement' : 'Mon pôle, l’accueil des événements'}</small></span></a></li>}
+          {backOffice && <li><a href="/admin"><Picto n="fiche" /><span>Espace équipe<small>{gouv ? 'Espace du gouvernement' : 'Mon pôle, l’accueil des événements'}</small></span></a></li>}
         </ul>
         <a className="es-urgence compact" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit', display: 'block', marginBottom: 16 }}>
           <b>En cas de décès ou d’hospitalisation</b>Appelez le {URGENCE}</a>
@@ -494,19 +649,11 @@ function PourVous({ aller }: { aller: Aller }) {
 
 function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any }) {
   const sb = createClient();
-  const [annonces, setAnnonces] = useState<R[] | null>(null);
   const [prochain, setProchain] = useState<R | null | undefined>(undefined);
   const [inscrit, setInscrit] = useState<Set<string>>(new Set());
   const [enCours, setEnCours] = useState<R[]>([]);
-  const [lues, setLues] = useState<string[]>([]);
   const [decouvrir, setDecouvrir] = useState<R | null>(null);
   useEffect(() => {
-    try { setLues(JSON.parse(localStorage.getItem('dk-lues') || '[]')); } catch { /* rien */ }
-    sb.from('publications').select('id,titre,resume,contenu,publie_le,action,action_libelle,action_url,slug,rubrique').eq('publie', true).order('publie_le', { ascending: false }).limit(4)
-      .then(async ({ data, error }) => {
-        if (error) { const r = await sb.from('publications').select('id,titre,resume,contenu,publie_le,action,action_libelle,action_url').eq('publie', true).order('publie_le', { ascending: false }).limit(4); setAnnonces(r.data ?? []); return; }
-        setAnnonces(data ?? []);
-      });
     sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(1)
       .then(({ data }) => setProchain((data ?? [])[0] ?? null));
     sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).is('annulee_le', null).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
@@ -524,7 +671,6 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   useEffect(() => { sb.from('recommandations').select('id', { count: 'exact', head: true }).eq('destinataire', p.id).is('vu_le', null).then(({ count }) => setRecos(count ?? 0)); }, [sb, p.id]);
   const [rappel, setRappel] = useState<R | null>(null);
   useEffect(() => { sb.rpc('mon_rappel_carte').then(({ data }) => setRappel((data as R) ?? null)); }, [sb]);
-  const lire = (id: string) => { const n = [...new Set([...lues, id])]; setLues(n); try { localStorage.setItem('dk-lues', JSON.stringify(n)); } catch { /* rien */ } };
 
   const valide = carteValable(p);
   const cotisant = ['cotisant', 'senior'].includes(p.formule);
@@ -546,61 +692,50 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   enCours.slice(0, 2).forEach((d) => actions.push({ t: `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
   actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre arbre se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
 
+  const [toutVoir, setToutVoir] = useState(false);
+  const urgentes = toutVoir ? actions : actions.slice(0, 1);
   return (
-    <div className="es-pile">
+    <div className="es-pile es-accueil">
       <section className="es-bonjour" aria-label="Bienvenue">
-        <div>
-          <h1><span>Kasumay,</span><em>{p.prenom}.</em></h1>
-          <p>Bienvenue chez vous, dans la maison Diémé Kunda.</p>
-        </div>
+        <h1>Kasumay, <em>{p.prenom}.</em><small lang="fr">Bonjour, bienvenue chez vous.</small></h1>
         <div className="es-mini">
-          <div className="es-mini-haut"><img src="/img/monogramme.png" alt="" />
-            <div><b>{p.prenom} {p.nom}</b><span>{p.numero_membre} · {valide ? 'carte active' : 'en attente de paiement'}</span></div></div>
+          <div className="es-mini-haut"><span className="es-mini-av" aria-hidden="true">{initialesDe(p.prenom, p.nom)}</span>
+            <div><b>{p.prenom} {p.nom}</b><span>{p.numero_membre} · {valide ? 'carte active' : 'carte à activer'}</span></div></div>
           <a className="btn plein" href="/carte"><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
         </div>
+      </section>
+
+      {actions.length > 0 && (
+        <section className="es-afaire" aria-labelledby="t-afaire">
+          <p className="es-lab" id="t-afaire">À faire{actions.length > 1 ? ` · ${actions.length}` : ''}</p>
+          <ul className="es-liste-act">
+            {urgentes.map((a) => (
+              <li key={a.t}><span><b>{a.t}</b>{toutVoir && a.d && <small>{a.d}</small>}</span><button className="btn sm" onClick={a.f}>{a.b}</button></li>))}
+          </ul>
+          {actions.length > 1 && <button type="button" className="lien" onClick={() => setToutVoir(!toutVoir)}>{toutVoir ? 'Réduire' : `Voir les ${actions.length - 1} autres`}</button>}
+        </section>)}
+
+      <section className="es-prochain" aria-labelledby="t-prochain">
+        <p className="es-lab" id="t-prochain">Prochain rendez-vous</p>
+        {prochain === undefined ? <p className="muted">…</p> : prochain ? (
+          <button type="button" className="es-prochain-l" onClick={() => aller('agenda')}>
+            <span className="es-prochain-d"><b>{fmtDate(prochain.debut, { day: 'numeric' })}</b>{fmtDate(prochain.debut, { month: 'short' })}</span>
+            <span><b>{prochain.titre}</b><small>{fmtDate(prochain.debut, { weekday: 'long' })}, {fmtHeure(prochain.debut)}{prochain.lieu ? ` · ${prochain.lieu}` : ''}{estInscrit ? ' · vous êtes inscrit' : ''}</small></span>
+            <i aria-hidden="true">›</i>
+          </button>
+        ) : <p className="muted" style={{ margin: 0 }}>Rien de prévu pour l’instant.</p>}
       </section>
 
       <PourVous aller={aller} />
 
       <FilActualite publicSeul={false} titre="À la une"
         ouvrirEvenement={(e) => { location.href = `/activites/${encodeURIComponent(e.slug)}`; }}
-        ouvrirAnnonce={() => document.getElementById('t-annonces')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />
-
-      <section className="es-trois" aria-label="Où j’en suis">
-        <div className={`es-q ${valide ? 'ok' : 'att'}`}>
-          <span className="es-lab">Suis-je à jour ?</span>
-          <b>{valide ? 'Oui, votre carte est active' : 'Pas encore'}</b>
-          {valide ? <p>{FORMULES[p.formule]} · valable jusqu’au {fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' })}.
-            {cotisant && (cotisationAJour ? ` Cotisation réglée jusqu’au ${fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}.` : ' Cotisation à régler.')}</p>
-            : <p>Votre carte s’active dès que vos 30 € sont réglés. En attendant, vous lisez les annonces et vous vous inscrivez aux événements ouverts.</p>}
-          <button className="btn o" onClick={() => aller(valide ? 'carte' : 'paiements')}>{valide ? 'Voir ma carte' : 'Activer ma carte'}</button>
-        </div>
-        <div className="es-q">
-          <span className="es-lab">Que se passe-t-il ?</span>
-          {prochain === undefined ? <p>…</p> : prochain ? (<>
-            <b>{prochain.titre}</b>
-            <p>{fmtDate(prochain.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(prochain.debut)}{prochain.lieu ? ` · ${prochain.lieu}` : ''}.{estInscrit ? ' Vous êtes inscrit, votre billet vous attend.' : ''}</p>
-            <button className="btn o" onClick={() => aller('agenda')}>{estInscrit ? 'Voir mon billet' : 'Voir l’agenda'}</button>
-          </>) : (<><b>Rien de prévu pour l’instant</b><p>Les prochains rendez-vous de la maison apparaîtront ici.</p></>)}
-        </div>
-        <div className="es-q">
-          <span className="es-lab">Qu’ai-je à faire ?</span>
-          <b>{actions.length > 1 ? `${actions.length} choses` : actions.length ? 'Une chose' : 'Rien pour l’instant'}</b>
-          <ul className="es-a-faire">
-            {actions.slice(0, 3).map((a) => (
-              <li key={a.t}><b>{a.t}</b>{a.d && <span>{a.d}</span>}<button className="btn sm" style={{ justifySelf: 'start' }} onClick={a.f}>{a.b}</button></li>))}
-          </ul>
-        </div>
-      </section>
-
-      <CompleterFiche p={p} aller={aller} />
-
-      <Urgence />
+        ouvrirAnnonce={() => { location.href = '/actualites'; }} />
 
       <section aria-labelledby="t-services">
         <p className="es-lab" id="t-services">La maison peut vous aider pour…</p>
         {!valide && <BandeauCarte aller={aller} />}
-        <div className="es-defile">
+        <div className="es-defile es-services-c">
           {SERVICES.map((s) => (
             <button key={s.id} type="button" className={`tuile es-service${valide ? '' : ' verrou'}`} aria-haspopup={valide ? undefined : 'dialog'}
               onClick={() => (valide ? aller('demandes', { service: s.id }) : setDecouvrir(s))}>
@@ -610,65 +745,27 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
         {decouvrir && <FeuilleService s={decouvrir} aller={aller} fermer={() => setDecouvrir(null)} />}
       </section>
 
-      <section className="es-accomp" aria-labelledby="t-accomp">
-        <div className="es-accomp-img" style={{ backgroundImage: 'url(/img/solidarite.webp)' }} role="img" aria-label="Silhouettes de dos, réunies" />
-        <div className="es-accomp-corps">
-          <span className="lab" style={{ color: 'var(--sable)' }}>Accompagner & informer</span>
-          <h2 id="t-accomp">Comment la maison vous accompagne</h2>
-          <ol className="es-etapes4">{ETAPES_COURTES.map((e) => <li key={e}><div><b>{e}</b></div></li>)}</ol>
-          <p style={{ margin: 0, opacity: .92 }}>Nous informons, orientons, mettons en relation et accompagnons. Nous ne promettons pas d’aide financière : chaque aide du fonds d’avenir est décidée sur dossier, dans la limite des fonds disponibles.</p>
-          <div className="es-actions">
-            <button className="btn cr" onClick={() => aller('demandes', { nouvelle: true })}>{valide ? 'Faire une demande' : 'Découvrir les services'}</button>
-            <button className="btn o" style={{ color: 'var(--creme)', borderColor: 'var(--sable)' }} onClick={() => aller('accompagne')}>Tout lire</button>
-          </div>
-        </div>
-      </section>
-
-      <section aria-labelledby="t-annonces">
-        <p className="es-lab" id="t-annonces">Annonces · <a className="lien" href="/actualites">toutes les actualités</a></p>
-        <div style={{ display: 'grid', gap: 12 }}>
-          {annonces === null ? <p className="muted">…</p> : annonces.length ? annonces.map((a) => (
-            <article key={a.id} className={`es-annonce${lues.includes(a.id) ? ' lue' : ''}`}>
-              {a.publie_le && <span className="es-lab" style={{ margin: 0 }}>{fmtDate(a.publie_le, { day: 'numeric', month: 'long' })} · Gouvernement</span>}
-              <h3>{a.titre}</h3>
-              {a.resume && <p>{a.resume}</p>}
-              <div className="es-actions">
-                {a.slug && <a className="btn sm" href={`/actualites/${a.slug}`}>Lire</a>}
-                {a.action_url && a.action_libelle && <a className="btn o sm" href={a.action_url}>{a.action_libelle}</a>}
-                {!a.action_url && a.action === 'inscription' && <button className="btn sm" onClick={() => aller('agenda')}>{a.action_libelle || 'Je m’inscris'}</button>}
-                {lues.includes(a.id) ? <span className="pastille ok">Lu ✓</span> : <button className="btn o sm" onClick={() => lire(a.id)}>J’ai lu</button>}
-              </div>
-            </article>)) : <div className="es-vide"><p>Pas d’annonce pour le moment. Les nouvelles de la maison arrivent ici et dans les groupes WhatsApp.</p></div>}
-        </div>
-      </section>
-
       <MotDuJour connecte />
 
-      <section aria-labelledby="t-tout" className="es-seulement-mobile">
-        <p className="es-lab" id="t-tout">Toutes les rubriques</p>
-        <div className="es-raccourcis">
-          {['paiements', 'agenda', 'messages', 'repertoire', 'oncles', 'fiche', 'accompagne', 'aide'].map((k) => (
-            <button key={k} onClick={() => aller(k)}><Picto n={k} />{lib(k).l}</button>))}
-        </div>
-      </section>
-
-      <Installer evt={installEvt} />
       <Notifications />
+      <Installer evt={installEvt} />
+
+      <Urgence />
     </div>
   );
 }
 
 /* ================================================================ Ma famille, répertoire */
 function OngletFamille({ p, ouvrir }: { p: R; ouvrir?: string | null }) {
+  const [vue, setVue] = useState<'liste' | 'fromager'>('liste');
   return (
     <div className="es-pile">
-      <div className="es-titre"><h2>Ma famille</h2>
-        <p>Votre foyer, vos racines et votre arbre. Plus vous complétez, plus l’arbre grandit. Les membres inscrits sont reliés entre eux s’ils l’acceptent.</p></div>
-      <Famille profil={p} ouvrir={ouvrir} />
-      <section aria-labelledby="t-arbre" className="es-pile" style={{ gap: 14 }}>
-        <p className="es-lab" id="t-arbre">Mon arbre</p>
-        <Arbre />
-      </section>
+      <div className="es-titre es-titre-l"><h2>Ma famille</h2>
+        <div className="puces" role="group" aria-label="Affichage">
+          <button type="button" className="puce-choix" aria-pressed={vue === 'liste'} onClick={() => setVue('liste')}>Liste</button>
+          <button type="button" className="puce-choix" aria-pressed={vue === 'fromager'} onClick={() => setVue('fromager')}>Fromager</button>
+        </div></div>
+      {vue === 'liste' ? <Famille profil={p} ouvrir={ouvrir} /> : <Arbre />}
     </div>
   );
 }
@@ -676,8 +773,8 @@ function OngletFamille({ p, ouvrir }: { p: R; ouvrir?: string | null }) {
 function OngletRepertoire({ valide, aller }: { valide: boolean; aller: Aller }) {
   return (
     <div className="es-pile">
-      <div className="es-titre"><h2>Répertoire</h2>
-        <p>Retrouvez la famille par ville, par village ou par métier. N’y figurent que les porteurs de la carte qui l’ont accepté.</p></div>
+      <div className="es-titre"><h2>Retrouver quelqu’un</h2>
+        <p>N’y figurent que les porteurs de la carte qui l’ont accepté.</p></div>
       <Repertoire porteCarte={valide} />
       {!valide && <div className="es-actions"><button className="btn" onClick={() => aller('paiements')}>Activer ma carte</button></div>}
     </div>
@@ -1752,7 +1849,7 @@ function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lignee: Lig
   ];
   return (
     <div className="es-pile">
-      <div className="es-titre"><h2>Ma fiche</h2><p>Ce que la maison sait de vous. Vous pouvez tout modifier, à tout moment.</p></div>
+      <div className="es-titre"><h2>Mes informations</h2><p>Ce que la maison sait de vous. Vous pouvez tout modifier, à tout moment.</p></div>
       <div className="panneau es-lignee">
         <span className="es-lab" style={{ margin: 0 }}>Ma lignée</span>
         <b>{lignee?.cote_mere ? `${lignee.kunda || 'Diémé Kunda'} · Assempoul ${lignee.cote_mere}` : (lignee?.kunda || 'Diémé Kunda')}</b>

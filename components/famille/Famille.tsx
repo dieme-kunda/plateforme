@@ -1,4 +1,5 @@
 'use client';
+import { Avatar, ChoixPhoto } from './Photo';
 /* Ma famille : foyer, racines, fratrie, demandes de rattachement.
    Données : ma_fiche_famille() ; écritures : ajouter_*, modifier_personne, retirer_personne,
    retirer_du_foyer, demander_rattachement, repondre_rattachement, annuler_rattachement. */
@@ -111,35 +112,50 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
   const carte = ({ p, role, moiMeme, zone, roleFiche, extra }: { p: Personne; role: string; moiMeme?: boolean; zone: 'foyer' | 'racines' | 'fratrie'; roleFiche?: RolePersonne; extra?: React.ReactNode }) => {
     const masque = p.niveau === 'masque' || p.masque;
     const modifiable = !moiMeme && !masque && p.modifiable !== false && !p.est_membre;
+    const aCompleter = modifiable && !!roleFiche && manquesPersonne(p).length > 0;
+    const sous = [role, !masque ? datesTexte(p) : null].filter(Boolean).join(' · ');
+    // Une personne = une ligne, comme les contacts du téléphone ; le détail s'ouvre au toucher
     return (
-      <article key={p.id} className={`fa-carte ${moiMeme ? 'moi' : ''} ${p.decede ? 'defunt' : ''}`}>
-        <span className="fa-initiales" aria-hidden="true">{masque ? '·' : initiales(p.prenom, p.nom_usage || p.nom)}</span>
-        <span className="fa-role">{role}</span>
-        <b className="fa-nom">{masque ? 'Fiche privée' : nomComplet(p) || '—'}{p.decede && ' †'}</b>
-        {!masque && neeTexte(p) && <span className="fa-nee">{neeTexte(p)}</span>}
-        <span className="fa-detail">{[datesTexte(p), p.village, p.village2].filter(Boolean).join(' · ')}</span>
-        {!masque && !p.decede && (p.activite || p.ville) && <span className="fa-detail">{[p.activite === 'retraite' && p.metier ? `${libActivite(p.activite)} (${p.metier})` : libActivite(p.activite), p.ville].filter(Boolean).join(' · ')}</span>}
-        {modifiable && roleFiche && manquesPersonne(p).length > 0 && <span className="fa-detail">À compléter : {manquesPersonne(p).join(', ')}</span>}
-        <div className="puces" style={{ gap: 6 }}>
-          {p.est_membre && !moiMeme && <span className="pastille ok">Membre</span>}
-          {p.visibilite === 'membres' && !moiMeme && <span className="pastille">Dans le registre</span>}
-          {p.mineur && <span className="pastille att">Mineur</span>}
-        </div>
-        {extra}
-        {modifiable && roleFiche && aRetirer !== p.id && (
-          <div className="fa-boutons">
-            <button className="btn o sm" onClick={() => ouvrir({ zone, role: roleFiche, initial: p, titre: role })}>Modifier</button>
-            <button className="lien" onClick={() => { setEditeur(null); setARetirer(p.id); }}>Retirer</button>
-          </div>)}
-        {aRetirer === p.id && (
-          <div className="fa-confirmer" role="alertdialog" aria-label="Confirmer le retrait">
-            <p>Retirer {p.prenom ?? 'cette personne'} du registre ? Sa fiche et ses liens seront effacés.</p>
+      <details key={p.id} className={`fa-ligne ${moiMeme ? 'moi' : ''} ${p.decede ? 'defunt' : ''}`} ref={(el) => { if (el && aRetirer === p.id) el.open = true; }}>
+        <summary>
+          <Avatar className="fa-initiales" photo={masque ? null : p.photo} initiales={masque ? '·' : initiales(p.prenom, p.nom_usage || p.nom)} />
+          <span className="fa-ligne-txt">
+            <b className="fa-nom">{masque ? 'Fiche privée' : nomComplet(p) || '—'}{p.decede && ' †'}{p.est_membre && !moiMeme && <i className="fa-pt-membre" title="Membre inscrit" role="img" aria-label="membre inscrit" />}</b>
+            <span className="fa-sous">{sous}</span>
+          </span>
+          {aCompleter && <i className="fa-point" role="img" aria-label="À compléter" />}
+          <i className="fa-chevron" aria-hidden="true">›</i>
+        </summary>
+        <div className="fa-ligne-corps">
+          {!masque && neeTexte(p) && <span className="fa-nee">{neeTexte(p)}</span>}
+          {[p.village, p.village2].filter(Boolean).length > 0 && <span className="fa-detail">{[p.village, p.village2].filter(Boolean).join(' · ')}</span>}
+          {!masque && !p.decede && (p.activite || p.ville) && <span className="fa-detail">{[p.activite === 'retraite' && p.metier ? `${libActivite(p.activite)} (${p.metier})` : libActivite(p.activite), p.ville].filter(Boolean).join(' · ')}</span>}
+          {aCompleter && <span className="fa-detail">À compléter : {manquesPersonne(p).join(', ')}</span>}
+          {(p.est_membre && !moiMeme) || (p.visibilite === 'membres' && !moiMeme) || p.mineur ? (
+            <div className="puces" style={{ gap: 6 }}>
+              {p.est_membre && !moiMeme && <span className="pastille ok">Membre</span>}
+              {p.visibilite === 'membres' && !moiMeme && <span className="pastille">Dans le registre</span>}
+              {p.mineur && <span className="pastille att">Mineur</span>}
+            </div>) : null}
+          {extra}
+          {modifiable && roleFiche && aRetirer !== p.id && (
             <div className="fa-boutons">
-              <button className="btn danger sm" disabled={occupe} onClick={() => action(() => sb.rpc('retirer_personne', { p_id: p.id }), 'La fiche a été retirée.')}>Oui, retirer</button>
-              <button className="btn o sm" onClick={() => setARetirer(null)}>Non</button>
-            </div>
-          </div>)}
-      </article>
+              <button className="btn o sm" onClick={() => ouvrir({ zone, role: roleFiche, initial: p, titre: role })}>Modifier</button>
+              <button className="lien" onClick={() => { setEditeur(null); setARetirer(p.id); }}>Retirer</button>
+            </div>)}
+          {aRetirer === p.id && (
+            <div className="fa-confirmer" role="alertdialog" aria-label="Confirmer le retrait">
+              <p>Retirer {p.prenom ?? 'cette personne'} du registre ? Sa fiche et ses liens seront effacés.</p>
+              <div className="fa-boutons">
+                <button className="btn danger sm" disabled={occupe} onClick={() => action(() => sb.rpc('retirer_personne', { p_id: p.id }), 'La fiche a été retirée.')}>Oui, retirer</button>
+                <button className="btn o sm" onClick={() => setARetirer(null)}>Non</button>
+              </div>
+            </div>)}
+          {!masque && (moiMeme || (p.modifiable !== false && !p.est_membre)) && !mineur && (
+            <ChoixPhoto personneId={p.id} actuelle={p.photo} mineur={!!p.mineur} quoi={moiMeme ? 'ma photo' : 'une photo'} onFini={() => charger()} />)}
+          {moiMeme && <span className="fa-detail">Vos informations se modifient dans « Moi ».</span>}
+        </div>
+      </details>
     );
   };
 
@@ -184,8 +200,8 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
 
       {/* ---------- Mon foyer ---------- */}
       <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-foyer">
-        <header><div><h2 id="fa-t-foyer">Mon foyer</h2><p>Les enfants mineurs sont couverts par votre carte.</p></div></header>
-        <div className="fa-grille">
+        <header><div><h2 id="fa-t-foyer">Mon foyer</h2></div></header>
+        <div className="fa-liste">
           {moi && carte({ p: moi, role: 'Moi', moiMeme: true, zone: 'foyer' })}
           {fiche.conjoints.map((c) => carte({ p: c, zone: 'foyer', roleFiche: 'conjoint',
             role: `${c.sexe === 'F' ? 'Conjointe' : 'Conjoint'}${c.qualite ? ` · ${QUALITES_COUPLE[c.qualite]?.toLowerCase()}` : ''}`,
@@ -202,8 +218,8 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
 
       {/* ---------- Mes racines ---------- */}
       <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-racines">
-        <header><div><h2 id="fa-t-racines">Mes racines</h2><p>Vos parents et leurs parents : c’est le cœur du registre des familles.</p></div></header>
-        <div className="fa-grille">
+        <header><div><h2 id="fa-t-racines">Mes racines</h2></div></header>
+        <div className="fa-liste">
           {([['pere', pere, 'Mon père'], ['mere', mere, 'Ma mère']] as const).map(([r, p, lib]) => p ? (
             carte({ p, zone: 'racines', roleFiche: r, role: lib,
               extra: <>
@@ -228,8 +244,8 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
 
       {/* ---------- Frères et sœurs ---------- */}
       <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-fratrie">
-        <header><div><h2 id="fa-t-fratrie">Mes frères et sœurs</h2><p>La fratrie se rattache à vos parents : renseignez d’abord votre père ou votre mère.</p></div></header>
-        <div className="fa-grille">
+        <header><div><h2 id="fa-t-fratrie">Mes frères et sœurs</h2>{!(pere || mere) && <p>Renseignez d’abord votre père ou votre mère.</p>}</div></header>
+        <div className="fa-liste">
           {fiche.fratrie.map((s) => carte({ p: s, zone: 'fratrie', roleFiche: 'fratrie',
             role: `${s.sexe === 'F' ? (s.demi ? 'Demi-sœur' : 'Sœur') : s.sexe === 'M' ? (s.demi ? 'Demi-frère' : 'Frère') : s.demi ? 'Demi-frère ou demi-sœur' : 'Frère ou sœur'}` }))}
           {!mineur && (pere || mere) && <button className="fa-ajout" onClick={() => ouvrir({ zone: 'fratrie', role: 'fratrie' })}>{PICTOS.plus}Ajouter un frère ou une sœur</button>}

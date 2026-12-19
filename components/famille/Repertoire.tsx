@@ -1,4 +1,7 @@
 'use client';
+import { Avatar } from './Photo';
+import Arbre from './Arbre';
+import { createPortal } from 'react-dom';
 /* Répertoire des membres : recherche + filtres en puces. Données : repertoire(...) (porteurs de la carte, majeurs, consentants). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ChoixVillage from '@/components/ChoixVillage';
@@ -6,10 +9,11 @@ import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components
 import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, initiales, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
 
 type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null;
-  cote_mere?: string | null; village2?: string | null; telephone?: string | null };
+  cote_mere?: string | null; village2?: string | null; telephone?: string | null; personne_id?: string | null; photo?: string | null; fromager?: boolean };
 const PAGE = 30;
 
 export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
+  const [ouverte, setOuverte] = useState<Membre | null>(null);
   const sb = sbClient();
   const refs = useRefs();
   const [moi, setMoi] = useState<{ id: string; visible_annuaire: boolean; date_naissance: string | null } | null>(null);
@@ -152,27 +156,65 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
           <p style={{ margin: 0 }}>{filtres || q ? 'Personne ne correspond à cette recherche. Essayez avec moins de filtres.' : 'Le répertoire se remplit au fil des inscriptions. Revenez après le forum !'}</p>
         </div>
       ) : (
-        <div className="fa-membres">
-          {liste.map((m, i) => (
-            <article className="fa-membre-carte" key={m.id} style={{ ['--i' as any]: i % PAGE }}>
-              <span className="fa-initiales" aria-hidden="true">{initiales(m.prenom, m.nom)}</span>
-              <b>{[m.prenom, m.nom].filter(Boolean).join(' ')}</b>
-              {m.cote_mere && <p className="fa-lignee">Diémé Kunda · Assempoul {m.cote_mere}</p>}
-              <p>{[m.ville, m.departement && m.departement !== '99' ? nomDepartement(m.departement) : null,
-                m.village && m.village2 && m.village2 !== m.village ? `${m.village} et ${m.village2}` : (m.village || m.village2)].filter(Boolean).join(' · ')}</p>
-              <p>{m.metier}</p>
-              {((m.competences?.length ?? 0) + (m.langues?.length ?? 0)) > 0 && (
-                <div className="puces">
-                  {(m.competences ?? []).map((c) => <span key={c} className="pastille">{refs.competences.find((x) => x.code === c)?.libelle ?? c}</span>)}
-                  {(m.langues ?? []).map((l) => <span key={l} className="pastille ok">{refs.langues.find((x) => x.code === l)?.libelle ?? l}</span>)}
-                </div>)}
-              <div className="fa-boutons"><button className="btn o sm" onClick={() => ecrire(m)}>{PICTOS.lettre}Écrire</button>
-                {m.telephone && <a className="btn o sm" href={`tel:${m.telephone.replace(/[^0-9+]/g, '')}`}>Appeler</a>}
-                {m.telephone && <a className="btn o sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${m.telephone.replace(/[^0-9]/g, '').replace(/^0/, '33')}`}>WhatsApp</a>}</div>
-            </article>))}
+        <div className="fa-liste fa-membres-l">
+          {liste.map((m) => (
+            <button type="button" className="fa-membre-l" key={m.id} onClick={() => setOuverte(m)}>
+              <Avatar className="fa-initiales" photo={m.photo} initiales={initiales(m.prenom, m.nom)} />
+              <span className="fa-ligne-txt"><b className="fa-nom">{[m.prenom, m.nom].filter(Boolean).join(' ')}</b>
+                <span className="fa-sous">{[m.ville, m.metier].filter(Boolean).join(' · ') || (m.cote_mere ? `Assempoul ${m.cote_mere}` : '')}</span></span>
+              <i className="fa-chevron" aria-hidden="true">›</i>
+            </button>))}
         </div>)}
       {!fin && liste.length > 0 && <button className="btn o" style={{ justifySelf: 'center' }} disabled={chargement} onClick={() => chercher(liste.length)}>{chargement ? 'Chargement…' : 'Voir plus de membres'}</button>}
       <p className="small" style={{ margin: 0 }}>N’apparaissent ici que les porteurs de la carte, majeurs, qui l’ont choisi.</p>
+      {ouverte && <FicheMembre m={ouverte} refs={refs} ecrire={ecrire} fermer={() => setOuverte(null)} />}
     </div>
+  );
+}
+
+
+/** Fiche d'un membre, ouverte depuis le répertoire : ce qu'il a choisi de montrer, et son fromager. */
+function FicheMembre({ m, refs, ecrire, fermer }: { m: Membre; refs: { competences: { code: string; libelle: string }[]; langues: { code: string; libelle: string }[] }; ecrire: (m: Membre) => void; fermer: () => void }) {
+  const [fromager, setFromager] = useState(false);
+  const boite = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const avantFocus = document.activeElement as HTMLElement | null;
+    boite.current?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
+    addEventListener('keydown', esc);
+    const avant = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { removeEventListener('keydown', esc); document.body.style.overflow = avant; avantFocus?.focus?.(); };
+  }, [fermer]);
+  const nom = [m.prenom, m.nom].filter(Boolean).join(' ');
+  return createPortal(
+    <>
+      <div className="es-voile" onClick={fermer} />
+      <div className={`fa-fiche-membre${fromager ? ' large' : ''}`} role="dialog" aria-modal="true" aria-label={`Fiche de ${nom}`} ref={boite} tabIndex={-1}>
+        <div className="es-feuille-tete"><span /><button className="es-fermer" onClick={fermer} aria-label="Fermer">×</button></div>
+        <div className="fa-fm-tete">
+          <Avatar className="fa-fm-av" photo={m.photo} initiales={initiales(m.prenom, m.nom)} alt={`Photo de ${nom}`} />
+          <div><h2>{nom}</h2>{m.cote_mere && <p className="fa-lignee">Diémé Kunda · Assempoul {m.cote_mere}</p>}</div>
+        </div>
+        {!fromager ? (<>
+          <dl className="fa-fm-infos">
+            {(m.ville || m.departement) && <><dt>Habite</dt><dd>{[m.ville, m.departement && m.departement !== '99' ? nomDepartement(m.departement) : null].filter(Boolean).join(' · ')}</dd></>}
+            {(m.village || m.village2) && <><dt>Village</dt><dd>{m.village && m.village2 && m.village2 !== m.village ? `${m.village} et ${m.village2}` : (m.village || m.village2)}</dd></>}
+            {m.metier && <><dt>Métier</dt><dd>{m.metier}</dd></>}
+            {(m.competences?.length ?? 0) > 0 && <><dt>Sait faire</dt><dd>{(m.competences ?? []).map((c) => refs.competences.find((x) => x.code === c)?.libelle ?? c).join(', ')}</dd></>}
+            {(m.langues?.length ?? 0) > 0 && <><dt>Parle</dt><dd>{(m.langues ?? []).map((l) => refs.langues.find((x) => x.code === l)?.libelle ?? l).join(', ')}</dd></>}
+            {m.precisions && <><dt>En plus</dt><dd>{m.precisions}</dd></>}
+          </dl>
+          <div className="fa-boutons">
+            <button className="btn sm" onClick={() => { fermer(); ecrire(m); }}>{PICTOS.lettre}Écrire</button>
+            {m.telephone && <a className="btn o sm" href={`tel:${m.telephone.replace(/[^0-9+]/g, '')}`}>Appeler</a>}
+            {m.telephone && <a className="btn o sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${m.telephone.replace(/[^0-9]/g, '').replace(/^0/, '33')}`}>WhatsApp</a>}
+          </div>
+          {m.personne_id && m.fromager && <button type="button" className="btn o plein" onClick={() => setFromager(true)}>Voir son fromager</button>}
+        </>) : (<>
+          <button type="button" className="lien" onClick={() => setFromager(false)}>← Sa fiche</button>
+          {m.personne_id && <Arbre depart={{ id: m.personne_id, nom }} />}
+        </>)}
+      </div>
+    </>, document.body
   );
 }

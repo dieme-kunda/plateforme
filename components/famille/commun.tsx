@@ -13,6 +13,7 @@ import { AvisDoublon, chercherDoublons, signalerChangementFamille, type Doublon 
 /* ---------- Types renvoyés par ma_fiche_famille() / arbre() ---------- */
 export type Personne = {
   id: string;
+  photo?: string | null;
   prenom?: string | null; nom?: string | null; sexe?: 'F' | 'M' | null;
   date_naissance?: string | null; annee_naissance?: number | null;
   village_id?: number | null; village?: string | null;

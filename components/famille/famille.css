@@ -181,3 +181,59 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-ajouter { display: grid; gap: 8px; }
 .fa-ajouter > span { font: 600 var(--t-label) var(--cond); letter-spacing: .04em; color: var(--bronze-t); }
 .fa-filtre.panneau { gap: 12px; }
+
+/* ---------- Ma famille en liste : une personne = une ligne (comme les contacts du téléphone) ---------- */
+.fa-liste { display: grid; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+@media (min-width: 900px) { .fa-liste { grid-template-columns: 1fr 1fr; } .fa-liste > * { border-right: 1px solid var(--line); } }
+.fa-ligne { border-bottom: 1px solid var(--line); }
+.fa-ligne > summary { list-style: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 64px; padding: 10px 14px; cursor: pointer; }
+.fa-ligne > summary::-webkit-details-marker { display: none; }
+.fa-ligne > summary:hover { background: rgba(226, 199, 166, .14); }
+.fa-ligne.moi > summary { box-shadow: inset 4px 0 0 var(--navy); }
+.fa-ligne .fa-initiales { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 600 17px var(--cond); letter-spacing: .04em; overflow: hidden; }
+.fa-ligne .fa-initiales img { width: 100%; height: 100%; object-fit: cover; }
+.fa-ligne.defunt .fa-initiales { background: var(--creme2); color: var(--bronze-t); }
+.fa-ligne-txt { display: grid; gap: 1px; min-width: 0; }
+.fa-ligne b.fa-nom { font: 700 18px/1.25 var(--titre); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.fa-sous { font-size: 17px; line-height: 1.3; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-pt-membre { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); flex: none; }
+.fa-point { width: 10px; height: 10px; border-radius: 50%; background: var(--bronze); }
+.fa-chevron { font: 400 26px/1 var(--serif); color: var(--bronze); font-style: normal; transition: transform .2s; }
+.fa-ligne[open] .fa-chevron { transform: rotate(90deg); }
+.fa-ligne-corps { display: grid; gap: 6px; padding: 0 14px 14px 70px; }
+.fa-ligne-corps .fa-detail, .fa-ligne-corps .fa-nee { font-size: 17px; color: var(--soft); }
+.fa-ligne-corps .fa-boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.fa-liste .fa-ajout { min-height: 56px; grid-auto-flow: column; justify-content: start; gap: 12px; padding: 0 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--bronze-t); font-size: 18px; }
+.fa-liste .fa-ajout svg { width: 26px; height: 26px; }
+.fa-liste .fa-ajout:hover { transform: none; }
+@media (max-width: 520px) { .fa-ligne-corps { padding-left: 14px; } }
+@media (max-width: 640px) {
+  html:not([data-texte=grand]) .fa-famille { gap: 22px; }
+  html:not([data-texte=grand]) .fa-section { gap: 10px; }
+  html:not([data-texte=grand]) .fa-section > header h2 { font-size: 22px; }
+  html:not([data-texte=grand]) .fa-section > header p { font-size: 16px; }
+  html:not([data-texte=grand]) .fa-note { font-size: 16px; padding: 10px 12px; }
+}
+.fa-noeud-av { width: 48px; height: 48px; border-radius: 50%; overflow: hidden; justify-self: center; box-shadow: 0 0 0 2px var(--sable); background: var(--creme2); }
+.fa-noeud-av img { width: 100%; height: 100%; object-fit: cover; }
+.fa-membre-carte .fa-initiales img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.fa-membre-carte .fa-initiales { overflow: hidden; }
+.photo-choix { display: grid; gap: 8px; }
+
+/* ---------- Répertoire en lignes ; fiche d'un membre au toucher ---------- */
+.fa-membre-l { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 64px; padding: 10px 14px; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.fa-membre-l:hover { background: rgba(226, 199, 166, .14); }
+.fa-membre-l .fa-initiales { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 600 17px var(--cond); overflow: hidden; }
+.fa-membre-l .fa-initiales img, .fa-fm-av img { width: 100%; height: 100%; object-fit: cover; }
+.fa-fiche-membre { position: fixed; z-index: 61; left: 0; right: 0; bottom: 0; max-height: 92dvh; overflow: auto; background: var(--creme); border-radius: 22px 22px 0 0; padding: 12px 18px calc(22px + env(safe-area-inset-bottom)); display: grid; gap: 14px; animation: feuille .3s var(--ease) both; outline: none; }
+@media (min-width: 700px) { .fa-fiche-membre { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%, -50%); width: min(560px, 94vw); border-radius: 22px; animation: apparait .2s both; } .fa-fiche-membre.large { width: min(1100px, 96vw); } }
+.fa-fiche-membre.large { max-height: 96dvh; }
+.fa-fm-tete { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 16px; align-items: center; }
+.fa-fm-av { width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: var(--sable); font: 700 28px var(--cond); overflow: hidden; box-shadow: 0 0 0 3px var(--sable); }
+.fa-fm-tete h2 { font-size: 26px; }
+.fa-fm-tete .fa-lignee { margin: 4px 0 0; font: 600 17px var(--cond); color: var(--bronze-t); letter-spacing: .03em; }
+.fa-fm-infos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+.fa-fm-infos dt { font: 600 17px var(--cond); color: var(--bronze-t); letter-spacing: .03em; }
+.fa-fm-infos dd { margin: 0; }
+.fa-fiche-membre .fa-boutons { display: flex; gap: 8px; flex-wrap: wrap; }
+.fa-fiche-membre .btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; }

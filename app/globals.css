@@ -242,3 +242,36 @@ textarea.input { min-height: 120px; resize: vertical; }
 .sug-liste li { display: grid; gap: 2px; padding: 10px 12px; border-radius: 8px; cursor: pointer; font: 400 17px/1.3 var(--serif); }
 .sug-liste li small { font-size: 14px; color: var(--soft); }
 .sug-liste li[aria-selected=true], .sug-liste li:hover { background: rgba(148,115,82,.12); }
+
+/* =====================================================================
+   Téléphone : plus compact par défaut. Le réglage « Taille du texte : Grand »
+   (html[data-texte=grand], choisi dans Moi) garde les grandes tailles.
+   ===================================================================== */
+.input, select.input, textarea.input { border-color: #9a8b7a; }
+.input:focus { outline: 3px solid var(--bronze); outline-offset: 1px; }
+@media (max-width: 640px) {
+  html:not([data-texte=grand]) {
+    --t-corps: 17px; --t-petit: 16px; --t-mini: 16px; --t-label: 17px;
+    --t-h3: 20px; --t-h2: 26px; --t-h1: 30px;
+    --r: 12px; --r-l: 16px;
+  }
+  html:not([data-texte=grand]) body { line-height: 1.5; }
+  html:not([data-texte=grand]) .btn { min-height: 48px; padding: 12px 20px; font-size: 18px; }
+  html:not([data-texte=grand]) .btn.sm { min-height: 44px; padding: 9px 16px; font-size: 17px; }
+  html:not([data-texte=grand]) .btn.xl { min-height: 56px; padding: 14px 24px; font-size: 20px; }
+  html:not([data-texte=grand]) .lien { min-height: 44px; font-size: 18px; }
+  html:not([data-texte=grand]) .input, html:not([data-texte=grand]) select.input { font-size: 17px; min-height: 50px; padding: 11px 14px; }
+  html:not([data-texte=grand]) .panneau { padding: 16px; }
+  html:not([data-texte=grand]) .tuile { padding: 12px 14px; }
+  html:not([data-texte=grand]) .tuile b { font-size: 18px; }
+  html:not([data-texte=grand]) .tuile svg { width: 28px; height: 28px; }
+  html:not([data-texte=grand]) .puce-choix { min-height: 44px; padding: 8px 14px; font-size: 17px; }
+  html:not([data-texte=grand]) .pastille { padding: 6px 10px; }
+  html:not([data-texte=grand]) .coche { font-size: 17px; }
+  html:not([data-texte=grand]) .erreur, html:not([data-texte=grand]) .succes { font-size: 17px; }
+  html:not([data-texte=grand]) .fil-titre { font-size: 24px; }
+  html:not([data-texte=grand]) .fil-carte { min-height: 250px; }
+  html:not([data-texte=grand]) .fil-corps h3 { font-size: 24px; }
+}
+/* « Grand » sur ordinateur aussi : un cran de plus */
+html[data-texte=grand] { --t-corps: 21px; --t-petit: 19px; --t-mini: 18px; }

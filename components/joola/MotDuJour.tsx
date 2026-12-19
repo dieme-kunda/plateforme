@@ -27,11 +27,15 @@ export default function MotDuJour({ connecte, public: surSite }: { connecte?: bo
   const [ouvert, setOuvert] = useState(false);
 
   useEffect(() => {
-    sb.from('mots_joola').select('id,mot,sens,usage,reponse,categorie,variante').eq('publie', true).order('id')
-      .then(({ data }) => {
-        const l = (data ?? []) as Mot[];
-        setTotal(l.length); setMot(l.length ? l[indexDuJour(l.length)] : null); setCharge(true);
-      });
+    // Un seul mot téléchargé : on compte d'abord, puis on prend celui du jour
+    (async () => {
+      const { count } = await sb.from('mots_joola').select('id', { count: 'exact', head: true }).eq('publie', true);
+      const n = count ?? 0;
+      if (!n) { setTotal(0); setMot(null); setCharge(true); return; }
+      const i = indexDuJour(n);
+      const { data } = await sb.from('mots_joola').select('id,mot,sens,usage,reponse,categorie,variante').eq('publie', true).order('id').range(i, i);
+      setTotal(n); setMot(((data ?? []) as Mot[])[0] ?? null); setCharge(true);
+    })();
   }, [sb]);
 
   if (!charge) return null;
