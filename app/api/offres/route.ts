@@ -1,0 +1,86 @@
+// Offres de stage, d'alternance et d'emploi venues des services publics, pour un membre connecté.
+// France Travail (offres d'emploi v2) et La bonne alternance : les clés sont dans Vercel, jamais dans le code.
+// Sans clé, la route répond « indisponible » et l'espace propose les liens directs.
+import { NextResponse, type NextRequest } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+export type OffreExterne = { id: string; source: 'France Travail' | 'La bonne alternance'; titre: string; structure: string | null; lieu: string | null; contrat: string | null; date: string | null; lien: string | null; candidature_spontanee?: boolean };
+
+let jetonFT: { valeur: string; expire: number } | null = null;
+
+async function tokenFranceTravail(): Promise<string | null> {
+  const id = process.env.FT_CLIENT_ID, secret = process.env.FT_CLIENT_SECRET;
+  if (!id || !secret) return null;
+  if (jetonFT && jetonFT.expire > Date.now() + 30_000) return jetonFT.valeur;
+  const r = await fetch('https://entreprise.francetravail.fr/connexion/oauth2/access_token?realm=%2Fpartenaire', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret, scope: 'api_offresdemploiv2 o2dsoffre' }),
+    cache: 'no-store',
+  });
+  if (!r.ok) return null;
+  const j = await r.json();
+  jetonFT = { valeur: j.access_token, expire: Date.now() + (Number(j.expires_in) || 1200) * 1000 };
+  return jetonFT.valeur;
+}
+
+async function franceTravail(p: URLSearchParams): Promise<OffreExterne[] | null> {
+  const jeton = await tokenFranceTravail();
+  if (!jeton) return null;
+  const q = new URLSearchParams({ range: '0-19', sort: '1' });
+  const mots = [p.get('mots'), p.get('type') === 'stage' || p.get('type') === 'stage_observation' ? 'stage' : ''].filter(Boolean).join(' ').trim();
+  if (mots) q.set('motsCles', mots.slice(0, 120));
+  const dept = p.get('dept');
+  if (dept && /^(\d{2}|2A|2B|97\d)$/.test(dept)) q.set('departement', dept);
+  if (p.get('type') === 'alternance') q.set('natureContrat', 'E2,FS');
+  if (p.get('type') === 'job') q.set('tempsPlein', 'false');
+  const r = await fetch(`https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search?${q}`, { headers: { Authorization: `Bearer ${jeton}`, Accept: 'application/json' }, cache: 'no-store' });
+  if (r.status === 204) return [];
+  if (!r.ok && r.status !== 206) return null;
+  const j = await r.json();
+  return ((j.resultats ?? []) as any[]).map((o) => ({
+    id: `ft-${o.id}`, source: 'France Travail', titre: o.intitule, structure: o.entreprise?.nom ?? null, lieu: o.lieuTravail?.libelle ?? null,
+    contrat: [o.typeContratLibelle, o.dureeTravailLibelleConverti].filter(Boolean).join(' · ') || null, date: o.dateCreation ?? null,
+    lien: o.origineOffre?.urlOrigine ?? `https://candidat.francetravail.fr/offres/recherche/detail/${o.id}`,
+  }));
+}
+
+async function bonneAlternance(p: URLSearchParams): Promise<OffreExterne[] | null> {
+  const cle = process.env.LBA_API_KEY;
+  if (!cle) return null;
+  const lat = Number(p.get('lat')), lon = Number(p.get('lon'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !lat) return [];
+  const q = new URLSearchParams({ latitude: String(lat), longitude: String(lon), radius: '30' });
+  const r = await fetch(`https://api.apprentissage.beta.gouv.fr/api/job/v1/search?${q}`, { headers: { Authorization: `Bearer ${cle}`, Accept: 'application/json' }, cache: 'no-store' });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const mots = (p.get('mots') ?? '').toLowerCase().split(/\s+/).filter((m) => m.length > 2);
+  const garde = (t: string) => !mots.length || mots.some((m) => t.toLowerCase().includes(m));
+  const offres: OffreExterne[] = ((j.jobs ?? []) as any[]).filter((o) => garde(`${o.offer?.title ?? ''} ${o.offer?.description ?? ''}`)).slice(0, 20).map((o) => ({
+    id: `lba-${o.identifier?.id}`, source: 'La bonne alternance', titre: o.offer?.title ?? 'Offre en alternance', structure: o.workplace?.name ?? o.workplace?.brand ?? null,
+    lieu: o.workplace?.location?.address ?? null, contrat: (o.contract?.type ?? []).join(', ') || 'Alternance', date: o.offer?.publication?.creation ?? null, lien: o.apply?.url ?? null,
+  }));
+  const spontanees: OffreExterne[] = ((j.recruiters ?? []) as any[]).slice(0, 8).map((o) => ({
+    id: `lbar-${o.identifier?.id ?? o.workplace?.siret}`, source: 'La bonne alternance', titre: `Candidature spontanée : ${o.workplace?.name ?? o.workplace?.brand ?? 'entreprise'}`,
+    structure: o.workplace?.name ?? null, lieu: o.workplace?.location?.address ?? null, contrat: 'Entreprise qui recrute des alternants', date: null, lien: o.apply?.url ?? null, candidature_spontanee: true,
+  }));
+  return [...offres, ...spontanees];
+}
+
+export async function GET(req: NextRequest) {
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) return NextResponse.json({ erreur: 'connexion' }, { status: 401 });
+  const p = req.nextUrl.searchParams;
+  const type = p.get('type') ?? '';
+  const [ft, lba] = await Promise.all([
+    franceTravail(p).catch(() => null),
+    type === 'alternance' || type === 'emploi' ? bonneAlternance(p).catch(() => null) : Promise.resolve([] as OffreExterne[]),
+  ]);
+  return NextResponse.json({
+    offres: [...(lba ?? []), ...(ft ?? [])],
+    sources: { franceTravail: ft !== null, bonneAlternance: lba !== null },
+  }, { headers: { 'Cache-Control': 'private, max-age=600' } });
+}

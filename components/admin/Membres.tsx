@@ -172,7 +172,7 @@ function Resume({ m, aidePar }: { m: R; aidePar?: R | null }) {
     }));
   }, [sb, m.village_id]);
   const DISPO: R = { soir_semaine: 'Le soir en semaine', weekend: 'Le week-end', vacances: 'Pendant les vacances', ponctuel: 'Ponctuellement', a_distance: 'À distance' };
-  const APPORT: R = { temps: 'Du temps', competence: 'Une compétence', trajet: 'Des trajets', materiel: 'Du matériel', don: 'Des dons', reseau: 'Son réseau' };
+  const APPORT: R = { temps: 'Du temps', competence: 'Une compétence', trajet: 'Des trajets', materiel: 'Du matériel', don: 'Des dons', reseau: 'Son réseau', stage: 'Accueillir un jeune' };
   const oui = (b: any) => (b ? 'Oui' : 'Non');
   return (
     <div className="ad-grille-fiche">

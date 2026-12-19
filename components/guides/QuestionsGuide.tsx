@@ -4,6 +4,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { JE_NE_SAIS_PAS, type Guide, type Question, type Valeurs } from './guides';
 import './guides.css';
+import { ChampSuggestions, sourcePourLibelle } from '@/components/saisie/Suggestions';
 
 export default function QuestionsGuide({ guide, valeurs, changer, titre = 'Pour bien vous orienter' }: {
   guide: Guide; valeurs: Valeurs; changer: (v: Valeurs) => void; titre?: string;
@@ -33,14 +34,19 @@ function UneQuestion({ q, num, valeur, changer }: { q: Question; num: number; va
   const entete: ReactNode = <><span className="gd-num" aria-hidden="true">{num}</span><span>{q.label}</span></>;
   if (q.type === 'texte' || q.type === 'nombre') {
     const v = typeof valeur === 'string' ? valeur : '';
+    const source = sourcePourLibelle(q.label);
     return (
       <div className="gd-q">
         <label className="gd-q-label" htmlFor={idq}>{entete}</label>
         {q.aide && <p className="gd-aide" id={`${idq}-aide`}>{q.aide}</p>}
         <div className="gd-q-ligne">
+          {q.type === 'texte' && source ? (
+            <ChampSuggestions id={idq} valeur={v === JE_NE_SAIS_PAS ? '' : v} onChange={changer} chercher={source} maxLength={200}
+              placeholder="Commencez à écrire, choisissez dans la liste" />
+          ) : (
           <input id={idq} className="input" value={v === JE_NE_SAIS_PAS ? '' : v} maxLength={q.type === 'nombre' ? 12 : 200}
             inputMode={q.type === 'nombre' ? 'decimal' : undefined} aria-describedby={q.aide ? `${idq}-aide` : undefined}
-            onChange={(e) => changer(q.type === 'nombre' ? e.target.value.replace(/[^\d.,\s]/g, '') : e.target.value)} />
+            onChange={(e) => changer(q.type === 'nombre' ? e.target.value.replace(/[^\d.,\s]/g, '') : e.target.value)} />)}
           <button type="button" className="puce-choix" aria-pressed={v === JE_NE_SAIS_PAS} onClick={() => changer(v === JE_NE_SAIS_PAS ? '' : JE_NE_SAIS_PAS)}>{JE_NE_SAIS_PAS}</button>
         </div>
       </div>

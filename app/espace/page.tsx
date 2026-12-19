@@ -20,6 +20,10 @@ import AgendaActivites from '@/components/activites/AgendaActivites';
 import SuiviProches from '@/components/suivi/SuiviProches';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
 import QuestionsGuide from '@/components/guides/QuestionsGuide';
+import BlocRecherche, { rechercheEnBase, rechercheVide, type Recherche } from '@/components/emploi/BlocRecherche';
+import SuiviEmploi from '@/components/emploi/SuiviEmploi';
+import CoinEmploi from '@/components/emploi/CoinEmploi';
+import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
 import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
@@ -1194,11 +1198,12 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
   const [liste, setListe] = useState<R[] | null>(null);
   const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail'>(extra.service || extra.nouvelle ? 'nouvelle' : extra.voir ? 'detail' : 'liste');
   const [voir, setVoir] = useState<string | null>(extra.voir ?? null);
+  const [depart, setDepart] = useState<{ service?: string; motif?: string }>({ service: extra.service, motif: extra.motif });
   // Sans carte : le service demandé (tuile de l'accueil, lien du site public) s'ouvre en feuille explicative
   const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
-    sb.from('demandes').select('id,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at').eq('auteur_id', p.id).order('created_at', { ascending: false })
+    sb.from('demandes').select('id,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id').eq('auteur_id', p.id).order('created_at', { ascending: false })
       .then(({ data }) => setListe(data ?? []));
   }, [sb, p.id]);
   useEffect(() => { charger(); }, [charger]);
@@ -1224,7 +1229,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
     </div>
   );
 
-  if (vue === 'nouvelle') return <NouvelleDemande p={p} services={services} depart={extra.service} motifDepart={extra.motif} pour={extra.pour} annuler={() => setVue('liste')}
+  if (vue === 'nouvelle') return <NouvelleDemande key={`${depart.service}-${depart.motif}`} p={p} services={services} depart={depart.service} motifDepart={depart.motif} pour={extra.pour} annuler={() => setVue('liste')}
     fini={(id) => { charger(); setVoir(id); setVue('detail'); }} />;
 
   const d = liste?.find((x) => x.id === voir);
@@ -1233,7 +1238,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
   return (
     <div className="es-pile">
       <div className="es-titre"><h2>Mes demandes</h2><p>Une question, un courrier, un projet, une épreuve : dites-le-nous, une personne de la maison vous recontacte.</p></div>
-      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => setVue('nouvelle')}><Picto n="plus" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 2.2 }} />Faire une demande</button>
+      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => { setDepart({}); setVue('nouvelle'); }}><Picto n="plus" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 2.2 }} />Faire une demande</button>
       <Urgence compact />
       {liste === null ? <p className="muted">…</p> : liste.length ? (
         <div style={{ display: 'grid', gap: 12 }}>
@@ -1248,9 +1253,10 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
         </div>
       ) : (
         <div className="es-vide"><p>Vous n’avez pas encore fait de demande. Un courrier à comprendre, une question de retraite, un enfant qui cherche un stage ? Nous sommes là.</p>
-          <button className="btn" onClick={() => setVue('nouvelle')}>Faire une demande</button></div>
+          <button className="btn" onClick={() => { setDepart({}); setVue('nouvelle'); }}>Faire une demande</button></div>
       )}
       <button className="lien" style={{ justifySelf: 'start' }} onClick={() => aller('accompagne')}>Comment on vous accompagne →</button>
+      <CoinEmploi p={p} demander={(service, motif) => { setDepart({ service, motif }); setVue('nouvelle'); }} />
     </div>
   );
 }
@@ -1278,7 +1284,15 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
   const [proches, setProches] = useState<R[]>([]);
   const [pourQui, setPourQui] = useState<string>(pour ?? '');
   useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setProches(((data as R[]) ?? []).filter((x) => x.referent && !x.decede))); }, [sb]);
-  const procheChoisi = proches.find((x) => x.personne_id === pourQui);
+  // Mes enfants (même sans l'application) : stage, emploi, orientation, c'est souvent le parent qui fait la demande
+  const [enfants, setEnfants] = useState<R[]>([]);
+  useEffect(() => { sb.rpc('mes_enfants').then(({ data }) => setEnfants(((data as R[]) ?? []).map((x) => ({ ...x, personne_id: x.id, enfant: true })))); }, [sb]);
+  const [recherche, setRecherche] = useState<Recherche>(() => rechercheVide());
+  const [avert, setAvert] = useState('');
+  const pourEnfants = f.service_id === 'emploi' || f.service_id === 'jeunesse';
+  const pourListe = [...(pourEnfants ? enfants : []), ...proches.filter((x) => !enfants.some((e) => e.personne_id === x.personne_id) || !pourEnfants)];
+  const procheChoisi = pourListe.find((x) => x.personne_id === pourQui);
+  const blocEmploi = estRechercheEmploi(f.service_id, f.motif);
   const nomProche = (x: R) => (x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'mon proche');
   const objetRef = useRef<HTMLInputElement>(null);
   // Guides d'accompagnement : motifs proposés et questions posées tout de suite à la famille (sans guide : comme avant)
@@ -1314,7 +1328,12 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
     if (f.motif) ligne.motif = f.motif.slice(0, 80);
     if (procheChoisi) ligne.pour_personne_id = procheChoisi.personne_id;
     if (guide && Object.keys(reponses).length) ligne.reponses = reponses;
+    if (blocEmploi) { ligne.recherche = rechercheEnBase(recherche); ligne.secteurs = recherche.secteurs; }
     const { data, error } = await sb.from('demandes').insert(ligne).select('id').single();
+    if (!error && data?.id && blocEmploi) {
+      const ennuis = (await Promise.all([recherche.cv && deposerPiece(data.id, 'cv', recherche.cv), recherche.lettre && deposerPiece(data.id, 'lettre', recherche.lettre)])).filter(Boolean);
+      if (ennuis.length) setAvert(`${ennuis.join(' ')} Vous pourrez l’ajouter depuis le suivi de la demande.`);
+    }
     setEnvoi(false);
     if (error) return setErr(/row-level security|permission denied/i.test(error.message ?? '') || error.code === '42501'
       ? 'La demande n’est pas partie : votre carte doit être active et la charte signée. Si c’est le cas, appelez-nous, nous la saisissons avec vous.'
@@ -1328,6 +1347,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
         <svg viewBox="0 0 120 120" aria-hidden="true"><g className="env"><rect x="22" y="34" width="76" height="52" rx="6" /><path d="M22 40l38 26 38-26" /></g><path d="M38 100h44" /></svg>
         <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Votre demande est bien partie</h2>
         <p style={{ margin: 0, maxWidth: '52ch' }}>Elle est arrivée au pôle {nomPole(s?.pole_id)}. Une personne de la maison vous recontacte {f.mode === 'email' ? 'par e-mail' : f.mode === 'message' ? 'par message' : 'par téléphone'}. Vous suivez tout ici.</p>
+        {avert && <p className="erreur" style={{ margin: 0 }}>{avert}</p>}
         {f.urgente && <p style={{ margin: 0 }}><b>C’est urgent ?</b> Pour un décès ou une hospitalisation, appelez aussi le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>}
       </div>
       <Frise statut="nouvelle" />
@@ -1360,13 +1380,15 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
         {etape === 2 && (<>
           <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
           {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle : seul le référent du pôle Solidarité la lit.</div>}
-          {proches.length > 0 && (
+          {pourListe.length > 0 && (
             <div className="champ"><span>Pour qui ?</span>
               <div className="puces" role="radiogroup" aria-label="Pour qui">
                 <button type="button" role="radio" className="puce-choix" aria-checked={!pourQui} aria-pressed={!pourQui} onClick={() => setPourQui('')}>Pour moi</button>
-                {proches.map((x) => <button key={x.personne_id} type="button" role="radio" className="puce-choix" aria-checked={pourQui === x.personne_id} aria-pressed={pourQui === x.personne_id} onClick={() => setPourQui(x.personne_id)}>Pour {nomProche(x)}</button>)}
+                {pourListe.map((x) => <button key={x.personne_id} type="button" role="radio" className="puce-choix" aria-checked={pourQui === x.personne_id} aria-pressed={pourQui === x.personne_id}
+                  onClick={() => { setPourQui(x.personne_id); if (x.enfant) setRecherche((rr) => ({ ...rr, type: typeSelonAge(x.age) })); }}>Pour {nomProche(x)}{x.enfant && x.age != null ? ` (${x.age} ans)` : ''}</button>)}
               </div>
-              {procheChoisi && <small>{confidentiel ? 'Demande confidentielle : vous seul la suivez.' : `Les autres référents de ${nomProche(procheChoisi)} la suivent aussi, et les rapports arrivent dans « Suivi de mes proches ».`}</small>}</div>
+              {procheChoisi?.enfant && <small>Vous suivez la demande pour {nomProche(procheChoisi)}, même s’il n’a pas l’application.</small>}
+              {procheChoisi && !procheChoisi.enfant && <small>{confidentiel ? 'Demande confidentielle : vous seul la suivez.' : `Les autres référents de ${nomProche(procheChoisi)} la suivent aussi, et les rapports arrivent dans « Suivi de mes proches ».`}</small>}</div>
           )}
           <div className="champ"><span>De quoi s’agit-il ?</span>
             <div className="puces">{motifsDuService(guides, f.service_id, MOTIFS[f.service_id] ?? []).map((m) => (
@@ -1374,6 +1396,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
                 onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: '', motif: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: f.objet.trim() && f.objet !== f.motif ? f.objet : m, motif: m }); }}>{m}</button>))}</div></div>
           <label className="champ"><span>En une phrase</span>
             <input ref={objetRef} className="input" value={f.objet} maxLength={200} onChange={(e) => setF({ ...f, objet: e.target.value })} placeholder="Exemple : je n’ai pas reçu ma retraite de mars" aria-invalid={!!err && !f.objet.trim()} /></label>
+          {blocEmploi && <BlocRecherche r={recherche} changer={setRecherche} prenom={procheChoisi ? nomProche(procheChoisi) : undefined} />}
           {guide && <QuestionsGuide guide={guide} valeurs={valeurs} changer={setValeurs} />}
           <label className="champ"><span>Précisions (facultatif)</span>
             <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })} placeholder="Ce qui s’est passé, les dates, ce que vous avez déjà essayé…" />
@@ -1406,6 +1429,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, pour, annuler, fini
             <div><span>Service</span>{s?.nom}{confidentiel ? ' · confidentiel' : ''}</div>
             {procheChoisi && <div><span>Pour</span>{nomProche(procheChoisi)} {procheChoisi.nom ?? ''}</div>}
             <div><span>Objet</span>{f.objet}</div>
+            {blocEmploi && <div><span>La recherche</span>{[libType(recherche.type), recherche.metier, recherche.ville].filter(Boolean).join(' · ')}{(recherche.cv || recherche.lettre) ? ` · joints : ${[recherche.cv && 'CV', recherche.lettre && 'lettre'].filter(Boolean).join(' et ')}` : ''}</div>}
             {paires.length > 0 && <div><span>Vos réponses</span><ul className="gd-recap">{paires.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
             {f.precisions.trim() && <div><span>Précisions</span><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{f.precisions.trim()}</p></div>}
             <div><span>Urgent</span>{f.urgente ? 'Oui' : 'Non'}</div>
@@ -1448,6 +1472,11 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
     return () => { fini = true; };
   }, [sb, aReponses, d.service_id, d.motif]);
   const vosReponses = aReponses ? pairesReponses(d.reponses, guideD) : [];
+  const [prenomPour, setPrenomPour] = useState('');
+  useEffect(() => {
+    if (!d.pour_personne_id) return;
+    sb.from('personnes').select('prenom').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => { const x = (data?.prenom as string | undefined)?.trim(); if (x) setPrenomPour(x.charAt(0).toUpperCase() + x.slice(1)); });
+  }, [sb, d.pour_personne_id]);
   useEffect(() => {
     sb.from('demande_messages').select('id,auteur_id,auteur_nom,contenu,created_at').eq('demande_id', d.id).eq('interne', false).order('created_at')
       .then(({ data }) => setMsgs(data ?? []));
@@ -1491,6 +1520,7 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
           </div>))}
       </div>
       {d.description && <div className="panneau"><p className="es-lab">Ce que vous avez écrit</p><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p></div>}
+      {(d.recherche || estRechercheEmploi(d.service_id, d.motif)) && <SuiviEmploi d={d} prenom={prenomPour || undefined} />}
       {vosReponses.length > 0 && <div className="panneau"><p className="es-lab">Vos réponses{d.motif ? ` · ${d.motif}` : ''}</p><ul className="gd-recap">{vosReponses.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
 
       <section aria-labelledby="t-echanges" style={{ display: 'grid', gap: 14 }}>
@@ -1592,7 +1622,7 @@ function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boolean; a
 
 /* ================================================================ Ma fiche */
 const DISPOS: Record<string, string> = { soir_semaine: 'Les soirs de semaine', weekend: 'Le week-end', vacances: 'Pendant les vacances', ponctuel: 'De temps en temps', a_distance: 'À distance' };
-const APPORTS: Record<string, string> = { temps: 'Du temps', competence: 'Une compétence', trajet: 'Des trajets en voiture', materiel: 'Du matériel', don: 'Un don', reseau: 'Mon réseau' };
+const APPORTS: Record<string, string> = { temps: 'Du temps', competence: 'Une compétence', trajet: 'Des trajets en voiture', materiel: 'Du matériel', don: 'Un don', reseau: 'Mon réseau', stage: 'Accueillir un jeune en stage ou en emploi' };
 
 function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lignee: Lignee | null; recharger: () => Promise<void>; completer: boolean; partage?: boolean }) {
   const sb = createClient();

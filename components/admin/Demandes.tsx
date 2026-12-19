@@ -1,4 +1,6 @@
 'use client';
+import ReseauMaison from '@/components/emploi/ReseauMaison';
+import { estRechercheEmploi } from '@/components/emploi/commun';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
 // Demandes : file de traitement par pôle, référent, statut, échanges avec le membre et notes internes.
 // Confidentialité santé : le bureau ne voit que catégorie et statut (suivi_demandes) ; le détail n'est lu
@@ -268,6 +270,8 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
               ) : <p className="muted">La famille n’a répondu à aucune des questions. Posez-les à l’appel (voir la fiche d’aide).</p>}
             </section>
           )}
+
+          {(d.recherche || estRechercheEmploi(d.service_id, d.motif)) && <ReseauMaison d={d} peutTraiter={peutTraiter} />}
 
           <section className="panneau ad-pile ad-o4">
             <h2 className="ad-h2">Suivi</h2>

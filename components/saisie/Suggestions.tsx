@@ -114,6 +114,41 @@ export function chercherEcoles(dept?: string | null) {
   };
 }
 
+/* Métiers et domaines : Répertoire des métiers ROME 4.0 (France Travail, licence ouverte), fichier local chargé une fois. */
+type RefMetiers = { metiers: [string, string][]; domaines: [string, string[]][] };
+let refMetiers: Promise<RefMetiers> | null = null;
+export function chargerMetiers() {
+  if (!refMetiers) refMetiers = fetch('/referentiels/metiers.json').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch((e) => { refMetiers = null; throw e; });
+  return refMetiers;
+}
+/** Métiers (« électricien », « aide-soignante ») et domaines (« Métiers du sport »). Mots dans n'importe quel ordre. */
+export async function chercherMetiers(q: string): Promise<Suggestion[]> {
+  const ref = await chargerMetiers();
+  const mots = sansAccent(q).replace(/[-’'/]/g, ' ').split(/\s+/).filter((m) => m.length > 1);
+  if (!mots.length) return [];
+  const note = (t: string) => {
+    const n = sansAccent(t).replace(/[-’'/]/g, ' ');
+    if (!mots.every((m) => n.includes(m))) return -1;
+    const debut = n.split(/\s+/).some((w) => w.startsWith(mots[0])) ? 2 : 0;
+    return (n.startsWith(mots[0]) ? 4 : 0) + debut - n.length / 200;
+  };
+  const doms = ref.domaines.map(([d, c]) => [note(d), d, c] as const).filter(([n]) => n >= 0).sort((x, y) => y[0] - x[0]).slice(0, 2)
+    .map(([, d, c]) => ({ cle: `d-${d}`, titre: d, detail: 'Domaine', valeur: d, donnees: { romes: c.slice(0, 10).join(',') } }));
+  const mets = ref.metiers.map(([m, c]) => [note(m), m, c] as const).filter(([n]) => n >= 0).sort((x, y) => y[0] - x[0]).slice(0, 8 - doms.length)
+    .map(([, m, c]) => ({ cle: `m-${c}-${m}`, titre: m, detail: 'Métier', valeur: m.replace(/\s*\/\s*/g, ' / '), donnees: { romes: c } }));
+  return [...mets, ...doms];
+}
+
+const ecolesPartout = (q: string, signal: AbortSignal) => chercherEcoles()(q, signal);
+/** La bonne source de suggestions pour une question libre, d'après son libellé. */
+export function sourcePourLibelle(label: string): ((q: string, signal: AbortSignal) => Promise<Suggestion[]>) | null {
+  const l = sansAccent(label);
+  if (/metier|domaine|poste|profession|filiere|interet/.test(l)) return chercherMetiers;
+  if (/ville|commune|secteur geo|ou habite|lieu/.test(l)) return chercherVilles;
+  if (/ecole|etablissement|lycee|college/.test(l)) return ecolesPartout;
+  return null;
+}
+
 const TOUS_DEPTS = [...DEPARTEMENTS_IDF, ...DEPARTEMENTS_AUTRES, DEPT_HORS_FRANCE];
 /** Départements : par numéro (93) ou par nom (seine). Liste locale, instantanée. */
 export async function chercherDepartements(q: string): Promise<Suggestion[]> {

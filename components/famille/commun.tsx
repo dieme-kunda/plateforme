@@ -129,6 +129,7 @@ export const APPORTS: [string, string, string][] = [
   ['materiel', 'Du matériel', 'Un local, des tables, une sono…'],
   ['don', 'Un don', 'Selon mes moyens réels'],
   ['reseau', 'Mon réseau', 'Des contacts utiles à la famille'],
+  ['stage', 'Accueillir un jeune', 'Un stage, une alternance ou un premier emploi dans ma structure'],
 ];
 export const PAYS_PROCHES = ['Sénégal', 'Gambie', 'France', 'Guinée-Bissau'];
 
