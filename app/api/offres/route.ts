@@ -9,6 +9,8 @@ export const dynamic = 'force-dynamic';
 export type OffreExterne = { id: string; source: 'France Travail' | 'La bonne alternance'; titre: string; structure: string | null; lieu: string | null; contrat: string | null; date: string | null; lien: string | null; candidature_spontanee?: boolean };
 
 let jetonFT: { valeur: string; expire: number } | null = null;
+/** « sans_acces » tant que France Travail n'a pas ouvert l'API à notre application (jeton refusé). */
+let etatFT: 'ok' | 'sans_acces' | 'panne' = 'ok';
 
 /** « Infirmier / Infirmière (IDE) » → « infirmier » : France Travail attend des mots simples séparés par des virgules. */
 function motsSimples(t?: string | null) {
@@ -25,7 +27,7 @@ async function tokenFranceTravail(): Promise<string | null> {
     body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret, scope: 'api_offresdemploiv2 o2dsoffre' }),
     cache: 'no-store',
   });
-  if (!r.ok) return null;
+  if (!r.ok) { etatFT = r.status >= 500 ? 'panne' : 'sans_acces'; return null; }
   const j = await r.json();
   jetonFT = { valeur: j.access_token, expire: Date.now() + (Number(j.expires_in) || 1200) * 1000 };
   return jetonFT.valeur;
@@ -44,8 +46,9 @@ async function franceTravail(p: URLSearchParams): Promise<OffreExterne[] | null>
   if (p.get('type') === 'alternance') q.set('natureContrat', 'E2,FS');
   if (p.get('type') === 'job') q.set('tempsPlein', 'false');
   const r = await fetch(`https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search?${q}`, { headers: { Authorization: `Bearer ${jeton}`, Accept: 'application/json' }, cache: 'no-store' });
-  if (r.status === 204) return [];
-  if (!r.ok && r.status !== 206) return null;
+  if (r.status === 204) { etatFT = 'ok'; return []; }
+  if (!r.ok && r.status !== 206) { etatFT = r.status === 401 || r.status === 403 ? 'sans_acces' : 'panne'; return null; }
+  etatFT = 'ok';
   const j = await r.json();
   return ((j.resultats ?? []) as any[]).map((o) => ({
     id: `ft-${o.id}`, source: 'France Travail', titre: o.intitule, structure: o.entreprise?.nom ?? null, lieu: o.lieuTravail?.libelle ?? null,
@@ -88,7 +91,7 @@ export async function GET(req: NextRequest) {
     type === 'alternance' || type === 'emploi' ? bonneAlternance(p).catch(() => null) : Promise.resolve([] as OffreExterne[]),
   ]);
   const offres = [...(lba ?? []), ...(ft ?? [])];
-  const enPanne = ft === null && !!process.env.FT_CLIENT_ID;
+  const enPanne = ft === null && !!process.env.FT_CLIENT_ID && etatFT === 'panne';
   return NextResponse.json({
     offres, sources: { franceTravail: ft !== null, bonneAlternance: lba !== null }, enPanne,
   }, { headers: { 'Cache-Control': offres.length ? 'public, s-maxage=900, max-age=300' : 'no-store' } });
