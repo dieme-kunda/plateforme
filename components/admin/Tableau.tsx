@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
 import { Ico, etatCarte, eur, useAdmin, type R } from './outils';
+import AffichesAValider from '@/components/affiches/AffichesAValider';
 
 export default function Tableau() {
   const sb = createClient();
@@ -48,6 +49,8 @@ export default function Tableau() {
           <h1>{heure < 18 ? 'Bonjour' : 'Bonsoir'} {moi.prenom ?? ''}</h1>
         </div>
       </header>
+
+      <AffichesAValider ouvrir={(id) => aller('communication', `activites/${id}`)} />
 
       <section aria-labelledby="t-actions">
         <h2 id="t-actions" className="ad-h2">Actions rapides</h2>

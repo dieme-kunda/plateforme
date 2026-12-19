@@ -2,6 +2,7 @@
 // Fil d'actualité : bannière défilante des événements à venir de tous les pôles et des annonces de la maison.
 // « À la une » passe en premier. Défilement au doigt, flèches, points ; avance seule toutes les 7 s (pause au survol,
 // au focus, et jamais si la personne a demandé moins d'animations).
+import Affiche, { COULEURS, afficheValidee } from '@/components/affiches/Affiche';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { aVenir, datesDe, dateLongue, nomCourt, prochaineDate, usePolesCouleurs, type R } from '@/components/activites/commun';
@@ -14,7 +15,7 @@ type Item = { cle: string; genre: 'evenement' | 'annonce'; titre: string; texte?
 const ILLUS: Record<string, string> = { culture: '/img/objets-culture.webp', education: '/img/cours-du-soir.webp', village: '/img/rizieres.webp', solidarite: '/img/hutte.webp' };
 const illusDe = (pole?: string) => (pole && ILLUS[pole]) || '/img/pirogue.webp';
 
-const COLS_EV = 'id,slug,titre,accroche,lieu,debut,fin,seances,type,pole_id,photo_url,statut,public';
+const COLS_EV = 'id,slug,titre,accroche,lieu,debut,fin,seances,type,pole_id,photo_url,statut,public,affiche,affiche_statut,age_min,age_max,tarif,prix_carte';
 const COLS_PUB = 'id,titre,resume,publie_le,action,action_libelle,action_url,pole_id,evenement_id';
 const COLS_PUB_PLUS = ',slug,rubrique';
 
@@ -119,9 +120,10 @@ export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonc
           const pole = poles.find((p) => p.id === it.pole);
           const coul = pole?.couleur || '#1B283B';
           return (
-            <article key={it.cle} className={`fil-carte${it.image ? ' avec-image' : ' illus'}`} style={{ ['--fc' as any]: coul }}
+            <article key={it.cle} className={`fil-carte${afficheValidee(it.src) ? ' avec-affiche' : it.image ? ' avec-image' : ' illus'}`} style={{ ['--fc' as any]: afficheValidee(it.src) ? COULEURS[it.src.affiche.couleur % COULEURS.length] : coul }}
               aria-roledescription="diapositive" aria-label={`${k + 1} sur ${vus.length}`}>
-              <img className="fil-img" src={it.image || illusDe(it.pole)} alt="" loading={k ? 'lazy' : 'eager'} />
+              {afficheValidee(it.src) ? <div className="fil-affiche"><Affiche a={it.src.affiche} e={it.src as any} /></div>
+                : <img className="fil-img" src={it.image || illusDe(it.pole)} alt="" loading={k ? 'lazy' : 'eager'} />}
               <div className="fil-voile" aria-hidden="true" />
               <div className="fil-corps">
                 <div className="fil-etiquettes">

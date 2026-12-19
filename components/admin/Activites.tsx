@@ -2,6 +2,8 @@
 // Activités des pôles (back-office) : chaque pôle crée ses sorties, cours, ateliers et événements,
 // publie (responsable, adjoint ou bureau), suit les inscrits, les paiements, la présence, et informe les inscrits.
 // Adresses : #pole/<pôle>/activites[/<id>|/nouvelle|/<id>/modifier] · #poles/<pôle>/activites… · #communication/activites…
+import PanneauAffiche from '@/components/affiches/PanneauAffiche';
+import { afficheParDefaut } from '@/components/affiches/proposer';
 import { envoyerNotifications } from '@/lib/push';
 import { ChampSuggestions, chercherAdresses } from '@/components/saisie/Suggestions';
 import { FORMATS, nomLien } from '@/lib/rubriques';
@@ -276,6 +278,8 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
     setEnvoi(false);
     if (r.error) { setErr(messageErreur(r.error)); return; }
     if (!r.data?.id) { setErr(RIEN_ENREGISTRE); return; }
+    // Nouvelle activité : une affiche est proposée d'office (photo du lieu), le bureau la valide
+    if (!f.id) { const nid = r.data.id as string; afficheParDefaut({ ...ligne, id: nid } as any).then((a) => sb.rpc('proposer_affiche', { p_evt: nid, p_affiche: a, p_valider: false })).catch(() => null); }
     vers(r.data.id);
   };
 
@@ -670,6 +674,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
         </>)}
       </section>
 
+      <PanneauAffiche e={e as any} gouv={gouv} gere={gere} recharger={chargerEv} />
       {e.statut === 'publie' && <Prevenus id={e.id} />}
       {e.type === 'sortie' && <AccompagnementSortie id={e.id} gere={gere} />}
 

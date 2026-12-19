@@ -1,6 +1,7 @@
 'use client';
 // Activités des pôles — outils partagés : types d'activité, couleur du pôle (contraste AA), prix, dates, partage,
 // photo (compression côté client) et carte « comme la verra la famille » (back-office, espace membre, site public).
+import { AfficheCadre, afficheValidee } from '@/components/affiches/Affiche';
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate, fmtHeure } from '@/lib/donnees';
@@ -209,7 +210,7 @@ export function CarteActivite({ e, pole, cotisant, children, compacte, id, statu
   return (
     <article className={`act-carte${compacte ? ' compacte' : ''}${annulee ? ' annulee' : ''}`} style={stylePole(coul)} id={id}>
       <div className="act-carte-visuel">
-        {e.photo_url ? <img src={e.photo_url} alt="" loading="lazy" /> : <div className="act-carte-sans"><Picto n={e.type || 'evenement'} taille={64} /></div>}
+        {afficheValidee(e) ? <AfficheCadre e={e as any} /> : e.photo_url ? <img src={e.photo_url} alt="" loading="lazy" /> : <div className="act-carte-sans"><Picto n={e.type || 'evenement'} taille={64} /></div>}
         <div className="act-carte-pastilles">
           {pole && <span className="act-pastille-pole">{nomCourt(pole.nom)}</span>}
           <span className="act-pastille-type"><Picto n={e.type || 'evenement'} taille={20} />{libType(e.type)}</span>
@@ -280,4 +281,4 @@ export async function infosActivite(id: string): Promise<{ infos_participants: s
 }
 
 /** Colonnes lisibles d'un événement (le lien visio et les infos pratiques passent par infos_activite) */
-export const COLS_EV = 'id,slug,titre,accroche,description,lieu,adresse,debut,fin,capacite,tarif,prix_carte,prix_cotisant,reserve_porteurs,public,inscriptions_ouvertes,created_at,pole_id,type,statut,photo_url,lien_paiement,rendez_vous,a_apporter,seances,public_cible,age_min,age_max,organisateur_id,cree_par,updated_at,en_ligne,a_la_une,format';
+export const COLS_EV = 'id,slug,titre,accroche,description,lieu,adresse,debut,fin,capacite,tarif,prix_carte,prix_cotisant,reserve_porteurs,public,inscriptions_ouvertes,created_at,pole_id,type,statut,photo_url,lien_paiement,rendez_vous,a_apporter,seances,public_cible,age_min,age_max,organisateur_id,cree_par,updated_at,en_ligne,a_la_une,format,affiche,affiche_statut';

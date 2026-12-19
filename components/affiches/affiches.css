@@ -1,0 +1,84 @@
+/* Affiches d'activités : 4:5, unités relatives à la largeur de l'affiche (cqw) */
+.af { container-type: inline-size; position: relative; aspect-ratio: 4 / 5; width: 100%; overflow: hidden; border-radius: 6px; background: var(--af); color: var(--af-txt);
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif; isolation: isolate; }
+.af * { margin: 0; }
+.af .af-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.af .af-titre { font-family: "Fraunces", Georgia, serif; font-weight: 900; line-height: .95; letter-spacing: -.01em; overflow-wrap: break-word; hyphens: auto; }
+.af .af-logo { position: absolute; width: 9cqw; height: 9cqw; right: 4cqw; bottom: 4cqw; filter: drop-shadow(0 1px 2px rgba(0,0,0,.35)); }
+.af .af-credit { position: absolute; left: 2.5cqw; bottom: 1cqw; font: 500 1.9cqw/1.2 system-ui, sans-serif; color: rgba(255,255,255,.75); max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+
+/* 1. Carte postale : la photo plein cadre, la date dans un bloc de couleur */
+.af-plein { background: #111; color: #fff; }
+.af-plein .af-photo { position: absolute; inset: 0; }
+.af-plein .af-voile { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.82) 100%); }
+.af-plein .af-date { position: absolute; top: 0; left: 6cqw; background: var(--af); color: var(--af-txt); padding: 5cqw 4cqw 3.5cqw; display: grid; text-align: center; }
+.af-plein .af-date b { font-size: 17cqw; line-height: .85; font-weight: 800; }
+.af-plein .af-date span { font-size: 6cqw; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+.af-plein .af-bas { position: absolute; left: 6cqw; right: 16cqw; bottom: 7cqw; display: grid; gap: 2.4cqw; }
+.af-plein .af-titre { font-size: calc(12.5cqw * var(--k)); color: #fff; }
+.af-plein .af-accroche { font-size: 5cqw; font-weight: 600; color: var(--af); background: #fff; justify-self: start; padding: .4cqw 2cqw; }
+.af-plein .af-ligne { font-size: 4.6cqw; font-weight: 600; letter-spacing: .02em; }
+
+/* 2. Bandeau : photo en haut, grand aplat de couleur coupé en biais, date en pastille */
+.af-bandeau .af-haut { position: absolute; inset: 0 0 44% 0; clip-path: polygon(0 0, 100% 0, 100% 86%, 0 100%); }
+.af-bandeau .af-pastille { position: absolute; right: 6cqw; top: 6cqw; width: 26cqw; height: 26cqw; border-radius: 50%; background: #fff; color: #111; display: grid; place-content: center; text-align: center; box-shadow: 0 2cqw 5cqw rgba(0,0,0,.25); transform: rotate(-8deg); }
+.af-bandeau .af-pastille b { font-size: 12cqw; line-height: .85; font-weight: 800; }
+.af-bandeau .af-pastille span { font-size: 5cqw; font-weight: 700; text-transform: uppercase; }
+.af-bandeau .af-bloc { position: absolute; left: 6cqw; right: 6cqw; bottom: 7cqw; display: grid; gap: 2.4cqw; }
+.af-bandeau .af-titre { font-family: "Barlow Condensed", sans-serif; font-weight: 800; font-size: calc(13cqw * var(--k)); line-height: .9; text-transform: uppercase; max-width: 88cqw; }
+.af-bandeau .af-accroche { font-family: "Fraunces", serif; font-style: italic; font-size: 5.4cqw; max-width: 74cqw; }
+.af-bandeau .af-ligne { font-size: 4.4cqw; font-weight: 600; max-width: 74cqw; }
+.af-bandeau .af-logo { bottom: 6cqw; }
+
+/* 3. Duotone : la photo virée à la couleur, titre géant superposé */
+.af-duotone { background: var(--af); }
+.af-duotone .af-duo { position: absolute; inset: 0; background: var(--af); }
+.af-duotone .af-duo .af-photo { filter: grayscale(1) contrast(1.25) brightness(1.05); mix-blend-mode: multiply; opacity: .9; }
+.af-duotone .af-titre { position: absolute; left: 5cqw; right: 5cqw; top: 6cqw; font-size: calc(17cqw * var(--k)); color: #fff; text-shadow: 0 .6cqw 3cqw rgba(0,0,0,.25); }
+.af-duotone .af-barre { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; color: #111; padding: 4cqw 16cqw 4.5cqw 5cqw; display: grid; gap: .6cqw; font-size: 4.4cqw; font-weight: 600; }
+.af-duotone .af-gros { font-size: 9.5cqw; font-weight: 800; color: var(--af); line-height: 1; text-transform: uppercase; }
+.af-duotone .af-logo { bottom: 5cqw; filter: none; }
+.af-duotone .af-credit { bottom: auto; top: 1cqw; }
+
+/* 4. Billet : papier crème, photo en arche, talon détachable */
+.af-billet { background: #F6EEDF; color: #1B1B1B; }
+.af-billet .af-billet-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 6cqw 7cqw 0; gap: 3cqw; }
+.af-billet .af-sur { font-size: 4.2cqw; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--af); }
+.af-billet .af-arche { width: 62cqw; height: 52cqw; border-radius: 31cqw 31cqw 2cqw 2cqw; overflow: hidden; border: 1.2cqw solid var(--af); flex: none; }
+.af-billet .af-titre { font-size: calc(11cqw * var(--k)); text-align: center; font-style: italic; }
+.af-billet .af-accroche { font-size: 4.6cqw; text-align: center; font-family: "Fraunces", serif; }
+.af-billet .af-talon { margin-top: auto; align-self: stretch; margin-inline: -7cqw; background: var(--af); color: var(--af-txt); display: grid; grid-template-columns: 1fr 1fr; border-top: .9cqw dashed #F6EEDF; padding: 4.5cqw 6cqw 6cqw; gap: 4cqw; }
+.af-billet .af-talon div { display: grid; gap: .5cqw; }
+.af-billet .af-talon b { font-size: 6.4cqw; font-weight: 800; line-height: 1; }
+.af-billet .af-talon span { font-size: 4cqw; font-weight: 600; }
+.af-billet .af-credit { color: rgba(255,255,255,.8); }
+
+/* 5. Grande date : sans photo, rayures de pagne et chiffre géant */
+.af-typo .af-rayures { position: absolute; inset: 0; background: repeating-linear-gradient(115deg, transparent 0 7cqw, rgba(255,255,255,.09) 7cqw 9cqw, transparent 9cqw 12cqw, rgba(0,0,0,.07) 12cqw 13cqw); }
+.af-typo .af-fond-date { position: absolute; right: -6cqw; top: -14cqw; font-size: 92cqw; font-weight: 800; line-height: 1; color: rgba(255,255,255,.16); letter-spacing: -.04em; }
+.af-typo .af-typo-corps { position: absolute; left: 7cqw; right: 7cqw; bottom: 9cqw; display: grid; gap: 3cqw; }
+.af-typo .af-mois { font-size: 5.4cqw; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.af-typo .af-titre { font-size: calc(15cqw * var(--k)); }
+.af-typo .af-accroche { font-size: 5.2cqw; font-family: "Fraunces", serif; font-style: italic; }
+.af-typo .af-ligne { font-size: 4.6cqw; font-weight: 600; border-top: .5cqw solid currentColor; padding-top: 2.4cqw; }
+.af-typo .af-logo { top: 5cqw; left: 7cqw; right: auto; bottom: auto; }
+
+/* Back-office : panneau affiche */
+.paf-actuelle { display: grid; grid-template-columns: minmax(0, 320px) 1fr; gap: 20px; align-items: start; }
+@media (max-width: 640px) { .paf-actuelle { grid-template-columns: 1fr; } }
+.paf-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); gap: 14px; }
+.paf-choix { all: unset; cursor: pointer; display: grid; gap: 6px; border-radius: 8px; }
+.paf-choix:focus-visible, .paf-choix:hover .af { outline: 3px solid var(--bronze, #947352); outline-offset: 3px; }
+.paf-choix > span { font: 600 15px/1.2 "Barlow Condensed", sans-serif; text-align: center; color: var(--soft, #45413c); }
+.paf-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-top: 8px; }
+.paf-photos button { all: unset; cursor: pointer; aspect-ratio: 4 / 3; border-radius: 8px; overflow: hidden; }
+.paf-photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Dans les cartes : l'affiche entière, centrée sur sa couleur */
+.af-cadre { position: absolute; inset: 0; display: grid; place-items: center; background: var(--af); overflow: hidden; }
+.af-cadre .af { height: 100%; width: auto; border-radius: 0; box-shadow: 0 0 40px rgba(0,0,0,.25); }
+/* Fil d'actualités : l'affiche posée en haut à droite de la carte */
+.fil-carte.avec-affiche { background: color-mix(in srgb, var(--fc) 82%, #000); align-items: end; }
+.fil-carte.avec-affiche .fil-affiche { position: absolute; top: 18px; right: 18px; width: min(42%, 230px); transform: rotate(2.5deg); box-shadow: 0 14px 30px rgba(0,0,0,.35); z-index: -1; }
+.fil-carte.avec-affiche .fil-voile { background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.55) 100%); }
+.fil-carte.avec-affiche .fil-corps { max-width: 62%; }
+@media (max-width: 520px) { .fil-carte.avec-affiche .fil-affiche { width: 38%; } .fil-carte.avec-affiche .fil-corps { max-width: none; padding-top: 52%; } }

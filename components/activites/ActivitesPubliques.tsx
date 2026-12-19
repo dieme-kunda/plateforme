@@ -1,6 +1,7 @@
 'use client';
 // Site public : activités publiées et ouvertes à tous (photo, pôle à sa couleur), inscription après connexion.
 // S'insère dans la grille « .ev » de la section Agenda du site (articles « .e »).
+import { AfficheCadre, afficheValidee } from '@/components/affiches/Affiche';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -8,7 +9,7 @@ import { Picto, datesDe, dateLongue, euros, libType, nomCourt, prixDe, prochaine
 import { pctEconomie } from '@/lib/remise';
 
 // Colonnes publiques seulement (jamais le lien visio ni les infos réservées aux inscrits)
-const COLONNES = 'id,slug,titre,accroche,lieu,adresse,debut,fin,seances,type,pole_id,photo_url,prix_carte,prix_cotisant,tarif,public_cible,age_min,age_max,capacite,reserve_porteurs,statut,public,format';
+const COLONNES = 'id,slug,titre,accroche,lieu,adresse,debut,fin,seances,type,pole_id,photo_url,prix_carte,prix_cotisant,tarif,public_cible,age_min,age_max,capacite,reserve_porteurs,statut,public,format,affiche,affiche_statut';
 
 /** Familles de l'agenda public : sorties, cours, rendez-vous (ateliers, réunions, événements). */
 export const FILTRES_AGENDA: [string, string][] = [['tous', 'Tout'], ['sortie', 'Sorties'], ['cours', 'Cours'], ['rdv', 'Ateliers et rendez-vous']];
@@ -38,7 +39,7 @@ export default function ActivitesPubliques({ connecte, exclure = [], filtre = 't
         return (
           <article key={e.id} className="e act-pub" style={stylePole(pole?.couleur)}>
             <div className="act-pub-visuel">
-              {e.photo_url ? <img src={e.photo_url} alt="" loading="lazy" /> : <div className="act-carte-sans"><Picto n={e.type || 'evenement'} taille={56} /></div>}
+              {afficheValidee(e) ? <AfficheCadre e={e as any} /> : e.photo_url ? <img src={e.photo_url} alt="" loading="lazy" /> : <div className="act-carte-sans"><Picto n={e.type || 'evenement'} taille={56} /></div>}
               <div className="act-carte-pastilles">
                 {pole && <span className="act-pastille-pole">{nomCourt(pole.nom)}</span>}
                 <span className="act-pastille-type"><Picto n={e.type || 'evenement'} taille={20} />{libType(e.type)}</span>
