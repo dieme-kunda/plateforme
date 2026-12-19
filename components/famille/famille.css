@@ -176,3 +176,8 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-arbre-legende i.c { border-top-width: 5px; }
 .fa-arbre { grid-template-columns: minmax(0, 1fr); } .fa-arbre > * { min-width: 0; }
 .fa-arbre-scroll { contain: inline-size; width: 100%; box-sizing: border-box; }
+.fa-actif { background: var(--navy); color: #FFF9EC; border-color: var(--navy); }
+.fa-actif i { font-style: normal; margin-left: 6px; opacity: .8; }
+.fa-ajouter { display: grid; gap: 8px; }
+.fa-ajouter > span { font: 600 var(--t-label) var(--cond); letter-spacing: .04em; color: var(--bronze-t); }
+.fa-filtre.panneau { gap: 12px; }

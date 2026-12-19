@@ -18,7 +18,7 @@ export async function GET(req: Request) {
     const d = new URL(cagnotte ? `/cagnotte/${cagnotte}` : '/espace', url.origin);
     d.searchParams.set('paiement', etat);
     if (recu) d.searchParams.set('recu', recu);
-    if (!cagnotte) d.hash = 'carte';
+    if (!cagnotte) d.hash = 'paiements';
     return NextResponse.redirect(d);
   };
   if (!helloassoActif()) return vers(echec ? 'echec' : 'attente');

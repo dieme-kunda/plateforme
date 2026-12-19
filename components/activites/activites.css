@@ -185,3 +185,17 @@
 .e.act-pub h3 a.act-pub-lien:focus-visible { outline: none; }
 .ev-vide { grid-column: 1 / -1; margin: 0; padding: 22px 24px; border: 1px dashed var(--line); border-radius: var(--r-l); font-size: 19px; color: var(--soft); background: var(--card); }
 @media (prefers-reduced-motion: reduce) { .e.act-pub, .e.act-pub:hover { transition: none; transform: none; } }
+
+/* Agenda : un titre par mois, comme un calendrier */
+.act-mois { font: 700 22px/1.2 var(--titre); color: var(--navy); text-transform: capitalize; margin: 8px 0 12px; padding-bottom: 6px; border-bottom: 2px solid var(--bronze); }
+
+/* Mon historique : un relevé, une ligne par activité */
+.act-histo { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.act-histo li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--pc, var(--bronze)); border-radius: 14px; padding: 12px 16px; }
+.act-histo-date { display: grid; justify-items: center; font: 600 15px var(--cond); color: var(--soft); text-transform: uppercase; line-height: 1.1; }
+.act-histo-date b { font: 900 28px/1 var(--titre); color: var(--navy); }
+.act-histo-txt { display: grid; gap: 2px; min-width: 0; }
+.act-histo-txt b { font: 700 19px/1.25 var(--serif); }
+.act-histo-txt small, .act-histo-etat small { color: var(--soft); font-size: 16px; }
+.act-histo-etat { display: grid; gap: 4px; justify-items: end; text-align: right; }
+@media (max-width: 520px) { .act-histo li { grid-template-columns: 52px minmax(0, 1fr); } .act-histo-etat { grid-column: 2; justify-items: start; text-align: left; } }

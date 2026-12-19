@@ -70,6 +70,7 @@ const I: Record<string, string> = {
   'famille-s': '<path d="M3 11l9-7 9 7v9H3z"/><path d="M12 17.5s-3-1.8-3-4a1.6 1.6 0 0 1 3-.8 1.6 1.6 0 0 1 3 .8c0 2.2-3 4-3 4z"/>',
   culture: '<path d="M6 4h12l-2.5 7h-7z"/><path d="M8.5 11l1 9h5l1-9M6 4c2 1.2 10 1.2 12 0M9.5 15h5"/>',
   village: '<path d="M2.5 12L12 4l9.5 8"/><path d="M5 10.5V20h14v-9.5M10 20v-5h4v5"/>',
+  paiements: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 10.8h6.5M7 13.4h6.5"/>',
   adhesion: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
 };
 const Picto = ({ n, ...r }: { n: string } & React.SVGProps<SVGSVGElement>) =>
@@ -79,7 +80,8 @@ const pictoService = (id: string) => (id === 'famille' ? 'famille-s' : id);
 /* ---------------------------------------------------------------- Rubriques */
 const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'accueil', l: 'Accueil', d: 'Où j’en suis, ce qui se passe' },
-  { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Présenter ma carte, mes reçus' },
+  { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte, prête à présenter' },
+  { k: 'paiements', l: 'Mes paiements', court: 'Paiements', d: 'Cotisation, reçus, ce qui reste à régler' },
   { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, mes racines, mon arbre' },
   { k: 'oncles', l: 'Mes oncles', d: 'Côté mère : la famille de ma mère' },
   { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
@@ -237,7 +239,8 @@ export default function Espace() {
             {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} />}
             {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} />}
             {onglet === 'oncles' && <OngletOncles valide={valide} aller={aller} />}
-            {onglet === 'carte' && <MaCarte p={p} installEvt={installEvt} lignee={texteLignee(lignee)} />}
+            {onglet === 'carte' && <MaCarte p={p} aller={aller} lignee={texteLignee(lignee)} />}
+            {onglet === 'paiements' && <MesPaiements p={p} aller={aller} />}
             {onglet === 'agenda' && <Agenda p={p} aller={aller} />}
             {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
             {onglet === 'suivi' && <SuiviProches aller={aller} />}
@@ -309,7 +312,7 @@ function BandeauCarte({ aller, texte = TEXTE_CARTE_ATTENTE }: { aller: Aller; te
     <div className="es-bandeau-carte" role="note">
       <Picto n="cadenas" />
       <p>{texte}</p>
-      <button type="button" className="btn sm o" onClick={() => aller('carte')}>Activer ma carte</button>
+      <button type="button" className="btn sm o" onClick={() => aller('paiements')}>Activer ma carte</button>
     </div>
   );
 }
@@ -364,7 +367,7 @@ function FeuilleService({ s, aller, fermer }: { s: R; aller: Aller; fermer: () =
           <p style={{ margin: 0 }}>Ce service s’ouvre dès que votre carte est activée : 30 € par an.</p>
         </div>
         <div className="es-actions">
-          <button type="button" className="btn" onClick={() => { fermer(); aller('carte'); }}>Activer ma carte</button>
+          <button type="button" className="btn" onClick={() => { fermer(); aller('paiements'); }}>Activer ma carte</button>
           <button type="button" className="btn o" aria-expanded={payer} onClick={() => setPayer((v) => !v)}>Comment payer ?</button>
         </div>
         {payer && <CommentPayer />}
@@ -535,9 +538,9 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   if (aAccompagner.n > 0) actions.push({ t: aAccompagner.n > 1 ? `${aAccompagner.n} sorties cherchent des accompagnateurs` : 'Une sortie cherche un accompagnateur', d: 'Regardez la date et positionnez-vous si vous êtes disponible.', b: 'Voir', f: () => aller('accompagner') });
   if (!aAccompagner.profil && (p.apport_codes ?? []).includes('accompagner')) actions.push({ t: 'Mon profil d’accompagnateur', d: 'Vous avez dit pouvoir accompagner des sorties : indiquez votre permis, votre voiture et comment vous êtes payé.', b: 'Compléter', f: () => aller('accompagner') });
   if (recos > 0) actions.push({ t: recos > 1 ? `${recos} idées recommandées pour votre famille` : 'Une idée recommandée pour votre famille', d: 'Un pôle de la maison a repéré quelque chose d’utile pour vous : une aide, une sortie, une formation.', b: 'Voir', f: () => aller('ressources') });
-  if (valide && rappel) actions.push({ t: 'Renouveler ma carte', d: `Votre carte expire le 31 décembre. Renouvelée maintenant, elle est valable jusqu’au ${fmtDate(rappel.nouvelle_fin, { dateStyle: 'long' })}.`, b: 'Renouveler', f: () => aller('carte') });
-  if (!valide) actions.push({ t: 'Activer ma carte', d: `Votre carte s’active dès que vos 30 € sont réglés, et vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}. Au forum, payez en espèces à l’accueil et repartez avec un reçu.`, b: 'Voir comment', f: () => aller('carte') });
-  if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Voir ma carte', f: () => aller('carte') });
+  if (valide && rappel) actions.push({ t: 'Renouveler ma carte', d: `Votre carte expire le 31 décembre. Renouvelée maintenant, elle est valable jusqu’au ${fmtDate(rappel.nouvelle_fin, { dateStyle: 'long' })}.`, b: 'Renouveler', f: () => aller('paiements') });
+  if (!valide) actions.push({ t: 'Activer ma carte', d: `Votre carte s’active dès que vos 30 € sont réglés, et vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}. Au forum, payez en espèces à l’accueil et repartez avec un reçu.`, b: 'Voir comment', f: () => aller('paiements') });
+  if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Régler', f: () => aller('paiements') });
   if (prochain && !estInscrit && prochain.inscriptions_ouvertes) actions.push({ t: `M’inscrire : ${prochain.titre}`, d: 'Un toucher, et votre billet QR arrive dans votre espace.', b: 'M’inscrire', f: () => aller('agenda') });
   nouveauxRapports.forEach((x) => actions.unshift({ t: `Nouveau rapport : ${x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'un proche'}`, d: `${x.nouveaux} rapport${x.nouveaux > 1 ? 's' : ''} de la maison sur votre proche.`, b: 'Lire', f: () => aller('suivi') }));
   enCours.slice(0, 2).forEach((d) => actions.push({ t: `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
@@ -570,7 +573,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
           {valide ? <p>{FORMULES[p.formule]} · valable jusqu’au {fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' })}.
             {cotisant && (cotisationAJour ? ` Cotisation réglée jusqu’au ${fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}.` : ' Cotisation à régler.')}</p>
             : <p>Votre carte s’active dès que vos 30 € sont réglés. En attendant, vous lisez les annonces et vous vous inscrivez aux événements ouverts.</p>}
-          <button className="btn o" onClick={() => aller('carte')}>{valide ? 'Voir ma carte' : 'Activer ma carte'}</button>
+          <button className="btn o" onClick={() => aller(valide ? 'carte' : 'paiements')}>{valide ? 'Voir ma carte' : 'Activer ma carte'}</button>
         </div>
         <div className="es-q">
           <span className="es-lab">Que se passe-t-il ?</span>
@@ -644,7 +647,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
       <section aria-labelledby="t-tout" className="es-seulement-mobile">
         <p className="es-lab" id="t-tout">Toutes les rubriques</p>
         <div className="es-raccourcis">
-          {['messages', 'repertoire', 'oncles', 'fiche', 'accompagne', 'aide', 'agenda'].map((k) => (
+          {['paiements', 'agenda', 'messages', 'repertoire', 'oncles', 'fiche', 'accompagne', 'aide'].map((k) => (
             <button key={k} onClick={() => aller(k)}><Picto n={k} />{lib(k).l}</button>))}
         </div>
       </section>
@@ -676,7 +679,7 @@ function OngletRepertoire({ valide, aller }: { valide: boolean; aller: Aller }) 
       <div className="es-titre"><h2>Répertoire</h2>
         <p>Retrouvez la famille par ville, par village ou par métier. N’y figurent que les porteurs de la carte qui l’ont accepté.</p></div>
       <Repertoire porteCarte={valide} />
-      {!valide && <div className="es-actions"><button className="btn" onClick={() => aller('carte')}>Activer ma carte</button></div>}
+      {!valide && <div className="es-actions"><button className="btn" onClick={() => aller('paiements')}>Activer ma carte</button></div>}
     </div>
   );
 }
@@ -778,7 +781,7 @@ function OngletOncles({ valide, aller }: { valide: boolean; aller: Aller }) {
       ) : !valide ? (
         <div className="panneau" style={{ display: 'grid', gap: 12 }}>
           <p style={{ margin: 0 }}>La liste des {nom} membres de la maison s’ouvre avec la carte (30 € par an), comme le répertoire.</p>
-          <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('carte')}>Activer ma carte</button>
+          <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('paiements')}>Activer ma carte</button>
         </div>
       ) : (<>
         {info && <p className="succes" role="status">{info}</p>}
@@ -1105,67 +1108,132 @@ function FaireUnDon() {
   );
 }
 
-function MaCarte({ p, installEvt, lignee }: { p: R; installEvt: any; lignee?: string | null }) {
+function MaCarte({ p, aller, lignee }: { p: R; aller: Aller; lignee?: string | null }) {
+  // La carte seule, prête à être montrée : pas de texte à faire défiler. Le reste est dans « Mes paiements ».
+  const valide = carteValable(p);
+  const presenter = () => { location.href = '/carte'; };
+  return (
+    <div className="es-carte-seule">
+      <h2 className="sr-only">Ma carte</h2>
+      <div className="es-carte-boite"><CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.formule, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton, lignee }} onPresenter={presenter} /></div>
+      <a className="btn xl es-presenter" href="/carte"><Picto n="qr" />Présenter ma carte</a>
+      <p className="muted es-carte-note">Votre carte et vos billets en grand, même sans réseau.</p>
+      {valide
+        ? <button type="button" className="lien" onClick={() => aller('paiements')}>Ma cotisation et mes reçus</button>
+        : <button type="button" className="btn o" onClick={() => aller('paiements')}>Activer ma carte</button>}
+    </div>
+  );
+}
+
+/* ================================================================ Mes paiements : formule, ce qui reste à régler, relevé */
+function MesPaiements({ p, aller }: { p: R; aller: Aller }) {
   const sb = createClient();
   const [recus, setRecus] = useState<R[] | null>(null);
-  useEffect(() => { sb.from('paiements').select('id,numero_recu,objet,montant,moyen,sens,note,created_at').eq('profil_id', p.id).order('created_at', { ascending: false }).then(({ data }) => setRecus(data ?? [])); }, [sb, p.id]);
+  const [aRegler, setARegler] = useState<R[]>([]);
+  useEffect(() => {
+    sb.from('paiements').select('id,numero_recu,objet,montant,moyen,sens,note,created_at').eq('profil_id', p.id).order('created_at', { ascending: false }).limit(200)
+      .then(({ data }) => setRecus(data ?? []));
+    // Activités où je suis inscrit, payantes et pas encore réglées
+    sb.from('inscriptions').select('code,nb_personnes,prix_applique,paye_le,annulee_le,pointe_le, evenements(slug,titre,debut,statut,lien_paiement)').eq('profil_id', p.id).is('annulee_le', null).is('paye_le', null).gt('prix_applique', 0)
+      .then(({ data }) => setARegler(((data ?? []) as R[]).map((i): R => ({ ...i, ev: Array.isArray(i.evenements) ? i.evenements[0] : i.evenements }))
+        .filter((i) => i.ev && i.ev.statut !== 'annule' && i.ev.statut !== 'brouillon' && (+new Date(i.ev.debut) > Date.now() - 12 * 3600e3 || !!i.pointe_le)).sort((x, y) => +new Date(x.ev.debut) - +new Date(y.ev.debut))));
+  }, [sb, p.id]);
   const valide = carteValable(p);
   const cotisant = ['cotisant', 'senior'].includes(p.formule);
+  const souhaite = ['cotisant', 'senior'].includes(p.formule_souhaitee);
+  const cotisAJour = cotisant && !!p.cotisation_a_jour_jusquau && p.cotisation_a_jour_jusquau >= auj();
   const { pct, ageSenior } = useReglagesTarifs();
-  const presenter = () => { location.href = '/carte'; };
+  const eur = (n: number) => `${Number(n).toFixed(2).replace('.', ',').replace(',00', '')} €`;
+  // Relevé groupé par mois, comme un relevé de carte bancaire
+  const parMois: [string, R[]][] = [];
+  (recus ?? []).forEach((r) => {
+    const m = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', month: 'long', year: 'numeric' }).format(new Date(r.created_at));
+    const g = parMois.find(([k]) => k === m); if (g) g[1].push(r); else parMois.push([m, [r]]);
+  });
   return (
     <div className="es-pile">
       <RetourPaiement />
+      <div className="es-titre"><h2>Mes paiements</h2><p>Votre formule, ce qui reste à régler et tous vos reçus.</p></div>
+
+      <section className={`es-statut${valide ? ' ok' : ''}`} aria-label="Ma formule">
+        <div className="es-statut-tete">
+          <span className="es-statut-lab">Ma formule</span>
+          <b>{FORMULES[valide ? p.formule : p.formule_souhaitee] ?? FORMULES.carte_seule}</b>
+        </div>
+        <ul className="es-statut-lignes">
+          <li><span>Carte</span><b>{valide && p.carte_valide_jusquau ? `Active jusqu’au ${fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' })}` : 'À activer'}</b></li>
+          {(cotisant || souhaite) && <li><span>Cotisation</span><b>{cotisAJour ? `Réglée jusqu’au ${fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}` : cotisant ? 'À régler : prix réduits en pause' : 'Pas encore commencée'}</b></li>}
+          <li><span>Mes prix</span><b>{cotisAJour ? `Jusqu’à −${pct} % sur les activités` : 'Prix normal'}</b></li>
+        </ul>
+      </section>
+
       {valide && <RappelRenouvellement />}
-      <div className="es-titre"><h2>Ma carte</h2><p>Montrez-la à l’entrée des événements et chez les partenaires. Le QR permet à l’équipe de vérifier qu’elle est valide.</p></div>
-      <div className="es-carte-zone">
-        <CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.formule, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton, lignee }} onPresenter={presenter} />
-        <a className="btn xl es-presenter" href="/carte"><Picto n="qr" />Présenter ma carte</a>
-        <p className="muted" style={{ margin: 0, textAlign: 'center' }}>Plein écran, QR géant, écran maintenu allumé. Fonctionne même sans réseau.</p>
-      </div>
 
       {!valide && (
-        <div className="panneau" style={{ display: 'grid', gap: 10, borderLeft: '6px solid var(--bronze)' }}>
-          <h3>Activer ma carte</h3>
-          <p style={{ margin: 0 }}>Votre carte s’active dès que vos 30 € sont réglés. Payée aujourd’hui, elle est valable jusqu’au 31 décembre {finCarte().slice(0, 4)}. Au forum du 10 janvier, payez en espèces à l’accueil : un reçu numéroté vous est remis et la carte s’active tout de suite.</p>
+        <section className="panneau es-action" aria-labelledby="t-activer">
+          <h3 id="t-activer">Activer ma carte · 30 €</h3>
+          <p style={{ margin: 0 }}>Elle ouvre les services et vaut jusqu’au 31 décembre {finCarte().slice(0, 4)}. Au forum du 10 janvier, payez en espèces à l’accueil : la carte s’active tout de suite, avec un reçu.</p>
           <PayerEnLigne objet="carte" libelle="Payer ma carte en ligne" />
-          <p style={{ margin: 0 }} className="muted">En attendant, vous lisez les annonces et vous vous inscrivez aux événements ouverts.</p>
-        </div>
+        </section>
       )}
-      {valide && cotisant && !(p.cotisation_a_jour_jusquau && p.cotisation_a_jour_jusquau >= auj()) && (
-        <div className="panneau" style={{ display: 'grid', gap: 10, borderLeft: '6px solid var(--bronze)' }}>
-          <h3>Régler ma cotisation</h3>
-          <p style={{ margin: 0 }}>Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum, auprès de la trésorerie, ou en ligne.</p>
+      {valide && cotisant && !cotisAJour && (
+        <section className="panneau es-action" aria-labelledby="t-cotis-regler">
+          <h3 id="t-cotis-regler">Régler ma cotisation</h3>
+          <p style={{ margin: 0 }}>Réglez-la en ligne, au forum ou auprès de la trésorerie : vos prix réduits reviennent aussitôt.</p>
           <PayerEnLigne objet={p.formule === 'senior' ? 'cotisation_senior' : 'cotisation_mensuelle'} libelle="Payer ma cotisation en ligne" />
-        </div>
+        </section>
       )}
 
-      {valide && (cotisant || ['cotisant', 'senior'].includes(p.formule_souhaitee)) && <CotisationChaqueMois p={p} />}
+      {aRegler.length > 0 && (
+        <section aria-labelledby="t-aregler">
+          <p className="es-lab" id="t-aregler">À régler</p>
+          <ul className="es-releve">
+            {aRegler.map((i) => (
+              <li key={i.code} className="att">
+                <span className="es-releve-txt"><b>{i.ev.titre}</b><small>{fmtDate(i.ev.debut, { dateStyle: 'long' })}{i.nb_personnes > 1 ? ` · ${i.nb_personnes} personnes` : ''}</small></span>
+                <span className="es-releve-mt">{eur(Number(i.prix_applique) * (i.nb_personnes || 1))}
+                  {i.ev.lien_paiement ? <a className="btn sm" href={i.ev.lien_paiement} target="_blank" rel="noopener noreferrer">Payer</a> : <small>{+new Date(i.ev.debut) > Date.now() ? 'sur place' : 'auprès de la trésorerie'}</small>}</span>
+              </li>))}
+          </ul>
+        </section>
+      )}
 
-      <div className="es-infos">
-        <div className="es-info"><span>Ma formule</span><b>{FORMULES[valide ? p.formule : p.formule_souhaitee] ?? FORMULES.carte_seule}</b>
-          <p>{cotisant ? `Votre cotisation vous donne jusqu’à −${pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Elle ne donne pas de droit à une aide du fonds : chaque aide est décidée sur dossier.` : `Avec la carte (30 € par an), vous accédez à toutes les activités et à l’accompagnement. Avec la cotisation (30 €/mois), facultative, jusqu’à −${pct} % sur les sorties, cours et ateliers. Seniors (à partir de ${ageSenior} ans) : 10 €/mois, même remise que les cotisants. Les prix varient selon l’activité.`}</p></div>
-        <div className="es-info"><span>Validité</span><b>{valide && p.carte_valide_jusquau ? fmtDate(p.carte_valide_jusquau, { dateStyle: 'long' }) : 'Non active'}</b>
-          {cotisant && p.cotisation_a_jour_jusquau && <p>Cotisation réglée jusqu’au {fmtDate(p.cotisation_a_jour_jusquau, { dateStyle: 'long' })}.</p>}</div>
-      </div>
+      {!cotisant && (
+        <section className="es-pourquoi" aria-labelledby="t-pourquoi">
+          <div>
+            <p className="es-pourquoi-chiffre">−{pct} %</p>
+            <h3 id="t-pourquoi">Avec la cotisation</h3>
+            <p>30 € par mois, facultative : jusqu’à −{pct} % sur les sorties, les cours et les ateliers, pour vous et vos enfants mineurs. Seniors (à partir de {ageSenior} ans) : 10 € par mois, même remise. Une sortie à 20 € vous revient à {eur(prixCotisantDe(20, pct))}.</p>
+            <p className="small">La cotisation ne donne pas droit à une aide du fonds : chaque aide est décidée sur dossier.</p>
+            {!souhaite && <a className="btn o" href="/bienvenue?etape=participation">Je veux cotiser</a>}
+          </div>
+        </section>
+      )}
+      {valide && (cotisant || souhaite) && <CotisationChaqueMois p={p} />}
+
+      <section aria-labelledby="t-releve">
+        <p className="es-lab" id="t-releve">Mon relevé</p>
+        {recus === null ? <p className="muted">…</p> : !recus.length ? (
+          <div className="es-vide"><p>Aucun paiement pour l’instant. Chaque paiement vous donne un reçu numéroté, qui s’affiche ici.</p></div>
+        ) : parMois.map(([m, lignes]) => (
+          <div key={m} className="es-releve-mois">
+            <h3>{m}</h3>
+            <ul className="es-releve">
+              {lignes.map((x) => (
+                <li key={x.id} className={x.sens === 'remboursement' ? 'remb' : undefined}>
+                  <span className="es-releve-jour">{fmtDate(x.created_at, { day: 'numeric' })}</span>
+                  <span className="es-releve-txt"><b>{x.sens === 'remboursement' ? 'Remboursement · ' : ''}{OBJETS_PAIEMENT[x.objet] ?? x.objet}</b>
+                    <small>Reçu {x.numero_recu} · {MOYENS[x.moyen] ?? x.moyen}{x.sens === 'remboursement' && x.note ? ` · ${x.note}` : ''}</small></span>
+                  <span className="es-releve-mt">{x.sens === 'remboursement' ? '+ ' : ''}{eur(Number(x.montant))}</span>
+                </li>))}
+            </ul>
+          </div>))}
+      </section>
 
       {p.charte_signee_le && <PayerPourUnProche p={p} />}
       <FaireUnDon />
-
-      <section aria-labelledby="t-recus">
-        <p className="es-lab" id="t-recus">Mes reçus</p>
-        {recus === null ? <p className="muted">…</p> : recus.length ? (
-          <div className="es-recus">{recus.map((r) => (
-            <div className="es-recu" key={r.id}>
-              <b>{r.sens === 'remboursement' ? 'Remboursement · ' : ''}{OBJETS_PAIEMENT[r.objet] ?? r.objet}</b><strong>{r.sens === 'remboursement' ? '− ' : ''}{Number(r.montant).toFixed(2).replace('.', ',')} €</strong>
-              <span>Reçu {r.numero_recu} · {MOYENS[r.moyen] ?? r.moyen} · {fmtDate(r.created_at, { dateStyle: 'long' })}{r.sens === 'remboursement' && r.note ? ` · ${r.note}` : ''}</span>
-            </div>))}</div>
-        ) : <div className="es-vide"><p>Aucun reçu pour l’instant. Chaque paiement vous donne un reçu numéroté, qui s’affiche ici.</p></div>}
-      </section>
-
       <div className="es-info"><span>Avantages chez les partenaires</span><b>Bientôt</b><p>Les commerces et partenaires de la maison arrivent : vous présenterez simplement votre carte.</p></div>
-
-      <Installer evt={installEvt} />
+      {!valide && <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => aller('carte')}>Voir ma carte</button>}
     </div>
   );
 }
@@ -1223,7 +1291,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
         <span className="es-lab" style={{ margin: 0 }}><Picto n="cadenas" style={{ width: 22, height: 22, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.9 }} />Avec la carte</span>
         <p style={{ margin: 0 }}>Avec la carte, vous pouvez demander un accompagnement dans nos neuf services, écrire dans les salons de la maison, profiter des prix membres et retrouver la famille dans le répertoire. 30 € par an.</p>
         <CommentPayer />
-        <div className="es-actions"><button className="btn" onClick={() => aller('carte')}>Activer ma carte</button><button className="btn o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></div>
+        <div className="es-actions"><button className="btn" onClick={() => aller('paiements')}>Activer ma carte</button><button className="btn o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></div>
       </div>
       {decouvrir && <FeuilleService s={decouvrir} aller={aller} fermer={() => setDecouvrir(null)} />}
     </div>
@@ -1618,7 +1686,7 @@ function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boolean; a
       </div>
       <div>
         {canal && !canal.lecture_seule && !valide ? (
-          <div className="es-actions"><p className="muted" style={{ margin: 0 }}>Pour écrire dans ce salon, votre carte doit être active.</p><button className="btn sm" onClick={() => aller('carte')}>Activer ma carte</button></div>
+          <div className="es-actions"><p className="muted" style={{ margin: 0 }}>Pour écrire dans ce salon, votre carte doit être active.</p><button className="btn sm" onClick={() => aller('paiements')}>Activer ma carte</button></div>
         ) : canal && !canal.lecture_seule ? (
           <form onSubmit={envoyer} className="es-ecrire">
             <label className="sr" htmlFor="msg-texte">Votre message</label>

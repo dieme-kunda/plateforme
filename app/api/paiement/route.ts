@@ -44,7 +44,7 @@ export async function POST(req: Request) {
       don: corps.objet === 'don' || cagnotte, ref, echeances: Number(p.echeances ?? 1),
       retour: `${origine}/paiement/retour?ref=${ref}${slugCagnotte ? `&c=${slugCagnotte}` : ''}`,
       erreur: `${origine}/paiement/retour?ref=${ref}&echec=1${slugCagnotte ? `&c=${slugCagnotte}` : ''}`,
-      abandon: slugCagnotte ? `${origine}/cagnotte/${slugCagnotte}` : `${origine}/espace#carte`,
+      abandon: slugCagnotte ? `${origine}/cagnotte/${slugCagnotte}` : `${origine}/espace#paiements`,
       payeur: { prenom: p.prenom, nom: p.nom, email: p.email },
     });
     const { error: e2 } = await sb.rpc('attacher_checkout', { p_id: ref, p_intent: intention.id, p_jeton: jetonRapprochement() });

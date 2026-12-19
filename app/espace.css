@@ -494,3 +494,41 @@
 .es-pourvous li span { font-size: 17px; color: var(--soft); }
 .es-pourvous .pv-pour { color: var(--bronze-t); font-weight: 600; }
 .es-pourvous .pastille { justify-self: start; }
+
+/* ---------- Ma carte : la carte seule, comme dans un portefeuille de téléphone */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.es-carte-seule { display: grid; gap: 18px; justify-items: center; align-content: center; min-height: calc(100svh - 250px); padding: 8px 0 12px; }
+.es-carte-boite { width: min(460px, 100%); }
+.es-carte-note { margin: 0; text-align: center; font-size: 18px; }
+@media (min-width: 900px) { .es-carte-seule { min-height: auto; padding-top: 24px; } }
+
+/* ---------- Mes paiements */
+.es-statut { background: var(--navy); color: #FFF9EC; border-radius: var(--r-l); padding: 22px 22px 18px; display: grid; gap: 14px; }
+.es-statut-tete { display: grid; gap: 2px; }
+.es-statut-lab { font: 600 17px var(--cond); letter-spacing: .06em; color: #E2C7A6; }
+.es-statut-tete b { font: 900 clamp(28px, 6vw, 36px)/1.1 var(--titre); color: #FFF9EC; }
+.es-statut-lignes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.es-statut-lignes li { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid rgba(226, 199, 166, .25); font-size: 18px; }
+.es-statut-lignes span { color: #d9d3c9; }
+.es-statut-lignes b { font: 600 19px var(--cond); text-align: right; letter-spacing: .02em; }
+.es-action { display: grid; gap: 10px; border-left: 6px solid var(--bronze); }
+
+.es-pourquoi { background: linear-gradient(135deg, #FFF3DC, #F7E6C8); border: 1px solid #E8D2AE; border-radius: var(--r-l); padding: 22px; }
+.es-pourquoi > div { display: grid; gap: 8px; justify-items: start; }
+.es-pourquoi-chiffre { margin: 0; font: 900 clamp(48px, 12vw, 64px)/1 var(--titre); color: var(--bronze-t); }
+.es-pourquoi h3 { margin: 0; }
+.es-pourquoi p { margin: 0; font-size: 18px; }
+
+.es-releve-mois { display: grid; gap: 8px; margin-bottom: 18px; }
+.es-releve-mois h3 { font: 700 19px var(--titre); text-transform: capitalize; color: var(--soft); margin: 0; }
+.es-releve { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.es-releve li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 13px 16px; }
+.es-releve li + li { border-top: 1px solid var(--line); }
+.es-releve li.att { grid-template-columns: minmax(0, 1fr) auto; border-left: 5px solid var(--bronze); }
+.es-releve-jour { font: 900 24px/1 var(--titre); color: var(--navy); min-width: 32px; text-align: center; }
+.es-releve-txt { display: grid; gap: 2px; min-width: 0; }
+.es-releve-txt b { font: 700 19px/1.25 var(--serif); }
+.es-releve-txt small { color: var(--soft); font-size: 16px; }
+.es-releve-mt { display: grid; gap: 6px; justify-items: end; font: 800 21px var(--titre); white-space: nowrap; }
+.es-releve-mt small { font: 500 15px var(--cond); color: var(--soft); }
+.es-releve li.remb .es-releve-mt { color: #2E6B3F; }

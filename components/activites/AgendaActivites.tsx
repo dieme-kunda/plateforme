@@ -7,10 +7,10 @@ import QR from '@/components/QR';
 import { ecrireCarte, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { fmtDate, carteValable } from '@/lib/donnees';
 import { COLS_EV, CarteActivite, Picto, TYPES, aVenir, euros, infosActivite, nomCourt, prixDe, prochaineDate, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
-import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
 type Aller = (k: string, extra?: R) => void;
-type Vue = 'toutes' | 'miennes';
+type Vue = 'toutes' | 'miennes' | 'historique';
+const moisDe = (d: string) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', month: 'long', year: 'numeric' }).format(new Date(d));
 
 const messageErreur = (e: any) => {
   const m = String(e?.message ?? e ?? '');
@@ -28,7 +28,8 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
   // Lien visio et infos pratiques : seulement pour les activités où je suis inscrit (rpc infos_activite)
   const [infos, setInfos] = useState<Record<string, { infos_participants: string | null; lien_visio: string | null }>>({});
   const [cotisant, setCotisant] = useState(false);
-  const { pct, ageSenior } = useReglagesTarifs();
+  // Mon historique : activités passées auxquelles je me suis inscrit (la dernière inscription de chacune)
+  const [passes, setPasses] = useState<{ e: R; b: R }[] | null | undefined>(null);
   const [vue, setVue] = useState<Vue>('toutes');
   const [filtrePole, setFiltrePole] = useState('tous');
   const [filtreType, setFiltreType] = useState('tous');
@@ -53,6 +54,19 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
     const toutes = ((i ?? []) as R[]).sort((a, b) => +new Date(b.created_at ?? 0) - +new Date(a.created_at ?? 0));
     toutes.forEach((x) => { if (!x.annulee_le) m[x.evenement_id] = x; });
     setIns(m);
+    // Historique : la dernière inscription de chaque activité passée, avec l'activité jointe
+    const { data: h, error: eh } = await sb.from('inscriptions').select(`evenement_id,nb_personnes,prix_applique,paye_le,pointe_le,annulee_le,created_at, evenements(${COLS_EV})`)
+      .eq('profil_id', p.id).order('created_at', { ascending: false }).limit(500);
+    if (eh) setPasses(undefined as any);
+    else {
+      const vus = new Set<string>(); const liste: { e: R; b: R }[] = [];
+      ((h ?? []) as R[]).forEach((x) => {
+        const ev = Array.isArray(x.evenements) ? x.evenements[0] : x.evenements;
+        if (!ev || vus.has(x.evenement_id)) return; vus.add(x.evenement_id);
+        if (ev.statut !== 'brouillon' && !aVenir(ev)) liste.push({ e: ev, b: x });
+      });
+      setPasses(liste.sort((a, b) => +new Date(b.e.debut) - +new Date(a.e.debut)));
+    }
     const u = toutes.find((x) => x.contact_urgence_nom || x.contact_urgence_tel);
     if (u) setUrgence({ nom: u.contact_urgence_nom ?? '', tel: u.contact_urgence_tel ?? '' });
     // Messages des organisateurs (lisibles seulement des inscrits)
@@ -124,22 +138,23 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
 
   return (
     <div className="es-pile">
-      <div className="es-titre"><h2>Agenda</h2><p>Les sorties, cours et rendez-vous des pôles. Vos prix s’affichent selon votre formule ; l’inscription se fait en un toucher.</p></div>
+      <div className="es-titre"><h2>Agenda</h2><p>{vue === 'miennes' ? 'Ce à quoi vous êtes inscrit, dans l’ordre des dates, avec vos billets.' : vue === 'historique' ? 'Les activités auxquelles vous avez déjà participé.' : 'Les sorties, cours et rendez-vous des pôles. L’inscription se fait en un toucher.'}</p></div>
 
       {importants.length > 0 && vue === 'toutes' && (
         <div className="act-message important" role="status">
           <div className="act-message-tete"><b style={{ font: '600 19px var(--cond)', letterSpacing: '.03em' }}>Message important de l’organisateur</b></div>
           <p>{importants.map((e) => e.titre).join(', ')}</p>
-          <div><button className="btn sm" onClick={() => setVue('miennes')}>Lire dans « Mes activités »</button></div>
+          <div><button className="btn sm" onClick={() => setVue('miennes')}>Lire dans « Mon agenda »</button></div>
         </div>
       )}
 
       <div className="act-filtres">
         <div className="puces" role="group" aria-label="Afficher">
           <button type="button" className="puce-choix" aria-pressed={vue === 'toutes'} onClick={() => setVue('toutes')}>Tout l’agenda</button>
-          <button type="button" className="puce-choix" aria-pressed={vue === 'miennes'} onClick={() => setVue('miennes')}>Mes activités{mesIds.size ? ` (${(evs ?? []).filter((e) => mesIds.has(e.id)).length})` : ''}</button>
+          <button type="button" className="puce-choix" aria-pressed={vue === 'miennes'} onClick={() => setVue('miennes')}>Mon agenda{mesIds.size ? ` (${(evs ?? []).filter((e) => mesIds.has(e.id)).length})` : ''}</button>
+          <button type="button" className="puce-choix" aria-pressed={vue === 'historique'} onClick={() => setVue('historique')}>Mon historique{passes?.length ? ` (${passes.length})` : ''}</button>
         </div>
-        {polesPresents.length > 1 && (
+        {vue !== 'historique' && polesPresents.length > 1 && (
           <div className="puces" role="group" aria-label="Filtrer par pôle">
             <button type="button" className="puce-choix" aria-pressed={filtrePole === 'tous'} onClick={() => setFiltrePole('tous')}>Tous les pôles</button>
             {polesPresents.map((id) => { const x = pole(id); return (
@@ -147,7 +162,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                 <i aria-hidden="true" />{nomCourt(x?.nom ?? id)}</button>); })}
           </div>
         )}
-        {typesPresents.length > 1 && (
+        {vue !== 'historique' && typesPresents.length > 1 && (
           <div className="puces" role="group" aria-label="Filtrer par type">
             <button type="button" className="puce-choix" aria-pressed={filtreType === 'tous'} onClick={() => setFiltreType('tous')}>Tous les types</button>
             {TYPES.filter(([k]) => typesPresents.includes(k)).map(([k, l]) => (
@@ -156,9 +171,28 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
         )}
       </div>
 
-      {evs === null ? <p className="muted" role="status">Chargement de l’agenda…</p> : !vus.length ? (
-        <div className="es-vide"><p>{vue === 'miennes' ? 'Vous n’êtes inscrit à aucune activité à venir. Touchez « Tout l’agenda » pour choisir.' : filtrePole !== 'tous' || filtreType !== 'tous' ? 'Rien pour ce choix en ce moment. Essayez un autre pôle ou un autre type.' : 'Aucune activité à venir pour l’instant. Les prochains rendez-vous apparaîtront ici.'}</p></div>
-      ) : vus.map((e) => {
+      {vue === 'historique' ? (passes === undefined ? <p className="erreur" role="alert">L’historique n’a pas pu s’afficher. Vérifiez votre connexion et réessayez.</p> : passes === null ? <p className="muted" role="status">Chargement…</p> : !passes.length ? (
+        <div className="es-vide"><p>Rien encore. Chaque activité à laquelle vous participez s’ajoute ici, avec sa date et ce que vous avez réglé.</p></div>
+      ) : (
+        <ul className="act-histo">
+          {passes.map(({ e, b }) => {
+            const x = pole(e.pole_id);
+            const montant = Number(b.prix_applique ?? 0) * (b.nb_personnes || 1);
+            const etat = e.statut === 'annule' ? ['Activité annulée', ''] : b.annulee_le ? ['Désinscrit', ''] : b.pointe_le ? ['Présent', 'ok'] : ['Inscrit', ''];
+            return (
+              <li key={e.id} style={{ ['--pc' as any]: x?.couleur }}>
+                <span className="act-histo-date"><b>{fmtDate(e.debut, { day: 'numeric' })}</b>{fmtDate(e.debut, { month: 'short', year: 'numeric' })}</span>
+                <span className="act-histo-txt"><b>{e.titre}</b><small>{[x ? nomCourt(x.nom) : null, e.lieu].filter(Boolean).join(' · ')}</small></span>
+                <span className="act-histo-etat"><span className={`pastille ${etat[1]}`}>{etat[0]}</span>
+                  {montant > 0 && !b.annulee_le && (e.statut !== 'annule' || b.paye_le) && <small>{euros(montant)}{e.statut === 'annule' ? ' · réglé, à rembourser' : b.paye_le ? ' · réglé' : ' · non réglé'}</small>}</span>
+              </li>);
+          })}
+        </ul>
+      )) : evs === null ? <p className="muted" role="status">Chargement de l’agenda…</p> : !vus.length ? (
+        <div className="es-vide"><p>{vue === 'miennes' ? 'Rien de prévu pour l’instant. Quand vous vous inscrivez à une activité, elle arrive ici avec votre billet. Touchez « Tout l’agenda » pour choisir.' : filtrePole !== 'tous' || filtreType !== 'tous' ? 'Rien pour ce choix en ce moment. Essayez un autre pôle ou un autre type.' : 'Aucune activité à venir pour l’instant. Les prochains rendez-vous apparaîtront ici.'}</p></div>
+      ) : vus.map((e, idx) => {
+        const mois = moisDe(prochaineDate(e));
+        const nouveauMois = idx === 0 || moisDe(prochaineDate(vus[idx - 1])) !== mois;
         const b = ins[e.id];
         const px = prixDe(e, cotisant);
         const reserve = (e.reserve_porteurs || !e.public) && !valide;
@@ -171,6 +205,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
         const complet = reste === 0;
         return (
           <div key={e.id} className={cible === e.id ? 'act-cible' : undefined}>
+            {nouveauMois && <h2 className="act-mois">{mois}</h2>}
             <CarteActivite e={e} pole={pole(e.pole_id)} cotisant={cotisant} id={`act-${e.id}`} restantes={reste}>
               {erreur && <p className="erreur" role="alert">{erreur}</p>}
               {b ? (
@@ -222,7 +257,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                   ) : <div><button className="lien" onClick={() => setQuitter(e.id)}>Me désinscrire</button></div>)}
                 </div>
               ) : annulee ? null : reserve ? (
-                <div className="es-actions"><span className="pastille att">Réservé aux porteurs de la carte</span><button className="btn o sm" onClick={() => aller('carte')}>Activer ma carte</button></div>
+                <div className="es-actions"><span className="pastille att">Réservé aux porteurs de la carte</span><button className="btn o sm" onClick={() => aller('paiements')}>Activer ma carte</button></div>
               ) : complet && ouvert !== e.id ? (
                 <div className="es-actions"><span className="pastille att">Complet</span><button className="btn o sm" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button></div>
               ) : !e.inscriptions_ouvertes ? (
@@ -259,18 +294,6 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
         );
       })}
 
-      <section aria-labelledby="t-tarifs">
-        <p className="es-lab" id="t-tarifs">Mes prix pour les activités</p>
-        <div className="es-tarifs">
-          {cotisant ? (
-            <div className="es-info"><span>Cotisant ou senior à jour</span><b>Jusqu’à −{pct} %</b>
-              <p>Sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité : votre prix est affiché sur chaque activité.</p></div>
-          ) : (
-            <div className="es-info"><span>Avec la cotisation</span><b>Jusqu’à −{pct} %</b>
-              <p>Avec la carte (30 € par an), vous accédez à toutes les activités. Avec la cotisation (30 €/mois), jusqu’à −{pct} % sur les sorties, cours et ateliers ; seniors (à partir de {ageSenior} ans) : 10 €/mois, même remise que les cotisants. Exemple : une sortie à 20 € → {euros(prixCotisantDe(20, pct))} pour un cotisant.</p></div>
-          )}
-        </div>
-      </section>
     </div>
   );
 }

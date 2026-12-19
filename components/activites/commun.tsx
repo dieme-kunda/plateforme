@@ -237,9 +237,8 @@ export function CarteActivite({ e, pole, cotisant, children, compacte, id, statu
         <div className="act-prix">
           {px ? (<>
             <b>{euros(px.mien)}</b>
-            {cotisant && px.reduit < px.plein && <><s>{euros(px.plein)}</s><span className="pastille ok">Prix cotisant/senior · −{pctEconomie(px.plein, px.reduit)} %</span></>}
-            {!cotisant && px.reduit < px.plein && <span className="muted">Cotisant/senior : {euros(px.reduit)} (−{pctEconomie(px.plein, px.reduit)} %)</span>}
-            {!cotisant && px.reduit < px.plein && <span className="act-economie">Vous économiseriez {euros(px.plein - px.reduit)} avec la cotisation.</span>}
+            {cotisant && px.reduit < px.plein && <><s>{euros(px.plein)}</s><span className="pastille ok">Prix cotisant ou senior</span></>}
+            {!cotisant && px.reduit < px.plein && <span className="muted">Cotisant ou senior : {euros(px.reduit)}</span>}
           </>) : <b>{e.tarif || 'Entrée libre'}</b>}
         </div>
         {children}

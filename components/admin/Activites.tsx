@@ -693,7 +693,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
               <button className="btn act-p" disabled={!texte.trim() || envoi} onClick={envoyer}>{envoi ? 'Envoi…' : 'Envoyer aux inscrits'}</button>
               {texte.trim() && <BoutonCopier texte={`*${e.titre}*\n${important ? 'IMPORTANT : ' : ''}${texte.trim()}\n\n— Diémé Kunda`} libelle="Copier pour WhatsApp" />}
             </div>
-            <small className="aide">Le message apparaît dans « Mes activités » de chaque inscrit. Pour être sûr qu’il soit lu à temps, copiez-le aussi dans le groupe WhatsApp.</small>
+            <small className="aide">Le message apparaît dans « Mon agenda » de chaque inscrit. Pour être sûr qu’il soit lu à temps, copiez-le aussi dans le groupe WhatsApp.</small>
           </div>
         )}
         {!msgs.length ? <p className="muted">Aucun message envoyé pour le moment.</p> : (
