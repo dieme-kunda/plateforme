@@ -7,7 +7,7 @@ import { Chargement, Feuille, Ico, RIEN_ENREGISTRE, Vide, messageErreur, type R 
 
 export const CATEGORIES_MOTS: [string, string][] = [
   ['salutations', 'Salutations'], ['politesse', 'Politesse'], ['famille', 'Famille'],
-  ['fetes', 'Fêtes et cérémonies'], ['vie_quotidienne', 'Vie quotidienne'], ['proverbes', 'Proverbes'],
+  ['fetes', 'Fêtes et cérémonies'], ['vie_quotidienne', 'Vie quotidienne'], ['phrases', 'Phrases utiles'], ['proverbes', 'Proverbes'],
 ];
 const VIDE: R = { mot: '', sens: '', usage: '', reponse: '', categorie: 'salutations', publie: false, ordre: 100, variante: '', source: '', statut: 'valide' };
 const STATUTS: Record<string, [string, string]> = {

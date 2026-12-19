@@ -8,7 +8,7 @@ import './joola.css';
 type Mot = { id: string; mot: string; sens: string | null; usage: string | null; reponse: string | null; categorie: string; variante: string | null };
 const CATS: [string, string][] = [
   ['salutations', 'Salutation'], ['politesse', 'Politesse'], ['famille', 'Famille'],
-  ['fetes', 'Fêtes et cérémonies'], ['vie_quotidienne', 'Vie de tous les jours'], ['proverbes', 'Proverbe'],
+  ['fetes', 'Fêtes et cérémonies'], ['vie_quotidienne', 'Vie de tous les jours'], ['phrases', 'Phrase utile'], ['proverbes', 'Proverbe'],
 ];
 const STATUT: Record<string, string> = { propose: 'Chez la Culture', a_verifier: 'Chez la Culture', valide: 'Retenu', refuse: 'Pas retenu' };
 
@@ -86,7 +86,7 @@ function Proposer({ fermer }: { fermer: () => void }) {
   return (
     <div className="mdj-form">
       <div className="grille2">
-        <label className="champ"><span>Le mot en joola</span><input className="input" lang="dyo" value={f.mot} maxLength={80} onChange={(e) => setF({ ...f, mot: e.target.value })} /></label>
+        <label className="champ"><span>{f.categorie === 'phrases' ? 'La phrase en joola' : 'Le mot en joola'}</span><input className="input" lang="dyo" value={f.mot} maxLength={['phrases', 'proverbes'].includes(f.categorie) ? 200 : 80} onChange={(e) => setF({ ...f, mot: e.target.value })} /></label>
         <label className="champ"><span>Ce qu’il veut dire</span><input className="input" value={f.sens} maxLength={200} onChange={(e) => setF({ ...f, sens: e.target.value })} /></label>
       </div>
       <label className="champ"><span>Quand le dit-on ? (facultatif)</span><input className="input" value={f.usage} maxLength={300} onChange={(e) => setF({ ...f, usage: e.target.value })} placeholder="Le matin, quand on arrive chez quelqu’un…" /></label>
