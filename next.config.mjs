@@ -1,5 +1,17 @@
 /** @type {import('next').NextConfig} */
 // Numéro de version gravé dans chaque build : l'application compare avec /api/version pour se mettre à jour toute seule
 const VERSION = process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || String(Date.now());
-const nextConfig = { serverExternalPackages: ['qrcode'], experimental: { serverActions: { bodySizeLimit: '2mb' } }, env: { NEXT_PUBLIC_VERSION: VERSION } };
+// En-têtes de sécurité : le site ne s'affiche pas dans le cadre d'un autre site, pas de fuite d'adresse, caméra pour le scan seulement
+const ENTETES = [
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://*.helloasso.com https://*.helloasso-sandbox.com; object-src 'none'" },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(), payment=()' },
+];
+const nextConfig = {
+  serverExternalPackages: ['qrcode'], experimental: { serverActions: { bodySizeLimit: '2mb' } }, env: { NEXT_PUBLIC_VERSION: VERSION },
+  poweredByHeader: false,
+  async headers() { return [{ source: '/:path*', headers: ENTETES }]; },
+};
 export default nextConfig;

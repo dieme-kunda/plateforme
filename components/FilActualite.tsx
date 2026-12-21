@@ -138,7 +138,7 @@ export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonc
                   ? <button type="button" className="btn cr" onClick={() => ouvrirEvenement(it.src)}>Voir et s’inscrire</button>
                   : it.src.slug
                     ? <a className="btn cr" href={`/actualites/${it.src.slug}`}>{it.rubrique === 'appel' ? 'Voir et participer' : 'Lire la suite'}</a>
-                    : it.src.action_url
+                    : it.src.action_url && /^(https:\/\/|\/[^/])/i.test(it.src.action_url)
                     ? <a className="btn cr" href={it.src.action_url}>{it.src.action_libelle || 'En savoir plus'}</a>
                     : it.src.slug ? <a className="btn cr" href={`/actualites/${it.src.slug}`}>Lire la suite</a>
                     : ouvrirAnnonce ? <button type="button" className="btn cr" onClick={() => ouvrirAnnonce(it.src)}>Lire l’annonce</button> : null}

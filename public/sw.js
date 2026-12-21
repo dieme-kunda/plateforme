@@ -120,7 +120,10 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || '/espace', self.location.origin).href;
+  // Jamais de lien vers un autre site depuis une notification
+  let u = new URL((e.notification.data && e.notification.data.url) || '/espace', self.location.origin);
+  if (u.origin !== self.location.origin) u = new URL('/espace', self.location.origin);
+  const url = u.href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((fen) => {
     for (const f of fen) { if (f.url.startsWith(self.location.origin) && 'focus' in f) { f.navigate(url); return f.focus(); } }
     return self.clients.openWindow(url);
