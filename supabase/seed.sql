@@ -43,7 +43,7 @@ insert into reglages (cle, valeur, libelle) values
  ('email_contact','contactdiemekunda@gmail.com','Adresse de contact'),
  ('siege','Deuil-la-Barre (Val-d''Oise)','Siège social (ville seulement)'),
  ('rna','W952016533','Numéro RNA'),
- ('bandeau','Forum des familles Diémé Kunda — dimanche 10 janvier 2027, 12 h – 17 h, Paris 19e','Bandeau d''annonce en haut du site (vide = masqué)')
+ ('bandeau','Forum des familles Diémé Kunda — dimanche 17 janvier 2027, 12 h – 17 h, Paris 19e','Bandeau d''annonce en haut du site (vide = masqué)')
 on conflict (cle) do nothing;
 
 insert into canaux (nom, description, type, ouvert_a_tous, lecture_seule, ordre) values
@@ -65,13 +65,13 @@ values ('forum-2027','Forum des familles Diémé Kunda',
  'Venez découvrir l''organisation familiale, ses pôles et ses projets.',
  'Un après-midi pour se retrouver, découvrir les pôles et adhérer. Accueil et restauration, salle Communication, salle Solidarité, salle Juridique & Finances, puis un parcours en trois univers : Culture & Patrimoine, Éducation & Jeunesse, Entrepreneuriat. Ouvert à toutes les familles.',
  'École Plaisir d''Enfance','56 rue du Pré-Saint-Gervais, 75019 Paris',
- '2027-01-10 12:00:00+01','2027-01-10 17:00:00+01', 150, 'Entrée libre', true)
+ '2027-01-17 12:00:00+01','2027-01-17 17:00:00+01', 150, 'Entrée libre', true)
 on conflict (slug) do nothing;
 
 insert into publications (titre, resume, contenu, public, publie, publie_le, action, action_libelle, evenement_id)
-select 'Le 10 janvier, toutes les familles se retrouvent',
+select 'Le 17 janvier, toutes les familles se retrouvent',
  'Diémé Kunda est officiellement enregistrée. Premier grand rendez-vous : le forum des familles.',
- 'Notre organisation familiale est désormais officiellement enregistrée. Pour la présenter à tous, nous vous attendons au forum des familles, le dimanche 10 janvier 2027 de 12 h à 17 h, à l''École Plaisir d''Enfance (Paris 19e). Inscrivez-vous pour que nous puissions bien vous accueillir.',
+ 'Notre organisation familiale est désormais officiellement enregistrée. Pour la présenter à tous, nous vous attendons au forum des familles, le dimanche 17 janvier 2027 de 12 h à 17 h, à l''École Plaisir d''Enfance (Paris 19e). Inscrivez-vous pour que nous puissions bien vous accueillir.',
  true, true, now(), 'inscription', 'Je m''inscris au forum', id
 from evenements where slug = 'forum-2027'
-and not exists (select 1 from publications where titre like 'Le 10 janvier%');
+and not exists (select 1 from publications where titre like 'Le 10 janvier%' or titre like 'Le 17 janvier%');

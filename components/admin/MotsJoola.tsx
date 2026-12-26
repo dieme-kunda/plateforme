@@ -125,7 +125,7 @@ export default function MotsJoola() {
         {f && (
           <div className="ad-pile">
             <label className="champ"><span>Le mot en joola</span>
-              <input className="input" value={f.mot} onChange={(e) => setF({ ...f, mot: e.target.value })} placeholder="Ex. Kasumay" /></label>
+              <input className="input" value={f.mot} onChange={(e) => setF({ ...f, mot: e.target.value })} placeholder="Ex. Kasuumay" /></label>
             <label className="champ"><span>Le sens en français</span>
               <input className="input" value={f.sens ?? ''} onChange={(e) => setF({ ...f, sens: e.target.value })} /></label>
             <label className="champ"><span>Quand le dire (facultatif)</span>

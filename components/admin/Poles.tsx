@@ -33,9 +33,12 @@ const REPARTITIONS: Record<string, Def[]> = {
 // Colonnes de la liste nominative
 type Col = [string, string, (l: R) => string];
 const lib = (t: [string, string][], k?: string | null) => (k ? t.find(([c]) => c === k)?.[1] ?? k : '');
-const besoins = (l: R) => ((l.besoins as string[] | null) ?? []).map((b) => lib(BESOINS, b)).join(', ');
+// « Handicap, TDAH ou DYS » est une donnée de santé : visible seulement du pôle Solidarité et du gouvernement.
+const SANTE = new Set(['handicap']);
+const besoinsDe = (voirSante: boolean) => (l: R) => ((l.besoins as string[] | null) ?? []).filter((b) => voirSante || !SANTE.has(b)).map((b) => lib(BESOINS, b)).join(', ');
+const besoins = besoinsDe(false);
 const age = (l: R) => (l.age != null ? `${l.age} ans` : '');
-const COLONNES: Record<string, Col[]> = {
+const COLONNES_BASE: Record<string, Col[]> = {
   education: [['age', 'Âge', age], ['classe', 'Classe', (l) => l.classe ?? ''], ['etablissement', 'Établissement', (l) => l.etablissement ?? ''],
     ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? '']],
   solidarite: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? ''], ['pays', 'Pays', (l) => l.pays ?? '']],
@@ -44,6 +47,10 @@ const COLONNES: Record<string, Col[]> = {
   entrepreneuriat: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['metier', 'Métier', (l) => l.metier ?? ''],
     ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? '']],
 };
+
+/** Colonnes d'un pôle ; le besoin de santé n'apparaît que si `voirSante` (direction Solidarité ou gouvernement). */
+const colonnesDe = (pole: string, voirSante: boolean): Col[] =>
+  (COLONNES_BASE[pole] ?? []).map(([k, lb, f]) => (k === 'besoins' ? [k, lb, besoinsDe(voirSante)] : [k, lb, f]) as Col);
 
 const pluriel = (n: number, s: string, p = `${s}s`) => `${n} ${n > 1 ? p : s}`;
 
@@ -191,7 +198,9 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
   if (demande) return <Demandes param={demande} dans={dans} />;
 
   const liste = (v?.liste as R[] | null) ?? null;
-  const cols = COLONNES[pole] ?? [];
+  // Donnée de santé (handicap, TDAH, DYS) : seulement la direction du pôle Solidarité et le gouvernement (comme vue_pole)
+  const voirSante = gouv || poles.some((p) => p.id === 'solidarite' && p.dirige);
+  const cols = colonnesDe(pole, voirSante);
   const exporter = () => {
     if (!liste) return;
     exporterCsv(`pole-${pole}-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -224,7 +233,7 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
         <section aria-labelledby="t-pole-chiffres" className="ad-pile">
           <h2 id="t-pole-chiffres" className="ad-h2">Les familles en chiffres</h2>
           <div className="ad-chiffres grands">
-            {(CHIFFRES[pole] ?? Object.entries(v.chiffres ?? {}).filter(([, x]) => typeof x === 'number').map(([k]) => [k, k] as Def)).map(([k, l]) => (
+            {(CHIFFRES[pole] ?? Object.entries(v.chiffres ?? {}).filter(([, x]) => typeof x === 'number').map(([k]) => [k, k] as Def)).filter(([k]) => !SANTE.has(k) || (voirSante && v.chiffres?.[k] != null)).map(([k, l]) => (
               <div key={k} className="ad-chiffre"><b>{Number(v.chiffres?.[k] ?? 0)}</b><span>{l}</span></div>))}
           </div>
           {(REPARTITIONS[pole] ?? []).map(([k, l]) => {

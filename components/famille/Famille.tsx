@@ -99,6 +99,8 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
   const recues = fiche.rattachements.recues.filter((r) => r.statut === 'en_attente');
   const envoyees = fiche.rattachements.envoyees.slice(0, 8);
   const moi = fiche.moi;
+  // Suis-je parent de cette personne ? (mes enfants, sauf l'enfant de mon conjoint seulement : lien « alliance »)
+  const parentDe = (id: string) => fiche.enfants.some((e) => e.id === id && e.qualite !== 'alliance');
   const monNom = moi?.nom ?? profil?.nom ?? '';
 
   const editeurDe = (zone: string) => editeur && editeur.zone === zone ? (
@@ -152,7 +154,10 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
               </div>
             </div>)}
           {!masque && (moiMeme || (p.modifiable !== false && !p.est_membre)) && !mineur && (
-            <ChoixPhoto personneId={p.id} actuelle={p.photo} mineur={!!p.mineur} quoi={moiMeme ? 'ma photo' : 'une photo'} onFini={() => charger()} />)}
+            // Photo d'un mineur : seulement par l'un de ses parents (l'accord de l'autre parent est alors demandé)
+            p.mineur && !moiMeme && !parentDe(p.id)
+              ? <span className="fa-detail">La photo d’un enfant ne peut être ajoutée que par l’un de ses parents.</span>
+              : <ChoixPhoto personneId={p.id} actuelle={p.photo} mineur={!!p.mineur && !moiMeme} quoi={moiMeme ? 'ma photo' : 'une photo'} onFini={() => charger()} />)}
           {moiMeme && <span className="fa-detail">Vos informations se modifient dans « Moi ».</span>}
         </div>
       </details>

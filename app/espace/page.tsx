@@ -29,7 +29,7 @@ import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/compo
 import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
-import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
+import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, FORUM_DATE, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
 import '../espace.css';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
@@ -481,7 +481,7 @@ function BandeauCarte({ aller, texte = TEXTE_CARTE_ATTENTE }: { aller: Aller; te
 function CommentPayer() {
   return (
     <div className="es-payer">
-      <p><b>Au forum du 10 janvier</b> : payez 30 € en espèces à l’accueil. Un reçu numéroté vous est remis et votre carte s’active tout de suite.</p>
+      <p><b>Au forum du {FORUM_DATE.court}</b> : payez 30 € en espèces à l’accueil. Un reçu numéroté vous est remis et votre carte s’active tout de suite.</p>
       <p><b>Toute l’année</b> : réglez auprès du bureau (la trésorerie de la maison), qui vous remet un reçu et active votre carte.</p>
       <p className="muted">Le paiement en ligne ouvre bientôt.</p>
     </div>
@@ -702,7 +702,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   return (
     <div className="es-pile es-accueil">
       <section className="es-bonjour" aria-label="Bienvenue">
-        <h1>Kasumay, <em>{p.prenom}.</em><small lang="fr">Bonjour, bienvenue chez vous.</small></h1>
+        <h1>Kasuumay, <em>{p.prenom}.</em><small lang="fr">Bonjour, bienvenue chez vous.</small></h1>
         <div className="es-mini">
           <div className="es-mini-haut"><span className="es-mini-av" aria-hidden="true">{initialesDe(p.prenom, p.nom)}</span>
             <div><b>{p.prenom} {p.nom}</b><span>{p.numero_membre} · {valide ? 'carte active' : 'carte à activer'}</span></div></div>
@@ -1275,7 +1275,7 @@ function MesPaiements({ p, aller }: { p: R; aller: Aller }) {
       {!valide && (
         <section className="panneau es-action" aria-labelledby="t-activer">
           <h3 id="t-activer">Activer ma carte · 30 €</h3>
-          <p style={{ margin: 0 }}>Elle ouvre les services et vaut jusqu’au 31 décembre {finCarte().slice(0, 4)}. Au forum du 10 janvier, payez en espèces à l’accueil : la carte s’active tout de suite, avec un reçu.</p>
+          <p style={{ margin: 0 }}>Elle ouvre les services et vaut jusqu’au 31 décembre {finCarte().slice(0, 4)}. Au forum du {FORUM_DATE.court}, payez en espèces à l’accueil : la carte s’active tout de suite, avec un reçu.</p>
           <PayerEnLigne objet="carte" libelle="Payer ma carte en ligne" />
         </section>
       )}
@@ -1562,7 +1562,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
 
         {etape === 2 && (<>
           <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
-          {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle : seul le référent du pôle Solidarité la lit.</div>}
+          {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</div>}
           {pourListe.length > 0 && (
             <div className="champ"><span>Pour qui ?</span>
               <div className="puces" role="radiogroup" aria-label="Pour qui">
@@ -1621,7 +1621,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
           </div>
           <div className="panneau"><p className="es-lab">Ce qui va se passer</p>
             <ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
-            <p className="muted" style={{ margin: '14px 0 0' }}>Nous informons, orientons, mettons en relation et accompagnons. Une demande d’accompagnement est un service, pas une aide financière.</p></div>
+            <p className="muted" style={{ margin: '14px 0 0' }}>Nous informons, orientons, mettons en relation et accompagnons.{/deuil/i.test(f.motif) ? '' : ' Une demande d’accompagnement est un service, pas une aide financière.'}</p></div>
         </>)}
       </div>
 
@@ -1693,7 +1693,7 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
       <div className="es-dem-tete" style={{ display: 'flex', gap: 14 }}><Picto n={pictoService(d.service_id)} style={{ width: 44, height: 44, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.8 }} />
         <div className="es-titre" style={{ gap: 4 }}><span className="es-lab" style={{ margin: 0 }}>{s?.nom}{d.urgente ? ' · urgente' : ''}</span><h2 style={{ fontSize: 'clamp(28px,4vw,38px)' }}>{d.objet}</h2>
           <p>Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{referent ? ` · Référent : ${referent}` : ''}</p></div></div>
-      {d.sante && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle : seul le référent du pôle Solidarité la lit.</div>}
+      {d.sante && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</div>}
       <div className="panneau" style={{ display: 'grid', gap: 18 }}>
         <Frise statut={d.statut} />
         <p style={{ margin: 0 }}>{aide[d.statut]}</p>
@@ -2023,7 +2023,7 @@ function Accompagne({ aller, valide }: { aller: Aller; valide: boolean }) {
       <div className="es-accomp-img" style={{ backgroundImage: 'url(/img/solidarite.webp)', borderRadius: 'var(--r-l)', minHeight: 240 }} role="img" aria-label="Silhouettes de dos, réunies" />
       <ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
       <div className="es-infos">
-        <div className="es-info"><span>Ce que vous pouvez attendre de nous</span><b>Écoute, discrétion, sérieux</b><p>Les demandes de santé ne sont lues que par le référent du pôle Solidarité.</p></div>
+        <div className="es-info"><span>Ce que vous pouvez attendre de nous</span><b>Écoute, discrétion, sérieux</b><p>Les demandes de santé : seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</p></div>
         <div className="es-info"><span>Et l’argent ?</span><b>Un service, pas une aide financière</b><p>Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, selon des critères écrits et dans la limite des fonds disponibles. Cotiser donne des prix réduits, pas un droit à une aide.</p></div>
         <div className="es-info"><span>Ce que nous ne sommes pas</span><b>Ni avocat, ni notaire</b><p>Nous ne remplaçons ni l’avocat, ni le notaire, ni l’assistante sociale. Nous informons, expliquons, orientons, mettons en relation et accompagnons.</p></div>
       </div>
@@ -2042,7 +2042,7 @@ function Aide({ aller, installEvt }: { aller: Aller; installEvt: any }) {
     ['Ma carte marche-t-elle sans réseau ?', <p>Oui. Après une première ouverture avec internet, votre carte reste enregistrée sur ce téléphone. Dans une salle sans réseau, ouvrez simplement « Ma carte ».</p>],
     ['Comment activer ma carte ?', <p>Votre carte s’active dès que vos 30 € par an sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu numéroté. Le paiement en ligne ouvre bientôt.</p>],
     ['Combien ça coûte ?', <p>La carte : 30 € par an, obligatoire pour les services. La cotisation mensuelle (30 € par mois) est facultative ; seniors (à partir de {ageSenior} ans) : 10 €/mois, même remise que les cotisants. Elle donne jusqu’à −{pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité : chaque activité affiche le prix normal et le prix cotisant ou senior. Exemple : une sortie à 20 € → {((n) => (n % 1 ? n.toFixed(2) : String(n)).replace('.', ','))(prixCotisantDe(20, pct))} € pour un cotisant.</p>],
-    ['Qui voit mes informations ?', <p>Vos informations servent à la maison et à personne d’autre. Le répertoire ne montre que les porteurs de la carte qui l’ont accepté, et jamais les mineurs. Les demandes de santé ne sont lues que par le référent du pôle Solidarité. Vous pouvez modifier vos choix dans « Ma fiche ».</p>],
+    ['Qui voit mes informations ?', <p>Vos informations servent à la maison et à personne d’autre. Le répertoire ne montre que les porteurs de la carte qui l’ont accepté, et jamais les mineurs. Les demandes de santé : seules les personnes du pôle Solidarité qui suivent votre demande la lisent. Vous pouvez modifier vos choix dans « Ma fiche ».</p>],
     ['Je veux aider un parent à s’inscrire', <p>Créez son compte avec <b>sa propre adresse e-mail</b> : le code arrive dans sa boîte, vous le lisez ensemble. Il n’a pas d’e-mail ? Au forum ou à la maison, une personne de l’équipe fait l’inscription avec lui. Vous pouvez aussi régler sa carte pour lui.</p>],
     ['Que se passe-t-il après une demande ?', <><p>Une personne du pôle concerné la prend en charge et vous recontacte comme vous l’avez choisi. Vous suivez chaque étape dans « Mes demandes », comme un colis.</p><button className="btn sm o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></>],
     ['Comment modifier ma fiche ?', <><p>Allez dans « Ma fiche » et touchez « Modifier ma fiche ».</p><button className="btn sm o" onClick={() => aller('fiche')}>Ma fiche</button></>],

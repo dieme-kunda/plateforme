@@ -32,6 +32,11 @@ export async function GET(request: NextRequest) {
       retour.searchParams.set('erreur', versMdp ? 'lien-mdp' : 'lien');
       return NextResponse.redirect(retour);
     }
+    // Confirmation d'un compte créé avec mot de passe (signUp renvoie ici, sans « suite ») : on note qu'il a un mot de passe,
+    // pour ne plus lui proposer « Créer mon mot de passe » dans « À faire ».
+    if (type === 'signup' || (code && !url.searchParams.has('suite'))) {
+      await sb.from('profils').update({ mot_de_passe_le: new Date().toISOString() }).eq('id', user.id).is('mot_de_passe_le', null);
+    }
     const { data } = await sb.from('profils').select('charte_signee_le, fiche_complete').eq('id', user.id).maybeSingle();
     if (!versMdp && (!data?.charte_signee_le || !data?.fiche_complete)) return NextResponse.redirect(new URL('/bienvenue', url.origin));
   }

@@ -15,14 +15,22 @@ export function PiecesDemande({ demande, modifiable = true }: { demande: string;
   const [pieces, setPieces] = useState<R[] | null>(null);
   const [nature, setNature] = useState('cv');
   const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
+  // Utilisateur connecté : seul l'auteur d'un dépôt (colonne ajoute_par) peut retirer sa pièce.
+  const [moi, setMoi] = useState<string | null>(null);
+  useEffect(() => { sb.auth.getUser().then(({ data }) => setMoi(data.user?.id ?? null)); }, [sb]);
   const charger = useCallback(() => { sb.from('demande_pieces').select('*').eq('demande_id', demande).order('created_at', { ascending: false }).then(({ data }) => setPieces(data ?? [])); }, [sb, demande]);
   useEffect(() => { charger(); }, [charger]);
   const retirer = async (x: R) => {
     if (!window.confirm(`Retirer « ${x.nom_fichier} » ? Le fichier sera supprimé.`)) return;
     setErr('');
-    const { error } = await sb.from('demande_pieces').delete().eq('id', x.id);
-    if (error) return setErr('Le fichier n’a pas pu être retiré.');
-    await sb.storage.from('pieces').remove([x.chemin]); charger();
+    // 1. On supprime d'abord la ligne ; on vérifie qu'une ligne a bien été supprimée (la règle d'accès peut en toucher 0 sans erreur).
+    const { data, error } = await sb.from('demande_pieces').delete().eq('id', x.id).select('id');
+    if (error) return setErr('Le fichier n’a pas pu être retiré. Réessayez.');
+    if (!data || data.length === 0) { charger(); return setErr('Ce fichier n’a pas été retiré : seule la personne qui l’a déposé peut le retirer.'); }
+    // 2. Seulement alors, on efface le fichier du stockage.
+    const rm = await sb.storage.from('pieces').remove([x.chemin]);
+    if (rm.error) setErr('La pièce est retirée de la liste, mais le fichier n’a pas pu être effacé du stockage. Prévenez l’équipe.');
+    charger();
   };
   const ajouter = async (f: File | null) => {
     if (!f) return; setErr(''); setEnvoi(true);
@@ -38,7 +46,7 @@ export function PiecesDemande({ demande, modifiable = true }: { demande: string;
             <span className="em-piece-nom"><b>{x.nom_fichier}</b><small>{[tailleFichier(x.taille), fmt(x.created_at)].filter(Boolean).join(' · ')}</small></span>
             <span className="em-actions"><button type="button" className="btn o sm" onClick={() => ouvrirPiece(x)}>Ouvrir</button>
               <button type="button" className="lien" onClick={() => ouvrirPiece(x, true)}>Télécharger</button>
-              {modifiable && <button type="button" className="lien" onClick={() => retirer(x)}>Retirer</button>}</span>
+              {modifiable && moi !== null && x.ajoute_par === moi && <button type="button" className="lien" onClick={() => retirer(x)}>Retirer</button>}</span>
           </li>))}</ul>
       ) : <p className="muted" style={{ margin: 0 }}>Pas encore de CV ni de lettre.</p>}
       {modifiable && (

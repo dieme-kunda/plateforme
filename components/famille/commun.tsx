@@ -21,6 +21,8 @@ export type Personne = {
   decede?: boolean; date_deces?: string | null; annee_deces?: number | null;
   origine?: 'joola' | 'autre' | null; origine_precision?: string | null;
   visibilite?: 'foyer' | 'membres'; est_membre?: boolean; mineur?: boolean; modifiable?: boolean;
+  /** Déclaré par la personne qui ajoute la fiche quand l'âge est inconnu (colonne personnes.mineur_declare). */
+  mineur_declare?: boolean | null;
   niveau?: 'complet' | 'defunt' | 'membres' | 'mineur' | 'masque'; generation?: number; masque?: boolean;
   qualite?: string | null; lien_id?: string; demi?: boolean; role?: string; enfant_id?: string;
   /* Famille V3 */
@@ -429,6 +431,8 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     originePrecision: initial?.origine_precision ?? '',
     memePere: aPere, memeMere: aMere,
     membre: false, numero: '', cible: null as Proche | null,
+    // « Cette personne a-t-elle moins de 18 ans ? » quand aucune date ni année n'est connue
+    mineurDeclare: (initial?.mineur_declare ?? null) as boolean | null,
   }));
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [errG, setErrG] = useState('');
@@ -443,7 +447,11 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
 
   /* Ce que l'on montre, selon la personne */
   const age = f.dateN ? ageDe(f.dateN) : f.anneeN ? anneeCourante() - f.anneeN : null;
-  const mineurFiche = role === 'enfant' ? !!f.dateN && estMineurDate(f.dateN) : age !== null && age < 18;
+  // Ajout sans date ni année de naissance : on demande obligatoirement si la personne est mineure.
+  // Pas pour le père, la mère ou les grands-parents (forcément majeurs), ni pour l'enfant (date obligatoire), ni pour un défunt.
+  const demanderMineur = creation && !estParent && role !== 'enfant' && !f.decede && !f.dateN && !f.anneeN;
+  const mineurFiche = role === 'enfant' ? !!f.dateN && estMineurDate(f.dateN)
+    : age !== null ? age < 18 : demanderMineur && f.mineurDeclare === true;
   const femme = role === 'mere' || (role !== 'pere' && f.sexe === 'F');
   const voirNomUsage = femme && !mineurFiche;
   const voirSituation = !f.decede;
@@ -471,6 +479,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     else if (avecRattachement && !f.cible && !/^DK-\d{4}-\d{3,5}$/i.test(f.numero.trim())) e.numero = 'Le numéro de membre ressemble à DK-2027-0042.';
     if (!f.prenom.trim() && !(avecRattachement && (f.cible || f.numero.trim()))) e.prenom = 'Il nous manque le prénom.';
     if (role === 'enfant' && !f.dateN) e.dateN = 'Choisissez le jour, le mois et l’année : la date protège les mineurs.';
+    if (demanderMineur && f.mineurDeclare === null) e.mineurDeclare = 'Répondez Oui ou Non : sans date de naissance, c’est ce qui protège les mineurs.';
     if (f.decede && f.anneeD && f.anneeN && f.anneeD < f.anneeN) e.anneeD = 'L’année du décès est avant l’année de naissance.';
     if (role === 'fratrie' && creation && !f.memePere && !f.memeMere) e.parents = 'Choisissez au moins un parent en commun.';
     if (f.accordOrigine && !f.origine) e.origine = 'Choisissez Joola ou Autre, ou décochez l’accord.';
@@ -531,17 +540,20 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     }
     let id: string | null = initial?.id ?? null;
     let res: { data: any; error: any } = { data: null, error: null };
+    // Colonne personnes.mineur_declare : réponse à « moins de 18 ans ? » quand l'âge est inconnu ;
+    // false pour un parent ou grand-parent (forcément majeur) ; null quand la date ou l'année suffit.
+    const mineurDeclare: boolean | null = demanderMineur ? f.mineurDeclare : estParent ? false : null;
     if (initial) res = await sb.rpc('modifier_personne', { p_id: initial.id, p_donnees: d });
     else if (d.prenom) {
-      if (estParent) res = await sb.rpc('ajouter_parent', { p_pour: pour ?? null, p_sexe: role === 'pere' ? 'M' : 'F', p_donnees: d });
-      else if (role === 'conjoint') res = await sb.rpc('ajouter_conjoint', { p_donnees: d, p_qualite: f.qualite });
+      if (estParent) res = await sb.rpc('ajouter_parent', { p_pour: pour ?? null, p_sexe: role === 'pere' ? 'M' : 'F', p_donnees: d, p_mineur_declare: mineurDeclare });
+      else if (role === 'conjoint') res = await sb.rpc('ajouter_conjoint', { p_donnees: d, p_qualite: f.qualite, p_mineur_declare: mineurDeclare });
       else if (role === 'enfant') {
         // « de mon conjoint seulement » : lien gardé pour la cohérence, jamais affiché
         const autre = f.filiation === 'moi' ? null : (f.autreParent || null);
         const qualite = f.filiation === 'conjoint' ? 'alliance' : f.qualite;
-        res = await sb.rpc('ajouter_enfant', { p_donnees: majeur ? { ...d, au_foyer: f.auFoyer } : d, p_autre_parent: autre, p_qualite: qualite });
+        res = await sb.rpc('ajouter_enfant', { p_donnees: majeur ? { ...d, au_foyer: f.auFoyer } : d, p_autre_parent: autre, p_qualite: qualite, p_mineur_declare: mineurDeclare });
       }
-      else res = await sb.rpc('ajouter_frere_soeur', { p_donnees: d, p_meme_pere: f.memePere, p_meme_mere: f.memeMere });
+      else res = await sb.rpc('ajouter_frere_soeur', { p_donnees: d, p_meme_pere: f.memePere, p_meme_mere: f.memeMere, p_mineur_declare: mineurDeclare });
       if (!res.error) id = res.data as string;
     }
     if (res.error) { setEnvoi(false); return setErrG(messageErreur(res.error)); }
@@ -633,6 +645,13 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
         {(estParent || role === 'fratrie') && (
           <Champ id={`${uid}-an`} label="Année de naissance" facultatif aide={estParent ? 'Une année suffit, même approximative.' : undefined}>
             <ChoixAnnee label="Année de naissance" valeur={f.anneeN} onChange={(v) => maj('anneeN', v)} min={1880} />
+          </Champ>)}
+
+        {demanderMineur && (
+          <Champ id={`${uid}-mineur`} label="Cette personne a-t-elle moins de 18 ans ?" erreur={errs.mineurDeclare}
+            aide="Sans date de naissance, votre réponse protège les mineurs (photo, coordonnées, registre).">
+            <Tuiles petites label="Cette personne a-t-elle moins de 18 ans ?" valeur={f.mineurDeclare === null ? '' : f.mineurDeclare ? 'oui' : 'non'}
+              onChange={(v) => maj('mineurDeclare', v === 'oui')} options={[{ v: 'oui', t: 'Oui' }, { v: 'non', t: 'Non' }]} />
           </Champ>)}
 
         {estParent ? (

@@ -89,7 +89,7 @@ function DetailCagnotte({ slug, retour }: { slug: string; retour: () => void }) 
   const [dons, setDons] = useState<R[]>([]);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
-  const [feuille, setFeuille] = useState<'don' | 'sortie' | null>(null);
+  const [feuille, setFeuille] = useState<'don' | 'sortie' | 'cloture' | null>(null);
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('cagnotte_etat', { p_slug: slug });
     if (error) { setErr(messageErreur(error)); return; }
@@ -111,6 +111,21 @@ function DetailCagnotte({ slug, retour }: { slug: string; retour: () => void }) 
   const fonction = moi?.fonction_bureau as string | undefined;
   const lien = `${location.origin}/cagnotte/${e.slug}`;
   const env: R[] = e.enveloppes ?? [];
+  // Même calcul que cloturer_cagnotte : dons (moins remboursements) moins sorties validées ou payées.
+  const solde = Math.round((env.reduce((a, x) => a + Number(x.recu ?? 0), 0) - env.reduce((a, x) => a + Number(x.sorti ?? 0), 0)) * 100) / 100;
+  const enAttente = sorties.filter((s) => s.statut === 'a_valider' || s.statut === 'validee').length;
+  const clore = async () => {
+    if (e.statut === 'close') { await faire(sb.rpc('cloturer_cagnotte', { p_cagnotte: e.id, p_ouvrir: true }), 'Cagnotte rouverte.'); return; }
+    // Solde nul et aucune sortie en attente : rien à demander
+    if (solde === 0 && enAttente === 0) {
+      setErr(''); setMsg('');
+      const { error } = await sb.rpc('cloturer_cagnotte', { p_cagnotte: e.id, p_ouvrir: false });
+      if (!error) { setMsg('Cagnotte close.'); await charger(); return; }
+      // la base a trouvé un solde (don sans enveloppe, par exemple) : on demande le motif
+      if (!/Il reste/.test(error.message ?? '')) { setErr(messageErreur(error)); return; }
+    }
+    setFeuille('cloture');
+  };
   return (
     <section className="ad-pile" aria-label={e.titre}>
       <div className="fin-entete">
@@ -118,7 +133,7 @@ function DetailCagnotte({ slug, retour }: { slug: string; retour: () => void }) 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <a className="btn o sm" href={`/cagnotte/${e.slug}`} target="_blank" rel="noopener">Voir la page</a>
           <button className="btn o sm" onClick={() => navigator.clipboard?.writeText(lien).then(() => setMsg('Lien copié.'))}>Copier le lien</button>
-          {(gouv || tresorerie) && <button className="btn o sm" onClick={() => faire(sb.rpc('cloturer_cagnotte', { p_cagnotte: e.id, p_ouvrir: e.statut === 'close' }), e.statut === 'close' ? 'Cagnotte rouverte.' : 'Cagnotte close.')}>{e.statut === 'close' ? 'Rouvrir' : 'Clore la cagnotte'}</button>}
+          {(gouv || tresorerie) && <button className="btn o sm" onClick={clore}>{e.statut === 'close' ? 'Rouvrir' : 'Clore la cagnotte'}</button>}
         </div>
       </div>
       <h2 className="fin-h2" style={{ marginTop: 0 }}>{e.titre}</h2>
@@ -168,11 +183,38 @@ function DetailCagnotte({ slug, retour }: { slug: string; retour: () => void }) 
 
       {feuille === 'don' && <FeuilleDon cagnotte={e} fermer={() => setFeuille(null)} faire={faire} />}
       {feuille === 'sortie' && <FeuilleSortie cagnotte={e} fermer={() => setFeuille(null)} faire={faire} />}
+      {feuille === 'cloture' && <FeuilleCloture cagnotte={e} solde={solde} enAttente={enAttente} fermer={() => setFeuille(null)} faire={faire} />}
     </section>
   );
 }
 
 type Faire = (p: PromiseLike<{ error: any; data?: any }>, ok: string) => Promise<boolean>;
+
+// Clôture d'une cagnotte qui a encore de l'argent ou une sortie en attente : motif obligatoire (10 caractères au moins), écrit au journal.
+function FeuilleCloture({ cagnotte, solde, enAttente, fermer, faire }: { cagnotte: R; solde: number; enAttente: number; fermer: () => void; faire: Faire }) {
+  const sb = createClient();
+  const [motif, setMotif] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const ok = motif.trim().length >= 10;
+  const valider = async () => {
+    setEnvoi(true);
+    const fait = await faire(sb.rpc('cloturer_cagnotte', { p_cagnotte: cagnotte.id, p_ouvrir: false, p_motif: motif.trim() }), 'Cagnotte close. Le motif est écrit au journal.');
+    setEnvoi(false);
+    if (fait) fermer();
+  };
+  return (
+    <Feuille titre="Clore la cagnotte" ouverte fermer={fermer}
+      pied={<button className="btn xl plein" disabled={!ok || envoi} onClick={valider}>{envoi ? 'Clôture…' : 'Clore la cagnotte'}</button>}>
+      <div className="ad-pile">
+        {solde !== 0 && <p style={{ margin: 0 }}>Il reste <b>{eur(solde)}</b> dans cette cagnotte.</p>}
+        {enAttente > 0 && <p className="erreur" style={{ margin: 0 }}>{enAttente} sortie{enAttente > 1 ? 's' : ''} d’argent à valider ou à payer : traitez-la{enAttente > 1 ? 's' : ''} d’abord, la clôture sera refusée sinon.</p>}
+        <label className="champ"><span>Que devient cet argent ? (motif obligatoire, 10 caractères au moins)</span>
+          <textarea className="input" value={motif} onChange={(x) => setMotif(x.target.value)} maxLength={500} placeholder="Ex. : solde remis à la famille par virement le …" />
+          <small>{motif.trim().length < 10 ? `${10 - motif.trim().length} caractère(s) de plus` : 'Le motif sera écrit au journal.'}</small></label>
+      </div>
+    </Feuille>
+  );
+}
 
 function FeuilleDon({ cagnotte, fermer, faire }: { cagnotte: R; fermer: () => void; faire: Faire }) {
   const sb = createClient();

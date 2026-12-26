@@ -12,6 +12,7 @@ import { createClient } from '@/lib/supabase/client';
 import { messageErreur } from '@/components/famille/commun';
 import Accompagnants, { ChoixLien, pourLaBase, type Personne } from '@/components/actualites/Accompagnants';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
+import { FORUM_DATE } from '@/lib/donnees';
 
 const URGENCE = '06 52 35 89 60';
 const URGENCE_TEL = '+33652358960';
@@ -98,9 +99,9 @@ function useRevele() {
   }, []);
 }
 
-// Forum des familles du 10 janvier 2027 : plan des espaces (7 pôles présents) et affiches des salles
-const FORUM_DEBUT = new Date('2027-01-10T12:00:00+01:00');
-const FORUM_FIN = new Date('2027-01-10T17:00:00+01:00');
+// Forum des familles (date : FORUM_DATE dans lib/donnees.ts) : plan des espaces (7 pôles présents) et affiches des salles
+const FORUM_DEBUT = new Date(FORUM_DATE.debut);
+const FORUM_FIN = new Date(FORUM_DATE.fin);
 const FORUM_ADRESSE = 'École Plaisir d’Enfance, 56 rue du Pré-Saint-Gervais, 75019 Paris';
 const FORUM_CARTE = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('56 rue du Pré-Saint-Gervais 75019 Paris')}`;
 // Heure courante, rafraîchie chaque minute (le bloc du forum disparaît seul après la journée)
@@ -225,7 +226,7 @@ export default function Site() {
       <section className="forum" id="forum"><div className="w">
         <div className="forum-haut">
           <div className="forum-texte">
-            <p className="lab revele">Dimanche 10 janvier 2027 · 12 h – 17 h</p>
+            <p className="lab revele">{FORUM_DATE.libelleMaj} · 12 h – 17 h</p>
             <h2 className="revele">Le forum des familles</h2>
             <p className="revele">Toutes les familles se retrouvent pour découvrir les pôles, poser leurs questions et prendre leur carte de membre. Entrée libre, venez avec les enfants et les anciens.</p>
             <p className="forum-lieu revele"><b>{FORUM_ADRESSE}</b> <a className="lien" href={FORUM_CARTE} target="_blank" rel="noopener">Itinéraire</a></p>
@@ -298,7 +299,7 @@ export default function Site() {
             <span className="num">{k + 1}</span><svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: i }} /><h3>{t}</h3><p>{x}</p></li>))}
         </ol>
         <div className="acc-bas acc-bas-un">
-          <div className="panneau revele"><p className="lab">Ce que vous pouvez attendre de nous</p><p>De l’écoute, de la discrétion et du sérieux. Les demandes de santé ne sont lues que par le référent du pôle Solidarité.</p>
+          <div className="panneau revele"><p className="lab">Ce que vous pouvez attendre de nous</p><p>De l’écoute, de la discrétion et du sérieux. Les demandes de santé ne sont lues que par les personnes du pôle Solidarité qui suivent la demande.</p>
             <p className="lab">Et l’argent ?</p><p style={{ margin: 0 }}>Une demande d’accompagnement est un service, pas une aide financière. Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, dans la limite des fonds disponibles.</p></div>
         </div>
         <div className="revele" style={{ marginTop: 26 }}><Link className="btn" href={sansCarte ? '/espace#demandes' : demande('demarches')}>{sansCarte ? 'Découvrir les services' : 'Faire une demande'}</Link></div>
@@ -446,7 +447,7 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
       {!code ? (
         <form className="corps" onSubmit={valider} noValidate>
           <h3 id="fenT">Je m’inscris au forum</h3>
-          <p className="small" style={{ margin: 0 }}>Dimanche 10 janvier 2027, de 12 h à 17 h, à Paris 19e. Entrée libre. Votre billet s’affiche tout de suite{connecte ? ' et reste dans votre espace' : ''}.</p>
+          <p className="small" style={{ margin: 0 }}>{FORUM_DATE.libelleMaj}, de 12 h à 17 h, à Paris 19e. Entrée libre. Votre billet s’affiche tout de suite{connecte ? ' et reste dans votre espace' : ''}.</p>
           <label className="champ"><span>Nom et prénom</span><input className="input" autoComplete="name" value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} /></label>
           <div className="grille2">
             <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(e) => setV({ ...v, tel: e.target.value })} /></label>
@@ -461,7 +462,7 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
       ) : (
         <div className="corps">
           <h3>Votre billet</h3>
-          <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>Forum des familles · 10 janvier 2027</span><QR valeur={code} taille={200} /><div className="code">{code}</div><span>{v.nom}{pourLaBase(avec).length ? ` · ${1 + pourLaBase(avec).length} personnes` : ''}</span></div>
+          <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>Forum des familles · {FORUM_DATE.courtAnnee}</span><QR valeur={code} taille={200} /><div className="code">{code}</div><span>{v.nom}{pourLaBase(avec).length ? ` · ${1 + pourLaBase(avec).length} personnes` : ''}</span></div>
           <p className="small" style={{ margin: 0 }}>Montrez ce billet à l’entrée.{pourLaBase(avec).length ? ' Chaque personne a aussi son billet : ouvrez-les tous pour les imprimer ou les envoyer.' : ''} Faites une capture d’écran pour le garder.</p>
           <div className="boutons"><a className="btn" href={`/activites/forum-2027?billet=${code}`}>{pourLaBase(avec).length ? 'Voir et imprimer tous les billets' : 'Imprimer mon billet'}</a><Link className="btn o" href="/connexion?creer=1">Créer mon compte</Link><button className="btn o" onClick={() => { setCode(''); refFen.current?.close(); }}>Terminé</button></div>
         </div>

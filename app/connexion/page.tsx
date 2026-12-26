@@ -87,6 +87,8 @@ function Connexion() {
         ? 'Votre adresse n’est pas encore confirmée. Entrez avec un code reçu par e-mail.'
         : 'E-mail ou mot de passe incorrect. Pas encore de mot de passe ? Entrez avec un code reçu par e-mail.');
     }
+    // Entré avec un mot de passe : il en a donc un (le compte créé avec confirmation par e-mail n'avait pas encore mot_de_passe_le)
+    await sb.from('profils').update({ mot_de_passe_le: new Date().toISOString() }).eq('id', data.user.id).is('mot_de_passe_le', null);
     await apres(data.user.id);
   };
   const creerCompte = async (e: React.FormEvent) => {

@@ -13,7 +13,7 @@ const CLE_EVS = 'dk-admin-evenements';
 const cleListe = (ev: string) => `dk-admin-inscrits-${ev}`;
 
 type EnAttente = { id: string; ev: string; valeur: string; le: string };
-type Retour = { ton: 'ok' | 'deja' | 'non' | 'file' | 'liste'; titre: string; nom?: string | null; message?: string; membre?: R | null; carteInactive?: string; aRegler?: R | null; valeur?: string };
+type Retour = { ton: 'ok' | 'deja' | 'non' | 'file' | 'liste'; titre: string; nom?: string | null; message?: string; membre?: R | null; carteInactive?: string; aRegler?: R | null; valeur?: string; tenir?: boolean };
 
 const lireLS = <T,>(cle: string, defaut: T): T => { try { const v = localStorage.getItem(cle); return v ? JSON.parse(v) as T : defaut; } catch { return defaut; } };
 const ecrireLS = (cle: string, v: any) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage plein ou privé */ } };
@@ -41,7 +41,8 @@ const CLE_MODE = 'dk-admin-mode-scan';
 
 export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepart?: string }) {
   const sb = createClient();
-  const { gouv, encaisser, inscrire, membres, enLigne } = useAdmin();
+  // Inscrire sur place : tout scanneur (peutPointer). Encaisser : la trésorerie seulement (est_tresorerie en base).
+  const { encaisser, inscrire, membres, enLigne, peutPointer, tresorerie } = useAdmin();
   const evs = useEvenements();
   const [mode, setModeEtat] = useState<Mode>('activite');
   const [ev, setEv] = useState('');
@@ -97,8 +98,8 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     setRetour(r); occupe.current = true;
     vibrer(r.ton === 'ok' ? 120 : r.ton === 'deja' ? [80, 60, 80] : r.ton === 'non' || r.ton === 'liste' ? [200, 80, 200] : 60);
     clearTimeout(minuteur.current);
-    // vert sans rien à régler, orange « déjà passé » et « mis en file » s'effacent seuls ; le reste attend un geste
-    const attendre = r.ton === 'non' || r.ton === 'liste' || !!r.carteInactive || !!r.aRegler;
+    // vert sans rien à régler et « mis en file » s'effacent seuls ; l'orange « déjà passé » et le reste attendent un geste (OK)
+    const attendre = r.ton === 'non' || r.ton === 'liste' || r.ton === 'deja' || !!r.tenir || !!r.carteInactive || !!r.aRegler;
     if (!attendre) minuteur.current = setTimeout(() => { setRetour(null); occupe.current = false; }, r.ton === 'ok' ? 2200 : 2800);
   }, []);
   const effacer = () => { clearTimeout(minuteur.current); setRetour(null); occupe.current = false; };
@@ -112,7 +113,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     }
     const n = [...deja, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, ev: evRef.current, valeur, le: new Date().toISOString() }];
     ecrireLS(CLE_FILE, n); setFile(n);
-    montrer({ ton: 'file', titre: local ? (local.pointe_le ? 'Déjà passé ?' : 'Bienvenue !') : 'Scan mis de côté', nom: local?.nom,
+    montrer({ ton: 'file', titre: local ? (local.pointe_le ? 'Déjà passé ?' : 'Bienvenue !') : 'Scan mis de côté', nom: local?.nom, tenir: !!local?.pointe_le,
       message: 'Pas de réseau : le scan est gardé sur cet appareil et sera envoyé dès le retour du réseau.' });
   }, [inscrits, montrer]);
 
@@ -271,7 +272,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       {(!enLigne || fileDeCetEv.length > 0) && (
         <div className={`forum-reseau ${enLigne ? 'att' : 'off'}`} role="status">
           <Ico n="nuage" />
-          <span>{!enLigne ? 'Hors ligne : les scans sont gardés sur cet appareil.' : 'Réseau revenu.'}
+          <span>{!enLigne ? <b>Pas de réseau : ne rechargez pas cette page, les scans sont gardés.</b> : 'Réseau revenu.'}
             {fileDeCetEv.length > 0 && <> {fileDeCetEv.length} scan{fileDeCetEv.length > 1 ? 's' : ''} en attente d’envoi.</>}</span>
           {enLigne && fileDeCetEv.length > 0 && <button className="btn cr sm" disabled={envoiFile} onClick={viderFile}>{envoiFile ? 'Envoi…' : 'Envoyer maintenant'}</button>}
         </div>
@@ -288,7 +289,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
         )}
         {camera === 'marche' && <p className="forum-consigne">{mode === 'carte' ? 'Présentez la carte de membre dans le cadre' : 'Présentez le billet ou la carte dans le cadre'}</p>}
 
-        {fiche && <FicheScan f={fiche} gouv={gouv}
+        {fiche && <FicheScan f={fiche} peutEncaisser={tresorerie}
           encaisserCarte={() => { const m = fiche.membre; setFiche(null); occupe.current = false; encaisser(m ?? null); }}
           fermer={() => { setFiche(null); occupe.current = false; }} />}
       </div>
@@ -296,8 +297,8 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       <div className="forum-bas">
         {mode === 'activite' && <button className="btn cr forum-liste-btn" onClick={() => setListe(true)} disabled={!ev}><Ico n="carnet" /> Liste · {reste} à arriver · {arrives} arrivés</button>}
         <button className="btn cr" onClick={() => setSaisie(true)}><Ico n="clavier" /> {mode === 'carte' ? 'Chercher un membre' : 'Taper un code'}</button>
-        {gouv && mode === 'activite' && <button className="btn cr" onClick={() => inscrire(ev)}><Ico n="ajout" /> Inscrire</button>}
-        {gouv && <button className="btn cr" onClick={() => encaisser(null)}><Ico n="caisse" /> Encaisser</button>}
+        {peutPointer && mode === 'activite' && <button className="btn cr" onClick={() => inscrire(ev)}><Ico n="ajout" /> Inscrire sur place</button>}
+        {tresorerie && <button className="btn cr" onClick={() => encaisser(null)}><Ico n="caisse" /> Encaisser</button>}
         {lampe !== null && <button className="btn o forum-lampe" aria-pressed={lampe} onClick={basculerLampe}><Ico n="lampe" /> Lampe</button>}
       </div>
 
@@ -310,7 +311,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       )}
 
       {retour && (
-        <div className={`forum-retour ${retour.ton}`} role="alert" onClick={!['non', 'liste'].includes(retour.ton) && !retour.carteInactive && !retour.aRegler ? effacer : undefined}>
+        <div className={`forum-retour ${retour.ton}`} role="alert" onClick={!['non', 'liste', 'deja'].includes(retour.ton) && !retour.tenir && !retour.carteInactive && !retour.aRegler ? effacer : undefined}>
           <div className="forum-retour-in">
             <Ico n={retour.ton === 'ok' ? 'ok' : retour.ton === 'file' ? 'nuage' : 'alerte'} taille={64} />
             <p className="forum-retour-titre">{retour.titre}</p>
@@ -319,22 +320,22 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
             {retour.aRegler && (
               <div className="forum-retour-carte">
                 <p><b>Pas encore payé :</b> {eur(Number(retour.aRegler.prix) * Math.max(1, Number(retour.aRegler.nb_personnes || 1)))} à régler.</p>
-                {gouv && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const i = retour.aRegler; effacer(); setAEncaisser(i ?? null); }}>Encaisser maintenant</button>}
+                {tresorerie && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const i = retour.aRegler; effacer(); setAEncaisser(i ?? null); }}>Encaisser maintenant</button>}
               </div>
             )}
             {retour.carteInactive && retour.ton !== 'liste' && (
               <div className="forum-retour-carte">
                 <p><b>{retour.carteInactive}.</b> Vous pouvez encaisser la carte (30 €) maintenant.</p>
-                {gouv && retour.membre && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const m = retour.membre; effacer(); encaisser(m); }}>Encaisser la carte</button>}
+                {tresorerie && retour.membre && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const m = retour.membre; effacer(); encaisser(m); }}>Encaisser la carte</button>}
               </div>
             )}
             {retour.ton === 'liste' && retour.carteInactive && <p className="forum-retour-msg"><b>{retour.carteInactive}.</b></p>}
-            {(['non', 'liste'].includes(retour.ton) || retour.carteInactive || retour.aRegler) && (
+            {(['non', 'liste', 'deja'].includes(retour.ton) || retour.tenir || retour.carteInactive || retour.aRegler) && (
               <div className="forum-retour-actions">
                 {retour.ton === 'liste' && retour.valeur && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const v = retour.valeur!; effacer(); pointer(v, true); }}>L’ajouter à la liste et le faire entrer</button>}
                 {retour.ton === 'non' && <button className="btn cr" onClick={(e) => { e.stopPropagation(); effacer(); setListe(true); }}>Chercher sur la liste</button>}
-                {retour.ton === 'non' && gouv && <button className="btn cr" onClick={(e) => { e.stopPropagation(); effacer(); inscrire(ev); }}>Inscrire la personne</button>}
-                <button className="btn o forum-continuer" onClick={(e) => { e.stopPropagation(); effacer(); }}>{retour.ton === 'liste' ? 'Ne pas le faire entrer' : 'Continuer'}</button>
+                {retour.ton === 'non' && peutPointer && <button className="btn cr" onClick={(e) => { e.stopPropagation(); effacer(); inscrire(ev); }}>Inscrire sur place</button>}
+                <button className="btn o forum-continuer" onClick={(e) => { e.stopPropagation(); effacer(); }}>{retour.ton === 'liste' ? 'Ne pas le faire entrer' : retour.ton === 'deja' || retour.tenir ? 'OK' : 'Continuer'}</button>
               </div>
             )}
           </div>
@@ -400,7 +401,7 @@ const FORMULES: Record<string, string> = { carte_seule: 'Carte seule', cotisant:
 const OBJETS: Record<string, string> = { carte: 'Carte annuelle', cotisation_mensuelle: 'Cotisation', cotisation_senior: 'Cotisation senior', don: 'Don', inscription: 'Activité', cagnotte: 'Cagnotte' };
 
 // Fiche d'une carte scannée : pour information, rien n'est enregistré
-function FicheScan({ f, gouv, encaisserCarte, fermer }: { f: R; gouv: boolean; encaisserCarte: () => void; fermer: () => void }) {
+function FicheScan({ f, peutEncaisser, encaisserCarte, fermer }: { f: R; peutEncaisser: boolean; encaisserCarte: () => void; fermer: () => void }) {
   const acts: R[] = f.activites ?? [];
   const pmts: R[] | null = f.paiements;
   const cotisant = f.formule && f.formule !== 'carte_seule';
@@ -432,7 +433,7 @@ function FicheScan({ f, gouv, encaisserCarte, fermer }: { f: R; gouv: boolean; e
           )}
         </>)}
         <div className="forum-retour-actions">
-          {!f.carte_valide && gouv && f.membre && <button className="btn cr xl" onClick={encaisserCarte}>Encaisser la carte</button>}
+          {!f.carte_valide && peutEncaisser && f.membre && <button className="btn cr xl" onClick={encaisserCarte}>Encaisser la carte</button>}
           <button className="btn cr xl" onClick={fermer}>Scanner une autre carte</button>
         </div>
       </div>

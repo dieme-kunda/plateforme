@@ -236,7 +236,7 @@ export default function Admin() {
         </Feuille>
 
         {tresorerie && <FeuilleEncaissement ouverte={enc.ouverte} membreDepart={enc.membre} fermer={() => setEnc({ ouverte: false, membre: null })} />}
-        {gouv && <InscriptionSurPlace ouverte={insc.ouverte} evDepart={insc.ev} fermer={() => setInsc({ ouverte: false })} />}
+        {peutPointer && <InscriptionSurPlace ouverte={insc.ouverte} evDepart={insc.ev} fermer={() => setInsc({ ouverte: false })} />}
       </div>
     </AdminCtx.Provider>
   );

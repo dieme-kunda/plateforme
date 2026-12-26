@@ -22,6 +22,7 @@ import {
 import '../espace.css';
 import './bienvenue.css';
 import { peutEtreSenior, useReglagesTarifs } from '@/lib/remise';
+import { FORUM_DATE } from '@/lib/donnees';
 
 type Profil = Record<string, any>;
 // Les mêmes questions qu'avant, regroupées en 10 écrans (au lieu de 23) pour un parcours plus court à vivre
@@ -318,7 +319,7 @@ export default function Bienvenue() {
 
           {/* ===== 1. Bienvenue ===== */}
           {ecran === 'accueil' && (<>
-            <h1 className="bv-titre">Kasumay, bienvenue dans la maison</h1>
+            <h1 className="bv-titre">Kasuumay, bienvenue dans la maison</h1>
             <p className="bv-lead">Quatre temps, une dizaine de minutes. Tout est enregistré au fur et à mesure : vous pouvez vous arrêter et reprendre plus tard.</p>
             <div className="bv-minute panneau">
               <p className="lab">La maison en 1 minute</p>
@@ -581,7 +582,7 @@ export default function Bienvenue() {
             {p.statut !== 'active' && (
               <div className="panneau bv-activer">
                 <p className="lab">Comment activer ma carte</p>
-                <p><b>Au forum du 10 janvier :</b> réglez en espèces à l’accueil. Vous recevez un reçu numéroté et la carte s’active sur-le-champ.</p>
+                <p><b>Au forum du {FORUM_DATE.court} :</b> réglez en espèces à l’accueil. Vous recevez un reçu numéroté et la carte s’active sur-le-champ.</p>
                 <p><b>En ligne :</b> le paiement par carte bancaire et par prélèvement ouvre bientôt. Nous vous préviendrons dans votre espace.</p>
                 <p className="small" style={{ margin: 0 }}>Un décès, une hospitalisation ? Appelez tout de suite le <a href="tel:+33652358960">06 52 35 89 60</a>.</p>
               </div>)}

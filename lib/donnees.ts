@@ -5,6 +5,17 @@ export const SITE = {
   url: process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000',
 };
 
+// Forum des familles : reporté au dimanche 17 janvier 2027 (avant : 10 janvier). Source unique de la date.
+export const FORUM_DATE = {
+  iso: '2027-01-17',
+  debut: '2027-01-17T12:00:00+01:00',
+  fin: '2027-01-17T17:00:00+01:00',
+  libelle: 'dimanche 17 janvier 2027',
+  libelleMaj: 'Dimanche 17 janvier 2027',
+  court: '17 janvier',
+  courtAnnee: '17 janvier 2027',
+} as const;
+
 export type Pole = { id: string; nom: string; mission: string | null; ordre: number };
 export type Service = { id: string; nom: string; description: string | null; pole_id: string | null; ordre: number };
 
@@ -40,7 +51,7 @@ export const REGLAGES_DEFAUT: Record<string, string> = {
   email_contact: 'contactdiemekunda@gmail.com',
   siege: "Deuil-la-Barre (Val-d'Oise)",
   rna: 'W952016533',
-  bandeau: 'Forum des familles Diémé Kunda — dimanche 10 janvier 2027, 12 h – 17 h, Paris 19e',
+  bandeau: `Forum des familles Diémé Kunda — ${FORUM_DATE.libelle}, 12 h – 17 h, Paris 19e`,
 };
 
 export const FORUM_APERCU = {
@@ -48,7 +59,7 @@ export const FORUM_APERCU = {
   accroche: "Venez découvrir l'organisation familiale, ses pôles et ses projets.",
   description: "Un après-midi pour se retrouver, découvrir les pôles et adhérer. Accueil et restauration, salle Communication, salle Solidarité, salle Juridique & Finances, puis un parcours en trois univers : Culture & Patrimoine, Éducation & Jeunesse, Entrepreneuriat. Ouvert à toutes les familles.",
   lieu: "École Plaisir d'Enfance", adresse: '56 rue du Pré-Saint-Gervais, 75019 Paris',
-  debut: '2027-01-10T12:00:00+01:00', fin: '2027-01-10T17:00:00+01:00', capacite: 150, tarif: 'Entrée libre',
+  debut: FORUM_DATE.debut, fin: FORUM_DATE.fin, capacite: 150, tarif: 'Entrée libre',
   public: true, inscriptions_ouvertes: true,
 };
 

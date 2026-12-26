@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 /* Répertoire des membres : recherche + filtres en puces. Données : repertoire(...) (porteurs de la carte, majeurs, consentants). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ChoixVillage from '@/components/ChoixVillage';
+import { FORUM_DATE } from '@/lib/donnees';
 import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
 import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, initiales, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
 
@@ -73,7 +74,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
     <div className="panneau fa-vide">{PICTOS.carte}
       <h3>Le répertoire s’ouvre avec la carte</h3>
       <p style={{ margin: 0 }}>Avec la carte, vous retrouvez la famille : un électricien, une infirmière, quelqu’un de votre village ou qui parle joola près de chez vous. 30 € par an.</p>
-      <p className="small" style={{ margin: 0 }}>Au forum du 10 janvier, réglez en espèces à l’accueil : votre carte s’active sur-le-champ. Le paiement en ligne ouvre bientôt.</p>
+      <p className="small" style={{ margin: 0 }}>Au forum du {FORUM_DATE.court}, réglez en espèces à l’accueil : votre carte s’active sur-le-champ. Le paiement en ligne ouvre bientôt.</p>
     </div>);
   if (moi && mineur) return (
     <div className="panneau fa-vide">{PICTOS.maison}<p style={{ margin: 0 }}>Le répertoire est réservé aux membres majeurs. Vos parents peuvent vous aider à retrouver un membre de la famille.</p></div>);

@@ -171,6 +171,8 @@ function Decision({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   const [aide, setAide] = useState(''); const [pret, setPret] = useState('');
   const [differe, setDiffere] = useState('1'); const [duree, setDuree] = useState('12');
   const [motifs, setMotifs] = useState(''); const [cond, setCond] = useState('');
+  // Décision contraire à la majorité des votes : decider_avenir exige ce motif (20 caractères au moins), écrit au journal.
+  const [ecart, setEcart] = useState('');
   const accord = dec === 'accorde' || dec === 'accorde_partiel';
   const tot = nombre(aide) + nombre(pret);
   const plafond = Number(d.tableau?.plafond ?? 0);
@@ -190,9 +192,10 @@ function Decision({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
         </div>}
       </>)}
       <label className="champ"><span>Motifs (2 à 4 lignes, liés aux critères)</span><textarea className="input" rows={3} value={motifs} onChange={(e) => setMotifs(e.target.value)} /></label>
+      <label className="champ"><span>Motif (obligatoire si la décision va contre la majorité des votes)</span><textarea className="input" rows={2} value={ecart} onChange={(e) => setEcart(e.target.value)} maxLength={1000} /><small>20 caractères au moins dans ce cas. Il est conservé avec la décision et écrit au journal.</small></label>
       <label className="champ"><span>{dec === 'refuse' || dec === 'reporte' ? 'Conseils pour la suite (aides à demander, dossier à améliorer)' : 'Conditions (pièces, délai d’utilisation)'}</span><textarea className="input" rows={2} value={cond} onChange={(e) => setCond(e.target.value)} /></label>
       <button className="btn" disabled={envoi || !motifs.trim() || (accord && (tot <= 0 || tot > plafond))}
-        onClick={() => agir('decider_avenir', { p_id: d.id, p_decision: dec, p_aide: accord ? nombre(aide) : 0, p_pret: accord ? nombre(pret) : 0, p_motifs: motifs, p_conditions: cond || null, p_differe: Number(differe) || 0, p_duree: Number(duree) || 0 }, 'La décision est enregistrée : le demandeur la voit dans son espace.')}>Enregistrer la décision</button>
+        onClick={() => agir('decider_avenir', { p_id: d.id, p_decision: dec, p_aide: accord ? nombre(aide) : 0, p_pret: accord ? nombre(pret) : 0, p_motifs: motifs, p_conditions: cond || null, p_differe: Number(differe) || 0, p_duree: Number(duree) || 0, p_motif_ecart: ecart.trim() || null }, 'La décision est enregistrée : le demandeur la voit dans son espace.')}>Enregistrer la décision</button>
     </section>
   );
 }

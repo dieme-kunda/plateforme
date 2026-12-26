@@ -1,6 +1,6 @@
 'use client';
 // Équipe et rôles : l'organigramme vivant de la maison.
-// Le bureau (postes statutaires), l'accès au back-office, les 9 pôles (responsable, adjoint, chargés de mission, jeunes de la relève),
+// Le bureau (postes statutaires), l'accès au back-office, les 8 pôles (responsable, adjoint, chargés de mission, jeunes de la relève),
 // les bénévoles et les intervenants. Chaque nomination passe par une fonction de la base qui explique un refus (plus d'échec silencieux)
 // et laisse une trace au journal.
 import { useCallback, useEffect, useMemo, useState } from 'react';

@@ -9,10 +9,11 @@ import '@fontsource/barlow-condensed/500.css';
 import '@fontsource/barlow-condensed/600.css';
 import './globals.css';
 import MiseAJour from '@/components/MiseAJour';
+import { FORUM_DATE } from '@/lib/donnees';
 
 export const metadata: Metadata = {
   title: 'Diémé Kunda — la maison familiale',
-  description: "Diémé Kunda, organisation familiale : s'entraider, transmettre, bâtir. Forum des familles le dimanche 10 janvier 2027.",
+  description: `Diémé Kunda, organisation familiale : s'entraider, transmettre, bâtir. Forum des familles le ${FORUM_DATE.libelle}.`,
   icons: { icon: '/favicon.ico', apple: '/apple-touch-icon.png' },
   manifest: '/manifest.webmanifest',
 };

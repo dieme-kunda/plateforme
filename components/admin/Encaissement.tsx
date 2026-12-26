@@ -76,9 +76,10 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
 
   useEffect(() => {
     if (!ouverte) return;
+    rechargerMembres(); // liste des membres à jour à chaque ouverture (inscrits du jour, cartes activées)
     setMembre(membreDepart); setSansCompte(false); setPayeur(''); setObjets(preRemplir(membreDepart));
     setMois(1); setDon(''); setMoyen('especes'); setReference(''); setErr(''); setRecu(null); setEnvoi(false);
-  }, [ouverte, membreDepart]);
+  }, [ouverte, membreDepart, rechargerMembres]);
 
   const choisirMembre = (m: R) => { setMembre(m); setObjets(preRemplir(m)); setErr(''); };
   const basculer = (o: Ligne['objet']) => setObjets((s) => {

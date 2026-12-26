@@ -199,7 +199,7 @@ function Jeu({ mots, tous, titre, noter, retour }: { mots: Mot[]; tous: Mot[]; t
   if (!q) return (
     <div className="es-pile jl"><Tete titre={titre} retour={retour} />
       <div className="jl-fin"><b>{score} bonne{score > 1 ? 's' : ''} réponse{score > 1 ? 's' : ''} sur {questions.length}</b>
-        <p>{score === questions.length ? 'Parfait ! Kasumay !' : 'Les mots manqués reviendront dans la révision du jour.'}</p>
+        <p>{score === questions.length ? 'Parfait ! Kasuumay !' : 'Les mots manqués reviendront dans la révision du jour.'}</p>
         <div className="fa-boutons"><button className="btn" onClick={retour}>Retour aux leçons</button></div></div>
     </div>);
   const repondre = (id: string) => { if (choisi) return; setChoisi(id); const ok = id === q.m.id; if (ok) setScore((s) => s + 1); noter(q.m.id, ok); };
