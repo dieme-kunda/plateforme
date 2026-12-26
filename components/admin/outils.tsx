@@ -5,7 +5,7 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif' | 'offres';
+export type Vue = 'accueil' | 'personnes' | 'dossier' | 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif' | 'offres';
 
 /** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
 export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };
@@ -22,7 +22,12 @@ export type Ctx = {
   enLigne: boolean;
   poles: PoleAcces[];      // pôles de la personne (mes_acces)
   peutPointer: boolean;    // accès au scanner d'accueil (peut_pointer() en base)
-  tresorerie: boolean;     // est_tresorerie() : bureau ou pôle Finances (hors jeune relève)
+  tresorerie: boolean;     // est_tresorerie() : mes_acces().tresorerie (trésorier et adjoint compris)
+  registre?: boolean;      // gouvernement, président, vice-président, secrétariat : registre des membres
+  direction?: boolean;     // président ou vice-président (est_direction_bureau)
+  secretariat?: boolean;   // secrétaire ou secrétaire adjoint (est_secretariat)
+  finances?: boolean;      // voit_finances() : trésorier, trésorier adjoint, présidence
+  membresCharges?: boolean; // la liste des fiches (membres) a été lue au moins une fois
 };
 export const AdminCtx = createContext<Ctx | null>(null);
 export const useAdmin = () => {

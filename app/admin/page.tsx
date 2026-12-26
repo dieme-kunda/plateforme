@@ -1,17 +1,22 @@
 'use client';
-// Back-office : barre latérale sur ordinateur, barre du bas sur téléphone, mode Forum plein écran.
-// Accès selon mes_acces() : bureau et administrateurs (tout + Pôles) · membres de pôle (Mon pôle + accueil) · bénévoles (accueil).
+// Back-office : 8 rubriques au plus, selon le rôle (mes_acces()), « À traiter » en accueil, recherche globale d'une personne.
+// Barre latérale sur ordinateur, barre du bas sur téléphone (À traiter · Personnes · Demandes · Scanner · Plus), mode Forum plein écran.
+// Rubriques : À traiter · Personnes (répertoire, dossier) · Demandes · Activités et forum · Finances · Communication · Organisation · Réglages.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { AdminCtx, COLONNES_PROFIL, Feuille, Ico, type Ctx, type PoleAcces, type R, type Vue } from '@/components/admin/outils';
 import Poles, { MonPole } from '@/components/admin/Poles';
-import Tableau from '@/components/admin/Tableau';
+import Accueil from '@/components/admin/Accueil';
 import Forum, { InscriptionSurPlace } from '@/components/admin/Forum';
 import Finances from '@/components/admin/finances/Finances';
 import Membres from '@/components/admin/Membres';
 import Demandes from '@/components/admin/Demandes';
+import FileDemandesBo from '@/components/admin/FileDemandesBo';
+import Personnes from '@/components/admin/Personnes';
+import RecherchePersonne from '@/components/admin/RecherchePersonne';
+import DossierPersonne from '@/components/admin/dossier/DossierPersonne';
 import Guides from '@/components/admin/Guides';
 import Communication from '@/components/admin/Communication';
 import Villages from '@/components/admin/Villages';
@@ -29,42 +34,81 @@ import { useATraiter } from '@/components/admin/ATraiter';
 import './admin.css';
 import './finances.css';
 
-type Acces = { role?: string; gouvernement?: boolean; admin?: boolean; benevole?: boolean; intervenant?: boolean; consentement_poles?: boolean; poles?: PoleAcces[] };
-type Niveau = 'gouv' | 'pole' | 'accueil';
+/** mes_acces() : secretariat, tresorerie, direction, finances, equipe viennent de la base (lot 0 et backoffice_dossier.sql). */
+type Acces = {
+  role?: string; gouvernement?: boolean; admin?: boolean; benevole?: boolean; intervenant?: boolean; consentement_poles?: boolean;
+  fonction_bureau?: string | null; secretariat?: boolean; tresorerie?: boolean; direction?: boolean; finances?: boolean; equipe?: boolean;
+  poles?: PoleAcces[];
+};
+type Droits = {
+  gouv: boolean; direction: boolean; secretariat: boolean; registre: boolean; tresorerie: boolean; finances: boolean;
+  poles: PoleAcces[]; actifPole: boolean; culture: boolean; entrepreneur: boolean; dirige: boolean; commission: boolean;
+  peutPointer: boolean; suivi: boolean;
+};
 
-// Navigation du gouvernement, rangée par usage
-const GROUPES_GOUV: [string, [Vue, string, string][]][] = [
-  ['Au quotidien', [['tableau', 'Tableau de bord', 'tableau'], ['forum', 'Accueil et scan', 'scan'], ['demandes', 'Demandes', 'demande']]],
-  ['Les personnes', [['membres', 'Membres', 'carnet'], ['equipe', 'Équipe et rôles', 'equipe']]],
-  ['La vie de la maison', [['communication', 'Annonces et événements', 'annonce'], ['poles', 'Pôles', 'pole'], ['guides', 'Guides d’accompagnement', 'guide'], ['documents', 'Documents', 'dossier'], ['offres', 'Offres de la famille', 'pole'], ['mots', 'Mots en joola', 'mots']]],
-  ['Gestion', [['administratif', 'Documents administratifs', 'dossier'], ['finances', 'Finances', 'caisse'], ['avenir', 'Fonds d’avenir', 'caisse'], ['villages', 'Villages', 'maison'], ['journal', 'Journal', 'journal']]],
+/** Les 8 rubriques ; chacune regroupe des écrans (sous-onglets), montrés seulement si le rôle y a droit. */
+const RUBRIQUES: { k: string; l: string; i: string; sous: Vue[] }[] = [
+  { k: 'accueil', l: 'À traiter', i: 'tableau', sous: ['accueil'] },
+  { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'dossier'] },
+  { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole'] },
+  { k: 'activites', l: 'Activités et forum', i: 'scan', sous: ['forum'] },
+  { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'avenir'] },
+  { k: 'communication', l: 'Communication', i: 'annonce', sous: ['communication'] },
+  { k: 'organisation', l: 'Organisation', i: 'pole', sous: ['poles', 'equipe', 'guides', 'documents', 'administratif', 'offres', 'mots'] },
+  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['journal'] },
 ];
-const NAV_GOUV: [Vue, string, string][] = GROUPES_GOUV.flatMap(([, l]) => l);
-const BAS_GOUV: [Vue, string, string][] = [['tableau', 'Tableau', 'tableau'], ['forum', 'Scanner', 'scan'], ['membres', 'Membres', 'carnet'], ['finances', 'Finances', 'caisse']];
+const rubriqueDe = (v: Vue) => RUBRIQUES.find((r) => r.sous.includes(v)) ?? RUBRIQUES[0];
 
-function navDe(niveau: Niveau, nbPoles: number, peutPointer: boolean, tresorerie: boolean, culture = false, dirige = false, commission = false, entrepreneur = false): [Vue, string, string][] {
-  if (niveau === 'gouv') return NAV_GOUV;
-  const n: [Vue, string, string][] = [];
-  if (niveau === 'pole') n.push(['pole', nbPoles > 1 ? 'Mes pôles' : 'Mon pôle', 'pole'], ['guides', 'Guides d’accompagnement', 'guide']);
-  if (niveau === 'pole') n.push(['documents', 'Documents', 'dossier']);
-  if (niveau === 'pole' && culture) n.push(['mots', 'Mots en joola', 'mots']);
-  if (niveau === 'pole' && entrepreneur) n.push(['offres', 'Offres de la famille', 'pole']);
-  if (niveau === 'pole' && dirige) n.push(['equipe', 'Équipe et rôles', 'equipe']);
-  if (tresorerie) n.push(['finances', 'Finances', 'caisse']);
-  if (commission) n.push(['avenir', 'Fonds d’avenir', 'caisse']);
-  if (peutPointer) n.push(['forum', 'Accueil et scan', 'scan']);
-  return n;
+function libelle(v: Vue, d: Droits): string {
+  const L: Partial<Record<Vue, string>> = {
+    accueil: 'À traiter', personnes: 'Répertoire', membres: 'Registre et fiches', villages: 'Villages', dossier: 'Dossier',
+    demandes: 'Demandes', pole: d.poles.length > 1 ? 'Mes pôles' : 'Mon pôle', forum: 'Accueil et scan',
+    finances: 'Finances', avenir: 'Fonds d’avenir', communication: 'Annonces et événements',
+    poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
+    administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
+  };
+  return L[v] ?? v;
 }
-const vueDepart = (niveau: Niveau): Vue => (niveau === 'gouv' ? 'tableau' : niveau === 'pole' ? 'pole' : 'forum');
+const ICONE: Partial<Record<Vue, string>> = {
+  accueil: 'tableau', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
+  finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
+  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal',
+};
 
-// #vue/paramètre (le paramètre peut contenir « / » : #poles/education/<demande>)
-function lireHash(nav: [Vue, string, string][], depart: Vue): [Vue, string | undefined] {
+/** Ce que chaque écran demande (la base refuse de toute façon ce qui n'est pas permis). */
+function permis(v: Vue, d: Droits): boolean {
+  switch (v) {
+    case 'accueil': return true;
+    case 'personnes': case 'dossier': return d.registre || d.finances || d.actifPole || d.suivi;
+    case 'membres': return d.gouv;
+    case 'villages': return d.gouv || d.secretariat;
+    case 'demandes': return d.gouv || d.registre;
+    case 'pole': return !d.gouv && d.poles.length > 0;
+    case 'forum': return d.peutPointer;
+    case 'finances': return d.finances;
+    case 'avenir': return d.gouv || d.commission;
+    case 'communication': return d.gouv;
+    case 'poles': return d.gouv;
+    case 'equipe': return d.gouv || d.dirige;
+    case 'guides': case 'documents': return d.gouv || d.poles.length > 0;
+    case 'administratif': return d.gouv || d.secretariat;
+    case 'offres': return d.gouv || d.entrepreneur;
+    case 'mots': return d.gouv || d.culture;
+    case 'journal': return d.gouv || d.secretariat;
+    default: return false;
+  }
+}
+
+// #vue/paramètre (le paramètre peut contenir « / » : #poles/education/<demande>, #dossier/m/<profil>/<demande>)
+function lireHash(ok: (v: Vue) => boolean, depart: Vue): [Vue, string | undefined] {
   const [h, ...reste] = decodeURIComponent(location.hash.slice(1)).split('/');
   let v = h;
   if (v === 'caisse') { v = 'finances'; if (reste[0] === 'depot' || reste[0] === 'cloture') reste[0] = 'depots'; } // anciens liens « Caisse »
-  if (v === 'pole' && !nav.some(([k]) => k === 'pole') && nav.some(([k]) => k === 'poles')) v = 'poles'; // lien « Mes pôles » de l'espace, ouvert par le bureau
-  if (v === 'poles' && !nav.some(([k]) => k === 'poles') && nav.some(([k]) => k === 'pole')) v = 'pole'; // lien d'une notification (#poles/<pôle>/…) ouvert par un membre du pôle
-  return [(nav.some(([k]) => k === v) ? v : depart) as Vue, reste.join('/') || undefined];
+  if (v === 'tableau') v = 'accueil';                                                    // ancien « Tableau de bord »
+  if (v === 'pole' && !ok('pole') && ok('poles')) v = 'poles';                           // lien « Mes pôles » de l'espace, ouvert par le bureau
+  if (v === 'poles' && !ok('poles') && ok('pole')) v = 'pole';                           // lien d'une notification (#poles/<pôle>/…) ouvert par un membre du pôle
+  if (v === 'membres' && !ok('membres') && ok('dossier') && reste[0] && reste[0] !== 'reprendre') return ['dossier', `m/${reste[0]}`]; // ancienne fiche membre
+  return [(ok(v as Vue) ? v : depart) as Vue, reste.join('/') || undefined];
 }
 
 export default function Admin() {
@@ -72,16 +116,17 @@ export default function Admin() {
   const router = useRouter();
   const [moi, setMoi] = useState<R | null>(null);
   const [acces, setAcces] = useState<Acces | null>(null);
-  const [niveau, setNiveau] = useState<'?' | Niveau | 'non'>('?');
+  const [etat, setEtat] = useState<'?' | 'ok' | 'non'>('?');
   const [membres, setMembres] = useState<R[]>([]);
-  const [vue, setVue] = useState<Vue>('tableau');
+  const [membresCharges, setMembresCharges] = useState(false);
+  const [vue, setVue] = useState<Vue>('accueil');
   const [param, setParam] = useState<string | undefined>();
   const [plus, setPlus] = useState(false);
   const [enLigne, setEnLigne] = useState(true);
   const [enc, setEnc] = useState<{ ouverte: boolean; membre: R | null }>({ ouverte: false, membre: null });
   const [insc, setInsc] = useState<{ ouverte: boolean; ev?: string }>({ ouverte: false });
 
-  // Accès : mes_acces() décide (bureau, membre de pôle, bénévole) ; sans rien de tout cela, retour à l'espace membre
+  // Accès : mes_acces() décide. Bug corrigé : secretariat et tresorerie (fonction au bureau) donnent accès au back-office.
   useEffect(() => {
     (async () => {
       const { data: u } = await sb.auth.getUser();
@@ -92,51 +137,63 @@ export default function Admin() {
       ]);
       if (!data) { router.replace('/espace'); return; }
       const p = data as R;
-      // Repli si mes_acces() ne répond pas : le rôle de la fiche suffit pour le bureau
-      const ac: Acces = !ea && a ? (a as Acces) : { role: p.role, gouvernement: p.role === 'gouvernement' || p.role === 'admin', admin: p.role === 'admin', benevole: !!p.benevole, poles: [] };
+      // Repli si mes_acces() ne répond pas : le rôle et la fonction au bureau de la fiche
+      const f = p.fonction_bureau as string | null;
+      const ac: Acces = !ea && a ? (a as Acces) : {
+        role: p.role, gouvernement: p.role === 'gouvernement' || p.role === 'admin', admin: p.role === 'admin', benevole: !!p.benevole, intervenant: !!p.intervenant,
+        fonction_bureau: f, secretariat: f === 'secretaire' || f === 'secretaire_adjoint', tresorerie: f === 'tresorier' || f === 'tresorier_adjoint' || undefined,
+        direction: f === 'president' || f === 'vice_president', poles: [],
+      };
       setMoi(p); setAcces(ac);
-      if (ac.gouvernement) setNiveau('gouv');
-      else if (ac.poles?.length) setNiveau('pole');
-      else if (ac.benevole) setNiveau('accueil');
-      else { setNiveau('non'); router.replace('/espace'); }
+      const entre = ac.gouvernement || ac.direction || ac.secretariat || ac.tresorerie || ac.equipe || ac.benevole || ac.intervenant || !!ac.poles?.length;
+      if (entre) setEtat('ok'); else { setEtat('non'); router.replace('/espace'); }
     })();
   }, [sb, router]);
 
-  // Notifications en attente (nouvelle activité, sollicitations) : envoyées dès que l'équipe ouvre l'outil, puis toutes les 2 minutes
-  const poles = useMemo(() => acces?.poles ?? [], [acces]);
-  // Scanner : la base (peut_pointer) l'ouvre au bureau, aux bénévoles et à tout membre d'un pôle
-  const peutPointer = !!(acces?.gouvernement || acces?.benevole || poles.length > 0);
-  // Trésorerie (est_tresorerie en base) : le bureau, ou un membre du pôle Finances hors jeune relève
-  const tresorerie = !!(acces?.gouvernement || poles.some((p) => p.id === 'finances' && p.fonction !== 'jeune_releve'));
-  // Pôle Culture (hors jeune de la relève) : gère les mots en joola ; responsable ou adjoint : compose son équipe
-  const culture = poles.some((p) => p.id === 'culture' && p.fonction !== 'jeune_releve');
-  const entrepreneur = poles.some((p) => p.id === 'entrepreneuriat' && p.fonction !== 'jeune_releve');
-  const dirige = poles.some((p) => p.fonction === 'responsable' || p.fonction === 'adjoint');
-  // Commission du fonds d'avenir : bureau, trésorerie, et la personne qui dirige le pôle Juridique
-  const commission = tresorerie || poles.some((p) => p.id === 'juridique' && (p.fonction === 'responsable' || p.fonction === 'adjoint'));
-  const nav = useMemo(() => (niveau === '?' || niveau === 'non' ? [] : navDe(niveau, poles.length, peutPointer, tresorerie, culture, dirige, commission, entrepreneur)), [niveau, poles.length, peutPointer, tresorerie, culture, dirige, commission, entrepreneur]);
-  const depart: Vue = niveau === '?' || niveau === 'non' ? 'tableau' : vueDepart(niveau);
-  // Compteur « À traiter » (mes_a_traiter) dans la navigation : sur « Tableau de bord » (bureau) ou « Mon pôle »
-  const { lignes: lignesAT } = useATraiter(niveau === 'gouv' || niveau === 'pole');
+  const droits: Droits = useMemo(() => {
+    const poles = acces?.poles ?? [];
+    const gouv = !!acces?.gouvernement;
+    const direction = !!acces?.direction;
+    const secretariat = !!acces?.secretariat;
+    // Trésorerie : mes_acces().tresorerie (trésorier et adjoint compris) ; repli : bureau ou pôle Finances (hors jeune relève)
+    const tresorerie = acces?.tresorerie ?? (gouv || poles.some((p) => p.id === 'finances' && p.fonction !== 'jeune_releve'));
+    const actifPole = poles.some((p) => p.fonction !== 'jeune_releve');
+    return {
+      gouv, direction, secretariat, registre: gouv || direction || secretariat, tresorerie,
+      // Finances d'une personne et rubrique Finances : voit_finances() (trésorier, adjoint, présidence) ; repli : trésorerie
+      finances: acces?.finances ?? tresorerie,
+      poles, actifPole,
+      culture: poles.some((p) => p.id === 'culture' && p.fonction !== 'jeune_releve'),
+      entrepreneur: poles.some((p) => p.id === 'entrepreneuriat' && p.fonction !== 'jeune_releve'),
+      dirige: poles.some((p) => p.fonction === 'responsable' || p.fonction === 'adjoint'),
+      commission: tresorerie || poles.some((p) => p.id === 'juridique' && (p.fonction === 'responsable' || p.fonction === 'adjoint')),
+      // Scanner : la base (peut_pointer) tranche ; on l'ouvre au bureau, aux bénévoles et aux membres des pôles
+      peutPointer: gouv || direction || secretariat || !!tresorerie || !!acces?.benevole || poles.length > 0,
+      suivi: !!acces?.benevole || !!acces?.intervenant,
+    };
+  }, [acces]);
+  const ok = useCallback((v: Vue) => etat === 'ok' && permis(v, droits), [etat, droits]);
+  const rubriques = useMemo(() => RUBRIQUES.map((r) => ({ ...r, sous: r.sous.filter((v) => v !== 'dossier' && ok(v)) })).filter((r) => r.sous.length), [ok]);
+
+  // Compteur « À traiter » (mes_a_traiter) sur la rubrique d'accueil
+  const { lignes: lignesAT } = useATraiter(etat === 'ok');
   const nbAT = lignesAT?.length ?? 0;
-  const vueAT: Vue = niveau === 'gouv' ? 'tableau' : 'pole';
-  const compteAT = (k: Vue) => (k === vueAT && nbAT > 0
-    ? <span className="ad-compte nt-compte">{nbAT}<span className="sr"> à traiter</span></span> : null);
-  const compteBas = (k: Vue) => (k === vueAT && nbAT > 0
-    ? <span className="nt-bas-compte">{nbAT > 99 ? '99+' : nbAT}<span className="sr"> à traiter</span></span> : null);
+  const compteAT = (k: string) => (k === 'accueil' && nbAT > 0 ? <span className="ad-compte nt-compte">{nbAT}<span className="sr"> à traiter</span></span> : null);
+  const compteBas = (k: string) => (k === 'accueil' && nbAT > 0 ? <span className="nt-bas-compte">{nbAT > 99 ? '99+' : nbAT}<span className="sr"> à traiter</span></span> : null);
 
   const rechargerMembres = useCallback(async () => {
     const { data } = await sb.from('profils').select(COLONNES_PROFIL).order('nom');
     if (data) setMembres(data as R[]);
+    setMembresCharges(true);
   }, [sb]);
-  useEffect(() => { if (niveau === 'gouv' || tresorerie) rechargerMembres(); }, [niveau, tresorerie, rechargerMembres]);
+  useEffect(() => { if (etat === 'ok' && (droits.registre || droits.tresorerie)) rechargerMembres(); }, [etat, droits.registre, droits.tresorerie, rechargerMembres]);
 
-  // Navigation par l'adresse (#membres/<id>) : le bouton Retour du téléphone fonctionne
+  // Navigation par l'adresse (#dossier/<personne>) : le bouton Retour du téléphone fonctionne
   useEffect(() => {
-    if (!nav.length) return;
-    const lire = () => { const [v, p] = lireHash(nav, depart); setVue(v); setParam(p); };
+    if (etat !== 'ok') return;
+    const lire = () => { const [v, p] = lireHash(ok, 'accueil'); setVue(v); setParam(p); };
     lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire);
-  }, [nav, depart]);
+  }, [etat, ok]);
   const aller = useCallback((v: Vue, p?: string) => {
     const h = `#${v}${p ? `/${p}` : ''}`;
     if (location.hash !== h) location.hash = h; else { setVue(v); setParam(p); }
@@ -151,41 +208,37 @@ export default function Admin() {
   }, []);
 
   const ctx: Ctx | null = useMemo(() => moi && ({
-    moi, gouv: niveau === 'gouv', admin: moi.role === 'admin', membres, rechargerMembres, aller, enLigne, poles, peutPointer, tresorerie,
+    moi, gouv: droits.gouv, admin: moi.role === 'admin', membres, rechargerMembres, aller, enLigne, poles: droits.poles, peutPointer: droits.peutPointer,
+    tresorerie: droits.tresorerie, registre: droits.registre, direction: droits.direction, secretariat: droits.secretariat, finances: droits.finances, membresCharges,
     encaisser: (m?: R | null) => setEnc({ ouverte: true, membre: m ?? null }),
     inscrire: (ev?: string) => setInsc({ ouverte: true, ev }),
-  }), [moi, niveau, membres, rechargerMembres, aller, enLigne, poles, peutPointer, tresorerie]);
+  }), [moi, droits, membres, rechargerMembres, aller, enLigne, membresCharges]);
 
   const sortir = async () => { effacerCarte(); await sb.auth.signOut(); router.replace('/'); }; // la carte gardée sur le téléphone part avec la session
 
-  if (!ctx || niveau === '?' || niveau === 'non') return <main className="ad-attente"><p className="ad-charge" role="status">Chargement du back-office…</p></main>;
-  const gouv = niveau === 'gouv';
-  const navVue = nav;
-  const vueOk = nav.some(([k]) => k === vue);
+  if (!ctx || etat !== 'ok') return <main className="ad-attente"><p className="ad-charge" role="status">Chargement du back-office…</p></main>;
+  const rub = rubriqueDe(vue);
+  const sousVisibles = rubriques.find((r) => r.k === rub.k)?.sous ?? [];
+  const titreRole = droits.gouv ? 'Gouvernement' : droits.direction ? 'Présidence' : droits.secretariat ? 'Secrétariat' : droits.tresorerie ? 'Trésorerie' : 'Back-office';
+  // Téléphone : 4 boutons (À traiter · Personnes · Demandes · Scanner) + « Plus »
+  const bas = rubriques.filter((r) => ['accueil', 'personnes', 'demandes', 'activites'].includes(r.k));
+  const autres = rubriques.filter((r) => !bas.includes(r)).flatMap((r) => r.sous);
+  const ouvrirRubrique = (r: { sous: Vue[] }) => aller(r.sous[0]);
+  const recherche = ok('dossier') && !['personnes', 'forum'].includes(vue);
+  const raccourcis: [Vue, string, string][] = rubriques.filter((r) => r.k !== 'accueil').map((r) => [r.sous[0], r.l, r.i]);
 
   return (
     <AdminCtx.Provider value={ctx}>
       <div className={`ad${vue === 'forum' ? ' ad-mode-forum' : ''}`}>
         <aside className="ad-cote" aria-label="Navigation du back-office">
-          <Link className="ad-marque" href="/"><img src="/img/monogramme.png" alt="" /><span><b>Diémé Kunda</b><em>{gouv ? 'Gouvernement' : 'Back-office'}</em></span></Link>
+          <Link className="ad-marque" href="/"><img src="/img/monogramme.png" alt="" /><span><b>Diémé Kunda</b><em>{titreRole}</em></span></Link>
           <Notifications variante="admin" />
           <nav>
-            {gouv ? GROUPES_GOUV.map(([g, liste]) => (
-              <div key={g} className="ad-groupe">
-                <p className="ad-groupe-l">{g}</p>
-                <ul>
-                  {liste.map(([k, l, i]) => (
-                    <li key={k}><button aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} />{l}{compteAT(k)}</button></li>
-                  ))}
-                </ul>
-              </div>
-            )) : (
-              <ul>
-                {navVue.map(([k, l, i]) => (
-                  <li key={k}><button aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} />{l}{compteAT(k)}</button></li>
-                ))}
-              </ul>
-            )}
+            <ul>
+              {rubriques.map((r) => (
+                <li key={r.k}><button aria-current={rub.k === r.k ? 'page' : undefined} onClick={() => ouvrirRubrique(r)}><Ico n={r.i} />{r.l}{compteAT(r.k)}</button></li>
+              ))}
+            </ul>
           </nav>
           <div className="ad-cote-bas">
             <span className="ad-moi">{moi!.prenom} {moi!.nom}</span>
@@ -197,57 +250,56 @@ export default function Admin() {
         <main className="ad-main" id="contenu">
           {vue !== 'forum' && <div className="nt-ad-tel"><Notifications variante="admin-tel" /></div>}
           {!enLigne && vue !== 'forum' && <p className="ad-horsligne" role="status"><Ico n="nuage" /> Pas de réseau. Les données affichées peuvent dater un peu.</p>}
-          {vue === 'tableau' && gouv && <Tableau />}
-          {vue === 'finances' && tresorerie && <Finances param={param} />}
-          {vue === 'membres' && gouv && <Membres param={param} />}
-          {vue === 'demandes' && gouv && <Demandes param={param} />}
-          {vue === 'communication' && gouv && <Communication param={param} />}
-          {vue === 'villages' && gouv && <Villages />}
-          {vue === 'journal' && gouv && <Journal />}
-          {vue === 'poles' && gouv && <Poles param={param} />}
-          {vue === 'pole' && niveau === 'pole' && <MonPole param={param} />}
-          {vue === 'guides' && (gouv || niveau === 'pole') && <Guides param={param} />}
-          {vue === 'equipe' && (gouv || dirige) && <Equipe />}
-          {vue === 'mots' && (gouv || culture) && <MotsJoola />}
-          {vue === 'avenir' && (gouv || commission) && <FondsAvenir decide={gouv || tresorerie} />}
-          {vue === 'administratif' && gouv && <DocumentsAdministratifs />}
-          {vue === 'documents' && (gouv || niveau === 'pole') && <Documents />}
-          {vue === 'offres' && (gouv || entrepreneur) && <OffresFamille />}
+          {recherche && <div className="ad-haut"><RecherchePersonne /></div>}
+          {vue !== 'forum' && vue !== 'dossier' && sousVisibles.length > 1 && (
+            <nav className="ad-sous" aria-label={rub.l}>
+              {sousVisibles.map((k) => <button key={k} type="button" className="puce-choix" aria-pressed={vue === k} onClick={() => aller(k)}>{libelle(k, droits)}</button>)}
+            </nav>)}
+          {vue === 'accueil' && <Accueil raccourcis={raccourcis} />}
+          {vue === 'personnes' && ok('personnes') && <Personnes />}
+          {vue === 'dossier' && ok('dossier') && <DossierPersonne param={param} />}
+          {vue === 'finances' && ok('finances') && <Finances param={param} />}
+          {vue === 'membres' && ok('membres') && <Membres param={param} />}
+          {/* Demandes : file liste_demandes_bo pour tous (D1 : le gouvernement ne lit plus les lignes) ; l'ancien écran en repli tant que la base n'est pas à jour */}
+          {vue === 'demandes' && ok('demandes') && <FileDemandesBo param={param} repli={droits.gouv ? (id) => <Demandes param={id ?? param} /> : undefined} />}
+          {vue === 'communication' && ok('communication') && <Communication param={param} />}
+          {vue === 'villages' && ok('villages') && <Villages />}
+          {vue === 'journal' && ok('journal') && <Journal />}
+          {vue === 'poles' && ok('poles') && <Poles param={param} />}
+          {vue === 'pole' && ok('pole') && <MonPole param={param} />}
+          {vue === 'guides' && ok('guides') && <Guides param={param} />}
+          {vue === 'equipe' && ok('equipe') && <Equipe />}
+          {vue === 'mots' && ok('mots') && <MotsJoola />}
+          {vue === 'avenir' && ok('avenir') && <FondsAvenir decide={droits.gouv || droits.tresorerie} />}
+          {vue === 'administratif' && ok('administratif') && <DocumentsAdministratifs />}
+          {vue === 'documents' && ok('documents') && <Documents />}
+          {vue === 'offres' && ok('offres') && <OffresFamille />}
         </main>
 
-        {vue === 'forum' && vueOk && <Forum evDepart={param} fermer={() => (gouv ? aller('tableau') : niveau === 'pole' ? aller('pole') : router.push('/espace'))} />}
+        {vue === 'forum' && ok('forum') && <Forum evDepart={param} fermer={() => aller('accueil')} />}
 
-        {niveau === 'pole' && vue !== 'forum' && (
-          <nav className={`ad-bas ad-bas-pole${tresorerie ? ' quatre' : ''}`} aria-label="Navigation principale" style={{ gridTemplateColumns: `repeat(${3 + (peutPointer ? 1 : 0) + (tresorerie ? 1 : 0)}, 1fr)` }}>
-            <button aria-current={vue === 'pole' ? 'page' : undefined} onClick={() => aller('pole')}><Ico n="pole" /><span>{poles.length > 1 ? 'Mes pôles' : 'Mon pôle'}</span>{compteBas('pole')}</button>
-            <button aria-current={vue === 'guides' ? 'page' : undefined} onClick={() => aller('guides')}><Ico n="guide" /><span>Guides</span></button>
-            {peutPointer && <button onClick={() => aller('forum')}><Ico n="scan" /><span>Scanner</span></button>}
-            {tresorerie && <button aria-current={vue === 'finances' ? 'page' : undefined} onClick={() => aller('finances')}><Ico n="caisse" /><span>Finances</span></button>}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['mots', 'equipe', 'documents', 'avenir', 'administratif', 'offres'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
-          </nav>
-        )}
-
-        {gouv && vue !== 'forum' && (
-          <nav className="ad-bas" aria-label="Navigation principale">
-            {BAS_GOUV.map(([k, l, i]) => (
-              <button key={k} aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span>{l}</span>{compteBas(k)}</button>
+        {vue !== 'forum' && (
+          <nav className="ad-bas" aria-label="Navigation principale" style={{ gridTemplateColumns: `repeat(${bas.length + (autres.length ? 1 : 0)}, 1fr)` }}>
+            {bas.map((r) => (
+              <button key={r.k} aria-current={rub.k === r.k ? 'page' : undefined} onClick={() => ouvrirRubrique(r)}>
+                <Ico n={r.i} /><span>{r.k === 'activites' ? 'Scanner' : r.l}</span>{compteBas(r.k)}</button>
             ))}
-            <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal', 'equipe', 'mots', 'documents', 'avenir', 'administratif', 'offres'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
+            {autres.length > 0 && <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={autres.includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>}
           </nav>
         )}
 
         <Feuille titre="Plus" ouverte={plus} fermer={() => setPlus(false)}>
           <ul className="ad-plus">
-            {navVue.filter(([k]) => (gouv ? !BAS_GOUV.some(([b]) => b === k) : !['pole', 'guides', 'forum', 'finances'].includes(k))).map(([k, l, i]) => (
-              <li key={k}><button className="ad-ligne-membre" aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span className="ad-lm-txt"><b>{l}</b></span><Ico n="suite" /></button></li>
+            {autres.map((k) => (
+              <li key={k}><button className="ad-ligne-membre" aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={ICONE[k] ?? 'suite'} /><span className="ad-lm-txt"><b>{libelle(k, droits)}</b></span><Ico n="suite" /></button></li>
             ))}
             <li><Link className="ad-ligne-membre" href="/espace"><Ico n="maison" /><span className="ad-lm-txt"><b>Mon espace</b></span><Ico n="suite" /></Link></li>
             <li><button className="ad-ligne-membre" onClick={sortir}><Ico n="sortie" /><span className="ad-lm-txt"><b>Se déconnecter</b></span></button></li>
           </ul>
         </Feuille>
 
-        {tresorerie && <FeuilleEncaissement ouverte={enc.ouverte} membreDepart={enc.membre} fermer={() => setEnc({ ouverte: false, membre: null })} />}
-        {peutPointer && <InscriptionSurPlace ouverte={insc.ouverte} evDepart={insc.ev} fermer={() => setInsc({ ouverte: false })} />}
+        {droits.tresorerie && <FeuilleEncaissement ouverte={enc.ouverte} membreDepart={enc.membre} fermer={() => setEnc({ ouverte: false, membre: null })} />}
+        {droits.peutPointer && <InscriptionSurPlace ouverte={insc.ouverte} evDepart={insc.ev} fermer={() => setInsc({ ouverte: false })} />}
       </div>
     </AdminCtx.Provider>
   );

@@ -12,6 +12,7 @@ import { SERVICES, STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
 import FicheAide from './FicheAide';
 import { COLONNES_GUIDE, lireFiche, lireGuide, memeMotif, pairesReponses, type FicheEquipe, type Guide } from '@/components/guides/guides';
 import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
+import { paramDossier } from '@/lib/dossier';
 
 /** Demandes vues depuis le tableau d'un pôle : filtrées sur ce pôle, navigation #<vue>/<pôle>/<demande>. */
 export type DansPole = { vue: Vue; pole: string; nom: string };
@@ -30,7 +31,8 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const [err, setErr] = useState('');
   const charger = useCallback(async () => {
-    let q = sb.from('demandes').select('id,auteur_id,service_id,pole_id,sante,objet,motif,reponses,description,urgente,statut,referent_id,created_at,updated_at,pour_personne_id,recherche,secteurs,offre_id');
+    // « * » : prend aussi numero (DOS-…) et beneficiaire_id dès que la base les a (backoffice_dossier.sql), sans casser avant
+    let q = sb.from('demandes').select('*');
     if (dans) q = q.eq('pole_id', dans.pole);
     if (gouv) {
       // Bureau : suivi_demandes (santé : catégorie et statut seulement) + détail lisible
@@ -93,6 +95,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
                           <b>{s.sante && !d ? s.service : (d?.objet ?? s.objet ?? s.service)}</b>
                           <span className="small">{s.service} · {s.pole}</span>
                           {d && <span className="small">{d.referent_id ? 'Référent désigné' : 'Sans référent'}</span>}
+                          {d?.pour_personne_id && <span className="small">Pour un proche</span>}
                         </button>
                       </li>
                     );
@@ -176,6 +179,19 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const prenomAuteur = nomAuteur.split(' ')[0] || '';
   const telAuteur = (contact?.telephone as string | undefined) ?? '';
   const waAuteur = whatsapp(telAuteur);
+  // Dossier de la personne : le proche pour qui la demande est faite, sinon l'auteur (beneficiaire_id après la mise à jour de la base)
+  const [prenomPour, setPrenomPour] = useState('');
+  useEffect(() => {
+    setPrenomPour('');
+    if (!d?.pour_personne_id) return;
+    let fini = false;
+    sb.from('personnes').select('prenom').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => { if (!fini && data?.prenom) setPrenomPour(String(data.prenom).trim().split(/\s+/)[0]); });
+    return () => { fini = true; };
+  }, [sb, d?.pour_personne_id]);
+  const pourProche = !!d?.pour_personne_id;
+  const prenomDossier = pourProche ? (prenomPour || 'la personne') : (prenomAuteur || 'la personne');
+  const cibleDossier = d ? paramDossier({ personne: d.beneficiaire_id ?? d.pour_personne_id, profil: d.auteur_id, demande: d.id }) : null;
+  const ouvrirDossier = cibleDossier ? () => aller('dossier', cibleDossier) : undefined;
   const referent = d?.referent_id ? (gouv ? membres.find((m) => m.id === d.referent_id) : (d.referent_id === moi.id ? moi : membreHors(d.referent_id))) : null;
 
   const chargerMsgs = useCallback(async () => {
@@ -224,14 +240,16 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
       <button className="lien ad-retour" onClick={retour}><Ico n="retour" /> {dans ? `Retour au pôle ${dans.nom}` : 'Toutes les demandes'}</button>
       <header className="ad-titre">
         <div>
-          <p className="lab">{s.service} · {s.pole}</p>
+          <p className="lab">{d?.numero ? `${d.numero} · ` : ''}{s.service} · {s.pole}</p>
           <h1>{d?.objet ?? (s.sante ? 'Demande confidentielle' : s.objet)}</h1>
           <div className="ad-fiche-pastilles">
             <span className={`pastille grande ${TON[statut]}`}>{STATUTS_DEMANDE[statut]}</span>
             {s.urgente && <span className="pastille err grande">Urgent</span>}
             {s.sante && <span className="pastille grande"><Ico n="cadenas" taille={18} /> Confidentiel</span>}
             {d && <span className={`pastille grande${referent ? '' : ' att'}`}>{referent ? `Référent : ${nomDe(referent)}` : d.referent_id ? 'Référent désigné' : 'Sans référent'}</span>}
+            {pourProche && <span className="pastille grande">Pour : {prenomPour || 'un proche'}</span>}
           </div>
+          {ouvrirDossier && <button className="btn o sm ad-do-bouton" onClick={ouvrirDossier}><Ico n="dossier" /> Dossier de {prenomDossier}</button>}
         </div>
       </header>
 
@@ -350,6 +368,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             <h2 className="ad-h2 ad-aide-titre"><Ico n="lampe" /> Fiche d’aide</h2>
             <div id="ad-aide-corps" className="ad-aide-corps" data-ouvert={aideOuverte}>
               {ficheAide ? <FicheAide fiche={ficheAide} motif={guide.motif} prenom={prenomAuteur || undefined} inserer={peutTraiter ? inserer : undefined}
+                dossier={ouvrirDossier ? { libelle: `Dossier de ${prenomDossier}`, ouvrir: ouvrirDossier } : undefined} pour={pourProche ? (prenomPour || 'un proche') : undefined}
                 connus={[...paires.map(([label, valeur]) => ({ label, valeur })),
                   ...(contact?.ville ? [{ label: 'Ville', valeur: String(contact.ville), mots: ['habite', 'domicile', 'adresse'] }] : []),
                   ...(d.urgente != null ? [{ label: 'Urgent', valeur: d.urgente ? 'oui' : 'non', mots: ['urgence', 'urgent', 'presse'] }] : [])]} /> : <Chargement />}

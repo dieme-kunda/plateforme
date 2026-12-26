@@ -13,7 +13,8 @@ type Membre = { id: string; prenom: string | null; nom: string | null; ville: st
   cote_mere?: string | null; village2?: string | null; telephone?: string | null; personne_id?: string | null; photo?: string | null; fromager?: boolean };
 const PAGE = 30;
 
-export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
+/** `ouvrirPersonne` : ouvrir directement la fiche d'un membre touché dans un fromager (id de sa fiche personne). */
+export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte: boolean; ouvrirPersonne?: { id: string; nom: string } | null }) {
   const [ouverte, setOuverte] = useState<Membre | null>(null);
   const sb = sbClient();
   const refs = useRefs();
@@ -68,11 +69,27 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
     window.dispatchEvent(new CustomEvent('dk:conversation', { detail: { canal: data, avec: `${m.prenom ?? ''} ${m.nom ?? ''}`.trim() } }));
     setInfo(`Conversation ouverte avec ${m.prenom ?? 'ce membre'} : retrouvez-la dans vos messages.`);
   };
+  // Un membre touché dans un fromager : on retrouve sa fiche du répertoire (s'il a choisi d'y apparaître)
+  const trouver = useCallback(async (personneId: string, nom: string) => {
+    setInfo(''); setErr('');
+    const prenom = nom.trim().split(/\s+/)[0] || null;
+    const { data, error } = await sb.rpc('repertoire', { p_recherche: prenom, p_ville: null, p_departement: null, p_village_id: null, p_competence: null, p_langue: null, p_limite: 100, p_decalage: 0 });
+    if (error) return setErr(messageErreur(error));
+    const m = ((data ?? []) as Membre[]).find((x) => x.personne_id === personneId);
+    if (m) setOuverte(m);
+    else setInfo(`${nom} n’apparaît pas au répertoire : ce membre n’a pas choisi d’être retrouvé. Vous pouvez demander à la maison de faire le lien.`);
+  }, [sb]);
+  const dejaOuvert = useRef('');
+  useEffect(() => {
+    if (!actif || !ouvrirPersonne || dejaOuvert.current === ouvrirPersonne.id) return;
+    dejaOuvert.current = ouvrirPersonne.id;
+    trouver(ouvrirPersonne.id, ouvrirPersonne.nom);
+  }, [actif, ouvrirPersonne, trouver]);
   const effacer = () => { setQ(''); setDept(''); setLangue(''); setCompetence(''); setVille(''); setVillage({ nom: '', id: null }); };
 
   if (!porteCarte) return (
     <div className="panneau fa-vide">{PICTOS.carte}
-      <h3>Le répertoire s’ouvre avec la carte</h3>
+      <h3>Le répertoire est réservé aux porteurs de la carte</h3>
       <p style={{ margin: 0 }}>Avec la carte, vous retrouvez la famille : un électricien, une infirmière, quelqu’un de votre village ou qui parle joola près de chez vous. 30 € par an.</p>
       <p className="small" style={{ margin: 0 }}>Au forum du {FORUM_DATE.court}, réglez en espèces à l’accueil : votre carte s’active sur-le-champ. Le paiement en ligne ouvre bientôt.</p>
     </div>);
@@ -154,7 +171,7 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
 
       {!chargement && liste.length === 0 && !err ? (
         <div className="panneau fa-vide">{PICTOS.maison}
-          <p style={{ margin: 0 }}>{filtres || q ? 'Personne ne correspond à cette recherche. Essayez avec moins de filtres.' : 'Le répertoire se remplit au fil des inscriptions. Revenez après le forum !'}</p>
+          <p style={{ margin: 0 }}>{filtres || q ? 'Personne ne correspond à cette recherche. Essayez avec moins de filtres.' : 'Personne n’apparaît encore au répertoire. Les membres y figurent quand leur carte est active et qu’ils ont accepté d’être retrouvés : il se remplit au fil des inscriptions, revenez après le forum.'}</p>
         </div>
       ) : (
         <div className="fa-liste fa-membres-l">
@@ -168,14 +185,14 @@ export default function Repertoire({ porteCarte }: { porteCarte: boolean }) {
         </div>)}
       {!fin && liste.length > 0 && <button className="btn o" style={{ justifySelf: 'center' }} disabled={chargement} onClick={() => chercher(liste.length)}>{chargement ? 'Chargement…' : 'Voir plus de membres'}</button>}
       <p className="small" style={{ margin: 0 }}>N’apparaissent ici que les porteurs de la carte, majeurs, qui l’ont choisi.</p>
-      {ouverte && <FicheMembre m={ouverte} refs={refs} ecrire={ecrire} fermer={() => setOuverte(null)} />}
+      {ouverte && <FicheMembre key={ouverte.id} m={ouverte} refs={refs} ecrire={ecrire} fermer={() => setOuverte(null)} autreMembre={(id, nom) => { setOuverte(null); trouver(id, nom); }} />}
     </div>
   );
 }
 
 
 /** Fiche d'un membre, ouverte depuis le répertoire : ce qu'il a choisi de montrer, et son fromager. */
-function FicheMembre({ m, refs, ecrire, fermer }: { m: Membre; refs: { competences: { code: string; libelle: string }[]; langues: { code: string; libelle: string }[] }; ecrire: (m: Membre) => void; fermer: () => void }) {
+function FicheMembre({ m, refs, ecrire, fermer, autreMembre }: { m: Membre; refs: { competences: { code: string; libelle: string }[]; langues: { code: string; libelle: string }[] }; ecrire: (m: Membre) => void; fermer: () => void; autreMembre: (personneId: string, nom: string) => void }) {
   const [fromager, setFromager] = useState(false);
   const boite = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -213,7 +230,7 @@ function FicheMembre({ m, refs, ecrire, fermer }: { m: Membre; refs: { competenc
           {m.personne_id && m.fromager && <button type="button" className="btn o plein" onClick={() => setFromager(true)}>Voir son fromager</button>}
         </>) : (<>
           <button type="button" className="lien" onClick={() => setFromager(false)}>← Sa fiche</button>
-          {m.personne_id && <Arbre depart={{ id: m.personne_id, nom }} />}
+          {m.personne_id && <Arbre depart={{ id: m.personne_id, nom }} ancre onMembre={(p, n) => autreMembre(p.id, n)} />}
         </>)}
       </div>
     </>, document.body

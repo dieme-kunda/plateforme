@@ -2,7 +2,7 @@
 /* L'arbre de ma famille : génération par génération, cartes reliées, défilement horizontal.
    Données : arbre(p_personne, p_generations, p_collateraux) — la base filtre ce que chacun voit. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FichePersonne, Personne, PICTOS, RolePersonne, datesTexte, messageErreur, neeTexte, nomComplet, sbClient } from './commun';
+import { FichePersonne, Personne, PICTOS, RolePersonne, datesTexte, decedeTexte, messageErreur, neeTexte, nomComplet, sbClient } from './commun';
 import { useChangementFamille } from './Doublons';
 import { Avatar } from './Photo';
 
@@ -24,7 +24,9 @@ const NOM_GEN = (g: number, collat: boolean) => g === 0 ? 'Ma génération' : g 
   : g === 2 ? 'Mes grands-parents' : g === 3 ? 'Mes arrière-grands-parents' : g === -1 ? 'Mes enfants' : g === -2 ? 'Mes petits-enfants'
     : g > 0 ? `${g} générations au-dessus` : `${-g} générations en dessous`;
 
-export default function Arbre({ depart }: { depart?: { id: string; nom: string } | null } = {}) {
+/** `depart` : ouvrir sur une autre personne. `ancre` (back-office) : « Revenir » ramène à cette personne, jamais au fromager de qui regarde.
+ *  `onMembre` : un membre inscrit du fromager devient cliquable (« Voir sa fiche ») : fiche du répertoire dans l'espace, dossier dans le back-office. */
+export default function Arbre({ depart, ancre, onMembre }: { depart?: { id: string; nom: string } | null; ancre?: boolean; onMembre?: (p: Personne, nom: string) => void } = {}) {
   const sb = sbClient();
   // Le foyer et les parents d'abord : 2 générations, sans oncles ni tantes ; on élargit à la demande.
   const [gens, setGens] = useState(2);
@@ -323,7 +325,7 @@ export default function Arbre({ depart }: { depart?: { id: string; nom: string }
   if (err) return (
     <div className="panneau fa-vide">{PICTOS.racines}
       <p style={{ margin: 0 }}>{err}</p>
-      <p className="small" style={{ margin: 0 }}>Votre arbre se dessine à partir de votre fiche famille. Plus vous la complétez, plus il grandit.</p>
+      <p className="small" style={{ margin: 0 }}>Votre fromager se dessine à partir de votre fiche famille. Plus vous la complétez, plus il grandit.</p>
       <button className="btn o sm" onClick={charger}>Réessayer</button>
     </div>);
 
@@ -340,14 +342,15 @@ export default function Arbre({ depart }: { depart?: { id: string; nom: string }
           <button type="button" className="puce-choix" aria-pressed={toutVoir} onClick={() => { setViser(null); setToutVoir(true); }}>Tout voir</button>
           <button type="button" className="puce-choix" aria-pressed={!toutVoir} onClick={() => setToutVoir(false)}>Agrandir</button>
         </div>
-        {centre && <button type="button" className="btn o sm" onClick={() => { setCentre(null); setDeplies(new Set()); }}>Revenir à mon arbre</button>}
+        {centre && !(ancre && depart) && <button type="button" className="btn o sm" onClick={() => { setCentre(null); setDeplies(new Set()); }}>Revenir à mon fromager</button>}
+        {ancre && depart && centre && centre.id !== depart.id && <button type="button" className="btn o sm" onClick={() => { setCentre(depart); setDeplies(new Set()); }}>Revenir à {depart.nom}</button>}
       </div>
-      {centre && <p className="fa-arbre-centre">Vous regardez l’arbre de <b>{centre.nom}</b>.</p>}
-      <p className="small" style={{ margin: 0 }}>{toutVoir && reduit ? 'Tout l’arbre tient dans l’écran : touchez une personne pour agrandir autour d’elle.' : 'Faites glisser l’arbre de côté avec le doigt. Touchez une fiche pour la compléter, ou « Voir son arbre » pour ouvrir la famille d’une personne.'}</p>
+      {centre && <p className="fa-arbre-centre">Vous regardez le fromager de <b>{centre.nom}</b>.</p>}
+      <p className="small" style={{ margin: 0 }}>{toutVoir && reduit ? 'Tout le fromager tient dans l’écran : touchez une personne pour agrandir autour d’elle.' : 'Faites glisser le fromager de côté avec le doigt. Touchez une fiche pour la compléter, ou « Voir son fromager » pour ouvrir la famille d’une personne.'}</p>
       {msg && <p className="succes" role="status">{msg}</p>}
 
       <div className={`fa-arbre-scroll${reduit ? ' reduit' : ''}`} ref={cadre} aria-busy={chargement}>
-        {!data ? <p className="muted" style={{ margin: 0 }}>Nous dessinons votre arbre…</p> : (
+        {!data ? <p className="muted" style={{ margin: 0 }}>Nous dessinons votre fromager…</p> : (
           <div style={reduit ? { width: taille.w * echelle, height: taille.h * echelle } : undefined}
             onClickCapture={(e) => {
               if (!reduit) return;
@@ -370,6 +373,7 @@ export default function Arbre({ depart }: { depart?: { id: string; nom: string }
                     famille={freresSet.has(c.p.id) ? sous[c.p.id] : undefined} deplie={deplies.has(c.p.id)}
                     onDeplier={() => setDeplies((d) => { const n = new Set(d); if (n.has(c.p.id)) n.delete(c.p.id); else n.add(c.p.id); return n; })}
                     bande={bande.get(c.p.id)} teinte={teinte.get(c.p.id)}
+                    onFiche={onMembre && c.p.est_membre && c.p.id !== data.racine && c.p.niveau !== 'masque' && !c.p.masque ? () => onMembre(c.p, beauNom(c.p) || 'ce membre') : undefined}
                     onVoirArbre={c.p.id === data.racine || c.p.niveau === 'masque' || c.p.masque ? undefined : () => { setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre({ id: c.p.id, nom: beauNom(c.p) || 'cette personne' }); }} />)}
                 </div>
               </div>))}
@@ -378,7 +382,6 @@ export default function Arbre({ depart }: { depart?: { id: string; nom: string }
       </div>
       <div className="fa-arbre-legende" aria-hidden="true">
         {couples.map((u) => <span key={u.cle}><i className="c" style={{ borderColor: u.c }} />{u.noms}</span>)}
-        <span>† nous a quittés</span>
       </div>
       <p className="small" style={{ margin: 0 }}>Chaque couple a sa couleur. Le bandeau en haut d’une fiche dit de quel couple la personne est née : des demi-frères et demi-sœurs n’ont pas la même. Un foyer (le couple et ses enfants) partage la même teinte.</p>
       <p className="small" style={{ margin: 0 }}>Les fiches rayées sont privées : la personne, ou son parent, n’a pas choisi de les montrer à la famille.</p>
@@ -387,19 +390,22 @@ export default function Arbre({ depart }: { depart?: { id: string; nom: string }
         <div ref={zoneEditeur}>
           <FichePersonne key={`${editeur.role}-${editeur.initial?.id ?? 'n'}-${editeur.pour ?? ''}`} role={editeur.role} initial={editeur.initial} pour={editeur.pour} titre={editeur.titre}
             conjoints={conjointsMoi} aPere aMere onAnnuler={() => setEditeur(null)}
-            onFini={async (_, note) => { setEditeur(null); setMsg(note ?? 'C’est enregistré : l’arbre grandit.'); await charger(); }} />
+            onFini={async (_, note) => { setEditeur(null); setMsg(note ?? 'C’est enregistré : le fromager grandit.'); await charger(); }} />
         </div>)}
     </div>
   );
 }
 
-function Noeud({ p, i, racine, lien, onOuvrir, famille, deplie, onDeplier, bande, teinte, onVoirArbre }: {
+function Noeud({ p, i, racine, lien, onOuvrir, famille, deplie, onDeplier, bande, teinte, onVoirArbre, onFiche }: {
   p: Personne; i: number; racine: boolean; lien: string; onOuvrir: () => void;
   famille?: SousFamille; deplie?: boolean; onDeplier?: () => void;
-  bande?: string; teinte?: string; onVoirArbre?: () => void;
+  bande?: string; teinte?: string; onVoirArbre?: () => void; onFiche?: () => void;
 }) {
   const couleurs = { ['--i' as any]: i, ...(bande ? { ['--bande' as any]: bande } : {}), ...(teinte ? { ['--teinte' as any]: teinte } : {}) };
-  const voir = onVoirArbre ? <button type="button" className="lien fa-voir-arbre" onClick={(e) => { e.stopPropagation(); onVoirArbre(); }}>Voir son arbre</button> : null;
+  const voir = (onVoirArbre || onFiche) ? (<>
+    {onFiche && <button type="button" className="lien fa-voir-arbre" onClick={(e) => { e.stopPropagation(); onFiche(); }} aria-label={`Voir la fiche de ${nomComplet(p)}`}>Voir sa fiche</button>}
+    {onVoirArbre && <button type="button" className="lien fa-voir-arbre" onClick={(e) => { e.stopPropagation(); onVoirArbre(); }}>Voir son fromager</button>}
+  </>) : null;
   const masque = p.niveau === 'masque' || p.masque;
   const cliquable = !racine && p.niveau === 'complet' && p.modifiable !== false && !p.est_membre;
   const cls = `fa-noeud ${racine ? 'racine' : ''} ${p.decede ? 'defunt' : ''} ${masque ? 'masque' : ''}`;
@@ -409,6 +415,7 @@ function Noeud({ p, i, racine, lien, onOuvrir, famille, deplie, onDeplier, bande
     <span className="fa-lien">{lien}</span>
     <b>{masque ? 'Fiche privée' : p.niveau === 'mineur' ? beauPrenom(p.prenom) : beauNom(p) || '—'}</b>
     {nee && <span className="fa-nee">{nee}</span>}
+    {p.decede && !masque && <span className="fa-nee fa-decede">{decedeTexte(p)}</span>}
     {!masque && <span className="fa-dates">{[datesTexte(p), p.village].filter(Boolean).join(' · ')}</span>}
     {p.est_membre && !racine && <span className="pastille ok">Membre</span>}
   </>);

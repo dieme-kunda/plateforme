@@ -465,3 +465,50 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .doc-fil b { color: var(--navy); }
 .doc-filtres .doc-recherche { width: 100%; max-width: none; }
 .doc-filtres .doc-recherche .input { width: 100%; }
+
+/* ---------------------------------------------------------------- V5 : navigation par rubriques, recherche, dossier de la personne */
+.ad-haut { margin: 0 0 18px; }
+.ad-sous { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 0 16px; scrollbar-width: thin; }
+.ad-sous .puce-choix, .ad-do-onglets .puce-choix { flex: none; }
+/* Recherche globale */
+.ad-rp { position: relative; max-width: 720px; }
+.ad-rp-champ { display: flex; align-items: center; gap: 10px; }
+.ad-rp-champ .ico { color: var(--bronze); }
+.ad-rp-champ .input { flex: 1; min-width: 0; }
+.ad-rp-res { position: absolute; z-index: 50; left: 0; right: 0; top: calc(100% + 6px); display: grid; gap: 4px; max-height: 70dvh; overflow-y: auto; padding: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--ombre); }
+.ad-rp-res > p { margin: 6px 8px; }
+.ad-rp-ligne { display: grid; gap: 2px; text-align: left; min-height: 56px; padding: 10px 12px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.ad-rp-ligne[aria-selected=true], .ad-rp-ligne:hover { background: var(--creme2); }
+.ad-rp-ligne b { font: 600 20px/1.25 var(--serif); }
+.ad-rp-ligne span { font-size: 17px; color: var(--soft); }
+.ad-rp-ligne em { font: 600 17px var(--cond); font-style: normal; color: var(--att); }
+/* Répertoire : filtres */
+.ad-do-filtres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; }
+/* Dossier */
+.ad-do-tete { display: grid; gap: 16px; }
+.ad-do-tel { margin: 0; font: 600 19px var(--cond); letter-spacing: .04em; }
+.ad-do-onglets { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; position: sticky; top: 0; z-index: 5; background: var(--creme); }
+.ad-do-num { font: 600 17px var(--cond); letter-spacing: .06em; color: var(--navy); background: var(--creme2); border-radius: 8px; padding: 4px 10px; }
+.ad-do-carte { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.ad-do-carte.focus { border-color: var(--bronze); box-shadow: 0 0 0 3px var(--creme2); }
+.ad-do-carte.confidentiel { background: var(--creme); }
+.ad-do-carte-tete { position: relative; width: 100%; display: grid; gap: 6px; text-align: left; padding: 14px 52px 14px 16px; border: 0; background: transparent; color: var(--ink); font: inherit; cursor: pointer; min-height: 64px; }
+.ad-do-carte-tete:disabled { cursor: default; }
+.ad-do-carte-tete b { font: 600 21px/1.25 var(--serif); }
+.ad-do-carte.confidentiel .ad-do-carte-tete { padding-right: 16px; }
+.ad-do-fleche { position: absolute; right: 14px; top: 18px; color: var(--bronze); }
+.ad-do-detail { display: grid; gap: 14px; padding: 4px 16px 16px; border-top: 1px solid var(--line); }
+.ad-do-detail .lab { margin: 10px 0 0; text-transform: uppercase; letter-spacing: .08em; }
+.ad-do-actions { padding: 0 16px 14px; }
+.ad-do-repli { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: var(--r); background: transparent; color: var(--ink); font: 900 21px var(--titre); cursor: pointer; text-align: left; }
+.ad-do-repli .ico { margin-left: auto; color: var(--bronze); }
+.ad-do-pieces { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ad-do-pieces li { display: flex; align-items: center; gap: 10px; }
+.ad-do-pieces li .ico { color: var(--bronze); }
+.ad-do-pieces em { margin-left: auto; font: 600 17px var(--cond); font-style: normal; color: var(--soft); }
+.ad-do-note .ad-texte { margin-top: 4px; }
+.ad-do-mois { margin: 6px 0 0; text-transform: uppercase; letter-spacing: .08em; }
+.ad-do-bouton { justify-self: start; margin-top: 12px; }
+.ad-do-pour { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 12px; }
+.ad-coche { display: flex; gap: 10px; align-items: center; font-size: 18px; min-height: 48px; }
+.ad-coche input { width: 24px; height: 24px; accent-color: var(--navy); }

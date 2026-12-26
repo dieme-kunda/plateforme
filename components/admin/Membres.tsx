@@ -2,7 +2,7 @@
 // Membres : liste lisible, recherche, filtres en puces, export ; fiche membre complète.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
+import { FORMULES, lienAffiche, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, correspond, estCotisant, etatCarte, eur, exporterCsv, initiales, messageErreur, nomDe, useAdmin, type R } from './outils';
 import { phraseJournal, useNomsJournal } from './Journal';
 import DoublonsArbre from './Doublons';
@@ -50,7 +50,7 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
 
   const exporter = () => exporterCsv(`membres-dieme-kunda-${aujourdhui()}.csv`,
     ['Numéro', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Ville', 'Département', 'Village', 'Lien', 'Carte', 'Valable jusqu’au', 'Formule', 'Cotisation à jour jusqu’au', 'Bénévole', 'Intervenant', 'Charte signée le'],
-    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, m.telephone, m.ville, m.departement, m.village, LIENS[m.lien] ?? '', etatCarte(m).libelle,
+    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, m.telephone, m.ville, m.departement, m.village, lienAffiche(m.lien), etatCarte(m).libelle,
       m.carte_valide_jusquau ?? '', FORMULES[m.formule] ?? '', m.cotisation_a_jour_jusquau ?? '', m.benevole ? 'oui' : '', m.intervenant ? 'oui' : '',
       m.charte_signee_le ? fmtDate(m.charte_signee_le, { dateStyle: 'short' }) : '']));
 
@@ -104,7 +104,7 @@ type OngletFiche = 'resume' | 'famille' | 'paiements' | 'demandes' | 'journal';
 
 function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
   const sb = createClient();
-  const { membres, encaisser, admin, rechargerMembres, moi } = useAdmin();
+  const { membres, encaisser, admin, rechargerMembres, moi, finances, aller } = useAdmin();
   const m = membres.find((x) => x.id === id)!;
   const [onglet, setOnglet] = useState<OngletFiche>('resume');
   const [feuille, setFeuille] = useState<'' | 'roles' | 'suspendre' | 'lever'>('');
@@ -134,15 +134,16 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
       </header>
       <div className="ad-fiche-actions">
         <button className="btn xl" onClick={() => encaisser(m)}><Ico n="caisse" /> Encaisser</button>
+        <button className="btn o" onClick={() => aller('dossier', `m/${m.id}`)}><Ico n="dossier" /> Son dossier, son fromager, lui écrire</button>
         <button className="btn o" onClick={() => setFeuille('roles')}>Rôles et pôles</button>
         {c.cle === 'suspendue' ? <button className="btn o" onClick={() => setFeuille('lever')}>Lever la suspension</button>
           : c.cle !== 'sans_carte' && <button className="btn o ad-danger-o" onClick={() => setFeuille('suspendre')}>Suspendre la carte</button>}
       </div>
       <Puces<OngletFiche> label="Rubriques de la fiche" valeur={onglet} changer={setOnglet}
-        options={[['resume', 'Résumé'], ['famille', 'Famille'], ['paiements', 'Paiements'], ['demandes', 'Demandes'], ['journal', 'Journal']]} />
+        options={[['resume', 'Résumé'], ['famille', 'Famille'], ...(finances ? [['paiements', 'Paiements'] as [OngletFiche, string]] : []), ['demandes', 'Demandes'], ['journal', 'Journal']]} />
       {onglet === 'resume' && <Resume m={m} aidePar={aidePar} />}
       {onglet === 'famille' && <FamilleMembre m={m} />}
-      {onglet === 'paiements' && <PaiementsMembre id={m.id} />}
+      {onglet === 'paiements' && finances && <PaiementsMembre id={m.id} />}
       {onglet === 'demandes' && <DemandesMembre id={m.id} />}
       {onglet === 'journal' && <JournalMembre id={m.id} />}
 
@@ -194,7 +195,7 @@ function Resume({ m, aidePar }: { m: R; aidePar?: R | null }) {
         <Ligne l="Téléphone" v={m.telephone} />
         <Ligne l="Né(e) le" v={m.date_naissance && fmtDate(m.date_naissance, { dateStyle: 'long' })} />
         <Ligne l="Ville" v={[m.ville, m.departement && `(${m.departement})`, m.pays && m.pays !== 'France' ? m.pays : ''].filter(Boolean).join(' ')} />
-        <Ligne l="Lien avec la maison" v={LIENS[m.lien]} />
+        <Ligne l="Lien avec la maison" v={lienAffiche(m.lien)} />
         <Ligne l="Présenté par" v={m.parrain} />
         <Ligne l="Village d’origine" v={refs.village ?? m.village} />
       </section>
@@ -245,7 +246,7 @@ function FamilleMembre({ m }: { m: R }) {
   const age = (n: R) => n.date_naissance ? `né(e) le ${fmtDate(n.date_naissance, { dateStyle: 'medium' })}` : n.annee_naissance ? `né(e) en ${n.annee_naissance}` : '';
   return (
     <div className="ad-pile">
-      {etat.err && <p className="erreur">Arbre indisponible : {etat.err}</p>}
+      {etat.err && <p className="erreur">Fromager indisponible : {etat.err}</p>}
       {etat.personne === null && <p className="muted">Cette personne n’a pas encore de fiche dans le registre des familles.</p>}
       {etat.arbre && (
         <div className="ad-grille-fiche">

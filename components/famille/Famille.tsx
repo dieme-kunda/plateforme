@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChercherProche, Champ, Fiche, FichePersonne, type Proche, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
   datesTexte, estMineurDate, initiales, libActivite, manquesPersonne, messageErreur, neeTexte, nomComplet, sbClient,
+  decedeTexte,
 } from './commun';
 import { DejaDansLArbre, PropositionsFusion, useChangementFamille } from './Doublons';
 
@@ -122,7 +123,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
         <summary>
           <Avatar className="fa-initiales" photo={masque ? null : p.photo} initiales={masque ? '·' : initiales(p.prenom, p.nom_usage || p.nom)} />
           <span className="fa-ligne-txt">
-            <b className="fa-nom">{masque ? 'Fiche privée' : nomComplet(p) || '—'}{p.decede && ' †'}{p.est_membre && !moiMeme && <i className="fa-pt-membre" title="Membre inscrit" role="img" aria-label="membre inscrit" />}</b>
+            <b className="fa-nom">{masque ? 'Fiche privée' : nomComplet(p) || '—'}{p.decede && <span className="fa-decede"> · {decedeTexte(p)}</span>}{p.est_membre && !moiMeme && <i className="fa-pt-membre" title="Membre inscrit" role="img" aria-label="membre inscrit" />}</b>
             <span className="fa-sous">{sous}</span>
           </span>
           {aCompleter && <i className="fa-point" role="img" aria-label="À compléter" />}
@@ -231,7 +232,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
                 {r === 'mere' && !p.nom && p.niveau !== 'masque' && <span className="fa-detail">Ajoutez son nom de jeune fille : c’est lui qui dit votre côté mère (« Assempoul »).</span>}
                 {p.annee_arrivee_france ? <span className="fa-detail">Arrivé{r === 'mere' ? 'e' : ''} en France en {p.annee_arrivee_france}</span> : null}
                 {fiche.grands_parents.filter((g) => g.enfant_id === p.id).length > 0 && (
-                  <span className="fa-detail">Ses parents : {fiche.grands_parents.filter((g) => g.enfant_id === p.id).map((g) => g.niveau === 'masque' ? 'fiche privée' : `${nomComplet(g)}${g.decede ? ' †' : ''}`).join(', ')}</span>)}
+                  <span className="fa-detail">Ses parents : {fiche.grands_parents.filter((g) => g.enfant_id === p.id).map((g) => g.niveau === 'masque' ? 'fiche privée' : `${nomComplet(g)}${g.decede ? ` (${decedeTexte(g)})` : ''}`).join(', ')}</span>)}
                 {!mineur && p.modifiable !== false && !p.est_membre && fiche.grands_parents.filter((g) => g.enfant_id === p.id).length < 2 && (
                   <button className="lien" style={{ justifySelf: 'start' }} onClick={() => {
                     const gp = fiche.grands_parents.filter((g) => g.enfant_id === p.id);

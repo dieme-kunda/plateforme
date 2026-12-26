@@ -199,8 +199,8 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
   if (demande) return <Demandes param={demande} dans={dans} />;
 
   const liste = (v?.liste as R[] | null) ?? null;
-  // Donnée de santé (handicap, TDAH, DYS) : seulement la direction du pôle Solidarité et le gouvernement (comme vue_pole)
-  const voirSante = gouv || poles.some((p) => p.id === 'solidarite' && p.dirige);
+  // Donnée de santé (handicap, TDAH, DYS) : seulement la direction du pôle Solidarité (décision du président : pas le gouvernement)
+  const voirSante = poles.some((p) => p.id === 'solidarite' && p.dirige);
   const cols = colonnesDe(pole, voirSante);
   const exporter = () => {
     if (!liste) return;

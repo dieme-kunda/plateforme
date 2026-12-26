@@ -7,12 +7,19 @@ import { dateLongue, dejaRepondues, ficheEstVide, type Connu, type FicheEquipe }
 import { copier, Ico, telNet } from './outils';
 import '@/components/guides/guides.css';
 
-export default function FicheAide({ fiche, motif, inserer, prenom, connus = [] }: {
+/** `dossier` : bouton « Dossier de [prénom] » (ouvre le dossier de la personne) ; `pour` : prénom du proche quand la demande est faite pour lui. */
+export default function FicheAide({ fiche, motif, inserer, prenom, connus = [], dossier, pour }: {
   fiche: FicheEquipe; motif?: string; inserer?: (texte: string) => void; prenom?: string; connus?: Connu[];
+  dossier?: { libelle: string; ouvrir: () => void }; pour?: string;
 }) {
   const [coches, setCoches] = useState<Set<number>>(new Set());
   const [copie, setCopie] = useState<number | null>(null);
-  if (ficheEstVide(fiche)) return <p className="muted">La fiche d’aide de ce motif n’est pas encore rédigée.</p>;
+  const tete = (dossier || pour) ? (
+    <div className="ad-do-pour">
+      {pour && <span className="pastille">Pour : {pour}</span>}
+      {dossier && <button type="button" className="btn o sm" onClick={dossier.ouvrir}><Ico n="dossier" taille={22} /> {dossier.libelle}</button>}
+    </div>) : null;
+  if (ficheEstVide(fiche)) return <>{tete}<p className="muted">La fiche d’aide de ce motif n’est pas encore rédigée.</p></>;
   const personnaliser = (t: string) => (prenom ? t.replace(/\{\s*pr[ée]nom\s*\}|\[\s*pr[ée]nom\s*\]/gi, prenom) : t);
   // Ce que la famille a déjà dit (formulaire, fiche) : on ne le redemande pas, on le vérifie seulement si besoin
   const deja = dejaRepondues(fiche.questions_a_poser, connus);
@@ -20,6 +27,7 @@ export default function FicheAide({ fiche, motif, inserer, prenom, connus = [] }
   const basculer = (i: number) => setCoches((c) => { const n = new Set(c); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   return (
     <div className="gd-fiche">
+      {tete}
       {motif && <p className="lab gd-fiche-motif">{motif}</p>}
 
       {fiche.a_savoir.trim() && (

@@ -30,7 +30,7 @@ import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/compo
 import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
-import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, FORUM_DATE, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
+import { FORMULES, lienAffiche, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, FORUM_DATE, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
 import '../espace.css';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
@@ -114,7 +114,7 @@ const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'accueil', l: 'Accueil', d: 'Où j’en suis, ce qui se passe' },
   { k: 'famille', l: 'Mon foyer', court: 'Famille', d: 'Mon foyer, mes racines, mon fromager' },
   { k: 'oncles', l: 'Côté mère', d: 'La famille de ma mère' },
-  { k: 'repertoire', l: 'Retrouver quelqu’un', d: 'Retrouver la famille par ville, village, métier' },
+  { k: 'repertoire', l: 'Répertoire', d: 'Les membres de la famille : leur fiche, leur famille, leur écrire' },
   { k: 'suivi', l: 'Suivi de mes proches', court: 'Suivi', d: 'Rapports sur mes parents, présence de mes enfants' },
   { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte, prête à présenter' },
   { k: 'paiements', l: 'Mes paiements', court: 'Paiements', d: 'Cotisation, reçus, ce qui reste à régler' },
@@ -134,7 +134,8 @@ const RUB: { k: string; l: string; court?: string; d: string }[] = [
 /** Les entrées du menu ; chacune regroupe des rubriques (sous-onglets). */
 const GROUPES: { k: string; l: string; court: string; d: string; sous: string[] }[] = [
   { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Où j’en suis, ce qui se passe', sous: ['accueil'] },
-  { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, côté mère, retrouver quelqu’un', sous: ['famille', 'oncles', 'repertoire', 'suivi'] },
+  { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, mon fromager, côté mère, le suivi de mes proches', sous: ['famille', 'oncles', 'suivi'] },
+  { k: 'repertoire', l: 'Répertoire', court: 'Répertoire', d: 'Retrouver un membre : sa fiche, sa famille, lui écrire', sous: ['repertoire'] },
   { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte et mes paiements', sous: ['carte', 'paiements'] },
   { k: 'demandes', l: 'Demandes', court: 'Demandes', d: 'Demander de l’aide, fonds d’avenir, bons plans', sous: ['demandes', 'projet', 'ressources', 'accompagne'] },
   { k: 'agenda', l: 'Agenda', court: 'Agenda', d: 'Événements, billets, sorties à accompagner', sous: ['agenda', 'accompagner'] },
@@ -204,10 +205,11 @@ export default function Espace() {
       const [h, ...reste] = decodeURIComponent(location.hash.slice(1) || 'accueil').split('/');
       if (!RUB.some((r) => r.k === h)) return null;
       setOnglet(h);
+      if (h === 'messages' && reste.join('/')) return { canal: reste.join('/') }; // « Écrire » depuis le back-office
       return h === 'demandes' && reste.join('/') ? { voir: reste.join('/') } : {};
     };
     const depart = lireHash();
-    if (depart?.voir) setExtra(depart);
+    if (depart?.voir || depart?.canal) setExtra(depart);
     // Changement d'ancre ensuite (lien #demandes, bouton retour, notification) : rubrique remontée à neuf, sans reliquat d'un autre service
     const surHash = () => { const x = lireHash(); if (x) { setExtra(x); setNav((n) => n + 1); } };
     // Lien d'invitation d'une activité : /espace?activite=<slug> ouvre l'Agenda sur cette activité
@@ -307,7 +309,7 @@ export default function Espace() {
             {onglet === 'joola' && <ApprendreJoola membre={p.id} />}
             {onglet === 'moi' && <Moi p={p} lignee={lignee} aller={aller} benevole={benevole} installEvt={installEvt} sortir={sortir} recharger={async () => { await charger(); }} />}
             {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} />}
-            {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} />}
+            {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} aller={aller} />}
             {onglet === 'oncles' && <OngletOncles valide={valide} aller={aller} />}
             {onglet === 'carte' && <MaCarte p={p} aller={aller} lignee={texteLignee(lignee)} />}
             {onglet === 'paiements' && <MesPaiements p={p} aller={aller} />}
@@ -318,7 +320,7 @@ export default function Espace() {
             {onglet === 'projet' && <MonProjet />}
             {onglet === 'accompagner' && <Accompagner />}
             {onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
-            {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} />}
+            {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} personne={extra.personne} />}
             {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
             {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles et aux membres des pôles.</p>)}
             {onglet === 'accompagne' && <Accompagne aller={aller} valide={valide} />}
@@ -736,7 +738,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   if (prochain && !estInscrit && prochain.inscriptions_ouvertes) actions.push({ t: `M’inscrire : ${prochain.titre}`, d: 'Un toucher, et votre billet QR arrive dans votre espace.', b: 'M’inscrire', f: () => aller('agenda') });
   nouveauxRapports.forEach((x) => actions.unshift({ t: `Nouveau rapport : ${x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'un proche'}`, d: `${x.nouveaux} rapport${x.nouveaux > 1 ? 's' : ''} de la maison sur votre proche.`, b: 'Lire', f: () => aller('suivi') }));
   enCours.slice(0, 2).forEach((d) => actions.push({ t: d.pour_prenom ? `Suivre la demande « ${d.objet} » pour ${d.pour_prenom}` : `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
-  actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre arbre se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
+  actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre fromager se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
 
   const [toutVoir, setToutVoir] = useState(false);
   const urgentes = toutVoir ? actions : actions.slice(0, 1);
@@ -772,6 +774,15 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
         ) : <p className="muted" style={{ margin: 0 }}>Rien de prévu pour l’instant.</p>}
       </section>
 
+      <section aria-labelledby="t-repertoire">
+        <p className="es-lab" id="t-repertoire">Retrouver la famille</p>
+        <button type="button" className="es-prochain-l" onClick={() => aller('repertoire')}>
+          <span className="es-prochain-d" aria-hidden="true"><Picto n="repertoire" style={{ width: 30, height: 30, stroke: 'currentColor', fill: 'none', strokeWidth: 1.8 }} /></span>
+          <span><b>Le répertoire</b><small>Un membre de la famille, son fromager, lui écrire</small></span>
+          <i aria-hidden="true">›</i>
+        </button>
+      </section>
+
       <PourVous aller={aller} />
 
       <FilActualite publicSeul={false} titre="À la une"
@@ -803,7 +814,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
 }
 
 /* ================================================================ Ma famille, répertoire */
-function OngletFamille({ p, ouvrir }: { p: R; ouvrir?: string | null }) {
+function OngletFamille({ p, ouvrir, aller }: { p: R; ouvrir?: string | null; aller: Aller }) {
   const [vue, setVue] = useState<'liste' | 'fromager'>('liste');
   return (
     <div className="es-pile">
@@ -812,17 +823,17 @@ function OngletFamille({ p, ouvrir }: { p: R; ouvrir?: string | null }) {
           <button type="button" className="puce-choix" aria-pressed={vue === 'liste'} onClick={() => setVue('liste')}>Liste</button>
           <button type="button" className="puce-choix" aria-pressed={vue === 'fromager'} onClick={() => setVue('fromager')}>Fromager</button>
         </div></div>
-      {vue === 'liste' ? <Famille profil={p} ouvrir={ouvrir} /> : <Arbre />}
+      {vue === 'liste' ? <Famille profil={p} ouvrir={ouvrir} /> : <Arbre onMembre={(x, nom) => aller('repertoire', { personne: { id: x.id, nom } })} />}
     </div>
   );
 }
 
-function OngletRepertoire({ valide, aller }: { valide: boolean; aller: Aller }) {
+function OngletRepertoire({ valide, aller, personne }: { valide: boolean; aller: Aller; personne?: { id: string; nom: string } }) {
   return (
     <div className="es-pile">
-      <div className="es-titre"><h2>Retrouver quelqu’un</h2>
-        <p>N’y figurent que les porteurs de la carte qui l’ont accepté.</p></div>
-      <Repertoire porteCarte={valide} />
+      <div className="es-titre"><h2>Répertoire de la famille</h2>
+        <p>Les membres qui ont accepté d’être retrouvés. Touchez un nom pour voir sa fiche, son fromager et lui écrire.</p></div>
+      <Repertoire porteCarte={valide} ouvrirPersonne={personne ?? null} />
       {!valide && <div className="es-actions"><button className="btn" onClick={() => aller('paiements')}>Activer ma carte</button></div>}
     </div>
   );
@@ -1975,7 +1986,7 @@ function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lignee: Lig
   const blocs: [string, [string, any][]][] = [
     ['Mes coordonnées', [['Numéro de membre', p.numero_membre], ['Nom', `${p.prenom ?? ''} ${p.nom ?? ''}`], ['Nom d’épouse', p.nom_usage], ['E-mail', p.email], ['Téléphone', p.telephone],
       ['Date de naissance', p.date_naissance && fmtDate(p.date_naissance, { dateStyle: 'long' })], ['Ville', [p.ville, p.departement && `(${p.departement})`, p.pays].filter(Boolean).join(' ')]]],
-    ['Mes racines', [['Lien avec la maison', LIENS[p.lien]], ['Village d’origine', village || p.village],
+    ['Mes racines', [['Lien avec la maison', lienAffiche(p.lien)], ['Village d’origine', village || p.village],
       ['Village complémentaire', p.village2 && `${p.village2}${p.village2_type ? ` (${{ maternel: 'celui de ma mère', origine: 'mon village d’origine', alliance: 'autre', autre: 'autre' }[p.village2_type as string] ?? ''})` : ''}`],
       ['Présenté par', p.parrain]]],
     ['Ma situation', [['Aujourd’hui', ACTIVITES.find(([k]) => k === p.activite)?.[1]], ['Logement', LOGEMENTS.find(([k]) => k === p.logement)?.[1]]]],

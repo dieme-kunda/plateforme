@@ -18,6 +18,7 @@ import { ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestion
 import {
   APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
   Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, neeTexte, nomComplet, nomDepartement, sbClient, useRefs,
+  decedeTexte,
 } from '@/components/famille/commun';
 import '../espace.css';
 import './bienvenue.css';
@@ -265,7 +266,7 @@ export default function Bienvenue() {
   const carteFamille = (x: Personne, role: RolePersonne, lib: string) => (
     <article className="fa-carte" key={x.id}>
       <span className="fa-role">{lib}</span>
-      <b className="fa-nom">{x.niveau === 'masque' ? 'Fiche privée' : nomComplet(x) || '—'}{x.decede && ' †'}</b>
+      <b className="fa-nom">{x.niveau === 'masque' ? 'Fiche privée' : nomComplet(x) || '—'}{x.decede && <span className="fa-decede"> · {decedeTexte(x)}</span>}</b>
       {x.niveau !== 'masque' && neeTexte(x) && <span className="fa-nee">{neeTexte(x)}</span>}
       <span className="fa-detail">{[datesTexte(x), x.village].filter(Boolean).join(' · ')}</span>
       {x.modifiable !== false && !x.est_membre && x.niveau !== 'masque' && form?.initial?.id !== x.id && (
@@ -390,7 +391,7 @@ export default function Bienvenue() {
               <Champ id="prenom" label="Prénom" erreur={errs.prenom}><input className="input" autoComplete="given-name" value={p.prenom ?? ''} aria-invalid={!!errs.prenom || undefined} onChange={(e) => maj('prenom', e.target.value)} /></Champ>
               <Champ id="nom" label={sexe === 'F' ? 'Nom de naissance (jeune fille)' : 'Nom'} erreur={errs.nom}><input className="input" autoComplete="family-name" value={p.nom ?? ''} aria-invalid={!!errs.nom || undefined} onChange={(e) => maj('nom', e.target.value)} /></Champ>
             </div>
-            <Champ label="Je suis" facultatif aide="Pour l’arbre de la famille : « père » ou « mère », « fils » ou « fille ».">
+            <Champ label="Je suis" facultatif aide="Pour le fromager de la famille : « père » ou « mère », « fils » ou « fille ».">
               <Tuiles petites label="Je suis" valeur={sexe || 'nr'} onChange={(v) => { setSexe(v === 'nr' ? '' : v); setEnregistre(false); }}
                 options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }, { v: 'nr', t: 'Je préfère ne pas répondre' }]} />
             </Champ>
@@ -460,7 +461,7 @@ export default function Bienvenue() {
           {/* ===== 5. Mes parents ===== */}
           {ecran === 'parents' && (<>
             <h1 className="bv-titre">Vos parents</h1>
-            <p className="bv-lead">Pour vous retrouver dans le registre et l’arbre de la famille. S’ils sont déjà membres, cochez la case et tapez leur prénom et leur nom : nous les retrouvons parmi les membres.</p>
+            <p className="bv-lead">Pour vous retrouver dans le registre et le fromager de la famille. S’ils sont déjà membres, cochez la case et tapez leur prénom et leur nom : nous les retrouvons parmi les membres.</p>
             {!mineur && <DejaDansLArbre onRelie={chargerFiche} />}
             {mineurFamille || (['pere', 'mere'] as const).map((role) => {
               const x = role === 'pere' ? pere : mere;
@@ -542,7 +543,7 @@ export default function Bienvenue() {
               <label className="coche"><input type="checkbox" checked={!!p.visible_annuaire} onChange={(e) => maj('visible_annuaire', e.target.checked)} />
                 <span><b>Apparaître dans le répertoire des membres.</b> La famille voit mon prénom, mon nom, ma ville, mon département, mon village, mon métier, mes compétences et mes langues. Jamais mon téléphone, mon e-mail ni ma date de naissance.</span></label>
               <label className="coche"><input type="checkbox" checked={registre} onChange={(e) => { setRegistre(e.target.checked); setEnregistre(false); }} />
-                <span><b>Montrer ma fiche dans le registre de la famille</b> (l’arbre que voient les autres membres).</span></label>
+                <span><b>Montrer ma fiche dans le registre de la famille</b> (le fromager que voient les autres membres).</span></label>
               <label className="coche"><input type="checkbox" checked={!!p.consentement_image} onChange={(e) => maj('consentement_image', e.target.checked)} />
                 <span><b>Apparaître sur les photos et vidéos</b> de la maison.</span></label>
               <label className="coche"><input type="checkbox" checked={!!p.consentement_nouvelles} onChange={(e) => maj('consentement_nouvelles', e.target.checked)} />

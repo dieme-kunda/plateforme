@@ -6,9 +6,12 @@ import { createClient } from '@/lib/supabase/client';
 import { POLES } from '@/lib/donnees';
 import { EVT_NOTIF, ouvrirLien } from '@/components/Notifications';
 import '@/components/notifications.css';
-import { useAdmin } from './outils';
+import { Ico, useAdmin } from './outils';
+import { paramDossier } from '@/lib/dossier';
 
-export type LigneATraiter = { type: string; titre: string; pole_id: string | null; depuis: string | null; en_retard: boolean | null; qui: string | null; url: string | null; bouton: string | null };
+export type LigneATraiter = { type: string; titre: string; pole_id: string | null; depuis: string | null; en_retard: boolean | null; qui: string | null; url: string | null; bouton: string | null;
+  // Dossier de la personne (renvoyés par mes_a_traiter après la mise à jour de la base ; absents avant) :
+  personne_id?: string | null; profil_id?: string | null; prenom?: string | null; pour_prenom?: string | null; demande_id?: string | null };
 type Etat = { lignes: LigneATraiter[] | null; erreur: boolean };
 
 let etat: Etat = { lignes: null, erreur: false };
@@ -66,7 +69,7 @@ function depuisQuand(iso: string) {
  * `siErreur` : ce qui s'affiche si la liste ne se charge pas (par défaut, un court message).
  */
 export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siErreur }: { pole?: string; sansPole?: boolean; titre?: string; siErreur?: 'rien' }) {
-  const { gouv } = useAdmin();
+  const { gouv, aller } = useAdmin();
   const { lignes, erreur } = useATraiter();
   useEffect(() => { rafraichirATraiter(); }, []); // à chaque ouverture de l'écran : la liste à jour
   if (erreur && !lignes && siErreur === 'rien') return null;
@@ -92,7 +95,10 @@ export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siE
                 <li key={`${l.type}-${l.url}-${i}`} className={l.en_retard ? 'err' : ''}>
                   <span className="ad-point" aria-hidden="true" />
                   <span className="ad-at-txt"><b>{l.titre}</b>{meta && <span className="nt-at-meta">{meta}</span>}</span>
+                  {l.pour_prenom && <span className="pastille">Pour : {l.pour_prenom}</span>}
                   {l.en_retard && <span className="pastille err">En retard</span>}
+                  {(() => { const p = paramDossier({ personne: l.personne_id, profil: l.profil_id, demande: l.demande_id }); return p
+                    ? <button type="button" className="btn sm o" onClick={() => aller('dossier', p)}><Ico n="dossier" taille={22} /> Dossier de {l.prenom || 'la personne'}</button> : null; })()}
                   <button type="button" className="btn sm o" onClick={() => ouvrir(l)}>{l.bouton || 'Ouvrir'}</button>
                 </li>
               );

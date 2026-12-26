@@ -70,6 +70,9 @@ export const LIENS: Record<string, string> = {
   ami: 'Ami de la maison Diémé',
 };
 
+/** Lien avec la maison tel qu'on l'affiche : « Par le mariage » (lien d'alliance) n'est jamais montré, ni à l'écran ni dans un export (décision du président). */
+export const lienAffiche = (k?: string | null) => (!k || k === 'mariage' ? '' : LIENS[k] ?? '');
+
 export const STATUTS_CARTE: Record<string, string> = {
   sans_carte: 'Pas encore de carte', active: 'Carte active', expiree: 'Carte expirée', suspendue: 'Carte suspendue',
 };

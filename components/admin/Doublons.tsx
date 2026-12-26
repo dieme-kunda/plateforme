@@ -45,7 +45,7 @@ export default function DoublonsArbre() {
   const nee = (a: number | null) => (a ? ` (${a})` : '');
   return (
     <section className="panneau" style={{ display: 'grid', gap: 12 }} aria-labelledby="ad-doublons-t">
-      <div><h2 id="ad-doublons-t" style={{ margin: 0 }}>Fiches en double dans l’arbre <span className="ad-titre-n">{liste.length}</span></h2>
+      <div><h2 id="ad-doublons-t" style={{ margin: 0 }}>Fiches en double dans le fromager <span className="ad-titre-n">{liste.length}</span></h2>
         <p className="small" style={{ margin: '4px 0 0' }}>Même prénom, même nom, années proches. Réunir garde les liens des deux fiches (parents, enfants, frères et sœurs).</p></div>
       {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status">{msg.t}</p>}
       {liste.map((d) => (
