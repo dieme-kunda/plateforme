@@ -33,7 +33,6 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
     setErr('');
     const { error } = await sb.rpc('repondre_relais', { p_id: x.id, p_statut: statut, p_reponse: rep[x.id] ?? '' });
     if (error) return setErr('La réponse n’est pas partie. Réessayez.');
-    fetch('/api/push', { method: 'POST' }).catch(() => {});
     charger();
   };
   const publier = async () => {

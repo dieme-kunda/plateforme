@@ -1,5 +1,5 @@
 'use client';
-import { activerNotifications, envoyerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
+import { activerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
 import MonProjet from '@/components/avenir/MonProjet';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import FilActualite from '@/components/FilActualite';
@@ -24,6 +24,7 @@ import EcrireRapport from '@/components/suivi/EcrireRapport';
 import QuestionsGuide from '@/components/guides/QuestionsGuide';
 import BlocRecherche, { rechercheEnBase, rechercheVide, type Recherche } from '@/components/emploi/BlocRecherche';
 import SuiviEmploi from '@/components/emploi/SuiviEmploi';
+import Pieces from '@/components/demandes/Pieces';
 import CoinEmploi from '@/components/emploi/CoinEmploi';
 import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
 import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
@@ -34,6 +35,33 @@ import '../espace.css';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 
 type R = Record<string, any>;
+
+/**
+ * « Mes demandes » : celles que j'ai faites, plus celles faites pour un proche dont je suis co-référent
+ * (la base le permet, sauf la santé : r_demandes). On ne retire pas simplement le filtre auteur_id,
+ * car un membre de pôle ou du bureau verrait alors toutes les demandes qu'il traite.
+ * Chaque demande pour un proche reçoit `pour_prenom` (mention « pour [prénom] »).
+ */
+async function lireMesDemandes(sb: ReturnType<typeof createClient>, moi: string, colonnes: string, statuts?: string[]): Promise<R[]> {
+  const { data: refs } = await sb.from('suivi_referents').select('personne_id').eq('profil_id', moi);
+  const proches = [...new Set(((refs as R[]) ?? []).map((r) => r.personne_id as string).filter(Boolean))];
+  const cols = colonnes.includes('auteur_id') ? colonnes : `${colonnes},auteur_id`;
+  const cols2 = /(^|,)sante(,|$)/.test(cols) ? cols : `${cols},sante`;
+  const cols3 = cols2.includes('pour_personne_id') ? cols2 : `${cols2},pour_personne_id`;
+  let q = sb.from('demandes').select(cols3);
+  q = proches.length ? q.or(`auteur_id.eq.${moi},pour_personne_id.in.(${proches.join(',')})`) : q.eq('auteur_id', moi);
+  if (statuts?.length) q = q.in('statut', statuts);
+  const { data } = await q.order('created_at', { ascending: false });
+  // Pour un proche : jamais une demande de santé (même si l'appelant la voit par ailleurs comme membre de l'équipe)
+  const liste = (((data as unknown) as R[]) ?? []).filter((d) => d.auteur_id === moi || (!d.sante && proches.includes(d.pour_personne_id)));
+  const ids = [...new Set(liste.filter((d) => d.auteur_id !== moi).map((d) => d.pour_personne_id as string))];
+  if (ids.length) {
+    const { data: pers } = await sb.from('personnes').select('id,prenom').in('id', ids);
+    const prenoms = new Map(((pers as R[]) ?? []).map((x) => [x.id, x.prenom]));
+    liste.forEach((d) => { if (d.auteur_id !== moi) d.pour_prenom = prenoms.get(d.pour_personne_id) || 'un proche'; });
+  }
+  return liste;
+}
 type Aller = (k: string, extra?: R) => void;
 
 const URGENCE = '06 52 35 89 60';
@@ -169,12 +197,19 @@ export default function Espace() {
     } catch { setHorsLigne(true); }
   }, [sb, router, chargerLignee]);
 
-  useEffect(() => { charger(); enregistrerSW(); envoyerNotifications(); }, [charger]);
+  useEffect(() => { charger(); enregistrerSW(); }, [charger]);
   useEffect(() => {
-    const lireHash = () => { const h = location.hash.slice(1) || 'accueil'; if (RUB.some((r) => r.k === h)) { setOnglet(h); return true; } return false; };
-    lireHash();
-    // Changement d'ancre ensuite (lien #demandes, bouton retour) : rubrique remontée à neuf, sans reliquat d'un autre service
-    const surHash = () => { if (lireHash()) { setExtra({}); setNav((n) => n + 1); } };
+    // #rubrique, ou #demandes/<id> (lien d'une notification) : la demande s'ouvre directement
+    const lireHash = (): R | null => {
+      const [h, ...reste] = decodeURIComponent(location.hash.slice(1) || 'accueil').split('/');
+      if (!RUB.some((r) => r.k === h)) return null;
+      setOnglet(h);
+      return h === 'demandes' && reste.join('/') ? { voir: reste.join('/') } : {};
+    };
+    const depart = lireHash();
+    if (depart?.voir) setExtra(depart);
+    // Changement d'ancre ensuite (lien #demandes, bouton retour, notification) : rubrique remontée à neuf, sans reliquat d'un autre service
+    const surHash = () => { const x = lireHash(); if (x) { setExtra(x); setNav((n) => n + 1); } };
     // Lien d'invitation d'une activité : /espace?activite=<slug> ouvre l'Agenda sur cette activité
     if (new URLSearchParams(location.search).get('activite')) setOnglet('agenda');
     // Lien « Faire une demande » du site public : /espace?service=xxx#demandes ouvre le formulaire sur le bon service
@@ -183,6 +218,12 @@ export default function Espace() {
     if (service && SERVICES.some((s: R) => s.id === service)) {
       setOnglet('demandes'); setExtra({ service, motif });
       history.replaceState(null, '', '/espace#demandes');
+    }
+    // Lien d'un e-mail de notification : /espace?demande=<id> ouvre cette demande
+    const demande = new URLSearchParams(location.search).get('demande');
+    if (demande) {
+      setOnglet('demandes'); setExtra({ voir: demande });
+      history.replaceState(null, '', `/espace#demandes/${encodeURIComponent(demande)}`);
     }
     addEventListener('hashchange', surHash);
     // « Écrire » depuis le répertoire : ouvrir Messages directement sur la conversation créée
@@ -242,7 +283,7 @@ export default function Espace() {
 
   return (
     <>
-      <EnTete prenom={p.prenom} gouvernement={backOffice} ici="espace" onMenu={() => setMenu(true)} />
+      <EnTete prenom={p.prenom} gouvernement={backOffice} ici="espace" onMenu={() => setMenu(true)} notifications />
       <main className="w app-corps">
         <div className="es">
           <nav className="es-cote" aria-label="Mon espace">
@@ -565,7 +606,7 @@ function Notifications({ toujours }: { toujours?: boolean }) {
   const [envoi, setEnvoi] = useState(false);
   useEffect(() => { etatNotifications().then(setEtat); }, []);
   if (!etat || etat === 'indisponible') return null;
-  if (etat === 'actives') return toujours ? <div className="es-installer"><b>Notifications activées</b><p style={{ margin: 0 }}>Vous êtes prévenu sur ce téléphone des nouvelles activités et des sorties qui concernent votre famille.</p></div> : null;
+  if (etat === 'actives') return toujours ? <div className="es-installer"><b>Notifications activées</b><p style={{ margin: 0 }}>Ce téléphone reçoit les notifications de la maison : une réponse à votre demande, une activité qui vous concerne ou qui change. Elles restent aussi dans la cloche, en haut de l’écran.</p></div> : null;
   if (etat === 'installer_iphone') return <div className="es-installer"><b>Être prévenu sur votre iPhone</b><p style={{ margin: 0 }}>Sur iPhone, les notifications marchent une fois Diémé Kunda ajouté à l’écran d’accueil (voir juste à côté). Ouvrez ensuite l’application depuis son icône et revenez ici.</p></div>;
   if (etat === 'refusees') return toujours ? <div className="es-installer"><b>Notifications bloquées</b><p style={{ margin: 0 }}>Vous les avez refusées sur ce téléphone. Pour les recevoir, autorisez-les dans les réglages du téléphone (Notifications, Diémé Kunda).</p></div> : null;
   const activer = async () => {
@@ -576,7 +617,7 @@ function Notifications({ toujours }: { toujours?: boolean }) {
   return (
     <div className="es-installer">
       <b>Être prévenu sur mon téléphone</b>
-      <p style={{ margin: 0 }}>Une nouvelle sortie, une activité pour votre enfant, une réponse de la maison : vous le savez tout de suite.</p>
+      <p style={{ margin: 0 }}>Une réponse de la maison, une demande qui avance, une activité annulée : une notification arrive sur ce téléphone, en général en quelques minutes. Sans cela, tout reste visible dans la cloche, en haut de l’écran.</p>
       {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
       <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi} onClick={activer}>{envoi ? 'Activation…' : 'Activer les notifications'}</button>
     </div>
@@ -662,8 +703,8 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
     sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(1)
       .then(({ data }) => setProchain((data ?? [])[0] ?? null));
     sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).is('annulee_le', null).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
-    sb.from('demandes').select('id,objet,statut,service_id').eq('auteur_id', p.id).in('statut', ['nouvelle', 'prise_en_charge', 'en_cours']).order('updated_at', { ascending: false })
-      .then(({ data }) => setEnCours(data ?? []));
+    lireMesDemandes(sb, p.id, 'id,objet,statut,service_id,updated_at', ['nouvelle', 'prise_en_charge', 'en_cours'])
+      .then((l) => setEnCours(l.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))));
   }, [sb, p.id]);
   const [nouveauxRapports, setNouveauxRapports] = useState<R[]>([]);
   useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setNouveauxRapports(((data as R[]) ?? []).filter((x) => x.nouveaux > 0))); }, [sb]);
@@ -694,7 +735,7 @@ function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any
   if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Régler', f: () => aller('paiements') });
   if (prochain && !estInscrit && prochain.inscriptions_ouvertes) actions.push({ t: `M’inscrire : ${prochain.titre}`, d: 'Un toucher, et votre billet QR arrive dans votre espace.', b: 'M’inscrire', f: () => aller('agenda') });
   nouveauxRapports.forEach((x) => actions.unshift({ t: `Nouveau rapport : ${x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'un proche'}`, d: `${x.nouveaux} rapport${x.nouveaux > 1 ? 's' : ''} de la maison sur votre proche.`, b: 'Lire', f: () => aller('suivi') }));
-  enCours.slice(0, 2).forEach((d) => actions.push({ t: `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
+  enCours.slice(0, 2).forEach((d) => actions.push({ t: d.pour_prenom ? `Suivre la demande « ${d.objet} » pour ${d.pour_prenom}` : `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
   actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre arbre se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
 
   const [toutVoir, setToutVoir] = useState(false);
@@ -1374,8 +1415,8 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
   const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
-    sb.from('demandes').select('id,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id').eq('auteur_id', p.id).order('created_at', { ascending: false })
-      .then(({ data }) => setListe(data ?? []));
+    lireMesDemandes(sb, p.id, 'id,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id,auteur_id')
+      .then(setListe);
   }, [sb, p.id]);
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [vue]);
@@ -1404,7 +1445,8 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
     fini={(id) => { charger(); setVoir(id); setVue('detail'); }} />;
 
   const d = liste?.find((x) => x.id === voir);
-  if (vue === 'detail' && d) return <DetailDemande p={p} d={d} services={services} retour={() => { setVue('liste'); charger(); }} />;
+  if (vue === 'detail' && d) return <DetailDemande p={p} d={d} services={services} actualiser={charger}
+    retour={() => { if (location.hash.startsWith('#demandes/')) history.replaceState(null, '', '#demandes'); setVue('liste'); charger(); }} />;
 
   return (
     <div className="es-pile">
@@ -1417,7 +1459,7 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
             const s = services.find((y) => y.id === x.service_id);
             return (
               <button key={x.id} className="es-dem" onClick={() => { setVoir(x.id); setVue('detail'); }}>
-                <div className="es-dem-tete"><Picto n={pictoService(x.service_id)} /><div><b>{x.objet}</b><span>{s?.nom ?? 'Demande'} · envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}{x.urgente ? ' · urgente' : ''}</span></div></div>
+                <div className="es-dem-tete"><Picto n={pictoService(x.service_id)} /><div><b>{x.objet}</b><span>{s?.nom ?? 'Demande'}{x.pour_prenom ? ` · pour ${x.pour_prenom}` : ''} · envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}{x.urgente ? ' · urgente' : ''}</span></div></div>
                 <Frise statut={x.statut} />
               </button>);
           })}
@@ -1529,7 +1571,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
       <div className="es-envoye">
         <svg viewBox="0 0 120 120" aria-hidden="true"><g className="env"><rect x="22" y="34" width="76" height="52" rx="6" /><path d="M22 40l38 26 38-26" /></g><path d="M38 100h44" /></svg>
         <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Votre demande est bien partie</h2>
-        <p style={{ margin: 0, maxWidth: '52ch' }}>Elle est arrivée au pôle {nomPole(s?.pole_id)}. Une personne de la maison vous recontacte {f.mode === 'email' ? 'par e-mail' : f.mode === 'message' ? 'par message' : 'par téléphone'}. Vous suivez tout ici.</p>
+        <p style={{ margin: 0, maxWidth: '52ch' }}>Elle est arrivée au pôle {nomPole(s?.pole_id)}. Une personne de la maison vous recontacte {f.mode === 'email' ? 'par e-mail' : f.mode === 'message' ? 'par message' : 'par téléphone'}. Vous suivez tout ici, et la cloche en haut de l’écran vous prévient quand elle avance.</p>
         {avert && <p className="erreur" style={{ margin: 0 }}>{avert}</p>}
         {f.urgente && <p style={{ margin: 0 }}><b>C’est urgent ?</b> Pour un décès ou une hospitalisation, appelez aussi le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>}
       </div>
@@ -1638,8 +1680,90 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
   );
 }
 
-function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; retour: () => void }) {
+type Suivi = { referent_prenom: string | null; pole_nom: string | null; statut: string | null; delai_texte: string | null; en_retard: boolean | null };
+const OUVERTE = (statut?: string) => statut === 'nouvelle' || statut === 'prise_en_charge' || statut === 'en_cours';
+
+/** Bandeau « [Prénom] (pôle X) suit votre demande · réponse sous … » (suivi_demande). */
+function BandeauSuivi({ s, statut }: { s: Suivi; statut: string }) {
+  const pole = s.pole_nom ? (/^p[ôo]le\b/i.test(s.pole_nom) ? s.pole_nom.replace(/^P/, 'p') : `pôle ${s.pole_nom}`) : 'pôle concerné';
+  const delai = (s.delai_texte ?? '').trim().replace(/^réponse\s+/i, '');
+  const qui = s.referent_prenom ? <><b>{s.referent_prenom}</b> ({pole}) suit votre demande</> : <>Le <b>{pole}</b> a bien votre demande</>;
+  return (
+    <div className={`dm-suivi${s.en_retard ? ' retard' : ''}`} role="status">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+      <div style={{ display: 'grid', gap: 4 }}>
+        <p>{qui}{OUVERTE(statut) && delai ? <> · réponse {delai}</> : null}.</p>
+        {OUVERTE(statut) && s.en_retard && <p>La réponse tarde un peu. Vous pouvez relancer l’équipe avec le bouton « Relancer » ci-dessous.</p>}
+      </div>
+    </div>
+  );
+}
+
+const ACTIONS_FAMILLE: Record<'reglee' | 'relancer' | 'annuler', { bouton: string; question: string; oui: string; fait: string }> = {
+  reglee: { bouton: 'C’est réglé', question: 'Votre souci est réglé ? La demande sera marquée comme terminée et l’équipe en sera prévenue.', oui: 'Oui, c’est réglé', fait: 'Merci ! Votre demande est marquée comme réglée. L’équipe est prévenue.' },
+  relancer: { bouton: 'Relancer', question: 'L’équipe reçoit un rappel pour votre demande. Vous pouvez relancer une fois tous les deux jours.', oui: 'Envoyer la relance', fait: 'Votre relance est partie : l’équipe est prévenue.' },
+  annuler: { bouton: 'Annuler ma demande', question: 'Vous n’avez plus besoin de cette aide ? La demande sera fermée et l’équipe prévenue. Vous pourrez en faire une nouvelle à tout moment.', oui: 'Oui, annuler la demande', fait: 'Votre demande est annulée. L’équipe est prévenue.' },
+};
+
+/** Boutons de la famille : C'est réglé, Relancer, Annuler (famille_demande), avec une confirmation douce. */
+function ActionsFamille({ d, fait }: { d: R; fait: (message: string) => void }) {
   const sb = createClient();
+  const [action, setAction] = useState<keyof typeof ACTIONS_FAMILLE | null>(null);
+  const [mot, setMot] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState('');
+  const confirmer = async () => {
+    if (!action) return;
+    setEnvoi(true); setErr('');
+    const { error } = await sb.rpc('famille_demande', { p_id: d.id, p_action: action, p_message: mot.trim() || null });
+    setEnvoi(false);
+    if (error) {
+      setErr(action === 'relancer' && /48|déjà|deja|trop t[ôo]t|attend/i.test(error.message ?? '')
+        ? 'Vous avez déjà relancé il y a moins de deux jours. L’équipe a bien votre rappel ; vous pourrez relancer de nouveau ensuite.'
+        : messageErreur(error));
+      return;
+    }
+    const message = ACTIONS_FAMILLE[action].fait;
+    setAction(null); setMot('');
+    fait(message); // le message est affiché par le détail : il reste visible même si la demande se ferme
+  };
+  return (
+    <div className="panneau dm-actions">
+      <p className="es-lab">Où en êtes-vous ?</p>
+      {!action ? (
+        <div className="es-actions" style={{ marginTop: 0 }}>
+          <button type="button" className="btn o sm" onClick={() => setAction('reglee')}>{ACTIONS_FAMILLE.reglee.bouton}</button>
+          <button type="button" className="btn o sm" onClick={() => setAction('relancer')}>{ACTIONS_FAMILLE.relancer.bouton}</button>
+          <button type="button" className="lien" onClick={() => setAction('annuler')}>{ACTIONS_FAMILLE.annuler.bouton}</button>
+        </div>
+      ) : (
+        <div className="dm-confirme" role="group" aria-label={ACTIONS_FAMILLE[action].bouton}>
+          <p>{ACTIONS_FAMILLE[action].question}</p>
+          <label className="champ"><span>Un mot pour l’équipe (facultatif)</span>
+            <textarea className="input" style={{ minHeight: 90 }} value={mot} maxLength={1000} onChange={(e) => setMot(e.target.value)} /></label>
+          <div className="es-actions" style={{ marginTop: 0 }}>
+            <button type="button" className="btn sm" disabled={envoi} onClick={confirmer}>{envoi ? 'Envoi…' : ACTIONS_FAMILLE[action].oui}</button>
+            <button type="button" className="btn o sm" disabled={envoi} onClick={() => { setAction(null); setErr(''); }}>Non, revenir</button>
+          </div>
+        </div>
+      )}
+      <p className="erreur" role="alert">{err}</p>
+    </div>
+  );
+}
+
+function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; services: R[]; retour: () => void; actualiser: () => void }) {
+  const sb = createClient();
+  // Qui suit la demande, le délai de réponse annoncé, le retard (suivi_demande) ; sans réponse de la base : pas de bandeau
+  const [suivi, setSuivi] = useState<Suivi | null>(null);
+  const chargerSuivi = useCallback(() => {
+    sb.rpc('suivi_demande', { p_id: d.id }).then(({ data, error }) => {
+      if (error || !data) { setSuivi(null); return; }
+      setSuivi(((Array.isArray(data) ? data[0] : data) as Suivi | undefined) ?? null);
+    });
+  }, [sb, d.id]);
+  useEffect(() => { chargerSuivi(); }, [chargerSuivi, d.statut, d.referent_id]);
+  const [resultat, setResultat] = useState('');
   const [msgs, setMsgs] = useState<R[]>([]);
   const [texte, setTexte] = useState(''); const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [avis, setAvis] = useState(false);
@@ -1677,7 +1801,7 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
     if (data) setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]));
     return true;
   };
-  const referent = d.referent_id ? msgs.find((m) => m.auteur_id === d.referent_id)?.auteur_nom : null;
+  const referent = d.referent_id ? (msgs.find((m) => m.auteur_id === d.referent_id)?.auteur_nom ?? suivi?.referent_prenom ?? null) : null;
   const aide: Record<string, string> = {
     nouvelle: `Votre demande est bien arrivée au pôle ${nomPole(d.pole_id ?? s?.pole_id)}. Une personne va la prendre en charge.`,
     prise_en_charge: `${referent ? referent.split(' ')[0] : 'Votre référent'} s’occupe de votre demande et va vous recontacter.`,
@@ -1694,6 +1818,7 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
         <div className="es-titre" style={{ gap: 4 }}><span className="es-lab" style={{ margin: 0 }}>{s?.nom}{d.urgente ? ' · urgente' : ''}</span><h2 style={{ fontSize: 'clamp(28px,4vw,38px)' }}>{d.objet}</h2>
           <p>Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{referent ? ` · Référent : ${referent}` : ''}</p></div></div>
       {d.sante && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</div>}
+      {suivi && OUVERTE(d.statut) && <BandeauSuivi s={suivi} statut={d.statut} />}
       <div className="panneau" style={{ display: 'grid', gap: 18 }}>
         <Frise statut={d.statut} />
         <p style={{ margin: 0 }}>{aide[d.statut]}</p>
@@ -1704,7 +1829,14 @@ function DetailDemande({ p, d, services, retour }: { p: R; d: R; services: R[]; 
           </div>))}
       </div>
       {d.description && <div className="panneau"><p className="es-lab">Ce que vous avez écrit</p><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p></div>}
-      {(d.recherche || estRechercheEmploi(d.service_id, d.motif)) && <SuiviEmploi d={d} prenom={prenomPour || undefined} />}
+      {resultat && <p className="succes" role="status">{resultat}</p>}
+      {OUVERTE(d.statut) && <ActionsFamille d={d} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}
+      {(d.recherche || estRechercheEmploi(d.service_id, d.motif)) ? <SuiviEmploi d={d} prenom={prenomPour || undefined} /> : (
+        <div className="panneau em-p" style={{ display: 'grid', gap: 14 }}>
+          <p className="es-lab" style={{ margin: 0 }}>Documents</p>
+          <Pieces demande={d.id} modifiable={d.statut !== 'close'}
+            vide="Si la maison a besoin d’un papier (courrier, justificatif…), il apparaîtra ici. Vous pouvez aussi en envoyer un : une photo ou un PDF." />
+        </div>)}
       {vosReponses.length > 0 && <div className="panneau"><p className="es-lab">Vos réponses{d.motif ? ` · ${d.motif}` : ''}</p><ul className="gd-recap">{vosReponses.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
 
       <section aria-labelledby="t-echanges" style={{ display: 'grid', gap: 14 }}>
@@ -2007,7 +2139,7 @@ function RapportBenevole() {
   return (
     <div className="panneau es-lignee">
       <span className="es-lab" style={{ margin: 0 }}>Rapport de visite</span>
-      <p style={{ margin: 0 }}>Après une visite, des courses ou une démarche chez un parent, écrivez ce qui a été fait. Le rapport arrive tout de suite chez ses enfants référents.</p>
+      <p style={{ margin: 0 }}>Après une visite, des courses ou une démarche chez un parent, écrivez ce qui a été fait. Le rapport apparaît aussitôt dans l’espace de ses enfants référents.</p>
       {!ouvert ? <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Écrire un rapport</button>
         : <><EcrireRapport key={n} fini={() => setN((x) => x + 1)} /><button className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button></>}
     </div>

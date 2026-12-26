@@ -1,10 +1,11 @@
 'use client';
-// Tableau de bord : actions rapides, « à traiter maintenant », chiffres de la maison.
+// Tableau de bord : « À traiter » (mes_a_traiter) en tête, actions rapides, « à surveiller », chiffres de la maison.
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
 import { Ico, etatCarte, eur, useAdmin, type R } from './outils';
 import AffichesAValider from '@/components/affiches/AffichesAValider';
+import BlocATraiter, { useATraiter } from './ATraiter';
 
 export default function Tableau() {
   const sb = createClient();
@@ -16,6 +17,9 @@ export default function Tableau() {
   const [plusVieuxEsp, setPlusVieuxEsp] = useState<string | null>(null);
   const [tout, setTout] = useState(false);
   const [errStats, setErrStats] = useState('');
+  // Si mes_a_traiter ne répond pas, les demandes et les villages restent signalés ici comme avant
+  const { erreur: errAT, lignes: lignesAT } = useATraiter();
+  const repli = errAT && !lignesAT;
   useEffect(() => {
     sb.rpc('stats_gouvernement').then(({ data, error }) => { if (error) setErrStats('Les chiffres n’ont pas pu être chargés. Vérifiez la connexion, puis rechargez la page.'); else setS(data as R); });
     sb.rpc('suivi_demandes').then(({ data }) => setDemandes((data as R[]) ?? []));
@@ -33,11 +37,11 @@ export default function Tableau() {
   const heure = new Date().getHours();
 
   const aTraiter: { ton: 'err' | 'att' | ''; texte: string; bouton: string; faire: () => void }[] = [];
-  for (const d of urgentes) aTraiter.push({ ton: 'err', texte: `Urgent · ${d.service} · ${fmtDate(d.created_at, { dateStyle: 'short', timeStyle: 'short' })}`, bouton: 'Ouvrir', faire: () => aller('demandes', d.id) });
-  if (nouvelles.length) aTraiter.push({ ton: 'att', texte: `${nouvelles.length} nouvelle${nouvelles.length > 1 ? 's' : ''} demande${nouvelles.length > 1 ? 's' : ''} à prendre en charge`, bouton: 'Voir', faire: () => aller('demandes') });
+  if (repli) for (const d of urgentes) aTraiter.push({ ton: 'err', texte: `Urgent · ${d.service} · ${fmtDate(d.created_at, { dateStyle: 'short', timeStyle: 'short' })}`, bouton: 'Ouvrir', faire: () => aller('demandes', d.id) });
+  if (repli && nouvelles.length) aTraiter.push({ ton: 'att', texte: `${nouvelles.length} nouvelle${nouvelles.length > 1 ? 's' : ''} demande${nouvelles.length > 1 ? 's' : ''} à prendre en charge`, bouton: 'Voir', faire: () => aller('demandes') });
   if (s && Number(s.especes_a_deposer) > 0) aTraiter.push({ ton: joursEsp > 7 ? 'err' : 'att', texte: `${eur(s.especes_a_deposer)} d’espèces à déposer${joursEsp ? ` (depuis ${joursEsp} jour${joursEsp > 1 ? 's' : ''})` : ''}`, bouton: 'Préparer le dépôt', faire: () => aller('finances', 'depots') });
   if (echeance) aTraiter.push({ ton: '', texte: `${echeance} carte${echeance > 1 ? 's' : ''} arrive${echeance > 1 ? 'nt' : ''} à échéance dans 30 jours`, bouton: 'Voir', faire: () => aller('membres') });
-  if (villages) aTraiter.push({ ton: '', texte: `${villages} village${villages > 1 ? 's' : ''} proposé${villages > 1 ? 's' : ''} à valider`, bouton: 'Valider', faire: () => aller('villages') });
+  if (repli && villages) aTraiter.push({ ton: '', texte: `${villages} village${villages > 1 ? 's' : ''} proposé${villages > 1 ? 's' : ''} à valider`, bouton: 'Valider', faire: () => aller('villages') });
   if (reprendre) aTraiter.push({ ton: '', texte: `${reprendre} fiche${reprendre > 1 ? 's' : ''} famille à reprendre avec le membre`, bouton: 'Voir', faire: () => aller('membres', 'reprendre') });
   if (s && s.sans_carte > 0) aTraiter.push({ ton: '', texte: `${s.sans_carte} membre${s.sans_carte > 1 ? 's' : ''} sans carte`, bouton: 'Voir', faire: () => aller('membres') });
 
@@ -49,6 +53,8 @@ export default function Tableau() {
           <h1>{heure < 18 ? 'Bonjour' : 'Bonsoir'} {moi.prenom ?? ''}</h1>
         </div>
       </header>
+
+      <BlocATraiter siErreur="rien" />
 
       <AffichesAValider ouvrir={(id) => aller('communication', `activites/${id}`)} />
 
@@ -64,8 +70,8 @@ export default function Tableau() {
       </section>
 
       <section aria-labelledby="t-traiter">
-        <h2 id="t-traiter" className="ad-h2">À traiter maintenant {aTraiter.length > 0 && <span className="ad-compte">{aTraiter.length}</span>}</h2>
-        {!aTraiter.length ? <p className="muted">{s ? 'Rien d’urgent. Tout est à jour.' : errStats ? '—' : 'Chargement…'}</p> : (
+        <h2 id="t-traiter" className="ad-h2">{repli ? 'À traiter maintenant' : 'À surveiller'} {aTraiter.length > 0 && <span className="ad-compte">{aTraiter.length}</span>}</h2>
+        {!aTraiter.length ? <p className="muted">{s ? 'Rien à signaler. Tout est à jour.' : errStats ? '—' : 'Chargement…'}</p> : (
           <ul className="ad-a-traiter">
             {aTraiter.map((a, i) => (
               <li key={i} className={a.ton}>

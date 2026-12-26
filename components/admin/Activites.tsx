@@ -4,7 +4,6 @@
 // Adresses : #pole/<pôle>/activites[/<id>|/nouvelle|/<id>/modifier] · #poles/<pôle>/activites… · #communication/activites…
 import PanneauAffiche from '@/components/affiches/PanneauAffiche';
 import { afficheParDefaut } from '@/components/affiches/proposer';
-import { envoyerNotifications } from '@/lib/push';
 import { ChampSuggestions, chercherAdresses } from '@/components/saisie/Suggestions';
 import { FORMATS, nomLien } from '@/lib/rubriques';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -567,7 +566,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
     const { data, error } = await sb.from('evenements').update(champs).eq('id', e.id).select('id');
     if (error) { setErr(messageErreur(error)); return false; }
     if (!data?.length) { setErr(RIEN_ENREGISTRE); return false; }
-    flash(libelle); chargerEv(); envoyerNotifications(); return true;
+    flash(libelle); chargerEv(); return true;
   };
   const envoyer = async () => {
     if (!texte.trim()) return;

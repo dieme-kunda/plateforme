@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import MotDuJour from './MotDuJour';
+import ProposerCorrection from './Correction';
 
 type Mot = { id: string; mot: string; sens: string | null; usage: string | null; reponse: string | null; categorie: string; publie: boolean; ordre: number | null };
 type Progres = Record<string, { n: number; vu: number }>; // n : 0 à 3 (3 = bien su)
@@ -170,6 +171,7 @@ function Cartes({ mots, titre, noter, retour, jouer }: { mots: Mot[]; titre: str
           {m.reponse && <p className="jl-usage">On répond : <b lang="dyo">{m.reponse}</b></p>}
         </>)}
       </div>
+      <ProposerCorrection key={m.id} mot={m} />
       {vu && (
         <div className="jl-choix">
           <button type="button" className="btn o" onClick={() => suivant(false)}>À revoir</button>

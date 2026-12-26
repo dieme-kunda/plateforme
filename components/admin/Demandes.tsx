@@ -2,6 +2,7 @@
 import ReseauMaison from '@/components/emploi/ReseauMaison';
 import { estRechercheEmploi } from '@/components/emploi/commun';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
+import Pieces, { NATURES } from '@/components/demandes/Pieces';
 // Demandes : file de traitement par pôle, référent, statut, échanges avec le membre et notes internes.
 // Confidentialité santé : le bureau ne voit que catégorie et statut (suivi_demandes) ; le détail n'est lu
 // dans la table demandes que si la base l'autorise (référent ou direction du pôle).
@@ -229,6 +230,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             <span className={`pastille grande ${TON[statut]}`}>{STATUTS_DEMANDE[statut]}</span>
             {s.urgente && <span className="pastille err grande">Urgent</span>}
             {s.sante && <span className="pastille grande"><Ico n="cadenas" taille={18} /> Confidentiel</span>}
+            {d && <span className={`pastille grande${referent ? '' : ' att'}`}>{referent ? `Référent : ${nomDe(referent)}` : d.referent_id ? 'Référent désigné' : 'Sans référent'}</span>}
           </div>
         </div>
       </header>
@@ -300,6 +302,13 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             {ok && <p className="succes" role="status">{ok}</p>}
             <p className="erreur" role="alert">{err}</p>
           </section>
+
+          {peutTraiter && (
+            <section className="panneau ad-pile ad-o4" aria-labelledby="t-pieces">
+              <h2 id="t-pieces" className="ad-h2">Pièces</h2>
+              <Pieces demande={d.id} equipe modifiable={d.statut !== 'close'} natures={NATURES.map(([k]) => k)} vide="Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue." />
+            </section>
+          )}
 
           {d.pour_personne_id && (
             <section className="panneau ad-pile ad-o5">

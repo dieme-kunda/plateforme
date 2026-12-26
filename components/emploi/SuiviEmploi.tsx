@@ -1,65 +1,15 @@
 'use client';
-// Dans une demande de stage ou d'emploi : les pièces (CV, lettre), les offres qui correspondent
+// Dans une demande de stage ou d'emploi : les pièces (CV, lettre : composant partagé demandes/Pieces), les offres qui correspondent
 // (offres de la famille + France Travail + La bonne alternance), et le suivi des candidatures.
 // Utilisé côté famille (espace) et côté pôle (back-office, `equipe`).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { ACCEPTE_PIECES, NATURES_PIECE, SITES, STATUTS_CANDIDATURE, centreVille, deposerPiece, libType, ouvrirPiece, tailleFichier } from './commun';
+import { SITES, STATUTS_CANDIDATURE, centreVille, libType } from './commun';
+import Pieces, { NATURES_EMPLOI } from '@/components/demandes/Pieces';
 import './emploi.css';
 
 type R = Record<string, any>;
 const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '');
-
-export function PiecesDemande({ demande, modifiable = true }: { demande: string; modifiable?: boolean }) {
-  const sb = createClient();
-  const [pieces, setPieces] = useState<R[] | null>(null);
-  const [nature, setNature] = useState('cv');
-  const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
-  // Utilisateur connecté : seul l'auteur d'un dépôt (colonne ajoute_par) peut retirer sa pièce.
-  const [moi, setMoi] = useState<string | null>(null);
-  useEffect(() => { sb.auth.getUser().then(({ data }) => setMoi(data.user?.id ?? null)); }, [sb]);
-  const charger = useCallback(() => { sb.from('demande_pieces').select('*').eq('demande_id', demande).order('created_at', { ascending: false }).then(({ data }) => setPieces(data ?? [])); }, [sb, demande]);
-  useEffect(() => { charger(); }, [charger]);
-  const retirer = async (x: R) => {
-    if (!window.confirm(`Retirer « ${x.nom_fichier} » ? Le fichier sera supprimé.`)) return;
-    setErr('');
-    // 1. On supprime d'abord la ligne ; on vérifie qu'une ligne a bien été supprimée (la règle d'accès peut en toucher 0 sans erreur).
-    const { data, error } = await sb.from('demande_pieces').delete().eq('id', x.id).select('id');
-    if (error) return setErr('Le fichier n’a pas pu être retiré. Réessayez.');
-    if (!data || data.length === 0) { charger(); return setErr('Ce fichier n’a pas été retiré : seule la personne qui l’a déposé peut le retirer.'); }
-    // 2. Seulement alors, on efface le fichier du stockage.
-    const rm = await sb.storage.from('pieces').remove([x.chemin]);
-    if (rm.error) setErr('La pièce est retirée de la liste, mais le fichier n’a pas pu être effacé du stockage. Prévenez l’équipe.');
-    charger();
-  };
-  const ajouter = async (f: File | null) => {
-    if (!f) return; setErr(''); setEnvoi(true);
-    const e = await deposerPiece(demande, nature, f);
-    setEnvoi(false); if (e) setErr(e); charger();
-  };
-  return (
-    <div className="em-pieces">
-      {pieces === null ? <p className="muted">…</p> : pieces.length ? (
-        <ul className="em-liste">{pieces.map((x) => (
-          <li key={x.id} className="em-piece">
-            <span className="em-badge">{NATURES_PIECE.find(([k]) => k === x.nature)?.[1] ?? 'Pièce'}</span>
-            <span className="em-piece-nom"><b>{x.nom_fichier}</b><small>{[tailleFichier(x.taille), fmt(x.created_at)].filter(Boolean).join(' · ')}</small></span>
-            <span className="em-actions"><button type="button" className="btn o sm" onClick={() => ouvrirPiece(x)}>Ouvrir</button>
-              <button type="button" className="lien" onClick={() => ouvrirPiece(x, true)}>Télécharger</button>
-              {modifiable && moi !== null && x.ajoute_par === moi && <button type="button" className="lien" onClick={() => retirer(x)}>Retirer</button>}</span>
-          </li>))}</ul>
-      ) : <p className="muted" style={{ margin: 0 }}>Pas encore de CV ni de lettre.</p>}
-      {modifiable && (
-        <div className="em-ajout">
-          <div className="puces" role="radiogroup" aria-label="Type de pièce">{NATURES_PIECE.map(([k, l]) => (
-            <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} aria-pressed={nature === k} onClick={() => setNature(k)}>{l}</button>))}</div>
-          <label className="btn o sm">{envoi ? 'Envoi…' : 'Ajouter un fichier'}
-            <input type="file" className="sr" accept={ACCEPTE_PIECES} disabled={envoi} onChange={(e) => { ajouter(e.target.files?.[0] ?? null); e.target.value = ''; }} /></label>
-        </div>)}
-      {err && <p className="erreur" role="alert">{err}</p>}
-    </div>
-  );
-}
 
 export function Candidatures({ demande, ajoutExterne }: { demande: string; ajoutExterne?: (fn: (o: R) => Promise<void>) => void }) {
   const sb = createClient();
@@ -166,7 +116,7 @@ export default function SuiviEmploi({ d, prenom }: { d: R; prenom?: string }) {
         <p className="em-resume">{[libType(r.type), r.metier, r.ville, r.debut ? `à partir du ${fmt(r.debut)}` : ''].filter(Boolean).join(' · ') || 'Précisez la recherche dans les échanges.'}</p>
         {relais && relais.sollicites > 0 && <p className="em-reseau">Réseau de la maison : {relais.sollicites} membre{relais.sollicites > 1 ? 's' : ''} sollicité{relais.sollicites > 1 ? 's' : ''}{relais.peuvent_aider ? `, ${relais.peuvent_aider} peu${relais.peuvent_aider > 1 ? 'vent' : 't'} aider` : ''}.</p>}
       </div>
-      <div className="panneau em-p"><p className="es-lab">CV et lettre de motivation</p><PiecesDemande demande={d.id} modifiable={d.statut !== 'close'} /></div>
+      <div className="panneau em-p"><p className="es-lab">CV, lettre et documents</p><Pieces demande={d.id} modifiable={d.statut !== 'close'} natures={NATURES_EMPLOI} vide="Pas encore de CV ni de lettre." /></div>
       <div className="panneau em-p"><p className="es-lab">Offres pour {prenom ?? 'vous'}</p><OffresPour d={d} ajouter={ajout ?? undefined} /></div>
       <div className="panneau em-p"><p className="es-lab">Candidatures</p><Candidatures demande={d.id} ajoutExterne={recevoir} /></div>
     </div>

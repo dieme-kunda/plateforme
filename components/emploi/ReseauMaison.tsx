@@ -1,10 +1,10 @@
 'use client';
-// Back-office, fiche d'une demande de stage ou d'emploi : la recherche, les pièces, les candidatures,
+// Back-office, fiche d'une demande de stage ou d'emploi : la recherche, les candidatures (les pièces : bloc « Pièces » de FicheDemande),
 // et le réseau de la maison (entrepreneurs, membres qui ont un réseau ou peuvent accueillir un jeune).
 // Le site propose les bonnes personnes ; le pôle choisit et envoie en un clic une fiche sans nom ni CV.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { PiecesDemande, Candidatures, OffresPour } from './SuiviEmploi';
+import { Candidatures, OffresPour } from './SuiviEmploi';
 import { libType } from './commun';
 import './emploi.css';
 
@@ -67,7 +67,7 @@ export default function ReseauMaison({ d, peutTraiter }: { d: R; peutTraiter: bo
     setEnvoi(false);
     if (error) return setErr('La sollicitation n’est pas partie. Réessayez.');
     setOk(`${data} membre${Number(data) > 1 ? 's' : ''} sollicité${Number(data) > 1 ? 's' : ''}. Ils reçoivent une notification et répondent dans leur espace.`);
-    setChoix(new Set()); fetch('/api/push', { method: 'POST' }).catch(() => {}); charger();
+    setChoix(new Set()); charger(); // l'envoi des notifications est planifié côté base (lot 0)
   };
   const r: R = d.recherche ?? {};
   return (
@@ -86,7 +86,7 @@ export default function ReseauMaison({ d, peutTraiter }: { d: R; peutTraiter: bo
           <div className="em-offre famille"><span className="em-badge or">Offre de la famille</span>
             <span className="em-offre-txt"><b>{offre.titre}</b><small>{[libType(offre.type), offre.structure, offre.ville].filter(Boolean).join(' · ')}</small>
               {offre.auteur && <small>Proposée par <b>{offre.auteur.nom}</b>{offre.auteur.telephone ? ` · ${offre.auteur.telephone}` : ''}{offre.auteur.email ? ` · ${offre.auteur.email}` : ''}</small>}</span></div>)}
-        {peutTraiter && <><h3 className="ad-h3">CV et lettre</h3><PiecesDemande demande={d.id} /></>}
+        {peutTraiter && <p className="small" style={{ margin: 0 }}>Le CV et la lettre sont dans le bloc « Pièces » de la demande.</p>}
       </section>
 
       <section className="panneau ad-pile em-admin">

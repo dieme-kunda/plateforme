@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import './joola.css';
+import ProposerCorrection from './Correction';
 
 type Mot = { id: string; mot: string; sens: string | null; usage: string | null; reponse: string | null; categorie: string; variante: string | null };
 const CATS: [string, string][] = [
@@ -55,6 +56,7 @@ export default function MotDuJour({ connecte, public: surSite }: { connecte?: bo
           <p className="mdj-usage">Chaque jour, un mot joola de la maison : une salutation, un mot de la famille, un proverbe. Le pôle Culture vérifie chaque mot avec les anciens avant de le publier.</p>
         </>)}
       </div>
+      {connecte && mot && <ProposerCorrection key={mot.id} mot={mot} />}
       {connecte && (
         <div className="mdj-proposer">
           <p><b>Vous connaissez des mots que l’on disait chez vous ?</b> Proposez-les : la Culture les vérifie, puis ils rejoignent le lexique de toute la famille.</p>

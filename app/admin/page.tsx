@@ -1,7 +1,6 @@
 'use client';
 // Back-office : barre latérale sur ordinateur, barre du bas sur téléphone, mode Forum plein écran.
 // Accès selon mes_acces() : bureau et administrateurs (tout + Pôles) · membres de pôle (Mon pôle + accueil) · bénévoles (accueil).
-import { envoyerNotifications } from '@/lib/push';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -25,6 +24,8 @@ import DocumentsAdministratifs from '@/components/admin/DocumentsAdministratifs'
 import Documents from '@/components/admin/Documents';
 import { FeuilleEncaissement } from '@/components/admin/Encaissement';
 import { effacerCarte } from '@/app/carte/cache';
+import Notifications from '@/components/Notifications';
+import { useATraiter } from '@/components/admin/ATraiter';
 import './admin.css';
 import './finances.css';
 
@@ -62,6 +63,7 @@ function lireHash(nav: [Vue, string, string][], depart: Vue): [Vue, string | und
   let v = h;
   if (v === 'caisse') { v = 'finances'; if (reste[0] === 'depot' || reste[0] === 'cloture') reste[0] = 'depots'; } // anciens liens « Caisse »
   if (v === 'pole' && !nav.some(([k]) => k === 'pole') && nav.some(([k]) => k === 'poles')) v = 'poles'; // lien « Mes pôles » de l'espace, ouvert par le bureau
+  if (v === 'poles' && !nav.some(([k]) => k === 'poles') && nav.some(([k]) => k === 'pole')) v = 'pole'; // lien d'une notification (#poles/<pôle>/…) ouvert par un membre du pôle
   return [(nav.some(([k]) => k === v) ? v : depart) as Vue, reste.join('/') || undefined];
 }
 
@@ -101,7 +103,6 @@ export default function Admin() {
   }, [sb, router]);
 
   // Notifications en attente (nouvelle activité, sollicitations) : envoyées dès que l'équipe ouvre l'outil, puis toutes les 2 minutes
-  useEffect(() => { envoyerNotifications(); const t = setInterval(envoyerNotifications, 120000); return () => clearInterval(t); }, []);
   const poles = useMemo(() => acces?.poles ?? [], [acces]);
   // Scanner : la base (peut_pointer) l'ouvre au bureau, aux bénévoles et à tout membre d'un pôle
   const peutPointer = !!(acces?.gouvernement || acces?.benevole || poles.length > 0);
@@ -115,6 +116,14 @@ export default function Admin() {
   const commission = tresorerie || poles.some((p) => p.id === 'juridique' && (p.fonction === 'responsable' || p.fonction === 'adjoint'));
   const nav = useMemo(() => (niveau === '?' || niveau === 'non' ? [] : navDe(niveau, poles.length, peutPointer, tresorerie, culture, dirige, commission, entrepreneur)), [niveau, poles.length, peutPointer, tresorerie, culture, dirige, commission, entrepreneur]);
   const depart: Vue = niveau === '?' || niveau === 'non' ? 'tableau' : vueDepart(niveau);
+  // Compteur « À traiter » (mes_a_traiter) dans la navigation : sur « Tableau de bord » (bureau) ou « Mon pôle »
+  const { lignes: lignesAT } = useATraiter(niveau === 'gouv' || niveau === 'pole');
+  const nbAT = lignesAT?.length ?? 0;
+  const vueAT: Vue = niveau === 'gouv' ? 'tableau' : 'pole';
+  const compteAT = (k: Vue) => (k === vueAT && nbAT > 0
+    ? <span className="ad-compte nt-compte">{nbAT}<span className="sr"> à traiter</span></span> : null);
+  const compteBas = (k: Vue) => (k === vueAT && nbAT > 0
+    ? <span className="nt-bas-compte">{nbAT > 99 ? '99+' : nbAT}<span className="sr"> à traiter</span></span> : null);
 
   const rechargerMembres = useCallback(async () => {
     const { data } = await sb.from('profils').select(COLONNES_PROFIL).order('nom');
@@ -159,20 +168,21 @@ export default function Admin() {
       <div className={`ad${vue === 'forum' ? ' ad-mode-forum' : ''}`}>
         <aside className="ad-cote" aria-label="Navigation du back-office">
           <Link className="ad-marque" href="/"><img src="/img/monogramme.png" alt="" /><span><b>Diémé Kunda</b><em>{gouv ? 'Gouvernement' : 'Back-office'}</em></span></Link>
+          <Notifications variante="admin" />
           <nav>
             {gouv ? GROUPES_GOUV.map(([g, liste]) => (
               <div key={g} className="ad-groupe">
                 <p className="ad-groupe-l">{g}</p>
                 <ul>
                   {liste.map(([k, l, i]) => (
-                    <li key={k}><button aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} />{l}</button></li>
+                    <li key={k}><button aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} />{l}{compteAT(k)}</button></li>
                   ))}
                 </ul>
               </div>
             )) : (
               <ul>
                 {navVue.map(([k, l, i]) => (
-                  <li key={k}><button aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} />{l}</button></li>
+                  <li key={k}><button aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} />{l}{compteAT(k)}</button></li>
                 ))}
               </ul>
             )}
@@ -185,6 +195,7 @@ export default function Admin() {
         </aside>
 
         <main className="ad-main" id="contenu">
+          {vue !== 'forum' && <div className="nt-ad-tel"><Notifications variante="admin-tel" /></div>}
           {!enLigne && vue !== 'forum' && <p className="ad-horsligne" role="status"><Ico n="nuage" /> Pas de réseau. Les données affichées peuvent dater un peu.</p>}
           {vue === 'tableau' && gouv && <Tableau />}
           {vue === 'finances' && tresorerie && <Finances param={param} />}
@@ -208,7 +219,7 @@ export default function Admin() {
 
         {niveau === 'pole' && vue !== 'forum' && (
           <nav className={`ad-bas ad-bas-pole${tresorerie ? ' quatre' : ''}`} aria-label="Navigation principale" style={{ gridTemplateColumns: `repeat(${3 + (peutPointer ? 1 : 0) + (tresorerie ? 1 : 0)}, 1fr)` }}>
-            <button aria-current={vue === 'pole' ? 'page' : undefined} onClick={() => aller('pole')}><Ico n="pole" /><span>{poles.length > 1 ? 'Mes pôles' : 'Mon pôle'}</span></button>
+            <button aria-current={vue === 'pole' ? 'page' : undefined} onClick={() => aller('pole')}><Ico n="pole" /><span>{poles.length > 1 ? 'Mes pôles' : 'Mon pôle'}</span>{compteBas('pole')}</button>
             <button aria-current={vue === 'guides' ? 'page' : undefined} onClick={() => aller('guides')}><Ico n="guide" /><span>Guides</span></button>
             {peutPointer && <button onClick={() => aller('forum')}><Ico n="scan" /><span>Scanner</span></button>}
             {tresorerie && <button aria-current={vue === 'finances' ? 'page' : undefined} onClick={() => aller('finances')}><Ico n="caisse" /><span>Finances</span></button>}
@@ -219,7 +230,7 @@ export default function Admin() {
         {gouv && vue !== 'forum' && (
           <nav className="ad-bas" aria-label="Navigation principale">
             {BAS_GOUV.map(([k, l, i]) => (
-              <button key={k} aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span>{l}</span></button>
+              <button key={k} aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={i} /><span>{l}</span>{compteBas(k)}</button>
             ))}
             <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={['demandes', 'guides', 'poles', 'communication', 'villages', 'journal', 'equipe', 'mots', 'documents', 'avenir', 'administratif', 'offres'].includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>
           </nav>

@@ -1,0 +1,31 @@
+/* Demandes : pièces (dépôt, pièces demandées, à refaire), bandeau de suivi et actions de la famille.
+   S'appuie sur globals.css et emploi.css (.em-liste, .em-piece, .em-badge, .em-actions). */
+.pc { display: grid; gap: 14px; }
+.pc-sous { margin: 4px 0 0; font: 700 18px var(--cond); letter-spacing: .03em; color: var(--bronze-t); }
+.pc .em-piece { grid-template-columns: auto 1fr; }
+.pc .em-piece > .em-actions { grid-column: 1 / -1; }
+.pc-attente { border-color: var(--bronze); background: #fffaf3; }
+.pc-refaire { border-color: var(--err); }
+.pc-etat { justify-self: start; }
+.pc-motif { margin: 0; color: var(--err); font-size: 18px; overflow-wrap: anywhere; }
+.pc-depot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pc-depot label { cursor: pointer; }
+.pc-depot svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.pc-ajout { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pc-form { display: grid; gap: 12px; padding: 14px; border: 1.5px dashed var(--line); border-radius: 14px; background: var(--card); }
+.pc-confirme { display: grid; gap: 10px; grid-column: 1 / -1; padding: 12px 14px; border-radius: 12px; background: var(--creme2); }
+.pc-confirme p { margin: 0; }
+
+/* Bandeau « [Prénom] suit votre demande » */
+.dm-suivi { display: flex; gap: 12px; align-items: start; background: var(--creme2); border-radius: 14px; padding: 14px 16px; font-size: 19px; }
+.dm-suivi svg { width: 26px; height: 26px; flex: none; stroke: var(--bronze); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
+.dm-suivi p { margin: 0; }
+.dm-suivi b { font-weight: 600; }
+.dm-suivi.retard { background: var(--att-bg); color: var(--att); }
+.dm-suivi.retard svg { stroke: var(--att); }
+
+/* Actions de la famille : C'est réglé, Relancer, Annuler */
+.dm-actions { display: grid; gap: 12px; }
+.dm-actions .es-lab { margin: 0; }
+.dm-confirme { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--creme2); }
+.dm-confirme p { margin: 0; }

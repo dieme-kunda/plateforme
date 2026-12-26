@@ -72,3 +72,9 @@
 .jl-phrase { background: var(--card); border: 2px dashed var(--bronze-l, #C29E78); }
 .jl-phrase button, .jl-pioche button { min-height: 48px; padding: 8px 16px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--card); font: 700 20px var(--titre); color: var(--navy); cursor: pointer; }
 .jl-phrase button { background: var(--navy); color: var(--creme); border-color: var(--navy); }
+
+/* « Proposer une correction » : discret sous la carte, formulaire compact */
+.jl-corr { display: grid; gap: 8px; justify-items: start; }
+.jl-corr-btn { font-size: 15px; opacity: .85; }
+.jl-corr-form { padding: 14px 16px; border-radius: 16px; border: 1px dashed var(--bronze-l); background: var(--ivoire); justify-items: stretch; text-align: left; }
+.mdj > .jl-corr { margin-top: 6px; }

@@ -1,10 +1,11 @@
 // Notifications sur le téléphone (Web Push). La clé publique n'est pas un secret : elle identifie le site auprès du téléphone.
 export const VAPID_PUBLIC = 'BPRxvQvFkBhhqcSJWEDGm3O64NpZbTc7iM0s4eKDsAXGXpQzn5pseYNdCEpP03pR2vyfUYZESkz2f3e-13Q-RHU';
 
-/** Demande au site d'envoyer les notifications en attente (sans attendre la réponse). */
-export function envoyerNotifications() {
-  try { fetch('/api/push', { method: 'POST', keepalive: true }).catch(() => null); } catch { /* rien */ }
-}
+/**
+ * Neutralisée (lot 0) : seule la base envoie, toutes les 2 minutes (pg_cron → /api/notifier).
+ * Appeler l'envoi depuis les pages créerait des doublons. Gardée vide pour les anciens appels.
+ */
+export function envoyerNotifications() { /* rien : l'envoi est planifié côté base */ }
 
 const base64EnOctets = (b64: string) => {
   const s = (b64 + '='.repeat((4 - (b64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');

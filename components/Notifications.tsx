@@ -1,0 +1,199 @@
+'use client';
+// Cloche « Mes notifications » : pastille des non lues (temps réel), panneau avec la liste,
+// « Tout marquer comme lu », et un appui qui ouvre l'adresse de la notification et la marque comme lue.
+// Base (lot 0) : table notifications, RPC mes_notifications, notifications_non_lues, marquer_notifications_lues.
+// Plusieurs cloches peuvent être affichées en même temps (barre latérale + téléphone) : elles partagent un seul abonnement.
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
+import { createClient } from '@/lib/supabase/client';
+import '@/app/espace.css';
+import './notifications.css';
+
+export type Notif = { id: number; type: string; titre: string; corps: string | null; url: string | null; priorite: number | null; creee_le: string; lue_le: string | null };
+
+/** Événement envoyé quand une nouvelle notification arrive (le bloc « À traiter » se recharge). */
+export const EVT_NOTIF = 'dk:notifications';
+
+/* ---------------------------------------------------------------- Compteur partagé (une seule souscription) */
+let nonLues = 0;
+let abonnes = 0;
+let arret: (() => void) | null = null;
+const ecouteurs = new Set<() => void>();
+const publier = () => ecouteurs.forEach((f) => f());
+
+export async function recompterNotifications() {
+  const { data, error } = await createClient().rpc('notifications_non_lues');
+  if (error) return;
+  const n = Math.max(0, Number(data ?? 0) || 0);
+  if (n !== nonLues) { nonLues = n; publier(); }
+}
+
+function demarrer() {
+  const sb = createClient();
+  let fini = false;
+  let canal: ReturnType<typeof sb.channel> | null = null;
+  recompterNotifications();
+  // Même méthode que les messages des demandes : postgres_changes filtré sur la personne connectée
+  sb.auth.getUser().then(({ data }) => {
+    const uid = data.user?.id;
+    if (fini || !uid) return;
+    canal = sb.channel(`notif-${uid}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `profil_id=eq.${uid}` }, (pl: any) => {
+        recompterNotifications();
+        if (pl?.eventType === 'INSERT') window.dispatchEvent(new Event(EVT_NOTIF));
+      })
+      .subscribe();
+  });
+  // Le temps réel peut se couper quand le téléphone met l'application en veille : on recompte au retour
+  const reveil = () => { if (document.visibilityState === 'visible') recompterNotifications(); };
+  document.addEventListener('visibilitychange', reveil);
+  const t = setInterval(recompterNotifications, 120000);
+  return () => { fini = true; if (canal) sb.removeChannel(canal); document.removeEventListener('visibilitychange', reveil); clearInterval(t); };
+}
+function sAbonner(f: () => void) {
+  ecouteurs.add(f);
+  if (abonnes++ === 0) arret = demarrer();
+  return () => { ecouteurs.delete(f); if (--abonnes === 0) { arret?.(); arret = null; } };
+}
+/** Nombre de notifications non lues, tenu à jour en temps réel. */
+export function useNonLues() {
+  return useSyncExternalStore(sAbonner, () => nonLues, () => 0);
+}
+
+/* ---------------------------------------------------------------- Ouvrir une adresse de notification */
+/**
+ * Ouvre l'adresse d'une notification ou d'une ligne « À traiter ».
+ * Même page (/espace#demandes, /admin#pole/…) : on change seulement l'ancre, la page suit déjà les changements d'ancre.
+ * Autre page du site : navigation normale. Lien externe : nouvel onglet.
+ */
+export function ouvrirLien(url?: string | null) {
+  if (!url || typeof window === 'undefined') return;
+  let u: URL;
+  try { u = new URL(url, location.origin); } catch { return; }
+  if (u.origin !== location.origin) {
+    if (/(^|\.)diemekunda\.com$/i.test(u.hostname)) u = new URL(u.pathname + u.search + u.hash, location.origin);
+    else { window.open(u.href, '_blank', 'noopener'); return; }
+  }
+  if (u.pathname === location.pathname && u.search === location.search) {
+    if (u.hash && u.hash !== location.hash) location.hash = u.hash;
+    else if (u.hash) window.dispatchEvent(new HashChangeEvent('hashchange'));
+    window.scrollTo({ top: 0 });
+    return;
+  }
+  location.assign(u.pathname + u.search + u.hash);
+}
+
+/* ---------------------------------------------------------------- Dates lisibles */
+const jour = (d: Date) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
+const heure = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', minute: '2-digit' }).format(d).replace(':', ' h ');
+export function quand(iso: string) {
+  const d = new Date(iso); const ms = Date.now() - +d;
+  if (ms < 60e3) return 'à l’instant';
+  if (ms < 3600e3) return `il y a ${Math.floor(ms / 60e3)} min`;
+  const auj = new Date();
+  if (jour(d) === jour(auj)) return `aujourd’hui à ${heure(d)}`;
+  if (jour(d) === jour(new Date(+auj - 864e5))) return `hier à ${heure(d)}`;
+  return `le ${new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' }).format(d)} à ${heure(d)}`;
+}
+
+/* ---------------------------------------------------------------- Panneau */
+function Panneau({ fermer }: { fermer: () => void }) {
+  const sb = createClient();
+  const ref = useRef<HTMLDivElement>(null);
+  const [liste, setListe] = useState<Notif[] | null>(null);
+  const [err, setErr] = useState('');
+  const fermerRef = useRef(fermer); fermerRef.current = fermer;
+
+  const charger = useCallback(async () => {
+    const { data, error } = await sb.rpc('mes_notifications', { p_limite: 50 });
+    if (error) { setErr('Vos notifications ne se chargent pas. Vérifiez la connexion, puis réessayez.'); return; }
+    setErr(''); setListe((data ?? []) as Notif[]);
+  }, [sb]);
+  useEffect(() => {
+    charger();
+    const f = () => charger();
+    window.addEventListener(EVT_NOTIF, f);
+    return () => window.removeEventListener(EVT_NOTIF, f);
+  }, [charger]);
+
+  // Feuille accessible : focus sur « Fermer », Échap ferme, la page derrière ne défile plus, le focus revient au bouton
+  useEffect(() => {
+    const avant = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('.es-fermer')?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fermerRef.current(); };
+    addEventListener('keydown', esc);
+    const ov = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    return () => { removeEventListener('keydown', esc); document.body.style.overflow = ov; avant?.focus?.({ preventScroll: true }); };
+  }, []);
+
+  const marquer = async (ids: number[] | null) => {
+    const maintenant = new Date().toISOString();
+    setListe((l) => l?.map((n) => (!n.lue_le && (ids === null || ids.includes(n.id)) ? { ...n, lue_le: maintenant } : n)) ?? l);
+    const { error } = await sb.rpc('marquer_notifications_lues', { p_ids: ids });
+    if (error) setErr('Le changement n’a pas été enregistré. Réessayez dans un instant.');
+    recompterNotifications();
+  };
+  const ouvrir = async (n: Notif) => {
+    if (!n.lue_le) await marquer([n.id]);
+    fermer();
+    ouvrirLien(n.url || '/espace');
+  };
+  const aLire = (liste ?? []).some((n) => !n.lue_le);
+
+  return createPortal(
+    <>
+      <div className="es-voile" onClick={fermer} />
+      <div className="es-feuille nt-panneau" role="dialog" aria-modal="true" aria-labelledby="nt-titre" ref={ref}>
+        <div className="poignee" />
+        <div className="es-feuille-tete"><h2 id="nt-titre">Mes notifications</h2><button type="button" className="es-fermer" onClick={fermer} aria-label="Fermer">×</button></div>
+        {aLire && <button type="button" className="lien nt-tout" onClick={() => marquer(null)}>Tout marquer comme lu</button>}
+        {err && <p className="erreur" role="alert">{err}</p>}
+        {liste === null ? (!err && <p className="muted" role="status">Chargement…</p>) : !liste.length ? (
+          <p className="muted nt-vide">Rien pour le moment. Quand la maison vous répond, qu’une demande avance ou qu’une activité vous concerne, vous le voyez ici.</p>
+        ) : (
+          <ul>
+            {liste.map((n) => (
+              <li key={n.id}>
+                <button type="button" className={`nt-item${n.lue_le ? '' : ' nonlue'}${n.priorite === 2 ? ' urgente' : ''}`} onClick={() => ouvrir(n)}>
+                  <span className="nt-point" aria-hidden="true" />
+                  <span className="nt-txt">
+                    <b>{n.titre}</b>
+                    {n.corps && <span>{n.corps}</span>}
+                    <small>{quand(n.creee_le)}{n.priorite === 2 ? ' · important' : ''}{n.lue_le ? '' : ' · non lue'}</small>
+                  </span>
+                  <i aria-hidden="true">›</i>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </>,
+    document.body,
+  );
+}
+
+/* ---------------------------------------------------------------- Cloche */
+const Cloche = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20.5a2 2 0 0 0 4 0" /></svg>
+);
+
+/**
+ * Cloche avec pastille. `variante` : « espace » (en-tête marine, bouton rond), « admin » (barre latérale du back-office),
+ * « admin-tel » (téléphone, en haut des pages du back-office).
+ */
+export default function Notifications({ variante = 'espace' }: { variante?: 'espace' | 'admin' | 'admin-tel' }) {
+  const n = useNonLues();
+  const [ouvert, setOuvert] = useState(false);
+  const libelle = n ? `Mes notifications : ${n} non lue${n > 1 ? 's' : ''}` : 'Mes notifications';
+  return (
+    <>
+      <button type="button" className={`nt-cloche nt-${variante}`} onClick={() => setOuvert(true)} aria-haspopup="dialog" aria-label={libelle} title={libelle}>
+        <Cloche />
+        {variante !== 'espace' && <span>Notifications</span>}
+        {n > 0 && <span className="nt-pastille" aria-hidden="true">{n > 99 ? '99+' : n}</span>}
+      </button>
+      {ouvert && <Panneau fermer={() => setOuvert(false)} />}
+    </>
+  );
+}

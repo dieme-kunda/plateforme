@@ -9,6 +9,7 @@ import Demandes from './Demandes';
 import { DepensesPole } from './finances/Depenses';
 import Activites, { OngletsPole, useCouleurPole } from './Activites';
 import RessourcesPole from './Ressources';
+import BlocATraiter from './ATraiter';
 import { Chargement, Ico, Puces, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 
 type Def = [string, string]; // clé, libellé
@@ -217,6 +218,8 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
         <button className="btn o sm" onClick={charger}>Actualiser</button>
       </header>
       <p className="erreur" role="alert">{err}</p>
+      {/* « Mon pôle » : aussi ce qui ne dépend d'aucun pôle (ex. sorties de cagnotte à valider), pour que rien ne se perde */}
+      <BlocATraiter pole={pole} sansPole={vue === 'pole'} />
       {!v ? (!err && <Chargement />) : (<>
         <MentionAccord n={v.familles_accord} />
 

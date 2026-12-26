@@ -1,0 +1,50 @@
+/* Cloche, pastille et panneau « Mes notifications » ; compteur « À traiter » du back-office.
+   S'appuie sur globals.css (variables) et espace.css (.es-voile, .es-feuille). */
+.nt-cloche { position: relative; cursor: pointer; }
+.nt-cloche svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.nt-pastille { position: absolute; top: 2px; right: 0; min-width: 24px; height: 24px; padding: 0 6px; border-radius: 999px; background: var(--err); color: #fff; font: 700 15px/24px var(--cond); letter-spacing: 0; text-align: center; box-shadow: 0 0 0 2px var(--navy); pointer-events: none; }
+
+/* En-tête de l'espace : bouton rond */
+.app-haut .nt-cloche.nt-espace { width: 48px; padding: 0; justify-content: center; }
+
+/* Barre latérale du back-office : une ligne comme la navigation */
+.nt-cloche.nt-admin { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 10px 14px; border: 1.5px solid rgba(226,199,166,.35); border-radius: 12px; background: transparent; color: var(--creme); font: 600 19px var(--cond); letter-spacing: .03em; text-align: left; }
+.nt-cloche.nt-admin svg { color: var(--sable); }
+.nt-cloche.nt-admin:hover { background: var(--navy2); }
+.nt-cloche.nt-admin .nt-pastille { position: static; margin-left: auto; box-shadow: none; }
+
+/* Téléphone, back-office : petite barre en haut de la page */
+.nt-ad-tel { display: flex; justify-content: flex-end; margin: -8px 0 6px; }
+@media (min-width: 980px) { .nt-ad-tel { display: none; } }
+.nt-cloche.nt-admin-tel { display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 16px 8px 14px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: var(--navy); font: 600 18px var(--cond); letter-spacing: .03em; }
+.nt-cloche.nt-admin-tel .nt-pastille { position: static; box-shadow: none; }
+
+/* Panneau */
+.nt-panneau .es-feuille-tete { gap: 10px; }
+.nt-panneau .nt-tout { margin: -4px 0 8px; }
+.nt-panneau ul { margin-bottom: 8px; }
+.es-feuille li button.nt-item { align-items: flex-start; gap: 12px; font: 400 18px/1.35 var(--serif); letter-spacing: 0; }
+.nt-item .nt-point { width: 12px; height: 12px; margin-top: 8px; border-radius: 50%; background: transparent; border: 2px solid var(--line); flex: none; }
+.nt-item.nonlue { border-color: var(--bronze); background: #fffaf3; }
+.nt-item.nonlue .nt-point { background: var(--bronze); border-color: var(--bronze); }
+.nt-item.urgente.nonlue { border-color: var(--err); }
+.nt-item.urgente.nonlue .nt-point { background: var(--err); border-color: var(--err); }
+.nt-txt { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.nt-txt b { font: 600 19px/1.3 var(--cond); letter-spacing: .02em; color: var(--ink); overflow-wrap: anywhere; }
+.nt-item:not(.nonlue) .nt-txt b { font-weight: 500; }
+.nt-txt > span { color: var(--ink); overflow-wrap: anywhere; }
+.es-feuille li .nt-txt small { font: 600 16px var(--cond); letter-spacing: .03em; color: var(--bronze-t); }
+.nt-item > i { font-style: normal; color: var(--bronze); font-size: 24px; line-height: 1; margin-top: 2px; }
+.nt-vide { margin: 8px 0 0; }
+
+/* Compteurs dans la navigation du back-office */
+.ad-cote nav button .nt-compte { margin-left: auto; background: var(--err); color: #fff; }
+.ad-cote nav button[aria-current=page] .nt-compte { background: var(--err); color: #fff; }
+.ad-bas button { position: relative; }
+.nt-bas-compte { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--err); color: #fff; font: 700 14px/22px var(--cond); text-align: center; }
+
+/* Bloc « À traiter » */
+.nt-at-meta { display: block; color: var(--soft); font-size: 16px; }
+.ad-a-traiter li .pastille { flex: none; }
+
+@media (prefers-reduced-motion: reduce) { .nt-panneau { animation: none !important; } }

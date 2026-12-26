@@ -114,7 +114,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
     setPrev((p) => ({ ...p, fait: '' })); setErr('');
     const { error } = await sb.rpc('signaler_inscription', { p_slug: e.slug, p_code: code, p_type: prev.type, p_message: prev.message || null, p_seance: prev.seance || null });
     if (error) { setErr(error.message); return; }
-    setPrev({ type: '', seance: '', message: '', fait: prev.type === 'retard' ? 'C’est noté : l’organisateur sait que vous serez en retard.' : 'C’est noté : l’organisateur sait que vous ne viendrez pas.' });
+    setPrev({ type: '', seance: '', message: '', fait: prev.type === 'retard' ? 'C’est noté : les organisateurs reçoivent une notification de votre retard.' : 'C’est noté : les organisateurs reçoivent une notification de votre absence.' });
   };
 
   const lienBillets = billets ? `https://diemekunda.com/activites/${e.slug}?billet=${billets.code}` : '';
