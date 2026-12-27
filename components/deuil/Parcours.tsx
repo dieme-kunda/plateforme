@@ -10,6 +10,12 @@ import { Ico } from '@/components/admin/outils';
 import { ETAPES } from '@/lib/deuil';
 import { msg, type R } from './commun';
 
+/**
+ * Réponses tapées mais pas encore notées : gardées en mémoire de l'onglet, pour qu'un changement d'étape ou d'onglet pendant
+ * l'appel ne les efface pas (vérif. L5). Rien n'est écrit dans le navigateur ; elles disparaissent une fois notées.
+ */
+const brouillons = new Map<string, { coche: boolean; val: string }>();
+
 /** Valeur déjà connue pour une question : sa réponse, sinon le champ qu'elle remplit (ex. la salle des 40 jours proposée). */
 function valeurConnue(q: R, d: R, dates: R[]): string {
   if (q.reponse != null && q.reponse !== '') return String(q.reponse);
@@ -70,8 +76,12 @@ export default function Parcours({ dossier, recharger, ouvrir, blocs }: { dossie
 
 function Question({ q, dossierId, initiale, fait }: { q: R; dossierId: string; initiale: string; fait: () => void }) {
   const sb = createClient();
-  const [coche, setCoche] = useState<boolean>(!!q.coche);
-  const [val, setVal] = useState(initiale);
+  const cleB = `${dossierId}:${q.cle}`;
+  const [coche, setCocheEtat] = useState<boolean>(() => brouillons.get(cleB)?.coche ?? !!q.coche);
+  const [val, setValEtat] = useState(() => brouillons.get(cleB)?.val ?? initiale);
+  const garder = (c: boolean, v: string) => { if (c === !!q.coche && v === initiale) brouillons.delete(cleB); else brouillons.set(cleB, { coche: c, val: v }); };
+  const setCoche = (c: boolean) => { setCocheEtat(c); garder(c, val); };
+  const setVal = (v: string) => { setValEtat(v); garder(coche, v); };
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const change = coche !== !!q.coche || val !== initiale;
@@ -81,6 +91,7 @@ function Question({ q, dossierId, initiale, fait }: { q: R; dossierId: string; i
     const { error } = await sb.rpc('deuil_repondre', { p_dossier: dossierId, p_cle: q.cle, p_coche: c, p_reponse: v || null });
     setEnvoi(false);
     if (error) { setErr(msg(error)); return; }
+    brouillons.delete(cleB);
     toast('Réponse notée.'); fait();
   };
   const choix = (q.type === 'oui_non' ? [['oui', 'Oui'], ['non', 'Non']] : (q.choix as [string, string][])) ?? [];
@@ -97,12 +108,12 @@ function Question({ q, dossierId, initiale, fait }: { q: R; dossierId: string; i
         {q.type === 'heure' && <input id={id} type="time" className="input" value={val.slice(0, 5)} aria-labelledby={`${id}-l`} onChange={(e) => setVal(e.target.value)} />}
         {(q.type === 'oui_non' || q.type === 'choix') && (
           <div className="puces" role="group" aria-labelledby={`${id}-l`}>
-            {choix.map(([k, l]) => <button key={k} type="button" className="puce-choix" aria-pressed={val === k} onClick={() => { setVal(k); setCoche(true); }}>{l}</button>)}
+            {choix.map(([k, l]) => <button key={k} type="button" className="puce-choix" aria-pressed={val === k} onClick={() => { setValEtat(k); setCocheEtat(true); garder(true, k); }}>{l}</button>)}
           </div>
         )}
         <span className="dl-q-actions">
           <button type="button" className="btn sm" disabled={envoi || !change} onClick={() => noter()}>{envoi ? 'Enregistrement…' : 'Noter'}</button>
-          {q.le && <small className="muted">Noté{q.par ? ` par ${q.par}` : ''}</small>}
+          {change ? <small className="muted">Pas encore noté</small> : q.le && <small className="muted">Noté{q.par ? ` par ${q.par}` : ''}</small>}
         </span>
         {err && <p className="erreur" role="alert">{err}</p>}
       </div>
