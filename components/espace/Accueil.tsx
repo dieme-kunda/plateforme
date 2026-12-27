@@ -1,19 +1,19 @@
 'use client';
-/** Accueil de l'espace : bonjour et carte, à faire, À la une, Pour vous, prochain rendez-vous, Pensé pour vous, les nouvelles,
+/** Accueil de l'espace (V9) : salutation, « À vous de jouer », À la une (au doigt), Pour vous, Agenda, mot joola, puis les raccourcis,
  * services ; blocs Notifications et Installer (repris par Moi et Aide). Les activités s'ouvrent dans l'Agenda de l'espace. */
 import { activerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
 import { useEffect, useMemo, useState } from 'react';
-import FilActualite from '@/components/FilActualite';
 import PageActualite from '@/components/actualites/PageActualite';
 import { lireActualites, type Actu } from '@/components/actualites/actualites';
 import { PourMoi } from './Actualites';
 import MotDuJour from '@/components/joola/MotDuJour';
 import { createClient } from '@/lib/supabase/client';
 import { SERVICES, STATUTS_DEMANDE, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
-import { type Aller, auj, initialesDe, lireMesDemandes, Picto, pictoService, type R } from './base';
+import { type Aller, auj, lireMesDemandes, Picto, pictoService, type R } from './base';
 import { FeuilleService, Urgence } from './commun';
 import { BandeauCarte } from './Paiements';
 import { BoutonDeces } from './Demandes';
+import { UneEspace } from './ui';
 
 /** Activer les notifications sur ce téléphone (nouvelles activités, sorties, réponses de la maison). */
 export function Notifications({ toujours }: { toujours?: boolean }) {
@@ -122,13 +122,14 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
   }, []);
   const [actus, setActus] = useState<Actu[] | null>(null);
   useEffect(() => { lireActualites(false).then(setActus).catch(() => setActus([])); }, [tour]);
-  const [prochain, setProchain] = useState<R | null | undefined>(undefined);
+  const [prochains, setProchains] = useState<R[] | undefined>(undefined);
+  const prochain = prochains === undefined ? undefined : prochains[0] ?? null;
   const [inscrit, setInscrit] = useState<Set<string>>(new Set());
   const [enCours, setEnCours] = useState<R[]>([]);
   const [decouvrir, setDecouvrir] = useState<R | null>(null);
   useEffect(() => {
-    sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(1)
-      .then(({ data }) => setProchain((data ?? [])[0] ?? null));
+    sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(3)
+      .then(({ data }) => setProchains((data ?? []) as R[]));
     sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).is('annulee_le', null).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
     lireMesDemandes(sb, p.id, 'id,objet,statut,service_id,updated_at', ['nouvelle', 'prise_en_charge', 'en_cours'])
       .then((l) => setEnCours(l.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))));
@@ -171,65 +172,78 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
   // Carte à activer : l'action utile passe en tête (grande appli C1)
   const iActiver = actions.findIndex((a) => a.t === 'Activer ma carte');
   if (iActiver > 0) actions.unshift(...actions.splice(iActiver, 1));
-  const urgentes = toutVoir ? actions : actions.slice(0, 1);
+  const premiere = actions[0];
+  const autres = actions.slice(1);
   return (
     <div className="es-pile es-accueil">
-      <section className="es-bonjour" aria-label="Bienvenue">
-        <h1>Kasuumay, <em>{p.prenom}.</em><small lang="fr">Bonjour, bienvenue chez vous.</small></h1>
-        <div className="es-mini">
-          <div className="es-mini-haut"><span className="es-mini-av" aria-hidden="true">{initialesDe(p.prenom, p.nom)}</span>
-            <div><b>{p.prenom} {p.nom}</b><span>{p.numero_membre} · {valide ? 'carte active' : 'carte à activer'}</span></div></div>
-          {valide
-            ? <a className="btn plein" href="/carte"><Picto n="qr" className="es-mini-qr" />Présenter ma carte</a>
-            : <div className="es-mini-boutons"><button type="button" className="btn br plein" onClick={() => aller('paiements')}>Activer ma carte · 30 €</button>
-                <a className="lien" href="/carte">Voir ma carte</a></div>}
-        </div>
+      <section className="es-salut" aria-label="Bienvenue">
+        <h1>Kasuumay, {p.prenom}</h1>
+        <p lang="fr">Bonjour, bienvenue chez vous.</p>
       </section>
 
-      {actions.length > 0 && (
+      {premiere && (
         <section className="es-afaire" aria-labelledby="t-afaire">
-          <p className="es-lab" id="t-afaire">À faire{actions.length > 1 ? ` · ${actions.length}` : ''}</p>
-          <ul className="es-liste-act">
-            {urgentes.map((a) => (
-              <li key={a.t}><span><b>{a.t}</b>{toutVoir && a.d && <small>{a.d}</small>}</span><button className="btn sm" onClick={a.f}>{a.b}</button></li>))}
-          </ul>
-          {actions.length > 1 && <button type="button" className="lien" onClick={() => setToutVoir(!toutVoir)}>{toutVoir ? 'Réduire' : actions.length === 2 ? 'Voir l’autre' : `Voir les ${actions.length - 1} autres`}</button>}
+          <div className={`a-vous${premiere.t === 'Activer ma carte' ? ' carte' : ''}`}>
+            <Picto n={premiere.t === 'Activer ma carte' ? 'carte' : 'horloge'} />
+            <div>
+              <h2 id="t-afaire">À vous de jouer</h2>
+              <p><b>{premiere.t}</b>{premiere.d && <> : {premiere.d.charAt(0).toLowerCase() + premiere.d.slice(1)}</>}</p>
+              <button className="btn sm" onClick={premiere.f}>{premiere.b}</button>
+            </div>
+          </div>
+          {autres.length > 0 && (<>
+            {toutVoir && <ul className="es-liste-act">
+              {autres.map((a) => (
+                <li key={a.t}><span><b>{a.t}</b>{a.d && <small>{a.d}</small>}</span><button className="btn doux sm" onClick={a.f}>{a.b}</button></li>))}
+            </ul>}
+            <button type="button" className="lien" aria-expanded={toutVoir} onClick={() => setToutVoir(!toutVoir)}>{toutVoir ? 'Réduire' : autres.length === 1 ? 'Voir l’autre chose à faire' : `Voir les ${autres.length} autres choses à faire`}</button>
+          </>)}
         </section>)}
 
-      <Notifications />
-
-      <FilActualite publicSeul={false} titre="À la une" liste={actus}
-        ouvrirEvenement={(e) => ouvrirActivite(e.slug)} ouvrirOffre={() => aller('demandes')}
-        ouvrirAnnonce={() => aller('actualites')} />
+      <UneEspace liste={actus} ouvrirEvenement={(e) => ouvrirActivite(e.slug)} ouvrirOffre={() => aller('demandes')} ouvrirAnnonce={() => aller('actualites')} />
 
       <PourMoi aller={aller} absente={() => setPourMoiActif(false)} />
 
-      <section className="es-prochain" aria-labelledby="t-prochain">
-        <p className="es-lab" id="t-prochain">Prochain rendez-vous</p>
-        {prochain === undefined ? <p className="muted">…</p> : prochain ? (
-          <button type="button" className="es-prochain-l" onClick={() => (prochain.slug ? ouvrirActivite(prochain.slug) : aller('agenda'))}>
-            <span className="es-prochain-d"><b>{fmtDate(prochain.debut, { day: 'numeric' })}</b>{fmtDate(prochain.debut, { month: 'short' })}</span>
-            <span><b>{prochain.titre}</b><small>{fmtDate(prochain.debut, { weekday: 'long' })}, {fmtHeure(prochain.debut)}{prochain.lieu ? ` · ${prochain.lieu}` : ''}{estInscrit ? ' · vous êtes inscrit' : ''}</small></span>
-            <i aria-hidden="true">›</i>
-          </button>
-        ) : <p className="muted" style={{ margin: 0 }}>Rien de prévu pour l’instant.</p>}
+      <section className="es-agenda" aria-labelledby="t-prochain">
+        <div className="section-tete"><h2 id="t-prochain">Agenda</h2><button type="button" className="lien" onClick={() => aller('agenda')}>Tout l’agenda</button></div>
+        {prochains === undefined ? <div className="squel" style={{ height: 80 }} aria-hidden="true" /> : prochains.length ? (
+          <ul className="agenda-l">
+            {prochains.map((e) => {
+              const ins = inscrit.has(e.id);
+              return (
+                <li key={e.id} className={ins ? 'inscrit' : undefined}>
+                  <button type="button" onClick={() => (e.slug ? ouvrirActivite(e.slug) : aller('agenda'))}>
+                    <span className="date" aria-hidden="true"><b>{fmtDate(e.debut, { day: 'numeric' })}</b>{fmtDate(e.debut, { month: 'short' })}</span>
+                    <span><b className="t">{e.titre}</b><small>{fmtDate(e.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(e.debut)}{e.lieu ? `, ${e.lieu}` : ''}</small>
+                      {ins && <small className="ok">Inscription confirmée</small>}</span>
+                    <Picto n="chevron" className="chev" />
+                  </button>
+                </li>);
+            })}
+          </ul>
+        ) : <p className="muted" style={{ margin: 0 }}>Rien de prévu pour l’instant. Les rendez-vous de la maison s’afficheront ici.</p>}
       </section>
+
+      <MotDuJour connecte />
+      <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('joola')}>Apprendre le joola</button>
+
+      <Notifications />
 
       <section aria-labelledby="t-repertoire">
         <p className="es-lab" id="t-repertoire">Retrouver la famille</p>
         <button type="button" className="es-prochain-l" onClick={() => aller('repertoire')}>
-          <span className="es-prochain-d" aria-hidden="true"><Picto n="repertoire" style={{ width: 30, height: 30, stroke: 'currentColor', fill: 'none', strokeWidth: 1.8 }} /></span>
+          <span className="es-prochain-d" aria-hidden="true"><Picto n="repertoire" /></span>
           <span><b>Le répertoire</b><small>Un membre de la famille, son fromager, lui écrire</small></span>
-          <i aria-hidden="true">›</i>
+          <Picto n="chevron" className="chev" />
         </button>
       </section>
 
       <section aria-labelledby="t-organigramme">
         <p className="es-lab" id="t-organigramme">Qui fait vivre la maison</p>
         <button type="button" className="es-prochain-l" onClick={() => aller('organigramme')}>
-          <span className="es-prochain-d" aria-hidden="true"><Picto n="organigramme" style={{ width: 30, height: 30, stroke: 'currentColor', fill: 'none', strokeWidth: 1.8 }} /></span>
+          <span className="es-prochain-d" aria-hidden="true"><Picto n="organigramme" /></span>
           <span><b>L’organigramme</b><small>Le bureau, les pôles, les bénévoles : leurs visages et ce qu’ils font</small></span>
-          <i aria-hidden="true">›</i>
+          <Picto n="chevron" className="chev" />
         </button>
       </section>
 
@@ -261,9 +275,6 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
           <button type="button" className="btn o" onClick={() => aller('demandes', { juridique: true })}>Juridique et avocate</button>
         </div>
       </section>
-
-      <MotDuJour connecte />
-      <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('joola')}>Apprendre le joola</button>
 
       <Installer evt={installEvt} />
 

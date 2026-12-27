@@ -182,7 +182,7 @@ function Connexion() {
               <div className="panneau" style={{ display: 'grid', gap: 12 }}>
                 <b>Première fois ?</b>
                 <p style={{ margin: 0 }}>Créez votre compte en 30 secondes : votre e-mail et un mot de passe, c’est tout.</p>
-                <button type="button" className="btn plein" style={{ justifySelf: 'start' }} onClick={() => { setEtape('creer'); setErr(''); setInfo(''); setMdp(''); setMdp2(''); }}>Créer mon compte</button>
+                <button type="button" className="btn o plein" style={{ justifySelf: 'start' }} onClick={() => { setEtape('creer'); setErr(''); setInfo(''); setMdp(''); setMdp2(''); }}>Créer mon compte</button>
                 <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => { setEtape('email'); setErr(''); setInfo(''); }}>Déjà un compte mais pas de mot de passe ? Recevoir un lien par e-mail</button>
               </div>
               <p className="muted" style={{ margin: 0 }}>Vous restez connecté sur cet appareil : pas besoin de retaper votre mot de passe à chaque fois.</p>

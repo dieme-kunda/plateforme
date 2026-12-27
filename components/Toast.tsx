@@ -37,9 +37,12 @@ function Un({ m }: { m: Message }) {
   return (
     <div className={`dk-toast${m.type === 'err' ? ' err' : ''}`} role={m.type === 'err' ? 'alert' : 'status'}
       onFocus={() => setPause(true)} onBlur={() => setPause(false)} onPointerEnter={() => setPause(true)} onPointerLeave={() => setPause(false)}>
+      <svg className="dk-toast-ic" viewBox="0 0 24 24" aria-hidden="true">{m.type === 'err'
+        ? <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5v5M12 16h.01" /></>
+        : <path d="m5 12.5 4.5 4.5L19 7.5" />}</svg>
       <p>{m.texte}</p>
       {m.annuler && <button type="button" onClick={() => { m.annuler?.(); fermerToast(m.id); }}>Annuler</button>}
-      <button type="button" className="x" aria-label="Fermer le message" onClick={() => fermerToast(m.id)}>×</button>
+      <button type="button" className="x" aria-label="Fermer le message" onClick={() => fermerToast(m.id)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg></button>
     </div>
   );
 }

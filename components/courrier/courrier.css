@@ -1,10 +1,8 @@
 /* Courrier avec l'extérieur (lot L13) : style V9 (« la maison »), limité aux écrans du courrier (.cr).
    Les jetons reprennent V9-design/jetons.css ; quand le lot « style V9 » chargera jetons.css partout,
-   ces valeurs locales deviennent inutiles (elles sont identiques). */
-@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
-@font-face { font-family: "Fraunces"; src: url("/polices/fraunces-latin-variable.woff2") format("woff2-variations"), url("/polices/fraunces-latin-variable.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: swap; }
+   ces valeurs locales deviennent inutiles (elles sont identiques).
+   Polices : déclarées une seule fois dans app/jetons-v9.css (chargé partout). Les @font-face en double qui étaient
+   ici faisaient télécharger deux fois Fraunces et Atkinson (vérification V9, 27/12). */
 
 .cr {
   --c-nuit: #1B283B; --c-nuit-2: #26364F; --c-bronze: #947352; --c-bronze-t: #7A5D40; --c-sable: #D8C3A5;

@@ -1,19 +1,22 @@
-/* Coquille de l'espace (lot L6) : pastilles de la barre du bas, squelette d'ouverture. */
-.es-bas-ico { position: relative; display: grid; place-items: center; }
-.es-bas-pastille { position: absolute; top: -6px; right: -12px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
-  background: var(--err); color: #fff; font: 700 14px/22px var(--cond); text-align: center; box-shadow: 0 0 0 2px var(--card); }
-.es-pastille-cote { margin-left: auto; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: var(--err); color: #fff; font: 700 15px/24px var(--cond); text-align: center; }
+/* Coquille de l'espace (lot L6, habillée V9) : pastille de la colonne latérale, squelette d'ouverture. */
+.es-pastille-cote { margin-left: auto; box-shadow: none; }
 .es-bas button:disabled { opacity: .55; cursor: default; }
 
+/* Squelette à la forme de l'accueil : lueur douce, coupée si mouvement réduit */
 .squel-espace { display: grid; gap: 14px; max-width: 720px; }
-.squel { border-radius: 14px; background: linear-gradient(90deg, var(--creme2) 25%, #f6efe6 50%, var(--creme2) 75%); background-size: 200% 100%; animation: squel 1.4s infinite; }
-.squel-titre { height: 52px; width: 62%; }
-.squel-carte { height: 96px; border-radius: 20px; }
-.squel-lab { height: 18px; width: 28%; margin-top: 8px; }
+.squel { border-radius: 14px; background: linear-gradient(90deg, var(--banco) 0 40%, #F4EEE6 50%, var(--banco) 60% 100%); background-size: 300% 100%; animation: lueur 1.6s linear infinite; }
+.squel-titre { height: 44px; width: 62%; }
+.squel-carte { height: 96px; border-radius: var(--r-carte); }
+.squel-lab { height: 20px; width: 28%; margin-top: 8px; }
 .squel-ligne { height: 64px; }
-.squel-bandeau { height: 220px; border-radius: 22px; }
-@keyframes squel { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.squel-bandeau { height: 220px; border-radius: var(--r-carte); }
+@keyframes lueur { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 /* Carte à activer : bouton utile en premier */
 .es-mini-boutons { display: grid; gap: 8px; justify-items: center; }
-.es-mini-qr { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+.es-mini-qr { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: var(--icone-trait); }
+
+/* Lien de retour (« ‹ Moi », « ‹ Répertoire ») : chevron et texte nuit, cible 48 px */
+.es-retour { display: inline-flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 10px 0 0; margin: -8px 0 4px -6px; border: 0; background: none; font: 600 var(--t-texte) var(--f-texte); color: var(--nuit); cursor: pointer; text-decoration: none; justify-self: start; }
+.es-retour svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.es-retour:hover { text-decoration: underline; text-underline-offset: 3px; }

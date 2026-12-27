@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { datesDe, dateLongue, type R } from '@/components/activites/commun';
-import { aujourdhui, exporterCsv, messageErreur, telNet, whatsapp } from './outils';
+import { aujourdhui, exporterCsv, messageErreur, telNet, whatsapp, Chargement } from './outils';
 
 export default function Emargement({ e }: { e: R }) {
   const sb = createClient();
@@ -46,7 +46,7 @@ export default function Emargement({ e }: { e: R }) {
       )}
       <p className="small muted" style={{ margin: 0 }}>{e.format === 'visio' ? 'Cours en visio : cochez les présents pendant l’appel.' : 'Sur place : scannez les billets (la présence se coche seule) ou cochez à la main. Les enfants n’ont pas de billet : cochez leur nom.'}</p>
       {err && <p className="erreur" role="alert">{err}</p>}
-      {l === null ? <p className="muted">Chargement…</p> : !liste.length ? <p className="panneau muted" style={{ margin: 0 }}>Personne n’est inscrit pour le moment.</p> : (<>
+      {l === null ? <Chargement texte="Chargement de la liste" /> : !liste.length ? <p className="panneau muted" style={{ margin: 0 }}>Personne n’est inscrit pour le moment.</p> : (<>
         <p style={{ margin: 0 }}><b>{presents}</b> présent{presents > 1 ? 's' : ''} · <b>{absents}</b> absent{absents > 1 ? 's' : ''} · {liste.length - presents - absents} à cocher sur {liste.length}
           {liste.some((x) => x.present == null) && <> · <button className="lien" onClick={() => tous(false)}>Marquer les autres absents</button></>}</p>
         <ul className="em-liste">{liste.map((x) => {

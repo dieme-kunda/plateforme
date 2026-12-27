@@ -34,8 +34,8 @@ export const libCategorie = (k?: string | null) => CATEGORIES.find(([c]) => c ==
    Les pôles gardent leur propre couleur (poles.couleur). */
 export const PALETTE = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 export const GRIS = '#9a948c';
-export const C_RECETTES = '#257de0';
-export const C_DEPENSES = '#f47230';
+export const C_RECETTES = '#2E6A4F'; // V9 : rizière (positif)
+export const C_DEPENSES = '#A6432A'; // V9 : latérite
 const ORDRE_OBJETS = ['carte', 'cotisation_mensuelle', 'cotisation_senior', 'evenement', 'service', 'don', 'cagnotte'];
 /** Couleur fixe d'un objet de paiement (la couleur suit l'objet, jamais son rang). */
 export const couleurObjet = (k: string) => { const i = ORDRE_OBJETS.indexOf(k); return i < 0 ? GRIS : PALETTE[i]; };

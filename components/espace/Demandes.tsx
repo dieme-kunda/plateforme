@@ -184,20 +184,30 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
 
 /** Frise des statuts (mêmes mots que le back-office). Seule une demande résolue porte la coche finale ;
  *  une demande clôturée ou annulée l'affiche telle quelle, sans ✓. */
-function Frise({ statut, annulee }: { statut: string; annulee?: boolean }) {
+function Frise({ statut, annulee, verticale }: { statut: string; annulee?: boolean; verticale?: boolean }) {
   const close = statut === 'close';
   const i = close || statut === 'resolue' ? 3 : Math.max(0, FRISE.indexOf(statut));
   const libFin = close ? (annulee ? 'Annulée' : STATUTS_DEMANDE.close) : STATUTS_DEMANDE.resolue;
+  const etat = (j: number) => close ? (j === 0 ? 'fait' : j === 3 ? 'clos' : 'a-venir') : j < i ? 'fait' : j === i ? (statut === 'resolue' ? 'fait' : 'ici') : 'a-venir';
+  if (verticale) return (
+    // V9 : frise verticale reliée par le fil bronze (plein = fait, pointillé = à venir)
+    <ol className="dem-etapes" aria-label={`Étape : ${close ? libFin : STATUTS_DEMANDE[statut] ?? statut}`}>
+      {FRISE.map((s, j) => (
+        <li key={s} className={etat(j)} aria-current={j === i ? 'step' : undefined}>
+          <span className="pt" aria-hidden="true">{etat(j) === 'fait' ? <Picto n="coche" /> : etat(j) === 'clos' ? '–' : j + 1}</span>
+          <b>{j === 3 ? libFin : STATUTS_DEMANDE[s]}</b>
+        </li>))}
+    </ol>
+  );
   return (
     <ol className="es-frise" aria-label={`Étape : ${close ? libFin : STATUTS_DEMANDE[statut] ?? statut}`}>
       {FRISE.map((s, j) => (
         // Clôturée ou annulée : on ne coche pas des étapes qui n'ont peut-être pas eu lieu (seule « Nouvelle » est sûre)
         <li key={s} className={close ? (j === 0 ? 'fait' : j === 3 ? 'clos' : '') : j < i ? 'fait' : j === i ? (statut === 'resolue' ? 'fait' : 'ici') : ''} aria-current={j === i ? 'step' : undefined}>
-          <i>{close ? (j === 0 ? '✓' : j === 3 ? '–' : '') : j < i || (j === 3 && statut === 'resolue') ? '✓' : ''}</i>{j === 3 ? libFin : STATUTS_DEMANDE[s]}</li>))}
+          <i>{close ? (j === 0 ? <Picto n="coche" /> : j === 3 ? '–' : '') : j < i || (j === 3 && statut === 'resolue') ? <Picto n="coche" /> : ''}</i>{j === 3 ? libFin : STATUTS_DEMANDE[s]}</li>))}
     </ol>
   );
 }
-
 const ACCORDS_PERSONNE = (pr: string) => [`${pr} est d’accord`, `${pr} ne peut pas répondre en ce moment`, 'Pas encore demandé'];
 const ETAPES_DEUIL: [string, string][] = [
   ['Une personne de la maison vous rappelle.', 'La permanence décès est prévenue tout de suite, même le soir. Gardez votre téléphone près de vous.'],
@@ -619,9 +629,12 @@ function BandeauSuivi({ s, statut }: { s: Suivi; statut: string }) {
   const qui = s.referent_prenom ? <><b>{s.referent_prenom}</b> ({pole}) suit votre demande</> : <>Le <b>{pole}</b> a bien votre demande</>;
   const attendFamille = s.attendu_de === 'famille';
   return (
-    <div className={`dm-suivi${s.en_retard && !attendFamille ? ' retard' : ''}`} role="status">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+    <div className={`dm-suivi${attendFamille && OUVERTE(statut) ? ' main-famille' : s.en_retard ? ' retard' : ' main-maison'}`} role="status">
+      {attendFamille && OUVERTE(statut)
+        ? <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V6.5a1.5 1.5 0 0 1 3 0V11M10 10V4.5a1.5 1.5 0 0 1 3 0V10M13 10V5.5a1.5 1.5 0 0 1 3 0V12" /><path d="M16 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L4 14.5a1.5 1.5 0 0 1 2.5-1.7L7 13.5" /></svg>
+        : <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>}
       <div style={{ display: 'grid', gap: 4 }}>
+        {OUVERTE(statut) && <b className="dm-main">{attendFamille ? 'À vous de jouer' : 'Nous nous en occupons'}</b>}
         <p>{qui}{OUVERTE(statut) && !attendFamille && delai && !s.en_retard ? <> · réponse {delai}</> : null}.</p>
         {OUVERTE(statut) && attendFamille && <p>La maison attend votre réponse : regardez « Ce que vous devez faire » ci-dessous.</p>}
         {OUVERTE(statut) && s.en_retard && !attendFamille && <p>La réponse tarde un peu. Vous pouvez relancer l’équipe avec le bouton « Relancer » ci-dessous.</p>}
@@ -766,25 +779,29 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
   const dejaAvis = avis || msgs.some((m) => m.auteur_id === p.id && m.contenu.startsWith('Mon retour :'));
   return (
     <div className="es-pile">
-      <button className="lien" style={{ justifySelf: 'start' }} onClick={retour}>← Mes demandes</button>
-      <div className="es-dem-tete" style={{ display: 'flex', gap: 14 }}><Picto n={pictoService(d.service_id)} style={{ width: 44, height: 44, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.8 }} />
-        <div className="es-titre" style={{ gap: 4 }}><span className="es-lab" style={{ margin: 0 }}>{s?.nom}{d.urgente ? ' · urgente' : ''}</span><h2 style={{ fontSize: 'clamp(28px,4vw,38px)' }}>{d.objet}</h2>
-          <p>Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{prenomPour ? ` · pour ${prenomPour}` : ''}{referent ? ` · Suivie par ${referent}` : ''}</p>
-          <NumeroDossier numero={d.numero ?? suivi?.numero} /></div></div>
+      <button type="button" className="es-retour" onClick={retour}><Picto n="retour" />Mes demandes</button>
+      <div className="demande-tete">
+        <p className="dm-pole"><Picto n={pictoService(d.service_id)} />{s?.nom}{d.urgente ? ', urgente' : ''}</p>
+        <h1 className="es-titre-ecran">{d.objet}</h1>
+        {prenomPour && <p className="pour">Pour {prenomPour}</p>}
+        <p className="meta">Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{referent ? `, suivie par ${referent}` : ''}</p>
+        <NumeroDossier numero={d.numero ?? suivi?.numero} />
+      </div>
       {d.sante && <div className="es-conf"><Picto n="cadenas" />{deuil ? 'Seul le pôle Solidarité lit votre demande. Rien n’est annoncé aux membres sans votre accord.' : 'Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.'}</div>}
       {deuil && OUVERTE(d.statut) && <p style={{ margin: 0 }}>Si personne ne vous a encore rappelé, appelez le <a href={URGENCE_TEL}>{URGENCE}</a>, même la nuit.</p>}
       {suivi && OUVERTE(d.statut) && <BandeauSuivi s={suivi} statut={d.statut} />}
-      <div className="panneau" style={{ display: 'grid', gap: 18 }}>
-        <Frise statut={d.statut} annulee={annulee} />
+      {/* Parcours de réponse : « Nous nous en occupons », « Ce que vous devez faire », fiches et services (rien si la base n'est pas à jour) */}
+      <SuiviParcours demande={d.id} ouverte={OUVERTE(d.statut)} onAgi={chargerSuivi} deuilRecent={deuil && Date.now() - +new Date(d.created_at) < 24 * 3600e3} />
+      <section className="panneau dm-etapes-bloc" aria-labelledby="t-etapes" style={{ display: 'grid', gap: 16 }}>
+        <h2 className="es-lab" id="t-etapes" style={{ margin: 0 }}>Les étapes</h2>
+        <Frise statut={d.statut} annulee={annulee} verticale />
         <p style={{ margin: 0 }}>{aide[d.statut]}</p>
         {fini && (dejaAvis ? <span className="pastille ok" style={{ justifySelf: 'start' }}>Merci pour votre retour</span> : (
           <div className="es-actions">
             {['Oui, cette aide m’a servi', 'Un peu', 'Pas vraiment'].map((r) => (
               <button key={r} className="btn o sm" disabled={envoi} onClick={async () => { if (await ecrire(`Mon retour : ${r}.`)) setAvis(true); }}>{r}</button>))}
           </div>))}
-      </div>
-      {/* Parcours de réponse : « Nous nous en occupons », « Ce que vous devez faire », fiches et services (rien si la base n'est pas à jour) */}
-      <SuiviParcours demande={d.id} ouverte={OUVERTE(d.statut)} onAgi={chargerSuivi} deuilRecent={deuil && Date.now() - +new Date(d.created_at) < 24 * 3600e3} />
+      </section>
       {/* L13 : « La maison a écrit à la CAF », « La CAF a répondu » (sans le contenu) */}
       <SuiviCourrierFamille demande={d.id} />
       {rassemblement && (

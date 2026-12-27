@@ -1,10 +1,14 @@
 import type { Metadata } from 'next';
-import EnTetePublic from '@/components/EnTetePublic';
+import CadreSite from '@/components/site/CadreSite';
 import FicheActualite from '@/components/actualites/FicheActualite';
 import { redirect } from 'next/navigation';
 import { lecturePublique } from '@/lib/lecturePublique';
 import { ANCIENNES_ADRESSES } from '@/lib/donnees';
+import '../../site.css';
 import '../../pages.css';
+
+// Sans vraie photo : l'aperçu de partage reprend l'identité de la maison (jamais une illustration d'activité).
+const PARTAGE_MAISON = { url: '/img/partage-maison-1200x630.jpg', width: 1200, height: 630, type: 'image/jpeg', alt: 'Diémé Kunda, la maison familiale' };
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const { data } = await lecturePublique().from('publications').select('titre,resume,image_url').eq('slug', slug).eq('publie', true).eq('public', true).maybeSingle();
     if (!data) return { title: 'Actualité — Diémé Kunda' };
     return { title: `${data.titre} — Diémé Kunda`, description: data.resume ?? undefined,
-      openGraph: { title: data.titre, description: data.resume ?? undefined, images: data.image_url ? [data.image_url] : ['/img/hutte.webp'] } };
+      openGraph: { title: data.titre, description: data.resume ?? undefined, images: data.image_url ? [data.image_url] : [PARTAGE_MAISON] } };
   } catch { return { title: 'Actualité — Diémé Kunda' }; }
 }
 
@@ -27,5 +31,5 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
     try { const { data } = await lecturePublique().from('publications').select('id').eq('slug', slug).maybeSingle(); existe = !!data; } catch { /* base injoignable : on garde l'adresse */ }
     if (!existe) redirect(`/actualites/${nouvelle}`);
   }
-  return <><EnTetePublic /><main className="w-etroit pp-corps"><FicheActualite slug={slug} /></main></>;
+  return <CadreSite etroit><FicheActualite slug={slug} /></CadreSite>;
 }

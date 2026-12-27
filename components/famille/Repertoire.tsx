@@ -1,13 +1,14 @@
 'use client';
-import { Avatar } from './Photo';
 import Arbre from './Arbre';
-import { createPortal } from 'react-dom';
+import MiniFromager from './MiniFromager';
+import { AvatarV9 } from '@/components/espace/ui';
+import { Picto } from '@/components/espace/base';
 /* Répertoire des membres : recherche + filtres en puces. Données : repertoire(...) (porteurs de la carte, majeurs, consentants). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ChoixVillage from '@/components/ChoixVillage';
 import { FORUM_DATE } from '@/lib/donnees';
 import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
-import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, initiales, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
+import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
 
 type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null;
   cote_mere?: string | null; village2?: string | null; telephone?: string | null; personne_id?: string | null; photo?: string | null; fromager?: boolean };
@@ -22,10 +23,17 @@ function lienWhatsapp(t: string) {
 }
 
 export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte: boolean; ouvrirPersonne?: { id: string; nom: string } | null }) {
-  const [ouverte, setOuverte] = useState<Membre | null>(null);
+  const [ouverte, setOuverteBrut] = useState<Membre | null>(null);
+  const fichePoussee = useRef(false);
+  const setOuverte = useCallback((m: Membre | null) => {
+    setOuverteBrut(m);
+    if (m && !fichePoussee.current && !location.hash.startsWith('#repertoire/fiche')) { history.pushState(null, '', '#repertoire/fiche'); fichePoussee.current = true; }
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
+  const fermerFiche = () => { if (fichePoussee.current) { history.back(); return; } setOuverteBrut(null); };
   const sb = sbClient();
   const refs = useRefs();
-  const [moi, setMoi] = useState<{ id: string; visible_annuaire: boolean; date_naissance: string | null } | null>(null);
+  const [moi, setMoi] = useState<{ id: string; visible_annuaire: boolean; date_naissance: string | null; village?: string | null; village2?: string | null } | null>(null);
   const [q, setQ] = useState('');
   const [dept, setDept] = useState('');
   const [langue, setLangue] = useState('');
@@ -42,7 +50,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
   const tour = useRef(0);
 
   useEffect(() => {
-    sb.auth.getSession().then(({ data: s }) => sb.from('profils').select('id, visible_annuaire, date_naissance').eq('id', s.session?.user.id ?? '').maybeSingle())
+    sb.auth.getSession().then(({ data: s }) => sb.from('profils').select('id, visible_annuaire, date_naissance, village, village2').eq('id', s.session?.user.id ?? '').maybeSingle())
       .then(({ data }: { data: any }) => data && setMoi(data));
   }, [sb]);
   const mineur = estMineurDate(moi?.date_naissance);
@@ -107,6 +115,29 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
   const filtres = [dept, langue, competence, ville, village.id].filter(Boolean).length;
   const categories = [...new Set(refs.competences.map((c) => c.categorie))];
 
+  // La fiche s'ouvre comme une page (le bouton Retour du téléphone ramène à la liste)
+  if (ouverte) return <FicheMembre key={ouverte.id} m={ouverte} refs={refs} moi={moi} ecrire={ecrire} fermer={fermerFiche}
+    autreMembre={(id, nom) => { setOuverteBrut(null); trouver(id, nom); }} />;
+
+  const nomDept = dept ? (nomDepartement(dept) || dept) : '';
+  const libComp = competence ? refs.competences.find((c) => c.code === competence)?.libelle ?? competence : '';
+  const libLangue = langue ? refs.langues.find((l) => l.code === langue)?.libelle ?? langue : '';
+  // Une seule rangée de filtres : actif = puce nuit avec une croix (le toucher le retire), sinon le choix s'ouvre dessous
+  const filtre = (k: string, l: string, actif: string, retirer: () => void) => actif ? (
+    <button key={k} type="button" className="filtre" aria-pressed="true" onClick={retirer} aria-label={`Retirer le filtre ${l} : ${actif}`}>{actif}<Picto n="croix" /></button>
+  ) : (
+    <button key={k} type="button" className="filtre" aria-expanded={ouvert === k} onClick={() => setOuvert(ouvert === k ? '' : k)}>{l}<Picto n="bas" /></button>);
+  // Compte en phrase : « 12 membres dans le Val-de-Marne »
+  const n = liste.length;
+  const ou = [ville && `à ${ville}`, dept && `dans le département ${nomDept}`, village.id && `liés à ${village.nom}`, competence && `(${libComp})`, langue && `qui parlent ${libLangue}`].filter(Boolean).join(' ');
+  const compte = chargement && !n ? 'Recherche…' : `${n}${fin ? '' : ' ou plus'} membre${n > 1 ? 's' : ''}${ou ? ` ${ou}` : ''}${q ? ` pour « ${q} »` : ''}`;
+  // Groupes par initiale du nom de famille (lettres collantes, comme les contacts du téléphone)
+  const groupes: [string, Membre[]][] = [];
+  liste.forEach((m) => {
+    const l = (m.nom ?? m.prenom ?? '#').trim().charAt(0).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') || '#';
+    const g = groupes.find(([k]) => k === l); if (g) g[1].push(m); else groupes.push([l, [m]]);
+  });
+
   return (
     <div className="fa-repertoire">
       {!moi.visible_annuaire && (
@@ -115,133 +146,135 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
             <span>Vous n’apparaissez pas encore ici : vous voyez les autres, mais la famille ne peut pas vous retrouver. La famille verrait votre prénom, nom, ville, département, villages, côté mère (si vous l’acceptez), métier, compétences et langues (sauf une langue des signes, visible par vous uniquement) ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
             <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={apparaitre}>Apparaître dans le répertoire</button></span>
         </div>)}
-      {moi.visible_annuaire && <p className="small" style={{ margin: 0 }}>Vous apparaissez dans le répertoire. <a className="lien" href="/bienvenue?etape=choix">Changer ce choix</a></p>}
 
-      <div className="fa-recherche">{PICTOS.loupe}
-        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Un nom de famille, un prénom, un métier" aria-label="Rechercher un membre" />
-      </div>
+      <label className="recherche"><Picto n="loupe" /><span className="sr">Rechercher un membre</span>
+        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, prénom, métier…" /></label>
 
-      {/* Tout le monde, ou des filtres qu'on ajoute d'un toucher et qu'on retire d'un toucher */}
-      <div className="fa-filtres">
-        <div className="puces" role="group" aria-label="Filtres actifs">
-          <button type="button" className="puce-choix" aria-pressed={!filtres && !q} onClick={() => { effacer(); setQ(''); setOuvert(''); }}>Tout le monde</button>
-          {q && <button type="button" className="puce-choix fa-actif" onClick={() => setQ('')} aria-label={`Retirer la recherche ${q}`}>« {q} » <i aria-hidden="true">✕</i></button>}
-          {ville && <button type="button" className="puce-choix fa-actif" onClick={() => setVille('')} aria-label={`Retirer le filtre ville ${ville}`}>Ville : {ville} <i aria-hidden="true">✕</i></button>}
-          {dept && !DEPARTEMENTS_IDF.some(([c]) => c === dept) && <button type="button" className="puce-choix fa-actif" onClick={() => setDept('')} aria-label="Retirer le filtre département">{nomDepartement(dept) || dept} <i aria-hidden="true">✕</i></button>}
-          {village.id && <button type="button" className="puce-choix fa-actif" onClick={() => setVillage({ nom: '', id: null })} aria-label="Retirer le filtre village">Village : {village.nom} <i aria-hidden="true">✕</i></button>}
-          {competence && <button type="button" className="puce-choix fa-actif" onClick={() => setCompetence('')} aria-label="Retirer le filtre compétence">{refs.competences.find((c) => c.code === competence)?.libelle ?? competence} <i aria-hidden="true">✕</i></button>}
-          {langue && <button type="button" className="puce-choix fa-actif" onClick={() => setLangue('')} aria-label="Retirer le filtre langue">Parle {refs.langues.find((l) => l.code === langue)?.libelle ?? langue} <i aria-hidden="true">✕</i></button>}
-        </div>
-        <div className="fa-ajouter">
-          <span>Département</span>
-          <Puces multiple={false} label="Département" valeur={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? dept : ''} onChange={(v: string) => setDept(v)}
-            options={DEPARTEMENTS_IDF.map(([c, n]) => [c, `${c} · ${n}`])} />
-        </div>
-        <div className="fa-ajouter">
-          <span>Ajouter un filtre</span>
-          <div className="puces" role="group" aria-label="Ajouter un filtre">
-            {([['ville', 'Ville'], ['dept', 'Autre département'], ['village', 'Village'], ['competence', 'Métier ou savoir-faire'], ['langue', 'Langue']] as [string, string][]).map(([k, l]) => (
-              <button key={k} type="button" className="puce-choix" aria-expanded={ouvert === k} onClick={() => setOuvert(ouvert === k ? '' : k)}>{l}</button>))}
-          </div>
-        </div>
-        {ouvert === 'ville' && (
-          <div className="fa-filtre panneau"><span>Ville</span>
-            <ChampSuggestions valeur={villeSaisie} onChange={(v) => { setVilleSaisie(v); }} chercher={chercherVilles} placeholder="Par exemple : Montreuil" label="Ville"
-              onChoisir={(x) => { setVille(x.valeur); setVilleSaisie(''); setOuvert(''); }} />
-            <div className="es-actions"><button className="btn sm" disabled={!villeSaisie.trim()} onClick={() => { setVille(villeSaisie.trim()); setVilleSaisie(''); setOuvert(''); }}>Filtrer</button></div>
-          </div>)}
-        {ouvert === 'dept' && (
-          <div className="fa-filtre panneau"><span>Autre département</span>
-            <ChampDepartement code={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? '' : dept} onChange={(v: string) => { setDept(v); if (v) setOuvert(''); }} label="Autre département" placeholder="Autre département : tapez 13, Nord, Gironde…" />
-          </div>)}
-        {ouvert === 'village' && (
-          <div className="fa-filtre panneau">
-            <ChoixVillage valeur={village.nom} label="Village" aide="Touchez un village dans la liste. Le village du père et le village complémentaire comptent tous les deux."
-              onChange={(nom, id) => { setVillage({ nom, id }); if (id) setOuvert(''); }} />
-          </div>)}
-        {ouvert === 'competence' && (
-          <div className="fa-filtre panneau">
-            {categories.map((cat) => (
-              <div className="fa-filtre" key={cat}><span>{cat}</span>
-                <Puces multiple={false} label={cat} valeur={competence} onChange={(v: string) => { setCompetence(v); if (v) setOuvert(''); }}
-                  options={refs.competences.filter((c) => c.categorie === cat).map((c) => [c.code, c.libelle])} />
-              </div>))}
-          </div>)}
-        {ouvert === 'langue' && (
-          <div className="fa-filtre panneau"><span>Parle</span>
-            <Puces multiple={false} label="Langue" valeur={langue} onChange={(v: string) => { setLangue(v); if (v) setOuvert(''); }} options={refs.langues.filter((l) => l.code !== 'autre' && !l.parent && l.valide !== false && !(l as { sensible?: boolean }).sensible).map((l) => [l.code, l.libelle])} />
-            <small>Les parlers (fogny, kasa…) comptent avec leur langue.</small>
-          </div>)}
+      <div className="filtres" role="group" aria-label="Filtres">
+        {filtre('dept', 'Département', nomDept, () => setDept(''))}
+        {filtre('village', 'Village', village.id ? village.nom : '', () => setVillage({ nom: '', id: null }))}
+        {filtre('ville', 'Ville', ville, () => setVille(''))}
+        {filtre('competence', 'Métier', libComp, () => setCompetence(''))}
+        {filtre('langue', 'Langue', libLangue ? `Parle ${libLangue}` : '', () => setLangue(''))}
       </div>
+      {ouvert === 'dept' && (
+        <div className="fa-filtre panneau"><span>Département</span>
+          <Puces multiple={false} label="Département" valeur={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? dept : ''} onChange={(v: string) => { setDept(v); if (v) setOuvert(''); }}
+            options={DEPARTEMENTS_IDF.map(([c, nd]) => [c, `${nd} (${c})`])} />
+          <ChampDepartement code={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? '' : dept} onChange={(v: string) => { setDept(v); if (v) setOuvert(''); }} label="Autre département" placeholder="Autre département : tapez 13, Nord, Gironde…" />
+        </div>)}
+      {ouvert === 'ville' && (
+        <div className="fa-filtre panneau"><span>Ville</span>
+          <ChampSuggestions valeur={villeSaisie} onChange={(v) => { setVilleSaisie(v); }} chercher={chercherVilles} placeholder="Par exemple : Montreuil" label="Ville"
+            onChoisir={(x) => { setVille(x.valeur); setVilleSaisie(''); setOuvert(''); }} />
+          <div className="es-actions"><button className="btn sm" disabled={!villeSaisie.trim()} onClick={() => { setVille(villeSaisie.trim()); setVilleSaisie(''); setOuvert(''); }}>Filtrer</button></div>
+        </div>)}
+      {ouvert === 'village' && (
+        <div className="fa-filtre panneau">
+          <ChoixVillage valeur={village.nom} label="Village" aide="Touchez un village dans la liste. Le village du père et le village complémentaire comptent tous les deux."
+            onChange={(nom, id) => { setVillage({ nom, id }); if (id) setOuvert(''); }} />
+        </div>)}
+      {ouvert === 'competence' && (
+        <div className="fa-filtre panneau">
+          {categories.map((cat) => (
+            <div className="fa-filtre" key={cat}><span>{cat}</span>
+              <Puces multiple={false} label={cat} valeur={competence} onChange={(v: string) => { setCompetence(v); if (v) setOuvert(''); }}
+                options={refs.competences.filter((c) => c.categorie === cat).map((c) => [c.code, c.libelle])} />
+            </div>))}
+        </div>)}
+      {ouvert === 'langue' && (
+        <div className="fa-filtre panneau"><span>Parle</span>
+          <Puces multiple={false} label="Langue" valeur={langue} onChange={(v: string) => { setLangue(v); if (v) setOuvert(''); }} options={refs.langues.filter((l) => l.code !== 'autre' && !l.parent && l.valide !== false && !(l as { sensible?: boolean }).sensible).map((l) => [l.code, l.libelle])} />
+          <small>Les parlers (fogny, kasa…) comptent avec leur langue.</small>
+        </div>)}
 
       {info && <p className="succes" role="status">{info}</p>}
       {err && <p className="erreur" role="alert">{err}</p>}
-      <p className="lab" aria-live="polite" style={{ margin: 0 }}>{chargement && !liste.length ? 'Recherche…' : `${liste.length}${fin ? '' : '+'} membre${liste.length > 1 ? 's' : ''}`}</p>
+      <p className="fa-compte" aria-live="polite">{compte}</p>
 
       {!chargement && liste.length === 0 && !err ? (
-        <div className="panneau fa-vide">{PICTOS.maison}
-          <p style={{ margin: 0 }}>{filtres || q ? 'Personne ne correspond à cette recherche. Essayez avec moins de filtres.' : 'Personne n’apparaît encore au répertoire. Les membres y figurent quand leur carte est active et qu’ils ont accepté d’être retrouvés : il se remplit au fil des inscriptions, revenez après le forum.'}</p>
-        </div>
+        filtres || q ? (
+          <div className="vide"><h3>Personne ne correspond</h3>
+            <p>Essayez avec moins de filtres.</p>
+            <button type="button" className="btn o" onClick={() => { effacer(); setOuvert(''); }}>{filtres === 1 && !q ? `Retirer « ${nomDept || ville || village.nom || libComp || libLangue} »` : 'Retirer les filtres'}</button></div>
+        ) : (
+          <div className="vide"><span className="rond" aria-hidden="true"><Picto n="groupe" /></span><h3>Le répertoire se remplit</h3>
+            <p>Les membres y figurent quand leur carte est active et qu’ils ont accepté d’être retrouvés. Revenez après le forum.</p></div>)
       ) : (
-        <div className="fa-liste fa-membres-l">
-          {liste.map((m) => (
-            <button type="button" className="fa-membre-l" key={m.id} onClick={() => setOuverte(m)}>
-              <Avatar className="fa-initiales" photo={m.photo} initiales={initiales(m.prenom, m.nom)} />
-              <span className="fa-ligne-txt"><b className="fa-nom">{[m.prenom, m.nom].filter(Boolean).join(' ')}</b>
-                <span className="fa-sous">{[m.ville, m.metier].filter(Boolean).join(' · ') || (m.cote_mere ? `Assempoul ${m.cote_mere}` : '')}</span></span>
-              <i className="fa-chevron" aria-hidden="true">›</i>
-            </button>))}
+        <div className="fa-groupes">
+          {groupes.map(([l, ms]) => (
+            <section key={l} aria-label={`Noms en ${l}`}>
+              <h3 className="fa-lettre" aria-hidden="true">{l}</h3>
+              <ul className="membres">
+                {ms.map((m) => {
+                  const nom = [m.prenom, m.nom].filter(Boolean).join(' ');
+                  return (
+                    <li className="membre" key={m.id}>
+                      <button type="button" className="membre-ouvrir" onClick={() => setOuverte(m)} aria-label={`Fiche de ${nom}`}>
+                        <AvatarV9 id={m.personne_id ?? m.id} prenom={m.prenom} nom={m.nom} photo={m.photo} />
+                        <span className="membre-txt"><span className="nom">{nom}</span>
+                          <span className="ligne2">{[m.ville, m.metier].filter(Boolean).join(', ') || (m.cote_mere ? `Côté mère : Assempoul ${m.cote_mere}` : '')}</span>
+                          {(m.village || m.village2) && <span className="etiquette"><Picto n="case" />{m.village || m.village2}</span>}</span>
+                      </button>
+                      <button type="button" className="btn-icone doux ecrire-rond" onClick={() => ecrire(m)} aria-label={`Écrire à ${nom}`}><Picto n="bulle" /></button>
+                    </li>);
+                })}
+              </ul>
+            </section>))}
         </div>)}
-      {!fin && liste.length > 0 && <button className="btn o" style={{ justifySelf: 'center' }} disabled={chargement} onClick={() => chercher(liste.length)}>{chargement ? 'Chargement…' : 'Voir plus de membres'}</button>}
-      <p className="small" style={{ margin: 0 }}>N’apparaissent ici que les porteurs de la carte, majeurs, qui l’ont choisi.</p>
-      {ouverte && <FicheMembre key={ouverte.id} m={ouverte} refs={refs} ecrire={ecrire} fermer={() => setOuverte(null)} autreMembre={(id, nom) => { setOuverte(null); trouver(id, nom); }} />}
+      {!fin && liste.length > 0 && <button className="btn o" style={{ justifySelf: 'center' }} disabled={chargement} onClick={() => chercher(liste.length)}>{chargement ? 'Recherche…' : 'Voir plus de membres'}</button>}
+      <p className="note-discrete"><Picto n="cadenas" /><span>Seuls les membres majeurs qui ont choisi d’être retrouvés apparaissent ici. Aucun téléphone ni adresse n’est affiché.{moi.visible_annuaire && <> Vous apparaissez dans le répertoire : <a className="lien" href="/bienvenue?etape=choix">changer ce choix</a>.</>}</span></p>
     </div>
   );
 }
 
 
-/** Fiche d'un membre, ouverte depuis le répertoire : ce qu'il a choisi de montrer, et son fromager. */
-function FicheMembre({ m, refs, ecrire, fermer, autreMembre }: { m: Membre; refs: { competences: { code: string; libelle: string }[]; langues: { code: string; libelle: string }[] }; ecrire: (m: Membre) => void; fermer: () => void; autreMembre: (personneId: string, nom: string) => void }) {
+/** Fiche d'un membre (V9) : une vraie page. « Écrire » et « Son fromager » côte à côte, ce qu'il partage, son mini-fromager. */
+function FicheMembre({ m, refs, moi, ecrire, fermer, autreMembre }: { m: Membre; refs: { competences: { code: string; libelle: string }[]; langues: { code: string; libelle: string }[] }; moi: { village?: string | null; village2?: string | null } | null; ecrire: (m: Membre) => void; fermer: () => void; autreMembre: (personneId: string, nom: string) => void }) {
   const [fromager, setFromager] = useState(false);
-  const boite = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const avantFocus = document.activeElement as HTMLElement | null;
-    boite.current?.focus();
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
-    addEventListener('keydown', esc);
-    const avant = document.body.style.overflow; document.body.style.overflow = 'hidden';
-    return () => { removeEventListener('keydown', esc); document.body.style.overflow = avant; avantFocus?.focus?.(); };
-  }, [fermer]);
+  const titre = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { titre.current?.focus({ preventScroll: true }); }, [fromager]);
   const nom = [m.prenom, m.nom].filter(Boolean).join(' ');
-  return createPortal(
-    <>
-      <div className="es-voile" onClick={fermer} />
-      <div className={`fa-fiche-membre${fromager ? ' large' : ''}`} role="dialog" aria-modal="true" aria-label={`Fiche de ${nom}`} ref={boite} tabIndex={-1}>
-        <div className="es-feuille-tete"><span /><button className="es-fermer" onClick={fermer} aria-label="Fermer">×</button></div>
-        <div className="fa-fm-tete">
-          <Avatar className="fa-fm-av" photo={m.photo} initiales={initiales(m.prenom, m.nom)} alt={`Photo de ${nom}`} />
-          <div><h2>{nom}</h2>{m.cote_mere && <p className="fa-lignee">Diémé Kunda · Assempoul {m.cote_mere}</p>}</div>
+  const voitFromager = !!(m.personne_id && m.fromager);
+  // Phrase commune, calculée simplement : même village (le sien ou le complémentaire)
+  const mesVillages = [moi?.village, moi?.village2].filter(Boolean).map((v) => String(v).toLowerCase());
+  const commun = [m.village, m.village2].find((v) => v && mesVillages.includes(v.toLowerCase()));
+  if (fromager && m.personne_id) return (
+    <div className="fa-fiche-page">
+      <button type="button" className="es-retour" onClick={() => setFromager(false)}><Picto n="retour" />Fiche de {m.prenom ?? nom}</button>
+      <h1 className="es-titre-ecran" tabIndex={-1} ref={titre}>Le fromager de {nom}</h1>
+      <Arbre depart={{ id: m.personne_id, nom }} ancre onMembre={(p, n) => autreMembre(p.id, n)} />
+    </div>
+  );
+  return (
+    <div className="fa-fiche-page">
+      <button type="button" className="es-retour" onClick={fermer}><Picto n="retour" />Répertoire</button>
+      <div className="fiche-tete">
+        <AvatarV9 id={m.personne_id ?? m.id} prenom={m.prenom} nom={m.nom} photo={m.photo} taille="xl" alt={m.photo ? `Photo de ${nom}` : undefined} />
+        <div className="identite">
+          <h1 tabIndex={-1} ref={titre}>{nom}</h1>
+          {m.cote_mere && <p>Côté mère : Assempoul {m.cote_mere}</p>}
         </div>
-        {!fromager ? (<>
-          <dl className="fa-fm-infos">
-            {(m.ville || m.departement) && <><dt>Habite</dt><dd>{[m.ville, m.departement && m.departement !== '99' ? nomDepartement(m.departement) : null].filter(Boolean).join(' · ')}</dd></>}
-            {(m.village || m.village2) && <><dt>Village</dt><dd>{m.village && m.village2 && m.village2 !== m.village ? `${m.village} et ${m.village2}` : (m.village || m.village2)}</dd></>}
-            {m.metier && <><dt>Métier</dt><dd>{m.metier}</dd></>}
-            {(m.competences?.length ?? 0) > 0 && <><dt>Sait faire</dt><dd>{(m.competences ?? []).map((c) => refs.competences.find((x) => x.code === c)?.libelle ?? c).join(', ')}</dd></>}
-            {(m.langues?.length ?? 0) > 0 && <><dt>Parle</dt><dd>{(m.langues ?? []).map((l) => refs.langues.find((x) => x.code === l)?.libelle ?? l).join(', ')}</dd></>}
-            {m.precisions && <><dt>En plus</dt><dd>{m.precisions}</dd></>}
-          </dl>
-          <div className="fa-boutons">
-            <button className="btn sm" onClick={() => { fermer(); ecrire(m); }}>{PICTOS.lettre}Écrire</button>
-            {m.telephone && <a className="btn o sm" href={`tel:${m.telephone.replace(/[^0-9+]/g, '')}`}>Appeler</a>}
-            {m.telephone && <a className="btn o sm" target="_blank" rel="noopener noreferrer" href={lienWhatsapp(m.telephone)}>WhatsApp</a>}
-          </div>
-          {m.personne_id && m.fromager && <button type="button" className="btn o plein" onClick={() => setFromager(true)}>Voir son fromager</button>}
-        </>) : (<>
-          <button type="button" className="lien" onClick={() => setFromager(false)}>← Sa fiche</button>
-          {m.personne_id && <Arbre depart={{ id: m.personne_id, nom }} ancre onMembre={(p, n) => autreMembre(p.id, n)} />}
-        </>)}
+        {commun && <p className="lien-commun"><Picto n="case" />Comme vous, de {commun}</p>}
       </div>
-    </>, document.body
+      <div className={`actions-fiche${voitFromager ? '' : ' seul'}`}>
+        <button type="button" className="btn" onClick={() => ecrire(m)}><Picto n="bulle" />Écrire</button>
+        {voitFromager && <button type="button" className="btn o" onClick={() => setFromager(true)}><Picto n="fromager" />Son fromager</button>}
+      </div>
+      <section aria-labelledby="fm-partage">
+        <h2 className="es-lab" id="fm-partage">Ce que {m.prenom ?? 'ce membre'} partage</h2>
+        <dl className="infos carte-blanche">
+          {(m.ville || m.departement) && <div><dt>Habite</dt><dd>{[m.ville, m.departement && m.departement !== '99' ? nomDepartement(m.departement) : null].filter(Boolean).join(', ')}</dd></div>}
+          {(m.village || m.village2) && <div><dt>Village</dt><dd>{m.village && m.village2 && m.village2 !== m.village ? `${m.village} et ${m.village2}` : (m.village || m.village2)}</dd></div>}
+          {m.metier && <div><dt>Métier</dt><dd>{m.metier}</dd></div>}
+          {(m.competences?.length ?? 0) > 0 && <div><dt>Sait faire</dt><dd>{(m.competences ?? []).map((c) => refs.competences.find((x) => x.code === c)?.libelle ?? c).join(', ')}</dd></div>}
+          {(m.langues?.length ?? 0) > 0 && <div><dt>Parle</dt><dd>{(m.langues ?? []).map((l) => refs.langues.find((x) => x.code === l)?.libelle ?? l).join(', ')}</dd></div>}
+          {m.precisions && <div><dt>En plus</dt><dd>{m.precisions}</dd></div>}
+        </dl>
+        {m.telephone && <p className="fa-tel">{m.prenom ?? 'Ce membre'} a choisi de montrer son numéro : <a className="lien" href={`tel:${m.telephone.replace(/[^0-9+]/g, '')}`}>Appeler</a> · <a className="lien" target="_blank" rel="noopener noreferrer" href={lienWhatsapp(m.telephone)}>WhatsApp<span className="sr"> (nouvel onglet)</span></a></p>}
+      </section>
+      {voitFromager && m.personne_id && <MiniFromager personne={m.personne_id} nom={nom} ouvrirTout={() => setFromager(true)} />}
+      <p className="note-discrete"><Picto n="cadenas" /><span>Téléphone, adresse et date de naissance ne sont jamais affichés. Écrivez dans l’appli : la personne choisit de donner son numéro.</span></p>
+    </div>
   );
 }

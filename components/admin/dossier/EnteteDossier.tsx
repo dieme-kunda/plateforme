@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { STATUTS_CARTE } from '@/lib/donnees';
 import { estOuverte, nomPersonne, prenomDe, type Dossier } from '@/lib/dossier';
-import { Ico, initiales, telNet, useAdmin, whatsapp } from '../outils';
+import { Ico, telNet, useAdmin, whatsapp } from '../outils';
+import Avatar from '../Avatar';
 import { ouvrirConversation } from './ecrire';
 
 export default function EnteteDossier({ d, versNotes }: { d: Dossier; versNotes?: () => void }) {
@@ -33,36 +34,40 @@ export default function EnteteDossier({ d, versNotes }: { d: Dossier; versNotes?
     if (!r.ok) setErr(r.erreur);
   };
 
+  const ligne = [id.numero_membre ? `Membre ${id.numero_membre}` : id.est_membre ? 'Membre' : 'Proche sans compte', id.age != null ? `${id.age} ans` : '', id.ville, id.village ? `village ${id.village}` : ''].filter(Boolean).join(', ');
   return (
-    <header className="ad-do-tete panneau">
-      <div className="ad-fiche-tete">
-        <span className="ad-init xl" aria-hidden="true">{initiales(id)}</span>
+    <header className="ad-do-tete">
+      <div className="ad-do-id">
+        <Avatar cle={id.profil_id || id.personne_id} prenom={id.prenom} nom={id.nom} taille="xl" />
         <div className="ad-fiche-id">
           <h1>{nom}</h1>
-          <p>{[id.numero_membre, id.age != null ? `${id.age} ans` : '', id.ville, id.village ? `village ${id.village}` : ''].filter(Boolean).join(' · ') || (id.est_membre ? 'Membre' : 'Proche sans compte')}</p>
+          <p>{ligne}</p>
           <div className="ad-fiche-pastilles">
-            {carteLib && <span className={`pastille ${carte?.valide ? 'ok' : 'att'}`}>{carteLib}</span>}
+            {/* Pourquoi on voit ce dossier : la famille a accepté le partage avec les pôles (et rien dans mon pôle) */}
+            {id.consentement_poles === true && !dossiers.some((x) => poles.some((p) => p.id === (x as unknown as { pole_id?: string }).pole_id)) && <span className="pastille ok"><Ico n="ok" />A accepté le partage avec les pôles</span>}
+            {carteLib && <span className={`pastille ${carte?.valide ? '' : 'att'}`}>{carteLib}</span>}
             {!id.est_membre && <span className="pastille">Sans compte</span>}
             {id.mineur && <span className="pastille att">Mineur</span>}
             {id.decede && <span className="pastille">Décédé(e)</span>}
             {taille > 1 && <span className="pastille">Foyer de {taille}</span>}
-            {d.dossiers && <span className="pastille">{enCours} dossier{enCours > 1 ? 's' : ''} en cours · {clos} clos</span>}
-            {/* Pourquoi on voit ce dossier : la famille a accepté le partage avec les pôles (et rien dans mon pôle) */}
-            {id.consentement_poles === true && !dossiers.some((x) => poles.some((p) => p.id === (x as unknown as { pole_id?: string }).pole_id)) && <span className="pastille ok">A accepté le partage avec les pôles</span>}
+            {d.dossiers && <span className="pastille">{enCours} dossier{enCours > 1 ? 's' : ''} en cours, {clos} clos</span>}
           </div>
         </div>
+        <div className="ad-do-actions-tete">
+          {tel && <a className="btn o" href={`tel:${telNet(tel)}`}><Ico n="tel" />Appeler</a>}
+          {peutEcrire && <button type="button" className="btn" disabled={envoi} onClick={ecrire}><Ico n="message" />{envoi ? 'Ouverture…' : 'Écrire'}<span className="sr"> à {prenom}</span></button>}
+        </div>
       </div>
-      <div className="ad-fiche-actions">
-        {peutEcrire && <button className="btn sm" disabled={envoi} onClick={ecrire}><Ico n="message" /> {envoi ? 'Ouverture…' : `Écrire à ${prenom}`}</button>}
-        {tel && <a className="btn o sm" href={`tel:${telNet(tel)}`}><Ico n="tel" /> Appeler</a>}
-        {wa && <a className="btn o sm" href={wa} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" /> WhatsApp</a>}
-        {id.email && <a className="btn o sm" href={`mailto:${id.email}`}><Ico n="mail" /> E-mail</a>}
-        {versNotes && <button className="btn o sm" onClick={versNotes}><Ico n="crayon" /> Note</button>}
-        {d.droits.peut_encaisser && id.profil_id && (
-          <button className="btn o sm" onClick={() => encaisser(membres.find((m) => m.id === id.profil_id) ?? { id: id.profil_id, prenom: id.prenom, nom: id.nom, numero_membre: id.numero_membre })}>
-            <Ico n="caisse" /> Encaisser</button>)}
-      </div>
-      {tel && <p className="small ad-do-tel">{tel}</p>}
+      {(wa || id.email || versNotes || (d.droits.peut_encaisser && id.profil_id) || tel) && (
+        <div className="ad-do-autres">
+          {tel && <span className="ad-do-tel">{tel}</span>}
+          {wa && <a className="lien-bo" href={wa} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" />WhatsApp</a>}
+          {id.email && <a className="lien-bo" href={`mailto:${id.email}`}><Ico n="mail" />E-mail</a>}
+          {versNotes && <button type="button" className="lien-bo" onClick={versNotes}><Ico n="crayon" />Note</button>}
+          {d.droits.peut_encaisser && id.profil_id && (
+            <button type="button" className="lien-bo" onClick={() => encaisser(membres.find((m) => m.id === id.profil_id) ?? { id: id.profil_id, prenom: id.prenom, nom: id.nom, numero_membre: id.numero_membre })}>
+              <Ico n="caisse" />Encaisser</button>)}
+        </div>)}
       {err && <p className="erreur" role="alert">{err}</p>}
     </header>
   );

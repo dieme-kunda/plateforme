@@ -1,11 +1,13 @@
 'use client';
-// Site public : activités publiées et ouvertes à tous (photo, pôle à sa couleur), inscription après connexion.
-// S'insère dans la grille « .ev » de la section Agenda du site (articles « .e »).
-import { AfficheCadre, afficheValidee } from '@/components/affiches/Affiche';
+// Site public : activités publiées et ouvertes à tous, inscription après connexion (habillage V9).
+// S'insère dans la grille « .agenda-grille » de la section Agenda du site (articles « .act-site »).
+// Règle du président (27/12) : plus d'affiche fabriquée sur le site. La vraie photo de l'activité si elle existe,
+// sinon une carte typographique (grande date, type, pôle) : jamais d'image de remplacement.
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { Picto, datesDe, dateLongue, euros, libType, nomCourt, prixDe, prochaineDate, publicDe, stylePole, aVenir, textePlaces, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
+import { datesDe, dateLongue, euros, libType, prixDe, prochaineDate, publicDe, aVenir, textePlaces, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
+import { poleCourt } from '@/components/actualites/CartesSite';
 import { pctEconomie } from '@/lib/remise';
 
 // Colonnes publiques seulement (jamais le lien visio ni les infos réservées aux inscrits)
@@ -27,7 +29,7 @@ export default function ActivitesPubliques({ connecte, exclure = [], filtre = 't
         .sort((a, b) => +new Date(prochaineDate(a)) - +new Date(prochaineDate(b)))));
   }, [sb]);
   const vus = l.filter((e) => filtre === 'tous' || familleDe(e.type) === filtre).slice(0, 9);
-  if (!vus.length) return <p className="ev-vide">{l.length ? 'Rien de prévu dans cette catégorie pour l’instant. Les prochaines dates s’afficheront ici.' : 'Les prochaines sorties, cours et rendez-vous s’afficheront ici dès qu’ils seront datés.'}</p>;
+  if (!vus.length) return <p className="vide-site">{l.length ? 'Rien de prévu dans cette catégorie pour l’instant. Les prochaines dates s’afficheront ici.' : 'Les prochaines sorties, cours et rendez-vous s’afficheront ici dès qu’ils seront datés.'}</p>;
   return (
     <>
       {vus.map((e) => {
@@ -36,23 +38,27 @@ export default function ActivitesPubliques({ connecte, exclure = [], filtre = 't
         const px = prixDe(e, false);
         const reste = e.capacite ? places[e.id] : null;
         const suite = `/activites/${encodeURIComponent(e.slug)}`;
+        const quand = new Date(prochaineDate(e));
         return (
-          <article key={e.id} className="e act-pub" style={stylePole(pole?.couleur)}>
-            <div className="act-pub-visuel">
-              {afficheValidee(e) ? <AfficheCadre e={e as any} /> : e.photo_url ? <img src={e.photo_url} alt="" loading="lazy" /> : <div className="act-carte-sans"><Picto n={e.type || 'evenement'} taille={56} /></div>}
-              <div className="act-carte-pastilles">
-                {pole && <span className="act-pastille-pole">{nomCourt(pole.nom)}</span>}
-                <span className="act-pastille-type"><Picto n={e.type || 'evenement'} taille={20} />{libType(e.type)}</span>
-                {e.format && e.format !== 'sur_place' && <span className="act-pastille-type">{e.format === 'visio' ? 'En visio' : 'Sur place + visio'}</span>}
+          <article key={e.id} className={`act-site${e.photo_url ? '' : ' sans-img'}`}>
+            {e.photo_url ? <img className="visuel" src={e.photo_url} alt="" loading="lazy" decoding="async" /> : (
+              <div className="date-typo" aria-hidden="true">
+                <b>{quand.toLocaleDateString('fr-FR', { day: 'numeric', timeZone: 'Europe/Paris' })}</b>
+                <span>{quand.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'Europe/Paris' })}</span>
               </div>
-            </div>
-            <div className="act-pub-txt">
-              <div className="lab">{d.length > 1 ? `${d.length} séances · dès le ${dateLongue(d[0])}` : dateLongue(e.debut)}</div>
-              <h3><Link className="act-pub-lien" href={suite}>{e.titre}</Link></h3>
-              {e.accroche && <p>{e.accroche}</p>}
-              {(e.lieu || publicDe(e)) && <p className="small">{[e.lieu, publicDe(e) ? `pour ${publicDe(e)}` : ''].filter(Boolean).join(' · ')}</p>}
-              <div className="prix">{px ? `${euros(px.plein)}${px.reduit < px.plein ? ` · cotisants et seniors ${euros(px.reduit)} (−${pctEconomie(px.plein, px.reduit)} %)` : ''}` : (e.tarif || 'Entrée libre')}{e.capacite && reste !== 0 ? ` · ${textePlaces(e, reste)}` : ''}</div>
-              {reste === 0 ? <span className="pastille att" style={{ alignSelf: 'flex-start', marginTop: 'auto' }}>Complet</span> : <span className="btn sm" aria-hidden="true">Voir et s’inscrire</span>}
+            )}
+            <div className="corps">
+              <p className="type">
+                <span className="etq">{libType(e.type)}</span>
+                {pole && <span>Pôle {poleCourt(pole.nom)}</span>}
+                {e.format && e.format !== 'sur_place' && <span className="etq">{e.format === 'visio' ? 'En visio' : 'Sur place et en visio'}</span>}
+              </p>
+              <h3 className="titre"><Link className="lien-carte" href={suite}>{e.titre}</Link></h3>
+              <p className="quand">{d.length > 1 ? `${d.length} séances, dès le ${dateLongue(d[0])}` : dateLongue(e.debut)}</p>
+              {e.accroche && <p className="resume">{e.accroche}</p>}
+              {(e.lieu || publicDe(e)) && <p className="meta">{[e.lieu, publicDe(e) ? `pour ${publicDe(e)}` : ''].filter(Boolean).join(', ')}</p>}
+              <p className="prix">{px ? `${euros(px.plein)}${px.reduit < px.plein ? `, cotisants et seniors ${euros(px.reduit)} (−${pctEconomie(px.plein, px.reduit)} %)` : ''}` : (e.tarif || 'Entrée libre')}{e.capacite && reste !== 0 ? `, ${textePlaces(e, reste)}` : ''}</p>
+              {reste === 0 ? <span className="etq att">Complet</span> : <span className="lire" aria-hidden="true">Voir et s’inscrire</span>}
             </div>
           </article>
         );

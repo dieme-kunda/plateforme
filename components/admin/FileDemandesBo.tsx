@@ -75,8 +75,8 @@ export default function FileDemandesBo({ param, repli }: { param?: string; repli
                   <span className="ad-cd-haut">
                     {l.numero && <span className="ad-do-num">{l.numero}</span>}
                     <span className={`pastille ${TON_STATUT[l.statut] ?? ''}`}>{STATUTS_DEMANDE[l.statut] ?? l.statut}</span>
-                    {l.urgente && <span className="pastille err">Urgent</span>}
-                    {l.en_retard && <span className="pastille err">En retard</span>}
+                    {l.urgente && <span className="etq err">Urgent</span>}
+                    {l.en_retard && <span className="etq err">En retard</span>}
                     {conf && <span className="pastille"><Ico n="cadenas" taille={18} /> Confidentiel</span>}
                   </span>
                   <b>{conf ? 'Accompagnement confidentiel' : (l.personne || 'Sans nom')}</b>

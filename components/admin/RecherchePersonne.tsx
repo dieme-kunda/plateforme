@@ -84,7 +84,7 @@ export default function RecherchePersonne({ grande }: { grande?: boolean }) {
         <Ico n="recherche" />
         <span className="sr">Chercher une personne</span>
         <input ref={champ} className={`input${grande ? ' ad-grande-recherche' : ''}`} type="search" value={q} autoComplete="off"
-          placeholder="Nom, 0622…, dk 2026 20, dos 2026 5" role="combobox" aria-expanded={visible} aria-controls={idListe} aria-autocomplete="list"
+          placeholder={grande ? 'Nom, 0622…, dk 2026 20, dos 2026 5' : 'Chercher une personne, un numéro DOS-…'} role="combobox" aria-expanded={visible} aria-controls={idListe} aria-autocomplete="list"
           aria-activedescendant={visible && res?.length ? `${idListe}-${sel}` : undefined}
           onChange={(e) => { setQ(e.target.value); setOuvert(true); }} onFocus={() => setOuvert(true)} onKeyDown={clavier} />
       </label>
