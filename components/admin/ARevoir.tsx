@@ -1,7 +1,7 @@
 'use client';
 // « Contenus à revoir » (parcours_reponse_v2.sql) : fiches démarches, services extérieurs et réponses types à re-vérifier,
 // pour les pôles que l'on dirige (tout pour le gouvernement). « Revu » confirme la source et relance la date de revue ;
-// « Revu et valider » rend actif un contenu « à faire valider ». Édition par la direction du pôle, chaque modification
+// « Vérifié, valider » rend actif un contenu « à faire valider ». Édition par la direction du pôle, chaque modification
 // garde l'ancienne version (modifier_contenu, versions_de). Repli : message clair si la base n'est pas encore à jour.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -105,7 +105,7 @@ export default function ARevoir() {
                 {/^https:\/\//.test(String(x.source ?? '')) ? <a className="small" href={x.source} target="_blank" rel="noopener noreferrer">Ouvrir la source officielle</a> : x.source ? <span className="small">Source : {x.source}</span> : null}
                 <span className="em-actions">
                   <button type="button" className="btn sm" onClick={() => revu(x.objet, x.cle, false)}>Revu, rien à changer</button>
-                  {(x.statut === 'a_valider' || x.statut === 'source_verifiee' || x.statut === 'propose') && <button type="button" className="btn sm o" onClick={() => revu(x.objet, x.cle, true)}>Revu et valider</button>}
+                  {(x.statut === 'a_valider' || x.statut === 'source_verifiee' || x.statut === 'propose') && <button type="button" className="btn sm o" onClick={() => revu(x.objet, x.cle, true)}>Vérifié, valider</button>}
                   <button type="button" className="btn sm o" onClick={() => ouvrirEdition(x.objet, x.cle)}><Ico n="crayon" taille={20} /> Modifier</button>
                   <button type="button" className="lien" onClick={() => ouvrirVersions(x.objet, x.cle, x.titre)}>Versions</button>
                 </span>
