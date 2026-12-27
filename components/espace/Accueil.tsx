@@ -1,8 +1,12 @@
 'use client';
-/** Accueil de l'espace : à faire, prochain rendez-vous, Pensé pour vous, services ; blocs Notifications et Installer (repris par Moi et Aide). */
+/** Accueil de l'espace : bonjour et carte, à faire, À la une, Pour vous, prochain rendez-vous, Pensé pour vous, les nouvelles,
+ * services ; blocs Notifications et Installer (repris par Moi et Aide). Les activités s'ouvrent dans l'Agenda de l'espace. */
 import { activerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
 import { useEffect, useMemo, useState } from 'react';
 import FilActualite from '@/components/FilActualite';
+import PageActualite from '@/components/actualites/PageActualite';
+import { lireActualites, type Actu } from '@/components/actualites/actualites';
+import { PourMoi } from './Actualites';
 import MotDuJour from '@/components/joola/MotDuJour';
 import { createClient } from '@/lib/supabase/client';
 import { SERVICES, STATUTS_DEMANDE, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
@@ -73,7 +77,7 @@ export function Installer({ evt, toujours }: { evt: any; toujours?: boolean }) {
 
 /* ================================================================ Accueil */
 /** Activités publiées qui concernent ce membre : l'âge d'un enfant du foyer, ou un besoin d'accompagnateurs. */
-function PourVous({ aller }: { aller: Aller }) {
+function PourVous({ aller, ouvrirActivite }: { aller: Aller; ouvrirActivite: (slug: string) => void }) {
   const sb = useMemo(() => createClient(), []);
   const [l, setL] = useState<R[]>([]);
   useEffect(() => {
@@ -94,19 +98,29 @@ function PourVous({ aller }: { aller: Aller }) {
             <b>{s.titre}</b>
             <span>{fmtDate(s.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(s.debut)}{s.lieu ? ` · ${s.lieu}` : ''}</span>
             <span className="pv-pour">{s.raison === 'accompagner'
-              ? 'La maison cherche des accompagnateurs pour cette sortie.'
+              ? 'La maison cherche des accompagnants pour cette sortie.'
               : `Pour ${(s.pour ?? []).join(', ').replace(/, ([^,]*)$/, ' et $1')}${age(s) ? ` (${age(s)})` : ''}.`}</span>
           </div>
           {s.raison === 'accompagner'
             ? <button className="btn sm" onClick={() => aller('accompagner')}>Je peux accompagner</button>
-            : <a className="btn sm" href={`/activites/${encodeURIComponent(s.slug)}`}>Voir et inscrire</a>}
+            : <button type="button" className="btn sm" onClick={() => ouvrirActivite(s.slug)}>Voir et inscrire</button>}
         </li>))}</ul>
     </section>
   );
 }
 
-export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any }) {
-  const sb = createClient();
+export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller: Aller; installEvt: any; ouvrirActivite: (slug: string) => void }) {
+  const sb = useMemo(() => createClient(), []);
+  // Retour dans l'appli après plus de 5 minutes : l'accueil se relit (grande appli C11)
+  const [tour, setTour] = useState(0);
+  useEffect(() => {
+    let cache = 0;
+    const vis = () => { if (document.visibilityState === 'hidden') cache = Date.now(); else if (cache && Date.now() - cache > 5 * 60e3) setTour((t) => t + 1); };
+    document.addEventListener('visibilitychange', vis);
+    return () => document.removeEventListener('visibilitychange', vis);
+  }, []);
+  const [actus, setActus] = useState<Actu[] | null>(null);
+  useEffect(() => { lireActualites(false).then(setActus).catch(() => setActus([])); }, [tour]);
   const [prochain, setProchain] = useState<R | null | undefined>(undefined);
   const [inscrit, setInscrit] = useState<Set<string>>(new Set());
   const [enCours, setEnCours] = useState<R[]>([]);
@@ -117,7 +131,7 @@ export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installE
     sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).is('annulee_le', null).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
     lireMesDemandes(sb, p.id, 'id,objet,statut,service_id,updated_at', ['nouvelle', 'prise_en_charge', 'en_cours'])
       .then((l) => setEnCours(l.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))));
-  }, [sb, p.id]);
+  }, [sb, p.id, tour]);
   const [nouveauxRapports, setNouveauxRapports] = useState<R[]>([]);
   useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setNouveauxRapports(((data as R[]) ?? []).filter((x) => x.nouveaux > 0))); }, [sb]);
   const [aAccompagner, setAAccompagner] = useState<{ n: number; profil: boolean }>({ n: 0, profil: true });
@@ -126,6 +140,7 @@ export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installE
       setAAccompagner({ profil: !!a.data, n: ((b.data as R[]) ?? []).filter((s) => !s.mon_statut && s.requis > s.retenus).length }));
   }, [sb]);
   const [recos, setRecos] = useState(0);
+  const [pourMoiActif, setPourMoiActif] = useState(true);
   useEffect(() => { sb.from('recommandations').select('id', { count: 'exact', head: true }).eq('destinataire', p.id).is('vu_le', null).then(({ count }) => setRecos(count ?? 0)); }, [sb, p.id]);
   const [rappel, setRappel] = useState<R | null>(null);
   useEffect(() => { sb.rpc('mon_rappel_carte').then(({ data }) => setRappel((data as R) ?? null)); }, [sb]);
@@ -139,9 +154,10 @@ export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installE
   if (!p.mot_de_passe_le) actions.push({ t: 'Créer mon mot de passe', d: 'Pour entrer depuis n’importe quel téléphone ou ordinateur sans attendre de code. Vous restez connecté sur cet appareil.', b: 'Créer', f: () => { location.href = '/mot-de-passe'; } });
   if (!p.formule_souhaitee) actions.push({ t: 'Choisir ma participation', d: 'Carte seule, cotisation ou senior : choisissez ce qui vous convient, en deux touchers.', b: 'Choisir', f: () => { location.href = '/bienvenue?etape=participation'; } });
   if (!p.fiche_complete) actions.push({ t: 'Terminer ma fiche', d: 'Il reste quelques questions. Tout ce que vous avez déjà rempli est gardé.', b: 'Reprendre', f: () => { location.href = '/bienvenue'; } });
-  if (aAccompagner.n > 0) actions.push({ t: aAccompagner.n > 1 ? `${aAccompagner.n} sorties cherchent des accompagnateurs` : 'Une sortie cherche un accompagnateur', d: 'Regardez la date et positionnez-vous si vous êtes disponible.', b: 'Voir', f: () => aller('accompagner') });
-  if (!aAccompagner.profil && (p.apport_codes ?? []).includes('accompagner')) actions.push({ t: 'Mon profil d’accompagnateur', d: 'Vous avez dit pouvoir accompagner des sorties : indiquez votre permis, votre voiture et comment vous êtes payé.', b: 'Compléter', f: () => aller('accompagner') });
-  if (recos > 0) actions.push({ t: recos > 1 ? `${recos} idées recommandées pour votre famille` : 'Une idée recommandée pour votre famille', d: 'Un pôle de la maison a repéré quelque chose d’utile pour vous : une aide, une sortie, une formation.', b: 'Voir', f: () => aller('ressources') });
+  if (aAccompagner.n > 0) actions.push({ t: aAccompagner.n > 1 ? `${aAccompagner.n} sorties cherchent des accompagnants` : 'Une sortie cherche un accompagnant', d: 'Regardez la date et positionnez-vous si vous êtes disponible.', b: 'Voir', f: () => aller('accompagner') });
+  if (!aAccompagner.profil && (p.apport_codes ?? []).includes('accompagner')) actions.push({ t: 'Mon profil d’accompagnant', d: 'Vous avez dit pouvoir accompagner des sorties : indiquez votre permis, votre voiture et comment vous êtes payé.', b: 'Compléter', f: () => aller('accompagner') });
+  // Les idées envoyées par un pôle s'affichent dans « Pour vous » (plus bas) ; la ligne reste si « Pour vous » n'est pas encore en base
+  if (recos > 0 && !pourMoiActif) actions.push({ t: recos > 1 ? `${recos} idées recommandées pour votre famille` : 'Une idée recommandée pour votre famille', d: 'Un pôle de la maison a repéré quelque chose d’utile pour vous : une aide, une sortie, une formation.', b: 'Voir', f: () => aller('ressources') });
   if (valide && rappel) actions.push({ t: 'Renouveler ma carte', d: `Votre carte expire le 31 décembre. Renouvelée maintenant, elle est valable jusqu’au ${fmtDate(rappel.nouvelle_fin, { dateStyle: 'long' })}.`, b: 'Renouveler', f: () => aller('paiements') });
   if (!valide) actions.push({ t: 'Activer ma carte', d: `Votre carte s’active dès que vos 30 € sont réglés, et vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}. Au forum, payez en espèces à l’accueil et repartez avec un reçu.`, b: 'Voir comment', f: () => aller('paiements') });
   if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Régler', f: () => aller('paiements') });
@@ -151,6 +167,9 @@ export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installE
   actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre fromager se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
 
   const [toutVoir, setToutVoir] = useState(false);
+  // Carte à activer : l'action utile passe en tête (grande appli C1)
+  const iActiver = actions.findIndex((a) => a.t === 'Activer ma carte');
+  if (iActiver > 0) actions.unshift(...actions.splice(iActiver, 1));
   const urgentes = toutVoir ? actions : actions.slice(0, 1);
   return (
     <div className="es-pile es-accueil">
@@ -159,7 +178,10 @@ export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installE
         <div className="es-mini">
           <div className="es-mini-haut"><span className="es-mini-av" aria-hidden="true">{initialesDe(p.prenom, p.nom)}</span>
             <div><b>{p.prenom} {p.nom}</b><span>{p.numero_membre} · {valide ? 'carte active' : 'carte à activer'}</span></div></div>
-          <a className="btn plein" href="/carte"><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
+          {valide
+            ? <a className="btn plein" href="/carte"><Picto n="qr" className="es-mini-qr" />Présenter ma carte</a>
+            : <div className="es-mini-boutons"><button type="button" className="btn br plein" onClick={() => aller('paiements')}>Activer ma carte · 30 €</button>
+                <a className="lien" href="/carte">Voir ma carte</a></div>}
         </div>
       </section>
 
@@ -170,13 +192,21 @@ export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installE
             {urgentes.map((a) => (
               <li key={a.t}><span><b>{a.t}</b>{toutVoir && a.d && <small>{a.d}</small>}</span><button className="btn sm" onClick={a.f}>{a.b}</button></li>))}
           </ul>
-          {actions.length > 1 && <button type="button" className="lien" onClick={() => setToutVoir(!toutVoir)}>{toutVoir ? 'Réduire' : `Voir les ${actions.length - 1} autres`}</button>}
+          {actions.length > 1 && <button type="button" className="lien" onClick={() => setToutVoir(!toutVoir)}>{toutVoir ? 'Réduire' : actions.length === 2 ? 'Voir l’autre' : `Voir les ${actions.length - 1} autres`}</button>}
         </section>)}
+
+      <Notifications />
+
+      <FilActualite publicSeul={false} titre="À la une" liste={actus}
+        ouvrirEvenement={(e) => ouvrirActivite(e.slug)} ouvrirOffre={() => aller('demandes')}
+        ouvrirAnnonce={() => aller('actualites')} />
+
+      <PourMoi aller={aller} absente={() => setPourMoiActif(false)} />
 
       <section className="es-prochain" aria-labelledby="t-prochain">
         <p className="es-lab" id="t-prochain">Prochain rendez-vous</p>
         {prochain === undefined ? <p className="muted">…</p> : prochain ? (
-          <button type="button" className="es-prochain-l" onClick={() => aller('agenda')}>
+          <button type="button" className="es-prochain-l" onClick={() => (prochain.slug ? ouvrirActivite(prochain.slug) : aller('agenda'))}>
             <span className="es-prochain-d"><b>{fmtDate(prochain.debut, { day: 'numeric' })}</b>{fmtDate(prochain.debut, { month: 'short' })}</span>
             <span><b>{prochain.titre}</b><small>{fmtDate(prochain.debut, { weekday: 'long' })}, {fmtHeure(prochain.debut)}{prochain.lieu ? ` · ${prochain.lieu}` : ''}{estInscrit ? ' · vous êtes inscrit' : ''}</small></span>
             <i aria-hidden="true">›</i>
@@ -193,11 +223,11 @@ export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installE
         </button>
       </section>
 
-      <PourVous aller={aller} />
+      <PourVous aller={aller} ouvrirActivite={ouvrirActivite} />
 
-      <FilActualite publicSeul={false} titre="À la une"
-        ouvrirEvenement={(e) => { location.href = `/activites/${encodeURIComponent(e.slug)}`; }}
-        ouvrirAnnonce={() => { location.href = '/actualites'; }} />
+      <PageActualite publicSeul={false} liste={actus} limite={4} filtres={false} titre="Les nouvelles de la maison"
+        toutVoir={{ onClick: () => aller('actualites'), libelle: 'Toutes les actualités' }}
+        ouvrirEvenement={(e) => ouvrirActivite(e.slug)} ouvrirOffre={() => aller('demandes')} />
 
       <section aria-labelledby="t-services">
         <p className="es-lab" id="t-services">La maison peut vous aider pour…</p>
@@ -215,7 +245,6 @@ export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installE
       <MotDuJour connecte />
       <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('joola')}>Apprendre le joola</button>
 
-      <Notifications />
       <Installer evt={installEvt} />
 
       <Urgence />

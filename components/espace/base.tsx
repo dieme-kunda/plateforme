@@ -81,6 +81,7 @@ export const pictoService = (id: string) => (id === 'famille' ? 'famille-s' : id
 /* ---------------------------------------------------------------- Rubriques */
 export const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'accueil', l: 'Accueil', d: 'Où j’en suis, ce qui se passe' },
+  { k: 'actualites', l: 'Actualités', d: 'Les nouvelles de la maison, ce que les pôles vous envoient' },
   { k: 'famille', l: 'Mon foyer', court: 'Famille', d: 'Mon foyer, mes racines, mon fromager' },
   { k: 'oncles', l: 'Côté mère', d: 'La famille de ma mère' },
   { k: 'repertoire', l: 'Répertoire', d: 'Les membres de la famille : leur fiche, leur famille, leur écrire' },
@@ -93,7 +94,7 @@ export const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'accompagne', l: 'Comment ça marche', d: 'Ce qui se passe après une demande' },
   { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
   { k: 'accompagner', l: 'Accompagner des sorties', d: 'Me positionner sur les sorties qui cherchent des adultes' },
-  { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
+  { k: 'messages', l: 'Messages', d: 'Mes conversations et les salons de la maison' },
   { k: 'joola', l: 'Apprendre le joola', d: 'Mots, dialogues et phrases du diola fogny' },
   { k: 'moi', l: 'Moi', d: 'Mon profil, mes réglages' },
   { k: 'fiche', l: 'Mes informations', d: 'Ce que la maison sait de moi' },
@@ -102,18 +103,19 @@ export const RUB: { k: string; l: string; court?: string; d: string }[] = [
 ];
 /** Les entrées du menu ; chacune regroupe des rubriques (sous-onglets). */
 export const GROUPES: { k: string; l: string; court: string; d: string; sous: string[] }[] = [
-  { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Où j’en suis, ce qui se passe', sous: ['accueil'] },
+  { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Où j’en suis, les nouvelles de la maison', sous: ['accueil', 'actualites'] },
   { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, mon fromager, côté mère, le suivi de mes proches', sous: ['famille', 'oncles', 'suivi'] },
   { k: 'repertoire', l: 'Répertoire', court: 'Répertoire', d: 'Retrouver un membre : sa fiche, sa famille, lui écrire', sous: ['repertoire'] },
   { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte et mes paiements', sous: ['carte', 'paiements'] },
   { k: 'demandes', l: 'Demandes', court: 'Demandes', d: 'Demander de l’aide, fonds d’avenir, bons plans', sous: ['demandes', 'projet', 'ressources', 'accompagne'] },
   { k: 'agenda', l: 'Agenda', court: 'Agenda', d: 'Événements, billets, sorties à accompagner', sous: ['agenda', 'accompagner'] },
-  { k: 'messages', l: 'Messages', court: 'Messages', d: 'Les salons de la maison', sous: ['messages'] },
+  { k: 'messages', l: 'Messages', court: 'Messages', d: 'Mes conversations et les salons de la maison', sous: ['messages'] },
   { k: 'joola', l: 'Apprendre le joola', court: 'Joola', d: 'Mots, dialogues et phrases du diola fogny', sous: ['joola'] },
   { k: 'moi', l: 'Moi', court: 'Moi', d: 'Mon profil, mes réglages, l’aide', sous: ['moi', 'fiche', 'benevole', 'aide'] },
 ];
 export const groupeDe = (k: string) => GROUPES.find((g) => g.sous.includes(k)) ?? GROUPES[0];
-export const BAS = ['accueil', 'famille', 'carte', 'demandes', 'moi'];
+/** Barre du bas (téléphone) : Messages y entre (grande appli G3) ; Demandes reste dans le menu et sur l'accueil (services, « À faire »). */
+export const BAS = ['accueil', 'famille', 'carte', 'messages', 'moi'];
 export const lib = (k: string) => RUB.find((r) => r.k === k)!;
 /** mes_acces() : niveau d'accès de la personne connectée (bénévole, pôles, gouvernement). */
 export type Acces = { role?: string; gouvernement?: boolean; admin?: boolean; benevole?: boolean; intervenant?: boolean; consentement_poles?: boolean;
