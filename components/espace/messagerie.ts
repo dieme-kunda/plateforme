@@ -63,7 +63,7 @@ export function useReglagesMessagerie() {
 
 /* ---------------------------------------------------------------- Ma présence (coquille de l'espace)
    « En ligne » : présence sur mon canal privé « en-ligne:<moi> », seulement si je la montre et que l'appli est visible.
-   « Vu à » et « reçu » : je_suis_la() à l'ouverture, au retour dans l'appli et toutes les 4 minutes. */
+   « Vu à » et « reçu » : je_suis_la() à l'ouverture, au retour dans l'appli et toutes les minutes. */
 export function usePresenceMoi(uid?: string | null) {
   const sb = useMemo(() => createClient(), []);
   const { reglages } = useReglagesMessagerie();
@@ -77,7 +77,10 @@ export function usePresenceMoi(uid?: string | null) {
       if (error && absente(error)) absenteFn = true;
     };
     passer();
-    const t = window.setInterval(passer, 4 * 60_000);
+    // Toutes les minutes (et non 4) : un destinataire qui a l'appli ouverte ailleurs que dans le fil doit faire passer
+    // les messages à « reçu » (une coche) vite, sinon l'expéditeur voit « En ligne » sans aucune coche pendant des minutes.
+    // « Vu à » reste écrit au plus toutes les 2 minutes par la base.
+    const t = window.setInterval(passer, 60_000);
     const vis = () => { if (document.visibilityState === 'visible') passer(); };
     document.addEventListener('visibilitychange', vis);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
