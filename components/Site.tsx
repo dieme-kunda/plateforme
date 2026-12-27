@@ -193,7 +193,7 @@ export default function Site() {
           </div>
           {forumAVenir ? (
             <a className="hero-forum" href="#forum">
-              <span className="hero-forum-date"><b>10</b><span>janv.</span></span>
+              <span className="hero-forum-date"><b>{FORUM_DATE.iso.slice(8, 10)}</b><span>janv.</span></span>
               <span className="hero-forum-txt">
                 <b>Le forum des familles</b>
                 <span>Dimanche, de 12 h à 17 h · Paris 19e · Entrée libre</span>
