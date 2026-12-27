@@ -9,7 +9,7 @@ export default function EnTetePublic() {
   useEffect(() => { createClient().auth.getSession().then(({ data }) => setConnecte(!!data.session)); }, []);
   return (
     <header className="pp-haut"><div className="w">
-      <Link className="pp-marque" href="/"><img src="/img/monogramme.png" alt="" width={40} height={40} /><b>Diémé Kunda</b></Link>
+      <Link className="pp-marque" href="/"><img src="/img/monogramme-96.webp" alt="" width={40} height={40} /><b>Diémé Kunda</b></Link>
       <nav aria-label="Navigation">
         <Link href="/actualites">Actualités</Link>
         <Link href="/emploi">Emploi & stages</Link>

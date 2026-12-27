@@ -7,6 +7,7 @@ import { fmtDate } from '@/lib/donnees';
 import { Champ, Puces, messageErreur, sbClient } from '@/components/famille/commun';
 import { AIDES_PUBLIQUES, STATUTS_AIDE, TYPES_PROJET, euros, libStatut, libType, mensualite, nombre, resteACharge, tonStatut, type Aide } from './commun';
 import './avenir.css';
+import { confirmer } from '@/components/Confirmer';
 
 type Dossier = Record<string, any>;
 const ETAPES: [string, string][] = [
@@ -55,7 +56,7 @@ function CarteDossier({ d, modifier, recharger }: { d: Dossier; modifier: () => 
   const pret = Number(d.montant_pret ?? 0), aide = Number(d.montant_aide ?? 0), rendu = Number(d.rembourse ?? 0);
   const brouillon = ['brouillon', 'incomplet'].includes(d.statut);
   const retirer = async () => {
-    if (!window.confirm('Retirer ce dossier ? Vous pourrez en déposer un autre plus tard.')) return;
+    if (!(await confirmer({ question: 'Retirer ce dossier ?', detail: 'Vous pourrez en déposer un autre plus tard.', oui: 'Retirer le dossier' }))) return;
     const { error } = await sb.rpc('retirer_dossier_avenir', { p_id: d.id });
     if (error) setErr(messageErreur(error)); else recharger();
   };

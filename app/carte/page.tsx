@@ -97,7 +97,7 @@ export default function PresenterMaCarte() {
     <main className="pc">
       <div className="pc-haut">
         <button type="button" onClick={retour}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Retour</button>
-        <span className="pc-marque"><img src="/img/monogramme.png" alt="" />Diémé Kunda</span>
+        <span className="pc-marque"><img src="/img/monogramme-96.webp" alt="" />Diémé Kunda</span>
       </div>
 
       {etat === 'chargement' && <div className="pc-corps"><p style={{ fontSize: 21 }}>Ouverture de votre carte…</p></div>}

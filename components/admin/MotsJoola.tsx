@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Chargement, Feuille, Ico, RIEN_ENREGISTRE, Vide, messageErreur, type R } from './outils';
+import { confirmer } from '@/components/Confirmer';
 
 export const CATEGORIES_MOTS: [string, string][] = [
   ['salutations', 'Salutations'], ['politesse', 'Politesse'], ['famille', 'Famille'],
@@ -49,7 +50,7 @@ export default function MotsJoola() {
   };
   const supprimer = async () => {
     if (!f?.id) return;
-    if (!window.confirm(`Supprimer définitivement « ${f.mot} » ?`)) return;
+    if (!(await confirmer({ question: `Supprimer définitivement « ${f.mot} » ?`, oui: 'Supprimer', danger: true }))) return;
     setEnvoi(true);
     const { data, error } = await sb.from('mots_joola').delete().eq('id', f.id).select('id');
     setEnvoi(false);

@@ -42,3 +42,22 @@ export async function activerNotifications(sb: { rpc: (f: string, a?: Record<str
   const { error } = await sb.rpc('enregistrer_abonnement_push', { p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_appareil: navigator.userAgent.slice(0, 120) });
   if (error) throw new Error(error.message);
 }
+
+/**
+ * À la déconnexion (avant signOut) : retire l'abonnement de ce téléphone pour le compte qui part,
+ * puis le désabonne. Sur un téléphone partagé, les notifications d'un membre n'arrivent plus chez un autre.
+ * Jamais bloquant : sans réseau, sans service worker ou si la fonction manque en base, on continue la déconnexion.
+ */
+export async function desactiverNotifications(sb: { rpc: (f: string, a?: Record<string, unknown>) => PromiseLike<{ error: unknown }> }) {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  const travail = (async () => {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      const sub = await reg?.pushManager?.getSubscription();
+      if (!sub) return;
+      try { await sb.rpc('retirer_abonnement_push', { p_endpoint: sub.endpoint }); } catch { /* fonction absente : repli silencieux */ }
+      await sub.unsubscribe().catch(() => {});
+    } catch { /* rien */ }
+  })();
+  await Promise.race([travail, new Promise((r) => setTimeout(r, 3000))]);
+}

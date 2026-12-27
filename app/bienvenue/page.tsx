@@ -377,7 +377,7 @@ export default function Bienvenue() {
           </>)}
           {ecran === 'signature' && (signe ? (
             <div className="bv-signee">
-              <div className="bv-tampon" aria-hidden="true"><img src="/img/monogramme.png" alt="" /></div>
+              <div className="bv-tampon" aria-hidden="true"><img src="/img/monogramme-192.webp" alt="" /></div>
               <h1 className="bv-titre">Bienvenue dans la maison{p.prenom ? `, ${p.prenom}` : ''}</h1>
               <p className="bv-lead">Votre numéro de membre :</p>
               <p className="bv-numero">{String(p.numero_membre ?? '').split('').map((c, k) => <span key={k} style={{ ['--i' as any]: k }}>{c}</span>)}</p>

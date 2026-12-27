@@ -9,6 +9,7 @@ import PucesFamille from '@/components/saisie/PucesFamille';
 import type { ProcheMembre } from '@/components/saisie/Recherche';
 const frereSoeurMajeur = (x: ProcheMembre) => x.lien === 'frere_soeur' && !x.mineur;
 import { STATUTS_DEMANDE, TON_STATUT, fmtDate, fmtHeure } from '@/lib/donnees';
+import { confirmer } from '@/components/Confirmer';
 
 type R = Record<string, any>;
 
@@ -143,7 +144,7 @@ function CarteProche({ p, recharger, aller }: { p: R; recharger: () => void; all
           {(rapports?.length ?? 0) > 4 && <button className="lien" style={{ justifySelf: 'start' }} onClick={() => setTout(!tout)}>{tout ? 'Voir moins' : `Voir les ${rapports!.length} rapports`}</button>}
           {autres.length === 0 && <p className="small muted" style={{ margin: 0 }}>Vous êtes seul référent. Un frère ou une sœur membre peut vous rejoindre.</p>}
           <button className="lien" style={{ justifySelf: 'start' }} disabled={envoi}
-            onClick={() => { if (confirm(`Ne plus recevoir les rapports de ${pr} ?`)) faire(() => sb.rpc('retirer_referent', { p_personne: p.personne_id, p_profil: (p.referents ?? []).find((r: R) => r.moi)?.id }), `Vous ne suivez plus ${pr}.`); }}>
+            onClick={async () => { if (await confirmer({ question: `Ne plus recevoir les rapports de ${pr} ?`, oui: 'Ne plus suivre' })) faire(() => sb.rpc('retirer_referent', { p_personne: p.personne_id, p_profil: (p.referents ?? []).find((r: R) => r.moi)?.id }), `Vous ne suivez plus ${pr}.`); }}>
             Ne plus être référent</button>
         </>
       )}

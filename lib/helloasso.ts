@@ -2,12 +2,18 @@
 // Variables Vercel : HELLOASSO_CLIENT_ID, HELLOASSO_CLIENT_SECRET, HELLOASSO_ORG_SLUG,
 // HELLOASSO_SANDBOX=1 pour l'environnement de test, HELLOASSO_RAPPROCHEMENT_SECRET (même valeur que dans la base).
 // Tant que les identifiants ne sont pas posés, le paiement en ligne reste masqué.
+// HELLOASSO_PAUSE=1 (ou true, oui) : paiement en ligne en pause même avec les identifiants (compte sans RIB,
+// HelloAsso répond « échec ») ; les écrans disent « bientôt ouvert, payez au forum » et rien n'est appelé chez HelloAsso.
 
 const prod = process.env.HELLOASSO_SANDBOX !== '1';
 const API = prod ? 'https://api.helloasso.com' : 'https://api.helloasso-sandbox.com';
 
-export const helloassoActif = () =>
+/** Identifiants posés : de quoi vérifier auprès de HelloAsso un paiement déjà fait (retour, notification). */
+export const helloassoConfigure = () =>
   !!(process.env.HELLOASSO_CLIENT_ID && process.env.HELLOASSO_CLIENT_SECRET && process.env.HELLOASSO_ORG_SLUG && process.env.HELLOASSO_RAPPROCHEMENT_SECRET);
+export const helloassoEnPause = () => /^(1|true|oui|yes)$/i.test((process.env.HELLOASSO_PAUSE ?? '').trim());
+/** Paiement en ligne proposé aux familles : identifiants posés et pas de pause. */
+export const helloassoActif = () => !helloassoEnPause() && helloassoConfigure();
 export const jetonRapprochement = () => process.env.HELLOASSO_RAPPROCHEMENT_SECRET ?? '';
 export const modeTest = () => !prod;
 

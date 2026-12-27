@@ -9,6 +9,7 @@ import { fmtDate } from '@/lib/donnees';
 import { Chargement, Feuille, Vide, messageErreur, type R } from './outils';
 import { CRITERES, STATUTS_AIDE, euros, libStatut, libType, mensualite, nombre, resteACharge, tonStatut, type Aide } from '@/components/avenir/commun';
 import '@/components/avenir/avenir.css';
+import { confirmer } from '@/components/Confirmer';
 
 const EN_COURS = ['depose', 'incomplet', 'instruction', 'audition', 'deliberation', 'reporte'];
 const AVIS: [string, string][] = [['accord', 'Accord'], ['accord_partiel', 'Accord en partie'], ['reporte', 'Reporter'], ['refuse', 'Refus']];
@@ -159,7 +160,7 @@ function Vote({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
         <label className="champ"><span>Mon commentaire (facultatif)</span><input className="input" value={com} onChange={(e) => setCom(e.target.value)} /></label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <button className="btn" disabled={envoi || !avis} onClick={() => agir('voter_avenir', { p_id: d.id, p_deport: false, p_notes: notes, p_avis: avis, p_commentaire: com || null }, 'Votre vote est enregistré.')}>{moi ? 'Modifier mon vote' : 'Voter'}</button>
-          <button className="btn o" disabled={envoi} onClick={() => window.confirm('Vous vous retirez de ce dossier (lien proche, conflit d’intérêts) ?') && agir('voter_avenir', { p_id: d.id, p_deport: true, p_notes: {}, p_avis: null, p_commentaire: null }, 'Votre déport est noté.')}>Je me retire (lien proche)</button>
+          <button className="btn o" disabled={envoi} onClick={async () => (await confirmer({ question: 'Vous vous retirez de ce dossier (lien proche, conflit d’intérêts) ?', oui: 'Je me retire' })) && agir('voter_avenir', { p_id: d.id, p_deport: true, p_notes: {}, p_avis: null, p_commentaire: null }, 'Votre déport est noté.')}>Je me retire (lien proche)</button>
         </div>
       </>)}
     </section>
@@ -245,7 +246,7 @@ function Remboursements({ d, decide, envoi, agir }: { d: R; decide: boolean; env
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           {d.statut !== 'mediation' && <button className="btn o sm" disabled={envoi} onClick={() => agir('changer_statut_avenir', { p_id: d.id, p_statut: 'mediation', p_message: 'Un membre de la famille vous propose une rencontre pour trouver ensemble une solution.' }, 'Médiation familiale ouverte.')}>Ouvrir une médiation familiale</button>}
           {d.statut === 'mediation' && <button className="btn o sm" disabled={envoi} onClick={() => agir('changer_statut_avenir', { p_id: d.id, p_statut: 'en_remboursement', p_message: 'Le remboursement reprend selon ce qui a été convenu.' }, 'Remboursement repris.')}>Reprise du remboursement</button>}
-          <button className="btn o sm" disabled={envoi} onClick={() => window.confirm('Abandonner le reste de la dette ? (décision du bureau, notée en comptabilité)') && agir('changer_statut_avenir', { p_id: d.id, p_statut: 'abandonne', p_message: 'La famille a décidé de ne plus vous demander le reste. Prenez soin de vous.' }, 'La dette est abandonnée.')}>Abandonner la dette</button>
+          <button className="btn o sm" disabled={envoi} onClick={async () => (await confirmer({ question: 'Abandonner le reste de la dette ?', detail: 'Décision du bureau, notée en comptabilité.', oui: 'Abandonner la dette', danger: true })) && agir('changer_statut_avenir', { p_id: d.id, p_statut: 'abandonne', p_message: 'La famille a décidé de ne plus vous demander le reste. Prenez soin de vous.' }, 'La dette est abandonnée.')}>Abandonner la dette</button>
         </div>
       </>)}
     </section>

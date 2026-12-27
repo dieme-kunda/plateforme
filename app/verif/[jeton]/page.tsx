@@ -12,7 +12,7 @@ export default function Verif({ params }: { params: Promise<{ jeton: string }> }
   return (
     <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 22 }}>
       <div className="panneau" style={{ width: 'min(440px,100%)', textAlign: 'center', display: 'grid', gap: 14, padding: 34 }}>
-        <img src="/img/monogramme.png" alt="" width={56} height={56} style={{ margin: '0 auto', borderRadius: 10 }} />
+        <img src="/img/monogramme-192.webp" alt="" width={56} height={56} style={{ margin: '0 auto', borderRadius: 10 }} />
         <span className="lab">Vérification d’une carte Diémé Kunda</span>
         {r === undefined && <p className="muted">Vérification…</p>}
         {r === null && <div className="retour-scan non"><b>Carte inconnue</b>Ce QR ne correspond à aucune carte.</div>}

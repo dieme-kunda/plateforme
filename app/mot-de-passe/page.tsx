@@ -60,7 +60,7 @@ function MotDePasse() {
       </aside>
       <div className="cx-zone">
         <div className="cx-boite">
-          <Link href="/" className="cx-marque"><img src="/img/monogramme.png" alt="" /><b>Diémé Kunda</b></Link>
+          <Link href="/" className="cx-marque"><img src="/img/monogramme-96.webp" alt="" /><b>Diémé Kunda</b></Link>
           {fait ? (
             <div style={{ display: 'grid', gap: 18 }}>
               <h1>C’est <em>enregistré</em></h1>

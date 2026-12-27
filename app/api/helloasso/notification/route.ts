@@ -2,7 +2,7 @@
 // Le contenu reçu n'est jamais cru tel quel : on relit le paiement chez HelloAsso avant d'écrire le reçu.
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { confirmerTout, helloassoActif, jetonRapprochement, lireCheckout, paiementAutorise } from '@/lib/helloasso';
+import { confirmerTout, helloassoConfigure, jetonRapprochement, lireCheckout, paiementAutorise } from '@/lib/helloasso';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +10,7 @@ const anonyme = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL || 'http
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_B46V03qnjB-wBSW3jg4GHA_1g_wy7Ll', { auth: { persistSession: false } });
 
 export async function POST(req: Request) {
-  if (!helloassoActif()) return NextResponse.json({ ok: true });
+  if (!helloassoConfigure()) return NextResponse.json({ ok: true });
   let n: any = {};
   try { n = await req.json(); } catch { return NextResponse.json({ ok: true }); }
   try {

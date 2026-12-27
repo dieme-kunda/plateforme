@@ -250,7 +250,7 @@ export default function Admin() {
     <AdminCtx.Provider value={ctx}>
       <div className={`ad${vue === 'forum' ? ' ad-mode-forum' : ''}`}>
         <aside className="ad-cote" aria-label="Navigation du back-office">
-          <Link className="ad-marque" href="/"><img src="/img/monogramme.png" alt="" /><span><b>Diémé Kunda</b><em>{titreRole}</em></span></Link>
+          <Link className="ad-marque" href="/"><img src="/img/monogramme-96.webp" alt="" /><span><b>Diémé Kunda</b><em>{titreRole}</em></span></Link>
           <Notifications variante="admin" />
           <nav>
             <ul>

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Chargement, Feuille, Ico, RIEN_ENREGISTRE, Vide, correspond, messageErreur, useAdmin, type R } from './outils';
+import { confirmer } from '@/components/Confirmer';
 
 export const CATEGORIES_DOC: [string, string][] = [
   ['affiche', 'Affiches et kakémonos'], ['depliant', 'Dépliants'], ['bulletin', 'Bulletins et formulaires'],
@@ -122,7 +123,7 @@ export default function Documents() {
 
   const supprimer = async () => {
     if (!f?.id) return;
-    if (!window.confirm(`Supprimer définitivement « ${f.titre} » et son fichier ? Pour le garder sans l’afficher, rangez-le plutôt aux archives.`)) return;
+    if (!(await confirmer({ question: `Supprimer définitivement « ${f.titre} » et son fichier ?`, detail: 'Pour le garder sans l’afficher, rangez-le plutôt aux archives.', oui: 'Supprimer', danger: true }))) return;
     setEnvoi(true);
     const { data, error } = await sb.from('documents').delete().eq('id', f.id).select('id');
     if (error || !data?.length) { setEnvoi(false); return setErrF(error ? messageErreur(error) : RIEN_ENREGISTRE); }

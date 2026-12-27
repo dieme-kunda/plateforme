@@ -14,6 +14,7 @@ import {
 } from '@/lib/parcours';
 import { Ico, useAdmin } from './outils';
 import './parcours.css';
+import { confirmer } from '@/components/Confirmer';
 
 type Interne = { responsable_id: string; echeance: string; accord: boolean };
 const CHAMP = /\{[a-z_]+\}/g;
@@ -231,7 +232,7 @@ export default function ProchaineEtape({ demande, onEnvoye }: { demande: string;
             <div className="puces pe-modeles" role="group" aria-label="Réponses types">
               {reponsesTypes.map((r) => (
                 <button key={r.action} type="button" className="puce-choix" aria-pressed={modele === r.action}
-                  onClick={() => { if (message.trim() && message !== auto && !confirm('Remplacer le texte que vous avez modifié ?')) return; setMessage(r.texte); setAuto(r.texte); setModele(r.action); }}>
+                  onClick={async () => { if (message.trim() && message !== auto && !(await confirmer({ question: 'Remplacer le texte que vous avez modifié ?', oui: 'Remplacer' }))) return; setMessage(r.texte); setAuto(r.texte); setModele(r.action); }}>
                   {r.libelle.replace(/^Envoyer (l’|la |le )?/, '')}</button>))}
             </div>)}
           <label className="champ"><span>Message (modifiable)</span>
@@ -321,7 +322,7 @@ function SuiviTaches({ pe, recharger }: { pe: PE; recharger: () => Promise<void>
           {peutGerer(t) && <span className="em-actions">
             <button type="button" className="btn sm o" onClick={() => setFin({ id: t.id, resultat: 'fait', note: '' })}>Terminer</button>
             {pe.peut_ajuster && <button type="button" className="btn sm o" onClick={() => setReatt({ id: t.id, resp: t.responsable_id, ech: dansHeures(48) })}>Réattribuer</button>}
-            <button type="button" className="lien" onClick={() => confirm('Annuler cette tâche ?') && appel('annuler_tache_interne', { p_tache: t.id })}>Annuler</button></span>}
+            <button type="button" className="lien" onClick={async () => { if (await confirmer({ question: 'Annuler cette tâche ?', oui: 'Annuler la tâche', non: 'Garder' })) appel('annuler_tache_interne', { p_tache: t.id }); }}>Annuler</button></span>}
           {fin?.id === t.id && (
             <div className="pe-interne">
               <label className="champ"><span>Résultat</span>
@@ -348,7 +349,7 @@ function SuiviTaches({ pe, recharger }: { pe: PE; recharger: () => Promise<void>
             <span><b>{t.faite_le ? '✓ ' : ''}{t.libelle}</b>{t.type === 'piece' && <span className="pe-meta">Se coche quand la pièce est acceptée</span>}</span>
             <span className="em-actions">
               {t.type !== 'piece' && <button type="button" className="lien" onClick={() => appel('cocher_tache', { p_tache: t.id, p_faite: !t.faite_le })}>{t.faite_le ? 'Décocher' : 'Cocher'}</button>}
-              <button type="button" className="lien" onClick={() => confirm('Retirer cette ligne de la liste de la famille ?') && appel('annuler_tache', { p_tache: t.id })}>Retirer</button></span>
+              <button type="button" className="lien" onClick={async () => { if (await confirmer({ question: 'Retirer cette ligne de la liste de la famille ?', oui: 'Retirer' })) appel('annuler_tache', { p_tache: t.id }); }}>Retirer</button></span>
           </li>))}</ul></>}
       <p className="erreur" role="alert">{err}</p>
     </div>);

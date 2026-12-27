@@ -1,0 +1,32 @@
+'use client';
+/** Aide : questions fréquentes, installer l'application, notifications. */
+import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
+import { type Aller, CONTACT } from './base';
+import { Urgence } from './commun';
+import { Installer, Notifications } from './Accueil';
+
+/* ================================================================ Aide */
+export function Aide({ aller, installEvt }: { aller: Aller; installEvt: any }) {
+  const { pct, ageSenior } = useReglagesTarifs();
+  const Q: [string, React.ReactNode][] = [
+    ['Comment présenter ma carte à l’entrée ?', <><p>Touchez le gros bouton <b>« Ma carte »</b> au centre, en bas de l’écran, puis <b>« Présenter ma carte »</b>. Le QR s’affiche en grand : l’équipe le scanne. Montez la luminosité si on vous le demande.</p><a className="btn sm" href="/carte">Présenter ma carte</a></>],
+    ['Ma carte marche-t-elle sans réseau ?', <p>Oui. Après une première ouverture avec internet, votre carte reste enregistrée sur ce téléphone. Dans une salle sans réseau, ouvrez simplement « Ma carte ».</p>],
+    ['Comment activer ma carte ?', <p>Votre carte s’active dès que vos 30 € par an sont réglés. Au forum, payez en espèces à l’accueil et repartez avec un reçu numéroté. Le paiement en ligne ouvre bientôt.</p>],
+    ['Combien ça coûte ?', <p>La carte : 30 € par an, obligatoire pour les services. La cotisation mensuelle (30 € par mois) est facultative ; seniors (à partir de {ageSenior} ans) : 10 €/mois, même remise que les cotisants. Elle donne jusqu’à −{pct} % sur les sorties, cours et ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité : chaque activité affiche le prix normal et le prix cotisant ou senior. Exemple : une sortie à 20 € → {((n) => (n % 1 ? n.toFixed(2) : String(n)).replace('.', ','))(prixCotisantDe(20, pct))} € pour un cotisant.</p>],
+    ['Qui voit mes informations ?', <p>Vos informations servent à la maison et à personne d’autre. Le répertoire ne montre que les porteurs de la carte qui l’ont accepté, et jamais les mineurs. Les demandes de santé : seules les personnes du pôle Solidarité qui suivent votre demande la lisent. Vous pouvez modifier vos choix dans « Ma fiche ».</p>],
+    ['Je veux aider un parent à s’inscrire', <p>Créez son compte avec <b>sa propre adresse e-mail</b> : le code arrive dans sa boîte, vous le lisez ensemble. Il n’a pas d’e-mail ? Au forum ou à la maison, une personne de l’équipe fait l’inscription avec lui. Vous pouvez aussi régler sa carte pour lui.</p>],
+    ['Que se passe-t-il après une demande ?', <><p>Une personne du pôle concerné la prend en charge et vous recontacte comme vous l’avez choisi. Vous suivez chaque étape dans « Mes demandes », comme un colis.</p><button className="btn sm o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></>],
+    ['Comment modifier ma fiche ?', <><p>Allez dans « Ma fiche » et touchez « Modifier ma fiche ».</p><button className="btn sm o" onClick={() => aller('fiche')}>Ma fiche</button></>],
+  ];
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Aide</h2><p>Les questions qu’on nous pose le plus souvent.</p></div>
+      <div className="es-faq">{Q.map(([q, r]) => <details key={q}><summary>{q}</summary><div>{r}</div></details>)}</div>
+      <Installer evt={installEvt} toujours />
+      <Notifications toujours />
+      <div className="panneau" style={{ display: 'grid', gap: 8 }}><h3>Nous écrire</h3>
+        <p style={{ margin: 0 }}>Une question qui n’est pas ici ? Écrivez-nous à <a href={`mailto:${CONTACT}`}>{CONTACT}</a>, ou faites une demande « Adhésion & carte ».</p></div>
+      <Urgence />
+    </div>
+  );
+}
