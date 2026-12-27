@@ -9,7 +9,7 @@ import { confirmer } from '@/components/Confirmer';
 import ChoixMembre from './ChoixMembre';
 import { aujourdhui, Ico, messageErreur, type R } from './outils';
 
-const PHOTO_DEFAUT = '/equipe/avocate-jessica-afula.jpg';
+const PHOTO_DEFAUT = '/equipe/avocate.jpg';
 const CHAMPS = ['prenom', 'nom_exercice', 'barreau', 'presentation', 'domaines', 'modalites', 'creneaux', 'transmission_contrats', 'photo_url', 'site_web', 'instagram', 'profil_id', 'affiche', 'accueil_jusqu_au'] as const;
 
 export default function ReglageAvocate() {
