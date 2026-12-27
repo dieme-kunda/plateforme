@@ -1,5 +1,5 @@
 'use client';
-// Bloc « À traiter » du back-office (mes_a_traiter, lot 0) : en tête du Tableau et de « Mon pôle »,
+// Bloc « À traiter » du back-office (mes_a_traiter, lot 0, + mes_a_traiter_parcours) : en tête du Tableau et de « Mon pôle »,
 // trié retard d'abord. Le même résultat alimente le compteur de la navigation (une seule lecture partagée).
 import { useEffect, useSyncExternalStore } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -28,8 +28,18 @@ const trier = (a: LigneATraiter, b: LigneATraiter) =>
 export function rafraichirATraiter() {
   if (enCours) return enCours;
   enCours = (async () => {
-    const { data, error } = await createClient().rpc('mes_a_traiter');
-    etat = error ? { lignes: etat.lignes, erreur: true } : { lignes: [...((data ?? []) as LigneATraiter[])].sort(trier), erreur: false };
+    const sb = createClient();
+    // Parcours de réponse (parcours_reponse_v2.sql) : mes tâches internes, dossiers dont l'échéance tombe, tâches en retard du pôle,
+    // contenus à revoir. Même forme que mes_a_traiter ; si la base n'a pas encore la fonction, on l'ignore sans bruit.
+    const [{ data, error }, parcours] = await Promise.all([
+      sb.rpc('mes_a_traiter'),
+      sb.rpc('mes_a_traiter_parcours').then((r) => r, () => ({ data: null, error: true })),
+    ]);
+    const base = (data ?? []) as LigneATraiter[];
+    const enMain = new Set(base.filter((l) => l.demande_id).map((l) => l.demande_id));
+    const enPlus = (!parcours.error && Array.isArray(parcours.data) ? (parcours.data as LigneATraiter[]) : [])
+      .filter((l) => !(l.type === 'dossier_echeance' && l.demande_id && enMain.has(l.demande_id))); // déjà listée par « Prendre en charge » ou « Répondre »
+    etat = error ? { lignes: etat.lignes, erreur: true } : { lignes: [...base, ...enPlus].sort(trier), erreur: false };
     ecouteurs.forEach((f) => f());
   })().finally(() => { enCours = null; });
   return enCours;

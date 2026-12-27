@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { ChampSuggestions, chercherMetiers, chercherVilles } from '@/components/saisie/Suggestions';
+import Recherche, { noterSiHorsListe } from '@/components/saisie/Recherche';
 import { SITES, TYPES_RECHERCHE, libType } from './commun';
 import './emploi.css';
 
@@ -44,6 +45,7 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
       ville: form.ville.trim() || null, departement: form.departement || null, debut: form.debut || null, fin: form.fin || null, description: form.description.trim() || null });
     setEnvoi(false);
     if (error) return setErr('L’offre n’a pas été publiée : la carte doit être active et la charte signée.');
+    noterSiHorsListe('structure', form.structure, form.ville.trim() || null);
     setForm(null); setOk('Merci ! Votre offre est visible par les familles, et le pôle Entrepreneuriat fait le lien.'); charger();
   };
   const changerStatut = async (o: R, statut: string) => { await sb.from('offres_pro').update({ statut, updated_at: new Date().toISOString() }).eq('id', o.id); charger(); };
@@ -97,7 +99,8 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
               <button key={k} type="button" role="radio" className="tuile" aria-checked={form.type === k} onClick={() => setForm({ ...form, type: k })}><b>{l}</b></button>))}</div>
             <label className="champ"><span>Intitulé</span><input className="input" value={form.titre} maxLength={140} onChange={(e) => setForm({ ...form, titre: e.target.value })} placeholder="Ex. : stage d’observation dans une agence de BTP" /></label>
             <div className="em-deux">
-              <label className="champ"><span>Structure (facultatif)</span><input className="input" value={form.structure} maxLength={120} onChange={(e) => setForm({ ...form, structure: e.target.value })} placeholder="Nom de l’entreprise ou du service" /></label>
+              <div className="champ"><label htmlFor="em-o-structure">Structure (facultatif)</label>
+                <Recherche type="structure" id="em-o-structure" label="Structure" valeur={form.structure} maxLength={120} onChange={(v) => setForm({ ...form, structure: v })} placeholder="Nom de l’entreprise ou du service" indice={false} /></div>
               <div className="champ"><label htmlFor="em-o-metier">Métier ou domaine</label>
                 <ChampSuggestions id="em-o-metier" valeur={form.secteur} chercher={chercherMetiers} maxLength={140} onChange={(v) => setForm({ ...form, secteur: v })} placeholder="Commencez à écrire…" /></div>
             </div>

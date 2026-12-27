@@ -1,7 +1,7 @@
 'use client';
 // Back-office : 8 rubriques au plus, selon le rôle (mes_acces()), « À traiter » en accueil, recherche globale d'une personne.
 // Barre latérale sur ordinateur, barre du bas sur téléphone (À traiter · Personnes · Demandes · Scanner · Plus), mode Forum plein écran.
-// Rubriques : À traiter · Personnes (répertoire, dossier) · Demandes · Activités et forum · Finances · Communication · Organisation · Réglages.
+// Rubriques : À traiter · Personnes (répertoire, dossier) · Demandes · Activités et forum · Finances · Communication · Organisation · Réglages (contenus à revoir, journal).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -20,6 +20,7 @@ import DossierPersonne from '@/components/admin/dossier/DossierPersonne';
 import Guides from '@/components/admin/Guides';
 import Communication from '@/components/admin/Communication';
 import Villages from '@/components/admin/Villages';
+import Listes from '@/components/admin/Listes';
 import Journal from '@/components/admin/Journal';
 import Equipe from '@/components/admin/Equipe';
 import MotsJoola from '@/components/admin/MotsJoola';
@@ -27,6 +28,7 @@ import FondsAvenir from '@/components/admin/FondsAvenir';
 import OffresFamille from '@/components/admin/OffresFamille';
 import DocumentsAdministratifs from '@/components/admin/DocumentsAdministratifs';
 import Documents from '@/components/admin/Documents';
+import ARevoir from '@/components/admin/ARevoir';
 import { FeuilleEncaissement } from '@/components/admin/Encaissement';
 import { effacerCarte } from '@/app/carte/cache';
 import Notifications from '@/components/Notifications';
@@ -60,7 +62,7 @@ const RUBRIQUES: { k: string; l: string; i: string; sous: Vue[] }[] = [
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'avenir'] },
   { k: 'communication', l: 'Communication', i: 'annonce', sous: ['communication'] },
   { k: 'organisation', l: 'Organisation', i: 'pole', sous: ['poles', 'equipe', 'guides', 'documents', 'administratif', 'offres', 'mots'] },
-  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['journal'] },
+  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['a-revoir', 'listes', 'journal'] },
 ];
 const rubriqueDe = (v: Vue) => RUBRIQUES.find((r) => r.sous.includes(v)) ?? RUBRIQUES[0];
 
@@ -71,13 +73,14 @@ function libelle(v: Vue, d: Droits): string {
     finances: 'Finances', avenir: 'Fonds d’avenir', communication: 'Annonces et événements',
     poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
     administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
+    'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir',
   };
   return L[v] ?? v;
 }
 const ICONE: Partial<Record<Vue, string>> = {
   accueil: 'tableau', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
-  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal',
+  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet',
 };
 
 /** Ce que chaque écran demande (la base refuse de toute façon ce qui n'est pas permis). */
@@ -86,7 +89,7 @@ function permis(v: Vue, d: Droits): boolean {
     case 'accueil': return true;
     case 'personnes': case 'dossier': return d.registre || d.finances || d.actifPole || d.suivi;
     case 'membres': return d.gouv;
-    case 'villages': return d.gouv || d.secretariat;
+    case 'villages': case 'listes': return d.gouv || d.secretariat;
     case 'demandes': return d.gouv || d.registre;
     case 'pole': return !d.gouv && d.poles.length > 0;
     case 'forum': return d.peutPointer;
@@ -99,6 +102,8 @@ function permis(v: Vue, d: Droits): boolean {
     case 'administratif': return d.gouv || d.secretariat;
     case 'offres': return d.gouv || d.entrepreneur;
     case 'mots': return d.gouv || d.culture;
+    // Parcours de réponse : fiches démarches, services, réponses types à revoir et à modifier (direction des pôles, gouvernement)
+    case 'a-revoir': return d.gouv || d.dirige;
     case 'journal': return d.gouv;   // V5 (M6) : r_journal est réservée au gouvernement ; le secrétariat a le journal de la fiche dans le dossier
     default: return false;
   }
@@ -279,6 +284,7 @@ export default function Admin() {
           {vue === 'communication' && ok('communication') && <Communication param={param} />}
           {vue === 'villages' && ok('villages') && <Villages />}
           {vue === 'journal' && ok('journal') && <Journal />}
+          {vue === 'listes' && ok('listes') && <Listes />}
           {vue === 'poles' && ok('poles') && <Poles param={param} />}
           {vue === 'pole' && ok('pole') && <MonPole param={param} />}
           {vue === 'guides' && ok('guides') && <Guides param={param} />}
@@ -288,6 +294,7 @@ export default function Admin() {
           {vue === 'administratif' && ok('administratif') && <DocumentsAdministratifs />}
           {vue === 'documents' && ok('documents') && <Documents />}
           {vue === 'offres' && ok('offres') && <OffresFamille />}
+          {vue === 'a-revoir' && ok('a-revoir') && <ARevoir />}
         </main>
 
         {vue === 'forum' && ok('forum') && <Forum evDepart={param} fermer={() => aller('accueil')} />}

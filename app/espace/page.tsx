@@ -18,6 +18,11 @@ import Repertoire from '@/components/famille/Repertoire';
 import ApprendreJoola from '@/components/joola/Apprendre';
 import { Avatar, ChoixPhoto, PHOTOS_ACTIVES } from '@/components/famille/Photo';
 import ChoixVillage from '@/components/ChoixVillage';
+import RechercheSaisie, { noterSiHorsListe, proposerVillage, type Lieu } from '@/components/saisie/Recherche';
+import PucesFamille from '@/components/saisie/PucesFamille';
+import type { ProcheMembre } from '@/components/saisie/Recherche';
+/** Payer pour un proche : ses proches majeurs déjà membres (fromager, liens acceptés). Fonction stable (filtre de PucesFamille). */
+const adulteMembre = (x: ProcheMembre) => !x.mineur;
 import AgendaActivites from '@/components/activites/AgendaActivites';
 import SuiviProches from '@/components/suivi/SuiviProches';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
@@ -26,6 +31,7 @@ import { valeursConnues } from '@/components/guides/connus';
 import BlocRecherche, { rechercheEnBase, rechercheVide, type Recherche } from '@/components/emploi/BlocRecherche';
 import SuiviEmploi from '@/components/emploi/SuiviEmploi';
 import Pieces from '@/components/demandes/Pieces';
+import SuiviParcours from '@/components/demandes/SuiviParcours';
 import CoinEmploi from '@/components/emploi/CoinEmploi';
 import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
 import { ACCORD_SANTE, COLONNES_GUIDE, demandeUrgence, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
@@ -973,6 +979,7 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
   });
   const [etat, setEtat] = useState<'' | 'envoi' | 'ok'>('');
   const [err, setErr] = useState('');
+  const [village2Lieu, setVillage2Lieu] = useState<{ id: number | null; lieu?: Lieu | null }>({ id: null });
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => { if (ouvert) setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); }, [ouvert]);
   const maj = (k: keyof typeof f, v: string) => { setF((x) => ({ ...x, [k]: v })); setEtat(''); };
@@ -985,7 +992,10 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
     };
     if (['en_activite', 'retraite', 'recherche_emploi', 'autre'].includes(f.activite)) champs.metier = f.metier.trim() || null;
     if (voirNomUsage) champs.nom_usage = f.nom_usage.trim() || null;
+    // Village nouveau avec son lieu : proposé d'abord (la fiche le retrouve ensuite, avec son pays)
+    if (v2 && !village2Lieu.id && village2Lieu.lieu && v2 !== (p.village2 ?? '')) await proposerVillage(v2, village2Lieu.lieu);
     const { error } = await sb.from('profils').update(champs).eq('id', p.id);
+    if (!error && champs.metier && champs.metier !== (p.metier ?? '')) noterSiHorsListe('metier', champs.metier);
     if (error) { setEtat(''); return setErr(messageErreur(error)); }
     setEtat('ok'); await recharger();
   };
@@ -1004,14 +1014,14 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
         </Champ>
         {voirMetier && (
           <Champ label={f.activite === 'retraite' ? (femme ? 'Retraitée de quel métier ?' : 'Retraité de quel métier ?') : 'Mon métier'} facultatif>
-            <input className="input" maxLength={80} value={f.metier} onChange={(e) => maj('metier', e.target.value)} />
+            <RechercheSaisie type="metier" label="Mon métier" valeur={f.metier} maxLength={80} onChange={(v) => maj('metier', v)} />
           </Champ>)}
         <Champ label="Mon logement" facultatif aide="Sert au pôle Juridique & Protection des familles (assurances, succession, logement). Jamais montré aux autres membres.">
           <Tuiles petites label="Mon logement" valeur={f.logement} onChange={(v) => maj('logement', f.logement === v ? '' : v)}
             options={LOGEMENTS.map(([v, t]) => ({ v, t }))} />
         </Champ>
         <ChoixVillage valeur={f.village2} label="Mon village complémentaire (facultatif)" aide="Par exemple le village de votre mère. Il sert au pôle Culture & Patrimoine et au pôle Village & Développement."
-          onChange={(nom) => maj('village2', nom)} />
+          onChange={(nom, id, lieu) => { maj('village2', nom); setVillage2Lieu({ id, lieu }); }} />
         {f.village2.trim() && (
           <Champ label="Ce village est">
             <Tuiles petites label="Type du village" valeur={f.village2_type} onChange={(v) => maj('village2_type', f.village2_type === v ? '' : v)}
@@ -1193,6 +1203,8 @@ function PayerPourUnProche({ p }: { p: R }) {
       <h3 id="t-proche">Payer pour un proche</h3>
       <p style={{ margin: 0 }}>Réglez la carte ou la cotisation de votre père, de votre mère, d’un oncle ou d’une tante. Le reçu et la carte sont à son nom.</p>
       {!ouvert ? <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Payer pour un proche</button> : (<>
+        <PucesFamille titre="Mes proches déjà membres : une touche remplit son numéro et son nom" choisi={null} filtre={adulteMembre}
+          onChoisir={(x) => { setNumero(x.numero_membre); setNom(x.nom ?? ''); setProche(null); setErr(''); }} />
         <form className="es-proche-f" onSubmit={chercher} noValidate>
           <label className="champ"><span>Son numéro de membre</span>
             <input className="input" value={numero} onChange={(e) => { setNumero(e.target.value.toUpperCase()); setProche(null); }} placeholder="DK-2026-0012" autoCapitalize="characters" autoComplete="off" /></label>
@@ -1901,6 +1913,8 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
               <button key={r} className="btn o sm" disabled={envoi} onClick={async () => { if (await ecrire(`Mon retour : ${r}.`)) setAvis(true); }}>{r}</button>))}
           </div>))}
       </div>
+      {/* Parcours de réponse : « Nous nous en occupons », « Ce que vous devez faire », fiches et services (rien si la base n'est pas à jour) */}
+      <SuiviParcours demande={d.id} ouverte={OUVERTE(d.statut)} onAgi={chargerSuivi} />
       {d.description && <div className="panneau"><p className="es-lab">Ce que vous avez écrit</p><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p></div>}
       {resultat && <p className="succes" role="status">{resultat}</p>}
       {OUVERTE(d.statut) && <ActionsFamille d={d} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}

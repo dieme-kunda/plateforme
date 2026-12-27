@@ -105,7 +105,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
       {!moi.visible_annuaire && (
         <div className="fa-note" role="note">{PICTOS.loupe}
           <span style={{ display: 'grid', gap: 10 }}>
-            <span>Vous n’apparaissez pas encore ici : vous voyez les autres, mais la famille ne peut pas vous retrouver. La famille verrait votre prénom, nom, ville, département, villages, côté mère (si vous l’acceptez), métier, compétences et langues ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
+            <span>Vous n’apparaissez pas encore ici : vous voyez les autres, mais la famille ne peut pas vous retrouver. La famille verrait votre prénom, nom, ville, département, villages, côté mère (si vous l’acceptez), métier, compétences et langues (sauf une langue des signes, que vous seul voyez) ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
             <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={apparaitre}>Apparaître dans le répertoire</button></span>
         </div>)}
       {moi.visible_annuaire && <p className="small" style={{ margin: 0 }}>Vous apparaissez dans le répertoire. <a className="lien" href="/bienvenue?etape=choix">Changer ce choix</a></p>}
@@ -139,7 +139,8 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
         </div>
         {ouvert === 'ville' && (
           <div className="fa-filtre panneau"><span>Ville</span>
-            <ChampSuggestions valeur={villeSaisie} onChange={(v) => { setVilleSaisie(v); }} chercher={chercherVilles} placeholder="Par exemple : Montreuil" />
+            <ChampSuggestions valeur={villeSaisie} onChange={(v) => { setVilleSaisie(v); }} chercher={chercherVilles} placeholder="Par exemple : Montreuil" label="Ville"
+              onChoisir={(x) => { setVille(x.valeur); setVilleSaisie(''); setOuvert(''); }} />
             <div className="es-actions"><button className="btn sm" disabled={!villeSaisie.trim()} onClick={() => { setVille(villeSaisie.trim()); setVilleSaisie(''); setOuvert(''); }}>Filtrer</button></div>
           </div>)}
         {ouvert === 'dept' && (
@@ -161,7 +162,8 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
           </div>)}
         {ouvert === 'langue' && (
           <div className="fa-filtre panneau"><span>Parle</span>
-            <Puces multiple={false} label="Langue" valeur={langue} onChange={(v: string) => { setLangue(v); if (v) setOuvert(''); }} options={refs.langues.filter((l) => l.code !== 'autre').map((l) => [l.code, l.libelle])} />
+            <Puces multiple={false} label="Langue" valeur={langue} onChange={(v: string) => { setLangue(v); if (v) setOuvert(''); }} options={refs.langues.filter((l) => l.code !== 'autre' && !l.parent && l.valide !== false && !(l as { sensible?: boolean }).sensible).map((l) => [l.code, l.libelle])} />
+            <small>Les parlers (fogny, kasa…) comptent avec leur langue.</small>
           </div>)}
       </div>
 

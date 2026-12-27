@@ -1,0 +1,62 @@
+/* Panneau « Prochaine étape » et écran « Contenus à revoir » (parcours_reponse_v2.sql). Téléphone d'abord. */
+.pe { gap: 16px; }
+.pe-pleine { grid-column: 1 / -1; min-width: 0; }
+.pe-bascule { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; min-height: 48px; color: inherit; font: inherit; }
+.pe-bascule > span:first-child { flex: 1; display: grid; gap: 2px; }
+.pe-bascule b { font: 600 var(--t-h3)/1.2 var(--titre); }
+.pe-tete { display: grid; gap: 10px; }
+.pe-tete .pastille { margin-left: 8px; }
+.pe-frise { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
+.pe-frise li { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; padding: 6px 10px 6px 6px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--t-mini); color: var(--soft); background: var(--card); }
+.pe-frise li.fait { color: var(--ok); border-color: var(--ok); }
+.pe-frise li.courante { color: var(--ink); border-color: var(--bronze); background: var(--ivoire); font-weight: 600; }
+.pe-pt { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--creme2); font-weight: 700; }
+.pe-frise li.fait .pe-pt { background: var(--ok-bg); }
+.pe-frise li.courante .pe-pt { background: var(--bronze); color: #fff; }
+.pe-retard { color: var(--err); }
+.pe-alerte { margin: 0; padding: 10px 12px; border-radius: var(--r); background: var(--att-bg); color: var(--att); display: flex; gap: 8px; align-items: flex-start; }
+.pe-bloc { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; }
+.pe-bloc > h3 { margin: 0; }
+.pe-liste { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.pe-groupe { border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px 12px; margin: 0; display: grid; gap: 8px; }
+.pe-groupe legend { font: 600 var(--t-label) var(--cond); padding: 0 6px; color: var(--bronze-t); }
+.pe-action { display: grid; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.pe-action:last-of-type { border-bottom: 0; }
+.pe-action.coche { background: var(--ivoire); border-radius: 12px; padding: 8px; }
+.pe-case { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; min-height: 44px; }
+.pe-case input[type=checkbox] { width: 26px; height: 26px; flex: 0 0 26px; margin-top: 2px; accent-color: var(--bronze); }
+.pe-case > span { display: grid; gap: 2px; }
+.pe-case .pastille { justify-self: start; }
+.pe-meta { font-size: var(--t-mini); color: var(--soft); }
+a.pe-meta { color: var(--bronze-t); word-break: break-all; }
+.pe-services { list-style: none; margin: 0 0 0 36px; padding: 0; display: grid; gap: 8px; }
+.pe-interne { display: grid; gap: 8px; margin-left: 36px; }
+.pe-ligne { display: grid; gap: 8px; }
+.pe-modeles { flex-wrap: wrap; }
+.pe-texte { min-height: 220px; font-size: var(--t-petit); line-height: 1.45; }
+.pe-envoi { position: sticky; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 3; display: grid; gap: 8px; padding: 12px; margin: 0 -12px; background: var(--card); border-top: 2px solid var(--bronze); box-shadow: 0 -10px 24px -18px rgba(27,40,59,.4); }
+.pe-envoi .btn { width: 100%; }
+.pe-taches { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pe-taches li { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; }
+.pe-taches li > span:first-child { display: grid; gap: 2px; }
+.pe-taches li.retard { border-color: var(--err); background: var(--err-bg); }
+@media (min-width: 760px) {
+  .pe-ligne { grid-template-columns: 1fr auto; align-items: end; }
+  .pe-interne { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pe-interne > .pe-case, .pe-interne > .pe-meta, .pe-interne > .em-actions, .pe-interne > .erreur { grid-column: 1 / -1; }
+  .pe-envoi .btn { width: auto; justify-self: start; }
+  .pe-taches li { grid-template-columns: 1fr auto; align-items: center; }
+  .pe-taches li > .pe-interne { grid-column: 1 / -1; }
+}
+
+@media (min-width: 980px) { .pe-envoi { bottom: 0; } }
+
+/* Écran « Contenus à revoir » */
+.rv-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.rv-liste > li { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.rv-liste > li.urgent { border-color: var(--err); }
+.rv-tete { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.rv-tete b { flex: 1 1 220px; }
+.rv-versions { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: var(--t-mini); }
+.rv-form { display: grid; gap: 10px; }
+.rv-form textarea { min-height: 160px; }

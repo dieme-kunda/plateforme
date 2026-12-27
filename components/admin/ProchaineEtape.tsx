@@ -1,0 +1,356 @@
+'use client';
+// Panneau « Prochaine étape » d'une demande (parcours_reponse_v2.sql) : où en est le parcours, ce que la famille a déjà reçu,
+// actions en un clic (pièce, fiche, orientation vers un service disponible dans le département, accompagnant ou rendez-vous,
+// question, tâche interne, clôture), réponse type préremplie et modifiable, puis « Confirmer et envoyer ».
+// Aucune IA : les textes sont des modèles remplis par la base. Rien ne part vers la famille sans le clic « Confirmer et envoyer ».
+// Repli : si la base n'a pas encore les fonctions du parcours, le panneau ne s'affiche pas (la fiche reste comme avant).
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import { fmtDate } from '@/lib/donnees';
+import { MESSAGE_PIECE_INTERDITE, pieceInterdite } from '@/lib/piecesInterdites';
+import {
+  ATTENDU, GENRES_INTERNES, GROUPES, RESULTATS, dansHeures, finDeJour, fonctionManquante, libGenre, libResultat, messageBase,
+  type ActionParcours, type ProchaineEtape as PE, type ServiceDispo, type TacheInterne,
+} from '@/lib/parcours';
+import { Ico, useAdmin } from './outils';
+import './parcours.css';
+
+type Interne = { responsable_id: string; echeance: string; accord: boolean };
+const CHAMP = /\{[a-z_]+\}/g;
+
+export default function ProchaineEtape({ demande, onEnvoye }: { demande: string; onEnvoye?: () => void }) {
+  const sb = createClient();
+  const { moi } = useAdmin();
+  const [pe, setPe] = useState<PE | null>(null);
+  const [absent, setAbsent] = useState(false);
+  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  const [coches, setCoches] = useState<string[]>([]);
+  const [services, setServices] = useState<Record<string, string[]>>({});
+  const [internes, setInternes] = useState<Record<string, Interne>>({});
+  const [message, setMessage] = useState('');
+  const [modele, setModele] = useState('');
+  const [auto, setAuto] = useState(''); // dernier texte prérempli : remplacé tant que la personne n'y a pas touché
+  const [ajouts, setAjouts] = useState<{ libelle: string; lien: string }[]>([]);
+  const [nouvelAjout, setNouvelAjout] = useState(''); const [question, setQuestion] = useState('');
+  const [etapeSuivante, setEtapeSuivante] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const [ouvert, setOuvert] = useState(true);
+
+  const charger = useCallback(async () => {
+    const { data, error } = await sb.rpc('prochaine_etape', { p_demande: demande });
+    if (error) {
+      if (fonctionManquante(error)) { setAbsent(true); return; }
+      setErr(messageBase(error, 'Le parcours de cette demande n’a pas pu être chargé.')); return;
+    }
+    setPe(data as PE); setErr('');
+  }, [sb, demande]);
+  useEffect(() => { charger(); }, [charger]);
+
+  // Première réponse type proposée : celle de l'étape en cours (accusé de réception, réponse du motif…)
+  useEffect(() => {
+    if (!pe || message) return;
+    const r = pe.reponses_preparees.find((x) => x.type === 'message' && x.courante) ?? pe.reponses_preparees.find((x) => x.type === 'message');
+    if (r) { setMessage(r.texte); setAuto(r.texte); setModele(r.action); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pe]);
+
+  const actionsVisibles = useMemo(() => (pe?.actions ?? []).filter((a) => a.statut !== 'archive' && a.type !== 'message' && a.type !== 'ranger_motif'
+    && !(pe?.sante && a.type === 'demander_piece')), [pe]);
+  const reponsesTypes = useMemo(() => {
+    const vus = new Set<string>();
+    return (pe?.reponses_preparees ?? []).filter((r) => r.type === 'message' && !vus.has(r.modele) && vus.add(r.modele))
+      .sort((a, b) => Number(b.courante) - Number(a.courante) || a.etape - b.etape);
+  }, [pe]);
+
+  if (absent) return null;
+  if (!pe) return err ? <section className="panneau ad-pile pe"><h2 className="ad-h2">Prochaine étape</h2><p className="erreur" role="alert">{err}</p></section> : null;
+
+  const servicesDe = (a: ActionParcours): ServiceDispo[] => pe.services.filter((s) => s.type === a.payload?.type_service);
+  const delaiH = (a: ActionParcours) => Number((pe.urgente ? a.payload?.delai_urgent_heures : a.payload?.delai_heures) ?? (pe.urgente ? 24 : 48));
+  const estInterne = (a: ActionParcours) => a.type === 'action_interne' || a.type === 'proposer_rdv' || a.type === 'proposer_accompagnant';
+  const fait = new Set(pe.actions_deja_faites);
+  const preRempli = (cle: string) => pe.reponses_preparees.find((r) => r.action === cle);
+
+  const basculer = (a: ActionParcours) => {
+    setOk(''); setErr('');
+    const deja = coches.includes(a.cle);
+    setCoches((c) => (deja ? c.filter((x) => x !== a.cle) : [...c, a.cle]));
+    if (deja) return;
+    if (a.type === 'orienter') {
+      const l = servicesDe(a);
+      const proche = l.find((s) => s.pres_de_la_personne) ?? l[0];
+      if (proche && !services[a.cle]) setServices((s) => ({ ...s, [a.cle]: [proche.id] }));
+    }
+    if (estInterne(a) && !internes[a.cle]) setInternes((x) => ({ ...x, [a.cle]: { responsable_id: moi.id, echeance: dansHeures(delaiH(a)), accord: false } }));
+    // Le texte de l'action (fiche, orientation, clôture…) remplace la réponse tant qu'elle n'a pas été retouchée
+    const r = preRempli(a.cle);
+    if (r?.texte && (!message.trim() || message === auto)) { setMessage(r.texte); setAuto(r.texte); setModele(r.action); }
+  };
+
+  const champsRestants = [...new Set(message.match(CHAMP) ?? [])];
+  const manqueAccord = coches.some((k) => { const a = pe.actions.find((x) => x.cle === k); return a?.payload?.genre === 'appeler_organisme' && !internes[k]?.accord; });
+  const orientationSansService = coches.some((k) => { const a = pe.actions.find((x) => x.cle === k); return a?.type === 'orienter' && servicesDe(a).length > 1 && !(services[k]?.length); });
+  const clore = coches.some((k) => pe.actions.find((x) => x.cle === k)?.type === 'clore');
+  const pret = message.trim().length >= 10 && !champsRestants.length && !manqueAccord && !orientationSansService && !envoi;
+
+  const ajouter = (libelle: string, lien = '') => {
+    const l = libelle.trim(); if (l.length < 3) return false;
+    if (pieceInterdite(l)) { setErr(MESSAGE_PIECE_INTERDITE); return false; }
+    setErr(''); setAjouts((x) => [...x, { libelle: l.slice(0, 300), lien }]); return true;
+  };
+  const ajouterQuestion = () => {
+    const q = question.trim(); if (q.length < 3) return;
+    if (ajouter(`Répondre à la question : ${q}`)) {
+      setMessage((m) => `${m.trimEnd()}\n\nUne question pour avancer : ${q}`); setQuestion('');
+    }
+  };
+
+  const envoyer = async () => {
+    if (!pret) return;
+    setEnvoi(true); setErr(''); setOk('');
+    const choisis = coches.flatMap((k) => services[k] ?? []);
+    const p_internes = coches.filter((k) => internes[k]).map((k) => ({ action: k, responsable_id: internes[k].responsable_id, echeance: finDeJour(internes[k].echeance), accord: internes[k].accord }));
+    const { data, error } = await sb.rpc('appliquer_actions', {
+      p_demande: demande, p_actions: coches, p_message: message.trim(), p_taches: ajouts,
+      p_etape: etapeSuivante ? Number(etapeSuivante) : null, p_services: choisis, p_internes,
+    });
+    setEnvoi(false);
+    if (error) { setErr(messageBase(error, 'Rien n’est parti. Réessayez.')); return; }
+    const r = data as { taches_famille: number; taches_internes: number; cloture: boolean };
+    setOk(r.cloture ? 'Envoyé. La demande est résolue.' : `Envoyé à la famille${r.taches_famille ? ` · ${r.taches_famille} chose(s) à faire dans sa liste` : ''}${r.taches_internes ? ` · ${r.taches_internes} tâche(s) interne(s) créée(s)` : ''}.`);
+    setCoches([]); setServices({}); setInternes({}); setAjouts([]); setMessage(''); setAuto(''); setModele(''); setEtapeSuivante('');
+    await charger(); onEnvoye?.();
+  };
+
+  const etapeC = pe.etapes.find((e) => e.ordre === pe.etape_courante);
+  return (
+    <section className="panneau ad-pile pe" aria-labelledby="t-pe">
+      <button type="button" className="pe-bascule" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>
+        <span><span className="lab">Prochaine étape</span><b id="t-pe">{etapeC ? `${etapeC.ordre}. ${etapeC.titre}` : 'Parcours'}</b></span>
+        {pe.en_retard && <span className="pastille err">En retard</span>}
+        <Ico n={ouvert ? 'haut' : 'bas'} />
+      </button>
+      {ouvert && <>
+        <div className="pe-tete">
+          <p className="small" style={{ margin: 0 }}>{pe.parcours?.libelle}{pe.numero ? ` · ${pe.numero}` : ''}
+            {pe.parcours?.statut === 'propose' && <span className="pastille att">Parcours proposé, pas encore relu par le pôle</span>}</p>
+          <ol className="pe-frise" aria-label="Étapes du parcours">
+            {pe.etapes.map((e) => (
+              <li key={e.ordre} className={e.ordre < pe.etape_courante ? 'fait' : e.ordre === pe.etape_courante ? 'courante' : ''} aria-current={e.ordre === pe.etape_courante ? 'step' : undefined}>
+                <span className="pe-pt" aria-hidden="true">{e.ordre < pe.etape_courante ? '✓' : e.ordre}</span><span>{e.titre.split(/[,:(]/)[0]}</span>
+              </li>))}
+          </ol>
+          <p style={{ margin: 0 }}>Attendu de : <b>{ATTENDU[pe.attendu_de] ?? pe.attendu_de}</b>
+            {pe.echeance_le && <> · échéance <b className={pe.en_retard ? 'pe-retard' : ''}>{fmtDate(pe.echeance_le, { dateStyle: 'medium', timeStyle: 'short' })}</b></>}
+            {pe.relances > 0 && <> · relancé {pe.relances} fois</>}{pe.remontee_le && <> · remonté à la direction du pôle</>}</p>
+          {etapeC?.note && <p className="small" style={{ margin: 0 }}>Délai cible : {etapeC.note}</p>}
+          {pe.parcours?.alerte && <p className="pe-alerte"><Ico n="alerte" taille={22} /> {pe.parcours.alerte}</p>}
+          {pe.parcours?.critere_cloture && <p className="small" style={{ margin: 0 }}>Demande réglée quand : {pe.parcours.critere_cloture}</p>}
+        </div>
+
+        {pe.deja_tente.length > 0 && (
+          <div className="pe-bloc"><h3 className="lab">Déjà tenté pour cette personne</h3>
+            <ul className="pe-liste">{pe.deja_tente.slice(0, 6).map((t, i) => <li key={i}>{t.le ? fmtDate(t.le, { dateStyle: 'short' }) : ''} · {libGenre(t.genre)}{t.service ? ` · ${t.service}` : ''}{t.resultat ? ` · ${libResultat(t.resultat)}` : ''}</li>)}</ul>
+          </div>)}
+
+        <div className="pe-bloc">
+          <h3 className="lab">Actions en un clic</h3>
+          <p className="small" style={{ margin: 0 }}>Cochez ce qui part avec le message. Rien n’est envoyé avant « Confirmer et envoyer ».</p>
+          {GROUPES.map((g) => {
+            const l = actionsVisibles.filter((a) => g.types.includes(a.type)).sort((a, b) => Number(b.etape === pe.etape_courante) - Number(a.etape === pe.etape_courante) || a.etape - b.etape);
+            if (!l.length && g.k !== 'question' && g.k !== 'interne') return null;
+            return (
+              <fieldset key={g.k} className="pe-groupe"><legend>{g.l}</legend>
+                {l.map((a) => {
+                  const dispo = a.type === 'orienter' ? servicesDe(a) : [];
+                  const inactif = !a.actif || (a.type === 'orienter' && !dispo.length);
+                  const coche = coches.includes(a.cle);
+                  return (
+                    <div key={a.cle} className={`pe-action${coche ? ' coche' : ''}`}>
+                      <label className="pe-case">
+                        <input type="checkbox" checked={coche} disabled={inactif} onChange={() => basculer(a)} />
+                        <span>{a.libelle.replace(/^(Demander|Envoyer la fiche|Orienter vers|Proposer|Poser) ?: ?/, '')}
+                          <span className="pe-meta">Étape {a.etape}{fait.has(a.cle) ? ' · déjà envoyé' : ''}</span>
+                          {!a.actif && <span className="pastille att">À faire valider par le pôle</span>}
+                          {a.type === 'orienter' && !dispo.length && <span className="pe-meta pe-retard">Aucun service disponible pour le département de la personne : complétez l’annuaire.</span>}
+                          {a.payload?.quand && <span className="pe-meta">{a.payload.quand}</span>}
+                        </span>
+                      </label>
+                      {coche && a.type === 'orienter' && dispo.length > 0 && (
+                        <ul className="pe-services">{dispo.map((s) => (
+                          <li key={s.id}><label className="pe-case">
+                            <input type="checkbox" checked={(services[a.cle] ?? []).includes(s.id)} disabled={dispo.length === 1}
+                              onChange={(e) => setServices((x) => ({ ...x, [a.cle]: e.target.checked ? [...(x[a.cle] ?? []), s.id] : (x[a.cle] ?? []).filter((y) => y !== s.id) }))} />
+                            <span><b>{s.nom}</b>{s.pres_de_la_personne && <span className="pastille ok">Près de la personne</span>}
+                              {s.statut === 'a_reverifier' && <span className="pastille att">Coordonnées à revérifier</span>}
+                              <span className="pe-meta">{[s.telephone && `Tél. ${s.telephone}`, s.adresse, s.horaires].filter(Boolean).join(' · ')}</span>
+                              {!!s.a_apporter?.length && <span className="pe-meta">À apporter : {s.a_apporter.join(' ; ')}</span>}
+                              {s.site && <a className="pe-meta" href={s.site} target="_blank" rel="noopener noreferrer">{s.site.replace(/^https:\/\//, '')}</a>}
+                            </span></label></li>))}
+                        </ul>)}
+                      {coche && estInterne(a) && internes[a.cle] && (
+                        <div className="pe-interne">
+                          <label className="champ"><span>Responsable</span>
+                            <select className="input" value={internes[a.cle].responsable_id} onChange={(e) => setInternes((x) => ({ ...x, [a.cle]: { ...x[a.cle], responsable_id: e.target.value } }))}>
+                              {pe.membres.map((m) => <option key={m.id} value={m.id}>{m.id === moi.id ? 'Moi' : m.nom}</option>)}
+                            </select></label>
+                          <label className="champ"><span>Échéance</span>
+                            <input className="input" type="date" value={internes[a.cle].echeance} min={dansHeures(0)} onChange={(e) => setInternes((x) => ({ ...x, [a.cle]: { ...x[a.cle], echeance: e.target.value } }))} /></label>
+                          {a.payload?.genre === 'appeler_organisme' && (
+                            <label className="pe-case"><input type="checkbox" checked={internes[a.cle].accord} onChange={(e) => setInternes((x) => ({ ...x, [a.cle]: { ...x[a.cle], accord: e.target.checked } }))} />
+                              <span>La personne est d’accord pour que la maison appelle en son nom</span></label>)}
+                          {a.payload?.libelle_famille && <span className="pe-meta">La famille verra : « Nous nous en occupons : {a.payload.libelle_famille} »</span>}
+                        </div>)}
+                      {coche && a.type === 'clore' && <span className="pe-meta">La demande passera à « Résolue ».</span>}
+                    </div>);
+                })}
+                {g.k === 'question' && (
+                  <div className="pe-ligne">
+                    <label className="champ"><span>Autre question (ajoutée au message et à sa liste)</span>
+                      <input className="input" value={question} maxLength={250} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ajouterQuestion(); } }} /></label>
+                    <button type="button" className="btn o sm" disabled={question.trim().length < 3} onClick={ajouterQuestion}>Ajouter</button>
+                  </div>)}
+                {g.k === 'interne' && <NouvelleTache demande={demande} pe={pe} fait={() => { setOk('Tâche interne créée : elle apparaît dans « À traiter » de son responsable.'); charger(); }} />}
+              </fieldset>);
+          })}
+        </div>
+
+        <div className="pe-bloc">
+          <h3 className="lab">Choses à faire pour la famille</h3>
+          {ajouts.length > 0 && <ul className="pe-liste">{ajouts.map((x, i) => <li key={i}>{x.libelle} <button type="button" className="lien" onClick={() => setAjouts((l) => l.filter((_, j) => j !== i))}>Retirer</button></li>)}</ul>}
+          <div className="pe-ligne">
+            <label className="champ"><span>Ajouter une chose à faire</span>
+              <input className="input" value={nouvelAjout} maxLength={300} placeholder="Exemple : noter la date limite du courrier" onChange={(e) => setNouvelAjout(e.target.value)} /></label>
+            <button type="button" className="btn o sm" disabled={nouvelAjout.trim().length < 3} onClick={() => { if (ajouter(nouvelAjout)) setNouvelAjout(''); }}>Ajouter</button>
+          </div>
+        </div>
+
+        <div className="pe-bloc">
+          <h3 className="lab">Réponse à la famille</h3>
+          {reponsesTypes.length > 0 && (
+            <div className="puces pe-modeles" role="group" aria-label="Réponses types">
+              {reponsesTypes.map((r) => (
+                <button key={r.action} type="button" className="puce-choix" aria-pressed={modele === r.action}
+                  onClick={() => { if (message.trim() && message !== auto && !confirm('Remplacer le texte que vous avez modifié ?')) return; setMessage(r.texte); setAuto(r.texte); setModele(r.action); }}>
+                  {r.libelle.replace(/^Envoyer (l’|la |le )?/, '')}</button>))}
+            </div>)}
+          <label className="champ"><span>Message (modifiable)</span>
+            <textarea className="input pe-texte" value={message} maxLength={4000} onChange={(e) => setMessage(e.target.value)} rows={9} /></label>
+          {champsRestants.length > 0 && <p className="pe-retard small" style={{ margin: 0 }}>Complétez ou retirez : {champsRestants.join(', ')}</p>}
+          {pe.etapes.length > 1 && (
+            <label className="champ"><span>Étape suivante</span>
+              <select className="input" value={etapeSuivante} onChange={(e) => setEtapeSuivante(e.target.value)}>
+                <option value="">Automatique (selon les actions cochées)</option>
+                {pe.etapes.filter((e) => e.ordre >= pe.etape_courante).map((e) => <option key={e.ordre} value={e.ordre}>{e.ordre}. {e.titre.split(/[,:(]/)[0]}</option>)}
+              </select></label>)}
+        </div>
+
+        <div className="pe-envoi">
+          {manqueAccord && <p className="small pe-retard" style={{ margin: 0 }}>Notez l’accord de la personne avant d’appeler un organisme en son nom.</p>}
+          {orientationSansService && <p className="small pe-retard" style={{ margin: 0 }}>Choisissez le service à proposer.</p>}
+          <button type="button" className="btn" disabled={!pret} onClick={envoyer}>{envoi ? 'Envoi…' : clore ? 'Confirmer, envoyer et clore' : 'Confirmer et envoyer à la famille'}</button>
+          {ok && <p className="succes" role="status">{ok}</p>}
+          <p className="erreur" role="alert">{err}</p>
+        </div>
+
+        <SuiviTaches pe={pe} recharger={charger} />
+      </>}
+    </section>
+  );
+}
+
+/** « + Tâche interne » : sans message à la famille ; visible dans « À traiter » du responsable. */
+function NouvelleTache({ demande, pe, fait }: { demande: string; pe: PE; fait: () => void }) {
+  const sb = createClient();
+  const { moi } = useAdmin();
+  const [ouvert, setOuvert] = useState(false);
+  const [genre, setGenre] = useState('action_maison');
+  const [libelle, setLibelle] = useState(''); const [libFam, setLibFam] = useState('');
+  const [resp, setResp] = useState(moi.id); const [ech, setEch] = useState(dansHeures(48)); const [accord, setAccord] = useState(false);
+  const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
+  if (!ouvert) return <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>+ Créer une tâche interne</button>;
+  const valider = async () => {
+    if (pieceInterdite(libelle) || pieceInterdite(libFam)) { setErr('Formulation interdite par les règles de la maison.'); return; }
+    setEnvoi(true); setErr('');
+    const { error } = await sb.rpc('ajouter_tache_interne', { p_demande: demande, p_genre: genre, p_libelle: libelle.trim(), p_libelle_famille: libFam.trim() || null,
+      p_responsable: resp, p_echeance: finDeJour(ech), p_service: null, p_accord: accord });
+    setEnvoi(false);
+    if (error) { setErr(messageBase(error)); return; }
+    setOuvert(false); setLibelle(''); setLibFam(''); setAccord(false); fait();
+  };
+  return (
+    <div className="pe-interne">
+      <label className="champ"><span>Type</span>
+        <select className="input" value={genre} onChange={(e) => setGenre(e.target.value)}>{GENRES_INTERNES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      <label className="champ"><span>Ce qu’il faut faire (pour l’équipe)</span><input className="input" value={libelle} maxLength={300} onChange={(e) => setLibelle(e.target.value)} /></label>
+      <label className="champ"><span>Ce que la famille verra (facultatif)</span><input className="input" value={libFam} maxLength={300} placeholder="Nous appelons la mairie pour vous" onChange={(e) => setLibFam(e.target.value)} /></label>
+      <label className="champ"><span>Responsable</span>
+        <select className="input" value={resp} onChange={(e) => setResp(e.target.value)}>{pe.membres.map((m) => <option key={m.id} value={m.id}>{m.id === moi.id ? 'Moi' : m.nom}</option>)}</select></label>
+      <label className="champ"><span>Échéance</span><input className="input" type="date" value={ech} min={dansHeures(0)} onChange={(e) => setEch(e.target.value)} /></label>
+      {genre === 'appeler_organisme' && <label className="pe-case"><input type="checkbox" checked={accord} onChange={(e) => setAccord(e.target.checked)} /><span>La personne est d’accord pour que la maison appelle en son nom</span></label>}
+      <span className="em-actions">
+        <button type="button" className="btn sm" disabled={envoi || libelle.trim().length < 3 || (genre === 'appeler_organisme' && !accord)} onClick={valider}>{envoi ? '…' : 'Créer la tâche'}</button>
+        <button type="button" className="btn sm o" onClick={() => setOuvert(false)}>Annuler</button></span>
+      <p className="erreur" role="alert">{err}</p>
+    </div>);
+}
+
+/** Tâches en cours : internes (terminer avec un résultat, réattribuer, annuler) et liste de la famille. */
+function SuiviTaches({ pe, recharger }: { pe: PE; recharger: () => Promise<void> }) {
+  const sb = createClient();
+  const { moi } = useAdmin();
+  const [err, setErr] = useState('');
+  const [fin, setFin] = useState<{ id: string; resultat: string; note: string } | null>(null);
+  const [reatt, setReatt] = useState<{ id: string; resp: string; ech: string } | null>(null);
+  const appel = async (f: string, args: Record<string, any>) => {
+    setErr(''); const { error } = await sb.rpc(f, args);
+    if (error) { setErr(messageBase(error)); return false; }
+    await recharger(); return true;
+  };
+  const internes = pe.taches_internes.filter((t) => t.statut === 'a_faire');
+  const faites = pe.taches_internes.filter((t) => t.statut === 'fait');
+  if (!internes.length && !faites.length && !pe.taches_famille.length) return null;
+  const peutGerer = (t: TacheInterne) => pe.peut_ajuster || t.responsable_id === moi.id;
+  return (
+    <div className="pe-bloc">
+      <h3 className="lab">Tâches en cours</h3>
+      {internes.length > 0 && <ul className="pe-taches">{internes.map((t) => (
+        <li key={t.id} className={t.en_retard ? 'retard' : ''}>
+          <span><b>{t.libelle}</b><span className="pe-meta">{t.responsable_id === moi.id ? 'Vous' : t.responsable} · échéance {fmtDate(t.echeance, { dateStyle: 'medium' })}{t.en_retard ? ' · en retard' : ''}</span>
+            {t.libelle_famille && <span className="pe-meta">La famille voit : « {t.libelle_famille} »</span>}</span>
+          {peutGerer(t) && <span className="em-actions">
+            <button type="button" className="btn sm o" onClick={() => setFin({ id: t.id, resultat: 'fait', note: '' })}>Terminer</button>
+            {pe.peut_ajuster && <button type="button" className="btn sm o" onClick={() => setReatt({ id: t.id, resp: t.responsable_id, ech: dansHeures(48) })}>Réattribuer</button>}
+            <button type="button" className="lien" onClick={() => confirm('Annuler cette tâche ?') && appel('annuler_tache_interne', { p_tache: t.id })}>Annuler</button></span>}
+          {fin?.id === t.id && (
+            <div className="pe-interne">
+              <label className="champ"><span>Résultat</span>
+                <select className="input" value={fin.resultat} onChange={(e) => setFin({ ...fin, resultat: e.target.value })}>{RESULTATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+              <label className="champ"><span>Note (280 caractères, sans détail médical)</span><input className="input" value={fin.note} maxLength={280} onChange={(e) => setFin({ ...fin, note: e.target.value })} /></label>
+              {fin.resultat === 'coordonnees_fausses' && <span className="pe-meta">Le service repassera « à revérifier » pour la direction du pôle.</span>}
+              <span className="em-actions"><button type="button" className="btn sm" onClick={async () => { if (await appel('terminer_tache_interne', { p_tache: t.id, p_resultat: fin.resultat, p_note: fin.note || null })) setFin(null); }}>Enregistrer</button>
+                <button type="button" className="btn sm o" onClick={() => setFin(null)}>Annuler</button></span>
+            </div>)}
+          {reatt?.id === t.id && (
+            <div className="pe-interne">
+              <label className="champ"><span>Nouveau responsable</span>
+                <select className="input" value={reatt.resp} onChange={(e) => setReatt({ ...reatt, resp: e.target.value })}>{pe.membres.map((m) => <option key={m.id} value={m.id}>{m.id === moi.id ? 'Moi' : m.nom}</option>)}</select></label>
+              <label className="champ"><span>Nouvelle échéance</span><input className="input" type="date" value={reatt.ech} onChange={(e) => setReatt({ ...reatt, ech: e.target.value })} /></label>
+              <span className="em-actions"><button type="button" className="btn sm" onClick={async () => { if (await appel('reassigner_tache_interne', { p_tache: t.id, p_responsable: reatt.resp, p_echeance: finDeJour(reatt.ech) })) setReatt(null); }}>Réattribuer</button>
+                <button type="button" className="btn sm o" onClick={() => setReatt(null)}>Annuler</button></span>
+            </div>)}
+        </li>))}</ul>}
+      {faites.length > 0 && <p className="small" style={{ margin: 0 }}>Fait : {faites.map((t) => `${t.libelle}${t.resultat ? ` (${libResultat(t.resultat)})` : ''}`).join(' · ')}</p>}
+      {pe.taches_famille.length > 0 && <>
+        <p className="lab" style={{ margin: '8px 0 0' }}>Liste de la famille · {pe.taches_famille.filter((t) => t.faite_le).length} sur {pe.taches_famille.length} faites</p>
+        <ul className="pe-taches">{pe.taches_famille.map((t) => (
+          <li key={t.id}>
+            <span><b>{t.faite_le ? '✓ ' : ''}{t.libelle}</b>{t.type === 'piece' && <span className="pe-meta">Se coche quand la pièce est acceptée</span>}</span>
+            <span className="em-actions">
+              {t.type !== 'piece' && <button type="button" className="lien" onClick={() => appel('cocher_tache', { p_tache: t.id, p_faite: !t.faite_le })}>{t.faite_le ? 'Décocher' : 'Cocher'}</button>}
+              <button type="button" className="lien" onClick={() => confirm('Retirer cette ligne de la liste de la famille ?') && appel('annuler_tache', { p_tache: t.id })}>Retirer</button></span>
+          </li>))}</ul></>}
+      <p className="erreur" role="alert">{err}</p>
+    </div>);
+}
+

@@ -10,7 +10,7 @@ import QR from './QR';
 import { DECALOGUE } from '@/lib/charte';
 import { createClient } from '@/lib/supabase/client';
 import { messageErreur } from '@/components/famille/commun';
-import Accompagnants, { ChoixLien, pourLaBase, type Personne } from '@/components/actualites/Accompagnants';
+import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from '@/components/actualites/Accompagnants';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 import { FORUM_DATE } from '@/lib/donnees';
 
@@ -430,6 +430,31 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
   const [envoi, setEnvoi] = useState(false);
   const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', accord: true });
   const [avec, setAvec] = useState<Personne[]>([]);
+  // Membre connecté : on ne redemande pas ce que la maison sait (nom, téléphone, e-mail, lien) ; ses enfants en une touche.
+  const [connu, setConnu] = useState<string>('');
+  const [modifier, setModifier] = useState(false);
+  const [enfants, setEnfants] = useState<Enfant[]>([]);
+  useEffect(() => {
+    if (!connecte) return;
+    let vif = true;
+    (async () => {
+      const u = await sb.auth.getUser();
+      if (!u.data.user) return;
+      const [{ data: pr }, { data: enf }] = await Promise.all([
+        sb.from('profils').select('prenom, nom, telephone, email, lien').eq('id', u.data.user.id).maybeSingle(),
+        sb.rpc('mes_enfants'),
+      ]);
+      if (!vif) return;
+      if (pr) {
+        const nom = [pr.prenom, pr.nom].filter(Boolean).join(' ');
+        const lien = pr.lien === 'ami' ? 'ami' : pr.lien ? 'dieme' : '';
+        setV((x) => ({ ...x, nom: x.nom || nom, tel: x.tel || (pr.telephone ?? ''), email: x.email || (pr.email ?? u.data.user?.email ?? ''), lien: x.lien || lien }));
+        setConnu(nom);
+      }
+      setEnfants(((enf ?? []) as Enfant[]));
+    })();
+    return () => { vif = false; };
+  }, [connecte]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const valider = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('');
@@ -448,13 +473,21 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
         <form className="corps" onSubmit={valider} noValidate>
           <h3 id="fenT">Je m’inscris au forum</h3>
           <p className="small" style={{ margin: 0 }}>{FORUM_DATE.libelleMaj}, de 12 h à 17 h, à Paris 19e. Entrée libre. Votre billet s’affiche tout de suite{connecte ? ' et reste dans votre espace' : ''}.</p>
+          {connu && !modifier ? (
+            <div className="panneau" role="status" style={{ display: 'grid', gap: 4 }}>
+              <span>Inscription au nom de <b>{v.nom}</b></span>
+              <span className="small">{[v.tel, v.email].filter(Boolean).join(' · ') || 'Sans téléphone ni e-mail : touchez Modifier.'}</span>
+              <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setModifier(true)}>Modifier</button>
+            </div>
+          ) : (<>
           <label className="champ"><span>Nom et prénom</span><input className="input" autoComplete="name" value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} /></label>
           <div className="grille2">
             <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(e) => setV({ ...v, tel: e.target.value })} /></label>
             <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></label>
           </div>
           <ChoixLien id="lien-forum" valeur={v.lien} changer={(x) => setV({ ...v, lien: x })} />
-          <Accompagnants liste={avec} changer={setAvec} libelle="Accompagnant" />
+          </>)}
+          <Accompagnants liste={avec} changer={setAvec} libelle="Accompagnant" enfants={enfants} avecAge={enfants.length > 0} />
           <label className="coche"><input type="checkbox" checked={v.accord} onChange={(e) => setV({ ...v, accord: e.target.checked })} /><span>{avec.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison. Nos coordonnées ne sont ni vendues ni transmises.</span></label>
           <p className="erreur" role="alert">{err}</p>
           <div className="boutons"><button className="btn" disabled={envoi}>{envoi ? 'Un instant…' : 'Recevoir mon billet'}</button><button type="button" className="btn o" onClick={() => refFen.current?.close()}>Fermer</button></div>

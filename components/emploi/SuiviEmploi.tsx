@@ -4,6 +4,7 @@
 // Utilisé côté famille (espace) et côté pôle (back-office, `equipe`).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import Recherche from '@/components/saisie/Recherche';
 import { SITES, STATUTS_CANDIDATURE, centreVille, libType } from './commun';
 import Pieces, { NATURES_EMPLOI } from '@/components/demandes/Pieces';
 import './emploi.css';
@@ -40,8 +41,9 @@ export function Candidatures({ demande, ajoutExterne }: { demande: string; ajout
           </li>))}</ul>
       ) : <p className="muted" style={{ margin: 0 }}>Aucune candidature notée. Ajoutez celles envoyées, ou une offre de la liste en un toucher.</p>}
       <form className="em-cand-form" onSubmit={async (e) => { e.preventDefault(); if (!f.intitule.trim()) return; await ajouter({ ...f, source: 'Ajout manuel' }); setF({ intitule: '', structure: '', lien: '' }); }}>
-        <input className="input" aria-label="Poste ou stage" placeholder="Poste ou stage" value={f.intitule} maxLength={200} onChange={(e) => setF({ ...f, intitule: e.target.value })} />
-        <input className="input" aria-label="Entreprise" placeholder="Entreprise" value={f.structure} maxLength={120} onChange={(e) => setF({ ...f, structure: e.target.value })} />
+        {/* Suggestions seulement : rien de ce suivi personnel n'est noté dans les listes partagées */}
+        <Recherche type="metier" label="Poste ou stage" placeholder="Poste ou stage" valeur={f.intitule} maxLength={200} onChange={(v) => setF({ ...f, intitule: v })} indice={false} />
+        <Recherche type="structure" label="Entreprise" placeholder="Entreprise" valeur={f.structure} maxLength={120} onChange={(v) => setF({ ...f, structure: v })} indice={false} />
         <button className="btn o sm" disabled={!f.intitule.trim()}>Noter la candidature</button>
       </form>
       {err && <p className="erreur" role="alert">{err}</p>}
