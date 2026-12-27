@@ -18,7 +18,7 @@ const dossier = path.join(process.cwd(), 'public', 'polices', 'og');
 export async function GET(req: Request) {
   const u = new URL(req.url);
   const a = u.searchParams.get('a'); const e = u.searchParams.get('e');
-  let titre = 'Diémé Kunda'; let pole: string | null = null; let date: string | null = null; let genre = 'La maison familiale';
+  let titre = 'Diémé Kunda'; let pole: string | null = null; let date: string | null = null; let genre = 'Organisation familiale';
   try {
     const sb = lecturePublique();
     if (a) {
@@ -48,7 +48,7 @@ export async function GET(req: Request) {
           </div>
           <div style={{ display: 'flex', fontFamily: 'Fraunces', fontSize: t.length > 60 ? 58 : 72, lineHeight: 1.08, maxWidth: 1000 }}>{t}</div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: 28 }}>
-            <span style={{ color: '#D8C3A5', fontWeight: 700 }}>{date ?? 'L’organisation familiale'}</span>
+            <span style={{ color: '#D8C3A5', fontWeight: 700 }}>{date ?? ''}</span>
             <span style={{ color: '#F3EADF' }}>diemekunda.com</span>
           </div>
         </div>
