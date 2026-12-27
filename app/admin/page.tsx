@@ -29,6 +29,8 @@ import OffresFamille from '@/components/admin/OffresFamille';
 import DocumentsAdministratifs from '@/components/admin/DocumentsAdministratifs';
 import Documents from '@/components/admin/Documents';
 import ARevoir from '@/components/admin/ARevoir';
+import CourrierATrier from '@/components/courrier/CourrierATrier';
+import MiseEnService from '@/components/courrier/MiseEnService';
 import { FeuilleEncaissement } from '@/components/admin/Encaissement';
 import { effacerCarte } from '@/app/carte/cache';
 import Notifications from '@/components/Notifications';
@@ -57,12 +59,12 @@ type Droits = {
 const RUBRIQUES: { k: string; l: string; i: string; sous: Vue[] }[] = [
   { k: 'accueil', l: 'À traiter', i: 'tableau', sous: ['accueil'] },
   { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'dossier'] },
-  { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole'] },
+  { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole', 'courrier'] },
   { k: 'activites', l: 'Activités et forum', i: 'scan', sous: ['forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'avenir'] },
   { k: 'communication', l: 'Communication', i: 'annonce', sous: ['communication'] },
   { k: 'organisation', l: 'Organisation', i: 'pole', sous: ['poles', 'equipe', 'guides', 'documents', 'administratif', 'offres', 'mots'] },
-  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['a-revoir', 'listes', 'journal'] },
+  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['a-revoir', 'listes', 'journal', 'courrier-service'] },
 ];
 const rubriqueDe = (v: Vue) => RUBRIQUES.find((r) => r.sous.includes(v)) ?? RUBRIQUES[0];
 
@@ -74,13 +76,14 @@ function libelle(v: Vue, d: Droits): string {
     poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
     administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
     'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir',
+    courrier: 'Courrier à trier', 'courrier-service': 'Mise en service du courrier',
   };
   return L[v] ?? v;
 }
 const ICONE: Partial<Record<Vue, string>> = {
   accueil: 'tableau', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
-  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet',
+  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', courrier: 'mail', 'courrier-service': 'mail',
 };
 
 /** Ce que chaque écran demande (la base refuse de toute façon ce qui n'est pas permis). */
@@ -104,6 +107,9 @@ function permis(v: Vue, d: Droits): boolean {
     case 'mots': return d.gouv || d.culture;
     // Parcours de réponse : fiches démarches, services, réponses types à revoir et à modifier (direction des pôles, gouvernement)
     case 'a-revoir': return d.gouv || d.dirige;
+    // L13 : courrier à trier pour la direction des pôles ; mise en service pour la présidence (et le bureau, qui ne voit que des nombres)
+    case 'courrier': return d.dirige;
+    case 'courrier-service': return d.direction || d.gouv;
     case 'journal': return d.gouv;   // V5 (M6) : r_journal est réservée au gouvernement ; le secrétariat a le journal de la fiche dans le dossier
     default: return false;
   }
@@ -295,6 +301,8 @@ export default function Admin() {
           {vue === 'documents' && ok('documents') && <Documents />}
           {vue === 'offres' && ok('offres') && <OffresFamille />}
           {vue === 'a-revoir' && ok('a-revoir') && <ARevoir />}
+          {vue === 'courrier' && ok('courrier') && <CourrierATrier param={param} />}
+          {vue === 'courrier-service' && ok('courrier-service') && <MiseEnService />}
         </main>
 
         {vue === 'forum' && ok('forum') && <Forum evDepart={param} fermer={() => aller('accueil')} />}
