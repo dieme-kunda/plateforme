@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { ChampSuggestions, chercherMetiers, chercherVilles } from '@/components/saisie/Suggestions';
 import Recherche, { noterSiHorsListe } from '@/components/saisie/Recherche';
 import { SITES, TYPES_RECHERCHE, libType } from './commun';
+import { titreEssai } from '@/components/actualites/actualites';
 import './emploi.css';
 
 type R = Record<string, any>;
@@ -26,7 +27,7 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
     sb.rpc('mes_relais').then(({ data }) => setRelais((data as R[]) ?? []));
     sb.from('offres_pro').select('*').order('created_at', { ascending: false }).limit(40).then(({ data }) => setOffres(data ?? []));
     sb.from('evenements').select('id,titre,debut,lieu,pole_id,slug').in('pole_id', ['education', 'entrepreneuriat']).eq('statut', 'publie').gte('debut', new Date().toISOString()).order('debut').limit(6)
-      .then(({ data }) => setEvts(data ?? []));
+      .then(({ data }) => setEvts((data ?? []).filter((e) => !titreEssai(e.titre))));   // démonstration : pas ici (sans étiquette « Démo »)
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
 

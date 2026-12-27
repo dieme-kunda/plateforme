@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase/client';
 import { datesDe, dateLongue, euros, libType, prixDe, prochaineDate, publicDe, aVenir, textePlaces, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
 import { poleCourt } from '@/components/actualites/CartesSite';
 import { pctEconomie } from '@/lib/remise';
+import { titreEssai } from '@/components/actualites/actualites';
 
 // Colonnes publiques seulement (jamais le lien visio ni les infos réservées aux inscrits)
 const COLONNES = 'id,slug,titre,accroche,lieu,adresse,debut,fin,seances,type,pole_id,photo_url,prix_carte,prix_cotisant,tarif,public_cible,age_min,age_max,capacite,reserve_porteurs,statut,public,format,affiche,affiche_statut';
@@ -25,7 +26,8 @@ export default function ActivitesPubliques({ connecte, exclure = [], filtre = 't
   useEffect(() => {
     sb.from('evenements').select(COLONNES).eq('statut', 'publie').eq('public', true)
       .gte('debut', new Date(Date.now() - 200 * 864e5).toISOString()).order('debut').limit(60)
-      .then(({ data }) => setL(((data ?? []) as R[]).filter((e) => aVenir(e) && !exclure.includes(e.slug))
+      // Démonstration (« Essai · ») : jamais sur le site public, même publiée et ouverte à tous par erreur
+      .then(({ data }) => setL(((data ?? []) as R[]).filter((e) => aVenir(e) && !titreEssai(e.titre) && !exclure.includes(e.slug))
         .sort((a, b) => +new Date(prochaineDate(a)) - +new Date(prochaineDate(b)))));
   }, [sb]);
   const vus = l.filter((e) => filtre === 'tous' || familleDe(e.type) === filtre).slice(0, 9);
