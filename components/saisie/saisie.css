@@ -1,0 +1,25 @@
+/* Saisie assistée : Recherche, ChoixLangues, ChoixPays, ChoixClasse, DateSouple, PucesFamille, ChoixVillage (lieu).
+   S'appuie sur globals.css (.input, .puce-choix, .puces, .sug, .sug-liste, .sr). Mobile d'abord : zones tactiles ≥ 44 px. */
+.rch { display: grid; gap: 6px; }
+.rch-aide { color: var(--soft); font-size: var(--t-mini, 16px); line-height: 1.35; }
+.sug-liste li { min-height: 44px; align-content: center; }
+
+.sa-bloc { display: grid; gap: 12px; }
+.sa-sous { margin: 0; font: 600 var(--t-mini, 17px) var(--cond); color: var(--bronze-t); letter-spacing: .03em; }
+.sa-choisis { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.sa-choisis li { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 4px 6px 4px 16px; border-radius: 999px;
+  background: var(--navy); color: var(--creme); font: 600 17px var(--cond); }
+.sa-choisis li button { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 20px; line-height: 1; }
+.sa-choisis li button:focus-visible { outline: 3px solid var(--bronze-l); }
+.sa-choisis li.att { background: var(--creme2, #f1ebe0); color: var(--ink); border: 1.5px dashed var(--bronze); }
+.sa-ajouter { justify-self: start; }
+.sa-note { margin: 0; color: var(--soft); font-size: var(--t-mini, 16px); line-height: 1.4; }
+.sa-ligne { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sa-lieu { display: grid; gap: 10px; padding: 14px; border: 1.5px dashed var(--bronze-l); border-radius: 14px; background: var(--creme2, #f6f1e8); }
+.sa-lieu p { margin: 0; }
+.sa-raccourci { display: flex; flex-wrap: wrap; gap: 8px; }
+.sa-raccourci .puce-choix { font-weight: 500; }
+.sa-cycles { margin-bottom: 4px; }
+.sa-date input[type=date] { max-width: 260px; }
+.sa-famille { display: grid; gap: 8px; }
+.sa-famille .puce-choix small { margin-left: 8px; font-weight: 400; opacity: .8; }

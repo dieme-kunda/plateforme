@@ -13,9 +13,11 @@ type Props = {
   valeur: string; onChange: (v: string) => void; onChoisir?: (s: Suggestion) => void;
   chercher: (q: string, signal: AbortSignal) => Promise<Suggestion[]>;
   min?: number; placeholder?: string; maxLength?: number; autoComplete?: string; invalide?: boolean; label?: string; id?: string;
+  /** id d'un texte d'aide lu par le lecteur d'écran (aria-describedby) */
+  decrit?: string; inputMode?: 'text' | 'search' | 'numeric';
 };
 
-export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 2, placeholder, maxLength, autoComplete = 'off', invalide, label, id }: Props) {
+export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 2, placeholder, maxLength, autoComplete = 'off', invalide, label, id, decrit, inputMode }: Props) {
   const [liste, setListe] = useState<Suggestion[]>([]);
   const [ouvert, setOuvert] = useState(false);
   const [actif, setActif] = useState(-1);
@@ -41,6 +43,7 @@ export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 
   return (
     <div className="sug">
       <input id={id} className="input" value={valeur} placeholder={placeholder} maxLength={maxLength} autoComplete={autoComplete} aria-label={label}
+        aria-describedby={decrit} inputMode={inputMode} autoCorrect="off" spellCheck={false}
         role="combobox" aria-expanded={montre} aria-controls={idListe} aria-autocomplete="list" aria-invalid={invalide || undefined}
         aria-activedescendant={montre && actif >= 0 ? `${idListe}-${actif}` : undefined}
         onChange={(e) => { tape.current = true; choisi.current = null; onChange(e.target.value); }}
@@ -53,8 +56,9 @@ export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 
           else if (e.key === 'Enter' && actif >= 0) { e.preventDefault(); choisir(liste[actif]); }
           else if (e.key === 'Escape') setOuvert(false);
         }} />
+      <span className="sr" aria-live="polite">{montre ? `${liste.length} suggestion${liste.length > 1 ? 's' : ''}, flèches pour choisir` : ''}</span>
       {montre && (
-        <ul className="sug-liste" id={idListe} role="listbox">
+        <ul className="sug-liste" id={idListe} role="listbox" aria-label={label ? `Suggestions : ${label}` : 'Suggestions'}>
           {liste.map((s, i) => (
             <li key={s.cle} id={`${idListe}-${i}`} role="option" aria-selected={i === actif}
               onMouseDown={(e) => { e.preventDefault(); choisir(s); }}>
@@ -144,7 +148,7 @@ const ecolesPartout = (q: string, signal: AbortSignal) => chercherEcoles()(q, si
 export function sourcePourLibelle(label: string): ((q: string, signal: AbortSignal) => Promise<Suggestion[]>) | null {
   const l = sansAccent(label);
   if (/metier|domaine|poste|profession|filiere|interet/.test(l)) return chercherMetiers;
-  if (/senegal|village|region|pays/.test(l)) return null;
+  if (/senegal|village|region|pays/.test(l)) return null; // voir typePourLibelle (Recherche.tsx)
   if (/ville|commune|secteur geo|ou habite|lieu/.test(l)) return chercherVilles;
   if (/ecole|etablissement|lycee|college/.test(l)) return ecolesPartout;
   return null;

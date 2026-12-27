@@ -14,7 +14,10 @@ import Signature from '@/components/Signature';
 import CarteMembre from '@/components/CarteMembre';
 import EnTete from '@/components/EnTete';
 import ChoixVillage from '@/components/ChoixVillage';
-import { ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
+import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
+import Recherche, { noterSiHorsListe, proposerVillage, type Lieu } from '@/components/saisie/Recherche';
+import ChoixLangues from '@/components/saisie/ChoixLangues';
+import ChoixPays from '@/components/saisie/ChoixPays';
 import {
   APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
   Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, neeTexte, nomComplet, nomDepartement, sbClient, useRefs,
@@ -77,6 +80,11 @@ export default function Bienvenue() {
   const [form, setForm] = useState<{ role: RolePersonne; initial?: Personne | null } | null>(null);
   const [perdu, setPerdu] = useState(false);
   const [lecture, setLecture] = useState(false);
+  // Saisie assistée : département déduit de la ville, parrain choisi dans la liste, lieu d'un village nouveau
+  const [depOuvert, setDepOuvert] = useState(false);
+  const [parrainChoisi, setParrainChoisi] = useState<{ id: string; texte: string } | null>(null);
+  const [villages, setVillages] = useState<Record<'village' | 'village2', { id: number | null; lieu?: Lieu | null }>>({ village: { id: null }, village2: { id: null } });
+  const metierInitial = useRef<string>('');
   const corps = useRef<HTMLDivElement>(null);
   const onSig = useCallback((d: string | null) => setSig(d), []);
   const cle = p ? `dk-bienvenue-${p.id}` : '';
@@ -96,7 +104,7 @@ export default function Bienvenue() {
       if (!u.data.user) { router.replace('/connexion'); return; }
       const { data } = await sb.from('profils').select('*').eq('id', u.data.user.id).maybeSingle();
       if (!data) { setPerdu(true); return; }
-      setP(data); setEmail(u.data.user?.email ?? data.email ?? ''); setRgpd(!!data.consentement_rgpd);
+      setP(data); setEmail(u.data.user?.email ?? data.email ?? ''); setRgpd(!!data.consentement_rgpd); metierInitial.current = String(data.metier ?? '').trim();
       try { setAide(localStorage.getItem(`dk-aide-${data.id}`) === '1'); } catch { /* stockage indisponible */ }
       if (data.charte_signee_le) await chargerFiche();
       const qs = new URLSearchParams(location.search);
@@ -193,6 +201,8 @@ export default function Bienvenue() {
           ville: t('ville'), departement: p.departement || null, pays: p.departement === '99' ? t('pays') : 'France',
           metier: t('metier') || null,
         }))) return false;
+        // Métier hors de la liste des métiers : proposé au bureau (« Listes à enrichir »), sans rien bloquer
+        if (t('metier') && t('metier') !== metierInitial.current) { noterSiHorsListe('metier', t('metier')); metierInitial.current = t('metier'); }
         if (fiche?.moi?.id && (sexe || '') !== (fiche.moi.sexe || '')) {
           const { error } = await sb.rpc('modifier_personne', { p_id: fiche.moi.id, p_donnees: { sexe } });
           if (error) { setErrG(messageErreur(error)); return false; }
@@ -204,10 +214,21 @@ export default function Bienvenue() {
         if (!p.lien) return montrerErreurs({ lien: 'Touchez la réponse qui vous correspond.' });
         if (p.lien === 'ami' && !t('parrain')) return montrerErreurs({ parrain: 'Un ami de la maison indique qui le présente.' });
         const v2 = t('village2');
-        return ecrire({
+        // Village nouveau avec son pays / sa région : proposé d'abord, pour que la fiche le retrouve avec le bon lieu
+        for (const k of ['village', 'village2'] as const) {
+          const v = villages[k];
+          if (t(k) && !v.id && v.lieu) await proposerVillage(t(k), v.lieu);
+        }
+        const ok = await ecrire({
           lien: p.lien, parrain: p.lien === 'ami' ? t('parrain') : (t('parrain') || null),
           village: t('village') || null, village2: v2 || null, village2_type: v2 ? (p.village2_type || 'autre') : null,
         });
+        // Parrain choisi dans la liste : la base écrit son nom complet (le navigateur n'a que l'initiale)
+        if (ok && parrainChoisi && parrainChoisi.texte === t('parrain')) {
+          const { data } = await sb.rpc('definir_parrain', { p_parrain: parrainChoisi.id });
+          if (typeof data === 'string') setP((x) => ({ ...x, parrain: data }));
+        }
+        return ok;
       }
       case 'apport':
         return ecrire({
@@ -413,25 +434,30 @@ export default function Bienvenue() {
             <p className="small bv-pourquoi">Pour les visites, les permanences et les sorties près de chez vous.</p>
             <Champ id="ville" label="Ma ville" erreur={errs.ville}>
               <ChampSuggestions id="ville-saisie" valeur={p.ville ?? ''} autoComplete="address-level2" placeholder="Tapez votre ville ou votre code postal" invalide={!!errs.ville}
-                onChange={(v) => maj('ville', v)} chercher={chercherVilles} onChoisir={(s) => s.donnees?.departement && maj('departement', s.donnees.departement)} />
+                onChange={(v) => maj('ville', v)} chercher={chercherVilles} onChoisir={(s) => { if (s.donnees?.departement) { maj('departement', s.donnees.departement); setDepOuvert(false); } }} />
               <small>En choisissant votre ville dans la liste, le département se remplit tout seul.</small>
             </Champ>
-            <Champ label="Mon département" facultatif>
-              <Puces multiple={false} label="Département en Île-de-France" valeur={DEPARTEMENTS_IDF.some(([c]) => c === p.departement) ? p.departement : ''} onChange={(v) => maj('departement', v || null)}
-                options={DEPARTEMENTS_IDF.map(([c, n]) => [c, `${c} · ${n}`])} />
-              <select className="input" aria-label="Autre département" value={DEPARTEMENTS_IDF.some(([c]) => c === p.departement) ? '' : (p.departement ?? '')} onChange={(e) => maj('departement', e.target.value || null)}>
-                <option value="">Un autre département…</option>
-                {DEPARTEMENTS_AUTRES.map(([c, n]) => <option key={c} value={c}>{c} · {n}</option>)}
-                <option value={DEPT_HORS_FRANCE[0]}>{DEPT_HORS_FRANCE[1]}</option>
-              </select>
-            </Champ>
+            {p.departement && !depOuvert ? (
+              <Champ label="Mon département">
+                <p className="sa-ligne" style={{ margin: 0 }}><b>{p.departement === DEPT_HORS_FRANCE[0] ? DEPT_HORS_FRANCE[1] : `${p.departement} · ${nomDepartement(p.departement)}`}</b>
+                  <button type="button" className="lien" onClick={() => setDepOuvert(true)}>Modifier</button></p>
+              </Champ>
+            ) : (
+              <Champ label="Mon département" facultatif>
+                <Puces multiple={false} label="Département en Île-de-France" valeur={[...DEPARTEMENTS_IDF, DEPT_HORS_FRANCE].some(([c]) => c === p.departement) ? p.departement : ''} onChange={(v) => maj('departement', v || null)}
+                  options={[...DEPARTEMENTS_IDF.map(([c, n]) => [c, `${c} · ${n}`] as [string, string]), [DEPT_HORS_FRANCE[0], DEPT_HORS_FRANCE[1]]]} />
+                <ChampDepartement code={[...DEPARTEMENTS_IDF, DEPT_HORS_FRANCE].some(([c]) => c === p.departement) ? '' : (p.departement ?? '')} onChange={(c) => maj('departement', c || null)}
+                  label="Un autre département" placeholder={`Un autre département : tapez 13, Nord, Gironde… (${DEPARTEMENTS_AUTRES.length} au choix)`} />
+              </Champ>)}
             {p.departement === '99' && (
               <Champ id="pays" label="Le pays où je vis" erreur={errs.pays}>
-                <input className="input" value={p.pays === 'France' ? '' : (p.pays ?? '')} aria-invalid={!!errs.pays || undefined} onChange={(e) => maj('pays', e.target.value)} placeholder="Sénégal, Gambie…" />
+                <ChoixPays label="Le pays où je vis" valeur={p.pays === 'France' ? '' : (p.pays ?? '')} onChange={(v) => maj('pays', v)} exclure={['France']}
+                  enTete={['Sénégal', 'Gambie', 'Guinée-Bissau', 'Mali', 'Belgique', 'Espagne']} />
               </Champ>)}
             <h2 className="bv-sous">Mon métier</h2>
             <Champ id="metier" label="Mon métier" facultatif erreur={errs.metier} aide="Montré au répertoire seulement si vous le choisissez plus loin.">
-              <input className="input" maxLength={80} value={p.metier ?? ''} placeholder="Par exemple : électricien, infirmière, retraitée" onChange={(e) => maj('metier', e.target.value)} />
+              <Recherche type="metier" id="metier-saisie" label="Mon métier" valeur={p.metier ?? ''} maxLength={80} invalide={!!errs.metier}
+                placeholder="Par exemple : électricien, infirmière, retraitée" onChange={(v) => maj('metier', v)} />
             </Champ>
           </>)}
 
@@ -443,13 +469,17 @@ export default function Bienvenue() {
               <Tuiles label="Mon lien avec la maison" valeur={p.lien} onChange={(v) => maj('lien', v)} options={LIENS_TUILES} />
             </Champ>
             {p.lien === 'ami' && (
-              <Champ id="parrain" label="Qui vous présente ?" erreur={errs.parrain} aide="Son prénom et son nom, ou son numéro de membre (DK-…). Il confirmera depuis son espace.">
-                <input className="input" value={p.parrain ?? ''} aria-invalid={!!errs.parrain || undefined} onChange={(e) => maj('parrain', e.target.value)} />
+              <Champ id="parrain" label="Qui vous présente ?" erreur={errs.parrain} aide="Tapez son prénom et son nom : les membres du répertoire s’affichent. Vous pouvez aussi écrire son numéro de membre (DK-…).">
+                <Recherche type="parrain" id="parrain-saisie" label="Qui vous présente ?" valeur={p.parrain ?? ''} invalide={!!errs.parrain} maxLength={120}
+                  indice="Pas dans la liste ? Écrivez son nom ou son numéro : le bureau retrouvera la personne."
+                  onChange={(v) => { maj('parrain', v); if (parrainChoisi && v !== parrainChoisi.texte) setParrainChoisi(null); }}
+                  onChoisir={(s) => { if (s.donnees?.id) setParrainChoisi({ id: s.donnees.id, texte: s.valeur }); }} />
               </Champ>)}
             <h2 className="bv-sous">Mon village d’origine</h2>
             <p className="small bv-pourquoi">Celui de votre père, ou celui auquel vous vous rattachez. Le registre joola est d’abord une affaire de villages.</p>
-            <ChoixVillage valeur={p.village ?? ''} onChange={(nom) => maj('village', nom)} aide="Tapez les premières lettres. S’il n’est pas dans la liste, gardez ce que vous avez écrit : il sera ajouté." />
-            <ChoixVillage valeur={p.village2 ?? ''} onChange={(nom) => maj('village2', nom)} label="Un village complémentaire (facultatif)"
+            <ChoixVillage valeur={p.village ?? ''} onChange={(nom, id, lieu) => { maj('village', nom); setVillages((x) => ({ ...x, village: { id, lieu } })); }}
+              aide="Tapez les premières lettres. S’il n’est pas dans la liste, gardez ce que vous avez écrit : le bureau le vérifiera." />
+            <ChoixVillage valeur={p.village2 ?? ''} onChange={(nom, id, lieu) => { maj('village2', nom); setVillages((x) => ({ ...x, village2: { id, lieu } })); }} label="Un village complémentaire (facultatif)"
               aide={sexe === 'F' || p.lien === 'mariage' ? `Par exemple le village de votre mère, ou votre village d’origine si vous êtes entré${sexe === 'F' ? 'e' : sexe === 'M' ? '' : '(e)'} dans la famille par le mariage.` : 'Par exemple le village de votre mère.'} />
             {!!String(p.village2 ?? '').trim() && (
               <Champ label="Ce village est">
@@ -514,8 +544,7 @@ export default function Bienvenue() {
             <p className="bv-lead">Vos langues, vos savoir-faire, votre temps. On touche des cases, rien n’est obligatoire.</p>
             <h2 className="bv-sous">Les langues que je parle</h2>
             <p className="small bv-pourquoi">Pour les cours de joola et pour accompagner nos anciens dans leur langue.</p>
-            <Tuiles petites multiple label="Langues parlées" valeur={p.langues_codes ?? []} onChange={(v) => maj('langues_codes', v)}
-              options={refs.langues.map((l) => ({ v: l.code, t: l.libelle }))} />
+            <ChoixLangues valeur={p.langues_codes ?? []} onChange={(v) => maj('langues_codes', v)} />
             {p.langues && !(p.langues_codes ?? []).length && <p className="small">Vous aviez noté : « {p.langues} ».</p>}
             <h2 className="bv-sous">Mes compétences</h2>
             {[...new Set(refs.competences.map((c) => c.categorie))].map((cat) => (

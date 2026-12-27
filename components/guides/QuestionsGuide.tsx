@@ -6,7 +6,10 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { JE_NE_SAIS_PAS, questionVisible, type Guide, type Question, type Valeurs } from './guides';
 import './guides.css';
-import { ChampSuggestions, sourcePourLibelle } from '@/components/saisie/Suggestions';
+import Recherche, { typeDeSource, typePourLibelle } from '@/components/saisie/Recherche';
+import DateSouple from '@/components/saisie/DateSouple';
+import ChoixClasse from '@/components/saisie/ChoixClasse';
+import PucesFamille from '@/components/saisie/PucesFamille';
 
 const rempli = (x: string | string[] | undefined) => (Array.isArray(x) ? x.length > 0 : !!x?.trim());
 
@@ -72,17 +75,30 @@ function UneQuestion({ q, num, valeur, changer }: { q: Question; num: number; va
   const entete: ReactNode = <><span className="gd-num" aria-hidden="true">{num}</span><span>{q.label}</span></>;
   if (q.type === 'texte' || q.type === 'nombre') {
     const v = typeof valeur === 'string' ? valeur : '';
-    const source = sourcePourLibelle(q.label);
+    // Suggestions : attribut « source » posé en base (saisie_listes_v2.sql §5), sinon devinées d'après le libellé.
+    // Rien n'est « noté » pour enrichir les listes : le texte d'une demande reste dans la demande.
+    const src = q.type === 'texte' ? q.source : undefined;
+    const date = src === 'date_future' || src === 'date_passee';
+    const type = q.type === 'texte' && !date && src !== 'classe' ? typeDeSource(src) ?? typePourLibelle(q.label) : null;
+    const sansNsp = v === JE_NE_SAIS_PAS ? '' : v;
+    if (date || src === 'classe') return (
+      <div className="gd-q" role="group" aria-labelledby={`${idq}-l`} aria-describedby={q.aide ? `${idq}-aide` : undefined}>
+        <p className="gd-q-label" id={`${idq}-l`}>{entete}</p>
+        {q.aide && <p className="gd-aide" id={`${idq}-aide`}>{q.aide}</p>}
+        {date ? <DateSouple valeur={v} onChange={changer} sens={src === 'date_passee' ? 'passe' : 'futur'} label={q.label} />
+          : <ChoixClasse valeur={sansNsp} onChange={changer} label={q.label} />}
+      </div>
+    );
     return (
       <div className="gd-q">
         <label className="gd-q-label" htmlFor={idq}>{entete}</label>
         {q.aide && <p className="gd-aide" id={`${idq}-aide`}>{q.aide}</p>}
+        {type === 'membre_famille' && <PucesFamille titre="Touchez la personne si elle est déjà membre" onChoisir={(p) => changer(`${p.prenom ?? ''} ${p.nom ?? ''}`.trim())} />}
         <div className="gd-q-ligne">
-          {q.type === 'texte' && source ? (
-            <ChampSuggestions id={idq} valeur={v === JE_NE_SAIS_PAS ? '' : v} onChange={changer} chercher={source} maxLength={200}
-              placeholder="Commencez à écrire, choisissez dans la liste" />
+          {type ? (
+            <Recherche type={type} id={idq} valeur={sansNsp} onChange={changer} label={q.label} maxLength={200} />
           ) : (
-          <input id={idq} className="input" value={v === JE_NE_SAIS_PAS ? '' : v} maxLength={q.type === 'nombre' ? 12 : 200}
+          <input id={idq} className="input" value={sansNsp} maxLength={q.type === 'nombre' ? 12 : 200}
             inputMode={q.type === 'nombre' ? 'decimal' : undefined} aria-describedby={q.aide ? `${idq}-aide` : undefined}
             onChange={(e) => changer(q.type === 'nombre' ? e.target.value.replace(/[^\d.,\s]/g, '') : e.target.value)} />)}
         </div>
