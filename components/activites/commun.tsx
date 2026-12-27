@@ -4,7 +4,7 @@
 import { AfficheCadre, afficheValidee } from '@/components/affiches/Affiche';
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { POLES, fmtDate, fmtHeure } from '@/lib/donnees';
+import { POLES, fmtDate, fmtHeure, heureCourte, heureLisible } from '@/lib/donnees';
 import './activites.css';
 import { pctEconomie } from '@/lib/remise';
 
@@ -123,15 +123,41 @@ export function prochaineDate(e: R): string {
   const d = datesDe(e); const lim = Date.now() - 3 * 3600e3;
   return d.find((x) => +new Date(x) >= lim) ?? d[d.length - 1] ?? e.debut;
 }
-export const dateLongue = (iso: string) => `${fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' })} à ${fmtHeure(iso)}`;
+export const dateLongue = (iso: string) => `${fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' })} à ${heureCourte(iso)}`;
+/** Pour les membres : « dimanche 17 janvier à 12 h (heure de Paris) » ; avec chezVous, « · 11 h chez vous » hors de l'heure de Paris. */
+export const dateLongueParis = (iso: string, chezVous = false) => `${fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' })} à ${heureLisible(iso, chezVous)}`;
+/** Pour WhatsApp (lu aussi au pays) : « … à 20 h, heure de Paris (19 h à Dakar) ». */
+export const dateLongueWa = (iso: string) => {
+  const paris = heureCourte(iso), dakar = heureCourte(iso, 'Africa/Dakar');
+  return `${fmtDate(iso, { weekday: 'long', day: 'numeric', month: 'long' })} à ${paris}, heure de Paris${dakar !== paris ? ` (${dakar} à Dakar)` : ''}`;
+};
+/** Vrai une fois l'écran monté sur le téléphone : évite d'afficher « chez vous » au rendu serveur (fuseau du serveur). */
+export function useChezVous() { const [m, setM] = useState(false); useEffect(() => setM(true), []); return m; }
 export const dateCourte = (iso: string) => fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short' });
-/** « datetime-local » ↔ ISO (heure de Paris sur l'appareil). */
+
+/* « datetime-local » ↔ ISO, TOUJOURS en heure de Paris, quel que soit le fuseau du téléphone (diaspora B1).
+   Un responsable à Dakar ou à Toronto qui tape « 20:00 » enregistre 20 h à Paris, nuits de changement d'heure comprises. */
+const FP = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const decalageParis = (d: Date) => {
+  const p = Object.fromEntries(FP.formatToParts(d).map((x) => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second) - Math.floor(d.getTime() / 1000) * 1000;
+};
 export const versLocal = (iso?: string | null) => {
   if (!iso) return '';
-  const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  const d = new Date(iso); if (isNaN(+d)) return '';
+  return new Date(d.getTime() + decalageParis(d)).toISOString().slice(0, 16);
 };
-export const versIso = (local?: string | null) => (local ? new Date(local).toISOString() : null);
+export const versIso = (local?: string | null) => {
+  if (!local) return null;
+  const brut = Date.parse(`${local.slice(0, 16)}:00Z`); if (isNaN(brut)) return null;
+  let t = brut - decalageParis(new Date(brut)); t = brut - decalageParis(new Date(t));
+  return new Date(t).toISOString();
+};
+/** Même heure (de Paris), n jours plus tard, sur la valeur d'un champ « datetime-local ». */
+export const localPlusJours = (local: string, n: number) => {
+  const [j, h = '00:00'] = local.split('T'); const d = new Date(`${j}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n);
+  return `${d.toISOString().slice(0, 10)}T${h.slice(0, 5)}`;
+};
 
 export function publicDe(e: R): string {
   const ages = e.age_min != null && e.age_max != null ? `de ${e.age_min} à ${e.age_max} ans`
@@ -152,7 +178,7 @@ export function texteWhatsApp(e: R, pole?: string) {
     pole ? `Pôle ${pole}` : '',
     e.accroche || '',
     '',
-    d.length > 1 ? `${d.length} séances, la première le ${dateLongue(d[0])}` : e.debut ? `Le ${dateLongue(e.debut)}` : '',
+    d.length > 1 ? `${d.length} séances, la première le ${dateLongueWa(d[0])}` : e.debut ? `Le ${dateLongueWa(e.debut)}` : '',
     (e.en_ligne || e.lien_visio) && !e.lieu ? 'En ligne' : [e.lieu, e.adresse].filter(Boolean).join(', '),
     publicDe(e) ? `Pour : ${publicDe(e)}` : '',
     `Prix : ${prix}`,
@@ -220,7 +246,7 @@ export function CarteActivite({ e, pole, cotisant, children, compacte, id, statu
       </div>
       <div className="act-carte-corps">
         <p className="act-carte-quand"><Picto n="horloge" taille={22} />
-          {d.length ? (d.length > 1 ? `${d.length} séances · dès le ${dateLongue(d[0])}` : `${dateLongue(d[0])}${e.fin ? ` – ${fmtHeure(e.fin)}` : ''}`) : 'Date à préciser'}</p>
+          {d.length ? (d.length > 1 ? `${d.length} séances · dès le ${dateLongue(d[0])}` : `${dateLongue(d[0])}${e.fin ? ` – ${heureCourte(e.fin)}` : ''} (heure de Paris)`) : 'Date à préciser'}</p>
         <h3>{e.titre || 'Titre de l’activité'}</h3>
         {annulee && <p className="act-annulee-msg">Cette activité est annulée.</p>}
         {e.accroche && <p className="act-carte-accroche">{e.accroche}</p>}

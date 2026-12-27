@@ -11,7 +11,7 @@ import { createClient } from '@/lib/supabase/client';
 import { fmtDate, fmtHeure } from '@/lib/donnees';
 import {
   COLS_EV, CarteActivite, Picto, TYPES, aVenir, infosActivite, textePlaces, usePlacesRestantes, couleurSure, datesDe, dateLongue, deposerPhoto, euros, finDe, libType, lienInvitation,
-  lienWhatsApp, nomCourt, prochaineDate, stylePole, texteWhatsApp, usePolesCouleurs, versIso, versLocal, type PoleInfo,
+  lienWhatsApp, localPlusJours, nomCourt, prochaineDate, stylePole, texteWhatsApp, usePolesCouleurs, versIso, versLocal, type PoleInfo,
 } from '@/components/activites/commun';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, RIEN_ENREGISTRE, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
@@ -365,8 +365,8 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
         <section className="act-etape" aria-labelledby="t-e1">
           <h2 id="t-e1">Quand et où</h2>
           <div className="grille2">
-            <label className="champ"><span>Date et heure</span><input className="input" type="datetime-local" value={f.debut} onChange={(e) => ch('debut', e.target.value)} /></label>
-            <label className="champ"><span>Fin (facultatif)</span><input className="input" type="datetime-local" value={f.fin} min={f.debut} onChange={(e) => ch('fin', e.target.value)} /></label>
+            <label className="champ"><span>Date et heure <small>(heure de Paris)</small></span><input className="input" type="datetime-local" value={f.debut} onChange={(e) => ch('debut', e.target.value)} /></label>
+            <label className="champ"><span>Fin (facultatif, heure de Paris)</span><input className="input" type="datetime-local" value={f.fin} min={f.debut} onChange={(e) => ch('fin', e.target.value)} /></label>
           </div>
           {(f.type === 'cours' || f.type === 'atelier' || (f.seances as string[]).length > 0) && (
             <div className="act-seances-form">
@@ -382,7 +382,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
                 <button className="btn o sm" onClick={() => {
                   const l = f.seances as string[]; const dernier = l[l.length - 1] || f.debut;
                   let suivante = '';
-                  if (dernier) { const d = new Date(dernier); d.setDate(d.getDate() + 7); suivante = versLocal(d.toISOString()); }
+                  if (dernier) suivante = localPlusJours(dernier, 7); // même heure de Paris, une semaine plus tard (quel que soit le fuseau du téléphone)
                   ch('seances', [...l, suivante]);
                 }}><Ico n="ajout" taille={22} /> Ajouter une séance (une semaine plus tard)</button>
               </div>
