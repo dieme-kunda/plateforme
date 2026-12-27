@@ -5,6 +5,9 @@
 
 /* --- Liste : la rangée de filtres défile de côté sans élargir la page --- */
 .msg-liste-ecran { grid-template-columns: minmax(0, 1fr); }
+/* Le texte pour lecteur d'écran des compteurs (.sr, en position absolue) doit rester DANS la rangée qui défile :
+   sans bouton positionné, celui du dernier filtre (« Tout », hors écran) élargissait toute la page (557 px à 390 px). */
+.msg-liste-ecran .filtre { position: relative; }
 
 /* --- Liste : présence --- */
 .msg-av { position: relative; display: inline-grid; }
