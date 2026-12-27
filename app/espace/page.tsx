@@ -28,7 +28,7 @@ import SuiviEmploi from '@/components/emploi/SuiviEmploi';
 import Pieces from '@/components/demandes/Pieces';
 import CoinEmploi from '@/components/emploi/CoinEmploi';
 import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
-import { ACCORD_SANTE, COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
+import { ACCORD_SANTE, COLONNES_GUIDE, demandeUrgence, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { FORMULES, lienAffiche, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, FORUM_DATE, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
@@ -1551,6 +1551,8 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
     return () => { fini = true; };
   }, [sb]);
   const guideBrut = guidePour(guides, f.service_id, f.motif);
+  // « Est-ce urgent ? » seulement pour les motifs qui peuvent l'être (santé, deuil, logement, présence, danger, expulsion)
+  const urgenceDemandee = demandeUrgence(guideBrut, f.service_id, f.motif);
   // Rien n'est demandé deux fois : « Pour qui ? », l'urgence, le mode de réponse… sont déjà dans le formulaire ;
   // le bloc « recherche » (emploi) pose déjà le type, le métier, les dates, le CV et la lettre.
   const guide = guideBrut ? { ...guideBrut, questions: guideBrut.questions.filter((q) => !questionEnDouble(guideBrut, q) && !(blocEmploi && questionDuBlocRecherche(q))) } : undefined;
@@ -1588,7 +1590,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
   const envoyer = async () => {
     setErr(''); setEnvoi(true);
     const description = [f.precisions.trim(), `— Pour me recontacter : ${joindre}.`].filter(Boolean).join('\n\n');
-    const ligne: R = { service_id: f.service_id, objet: (f.objet.trim() || f.motif).slice(0, 200), description, urgente: !!f.urgente };
+    const ligne: R = { service_id: f.service_id, objet: (f.objet.trim() || f.motif).slice(0, 200), description, urgente: urgenceDemandee && !!f.urgente };
     if (f.motif) ligne.motif = f.motif.slice(0, 80);
     if (procheChoisi) ligne.pour_personne_id = procheChoisi.personne_id;
     if (Object.keys(reponses).length) ligne.reponses = reponses;
@@ -1619,7 +1621,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
         <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Votre demande est bien partie</h2>
         <p style={{ margin: 0, maxWidth: '52ch' }}>Elle est arrivée au pôle {nomPole(s?.pole_id)}. Une personne de la maison vous recontacte {f.mode === 'email' ? 'par e-mail' : f.mode === 'message' ? 'par message' : 'par téléphone'}. Vous suivez tout ici, et la cloche en haut de l’écran vous prévient quand elle avance.</p>
         {avert && <p className="erreur" style={{ margin: 0 }}>{avert}</p>}
-        {f.urgente && <p style={{ margin: 0 }}><b>C’est urgent ?</b> Pour un décès ou une hospitalisation, appelez aussi le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>}
+        {urgenceDemandee && f.urgente && <p style={{ margin: 0 }}><b>C’est urgent ?</b> Pour un décès ou une hospitalisation, appelez aussi le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>}
       </div>
       <Frise statut="nouvelle" />
       <div className="panneau"><p className="es-lab">Ce qui va se passer</p><ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol></div>
@@ -1692,12 +1694,12 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
             <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })}
               placeholder={confidentiel ? 'Ce dont vous avez besoin concrètement (sans détail médical)' : 'Ce qui s’est passé, les dates, ce que vous avez déjà essayé…'} />
             <small>Sur téléphone, vous pouvez dicter avec le micro du clavier.</small></label>
-          <div className="champ"><span>Est-ce urgent ?</span>
+          {urgenceDemandee && <div className="champ"><span>Est-ce urgent ?</span>
             <div className="tuiles petites" role="radiogroup">
               <button type="button" role="radio" className="tuile" aria-checked={f.urgente === true} onClick={() => setF({ ...f, urgente: true })}><b>Oui, c’est urgent</b><span>Ça ne peut pas attendre quelques jours</span></button>
               <button type="button" role="radio" className="tuile" aria-checked={f.urgente === false} onClick={() => setF({ ...f, urgente: false })}><b>Ça peut attendre</b><span>Quelques jours, c’est possible</span></button>
             </div>
-            {f.urgente && <small>Pour un décès ou une hospitalisation, appelez tout de suite le <a href={URGENCE_TEL}>{URGENCE}</a>.</small>}</div>
+            {f.urgente && <small>Pour un décès ou une hospitalisation, appelez tout de suite le <a href={URGENCE_TEL}>{URGENCE}</a>.</small>}</div>}
         </>)}
 
         {etape === 3 && (<>
@@ -1725,7 +1727,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
             {paires.length > 0 && <div><span>Vos réponses</span><ul className="gd-recap">{paires.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
             {f.precisions.trim() && <div><span>Précisions</span><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{f.precisions.trim()}</p></div>}
             {natureDepot && pieceDepot && <div><span>Pièce jointe</span>{pieceDepot.name}</div>}
-            {f.urgente && <div><span>Urgent</span>Oui</div>}
+            {urgenceDemandee && f.urgente && <div><span>Urgent</span>Oui</div>}
             <div><span>Pour me recontacter</span>{joindre}{' '}<button type="button" className="lien" onClick={() => { setContactOuvert(true); pas(3); }}>Modifier</button></div>
           </div>
           <div className="panneau"><p className="es-lab">Ce qui va se passer</p>

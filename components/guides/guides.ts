@@ -9,7 +9,7 @@ export type Question = { id: string; label: string; type: TypeQuestion; options:
 export type ModePieces = 'aucune' | 'sur_demande' | 'proposee' | 'au_depot';
 /** `pieces`, `pieces_types`, `accord` : colonnes ajoutées par backoffice_fiches.sql. Absentes avant la migration (undefined) : repli `piecesDuMotif`. */
 export type Guide = { cle: string; service_id: string; motif: string; intro: string; questions: Question[]; ordre: number; actif: boolean;
-  pieces?: ModePieces; pieces_types?: string[]; accord?: string | null };
+  pieces?: ModePieces; pieces_types?: string[]; accord?: string | null; urgence?: boolean };
 export type Orientation = { nom: string; quand: string; url: string; tel: string };
 export type ReponseType = { titre: string; texte: string };
 export type Source = { titre: string; url: string; consulte_le: string };
@@ -105,12 +105,28 @@ export function questionEnDouble(g: Guide, q: Question): boolean {
   if (q.prerempli) return false;
   const l = sansAccent(q.label);
   if (/^(pour qui|qui)\s*\??$|qui fait la demande/.test(l)) return true;
-  if (/^(urgence|urgent)$/.test(q.id) || /^est.ce urgent/.test(l)) return true;
+  // L'urgence est posée par le formulaire (seulement pour les motifs qui peuvent l'être : demandeUrgence).
+  // Une question d'id « urgence » qui demande autre chose (Logement : « courrier d'un commissaire de justice ? ») est gardée.
+  if (/^est.ce urgent|^(urgence|urgent)\s*\??$/.test(l) || (/^(urgence|urgent)$/.test(q.id) && /urgen/.test(l))) return true;
   if (g.service_id === 'adhesion' && q.id === 'reponse') return true;
   if (/courrier/.test(sansAccent(g.motif)) && q.id === 'photo') return true;
   if (q.id === 'arbre' || /rempli votre (arbre|fromager)/.test(l)) return true;
   if (g.service_id === 'sante' && /deuil/.test(sansAccent(g.motif)) && (q.id === 'lieu' || q.id === 'contrat')) return true;
   return false;
+}
+
+/**
+ * « Est-ce urgent ? » (décision du président, 27/12) : seulement pour la santé et le handicap, le deuil, le logement ou
+ * l'hébergement, la présence ou l'hôpital, et toute situation de mise en danger ou d'expulsion. Retirée pour les autres motifs.
+ * Sans motif (« Autre chose », texte libre) : posée, la situation peut être une mise en danger.
+ * Source : guides.urgence (backoffice_fiches.sql, section 12) ; sans la colonne (base pas encore à jour) : la même règle ici.
+ */
+export function demandeUrgence(g: Guide | undefined, service: string, motif: string): boolean {
+  if (service === 'sante') return true;
+  if (g && typeof g.urgence === 'boolean') return g.urgence;
+  const m = sansAccent(motif ?? '');
+  if (!m || /autre chose/.test(m)) return true;
+  return /logement|heberg|expuls|danger|deuil|hospital|presence/.test(m);
 }
 
 /** Emploi : le bloc « recherche » pose déjà le type, le métier, les dates, le CV et la lettre ; le guide ne les redemande pas. */
@@ -123,6 +139,7 @@ export function lireGuide(r: any): Guide {
     questions: lireQuestions(r?.questions), ordre: Number(r?.ordre ?? 0) || 0, actif: r?.actif !== false,
     ...(r && 'pieces' in r ? { pieces: txt(r.pieces) as ModePieces, pieces_types: liste(r.pieces_types).map(txt) } : {}),
     ...(r && 'accord' in r ? { accord: r.accord ? txt(r.accord) : null } : {}),
+    ...(r && 'urgence' in r ? { urgence: r.urgence === true } : {}),
   };
 }
 
