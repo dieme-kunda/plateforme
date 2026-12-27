@@ -33,7 +33,7 @@
 /* ---------- Ma famille ---------- */
 .fa-famille { display: grid; gap: 34px; }
 .fa-section { display: grid; gap: 16px; }
-.fa-section > header { display: flex; align-items: end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fa-section > header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .fa-section > header h2 { font-size: clamp(28px, 4vw, 36px); }
 .fa-section > header p { margin: 4px 0 0; color: var(--encre-2); }
 .fa-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 14px; }
@@ -144,7 +144,7 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-lignee { font: 600 var(--t-meta) var(--f-texte); color: var(--bronze-texte); }
 @media (prefers-reduced-motion: reduce) { .fa-bloc-corps { animation: none; } }
 /* Deux champs côte à côte : une aide sous l'un n'étire pas la case de l'autre */
-.fa-fiche .grille2 { align-items: start; }
+.fa-fiche .grille2 { align-items: flex-start; }
 
 /* Retrouver un proche déjà membre par son nom (ChercherProche) */
 .fa-proche { gap: 10px; }

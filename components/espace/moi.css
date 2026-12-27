@@ -12,7 +12,7 @@
 .moi-cat .puces { gap: 8px; }
 .moi-cat .puce-choix { min-height: 48px; font-size: var(--t-meta); padding: 8px 14px; }
 .moi-cat .moi-inter { padding: 4px 0 0; min-height: 48px; border-top: 1px solid var(--trait); }
-.moi-heures { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; padding: 10px 16px 14px; }
+.moi-heures { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; padding: 10px 16px 14px; }
 .moi-heures .champ { flex: 0 1 140px; }
 .moi-heures .champ:only-child, .moi-heures .champ:first-child:nth-last-child(2) { flex-basis: 220px; }
 .moi-heures small { flex: 1 1 200px; font-size: var(--t-meta); }
