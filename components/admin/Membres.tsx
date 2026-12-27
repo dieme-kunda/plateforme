@@ -1,8 +1,10 @@
 'use client';
 // Membres : liste lisible, recherche, filtres en puces, export ; fiche membre complète.
+// Source : liste_membres_bo() (chargée par app/admin/page.tsx) : jamais le lien d'alliance (« Par le mariage »), ni père, mère,
+// conjoint ; formule et cotisation vides pour qui n'a pas voit_finances(). Repli sur profils tant que la base n'a pas la fonction.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { FORMULES, LIENS, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
+import { FORMULES, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, TON_STATUT, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, correspond, estCotisant, etatCarte, eur, exporterCsv, initiales, messageErreur, nomDe, useAdmin, type R } from './outils';
 import { phraseJournal, useNomsJournal } from './Journal';
 import DoublonsArbre from './Doublons';
@@ -17,7 +19,7 @@ export default function Membres({ param }: { param?: string }) {
 
 function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
   const sb = createClient();
-  const { membres, aller } = useAdmin();
+  const { membres, aller, finances } = useAdmin();
   const [q, setQ] = useState('');
   const [filtre, setFiltre] = useState<Filtre>(filtreDepart ?? 'tous');
   const [n, setN] = useState(50);
@@ -49,8 +51,8 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
     .sort((a, b) => `${a.nom ?? ''} ${a.prenom ?? ''}`.localeCompare(`${b.nom ?? ''} ${b.prenom ?? ''}`, 'fr')), [membres, filtre, q, aReprendre]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const exporter = () => exporterCsv(`membres-dieme-kunda-${aujourdhui()}.csv`,
-    ['Numéro', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Ville', 'Département', 'Village', 'Lien', 'Carte', 'Valable jusqu’au', 'Formule', 'Cotisation à jour jusqu’au', 'Bénévole', 'Intervenant', 'Charte signée le'],
-    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, m.telephone, m.ville, m.departement, m.village, LIENS[m.lien] ?? '', etatCarte(m).libelle,
+    ['Numéro', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Ville', 'Département', 'Village', 'Carte', 'Valable jusqu’au', 'Formule', 'Cotisation à jour jusqu’au', 'Bénévole', 'Intervenant', 'Charte signée le'],
+    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, m.telephone, m.ville, m.departement, m.village, etatCarte(m).libelle,
       m.carte_valide_jusquau ?? '', FORMULES[m.formule] ?? '', m.cotisation_a_jour_jusquau ?? '', m.benevole ? 'oui' : '', m.intervenant ? 'oui' : '',
       m.charte_signee_le ? fmtDate(m.charte_signee_le, { dateStyle: 'short' }) : '']));
 
@@ -66,7 +68,7 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
       <Puces<Filtre> label="Filtrer les membres" valeur={filtre} changer={(f) => { setFiltre(f); setN(50); }} options={[
         ['tous', 'Tous', compte('tous')], ['sans_carte', 'Sans carte', compte('sans_carte')], ['active', 'Carte active', compte('active')],
         ['echeance', 'Échéance < 30 j', compte('echeance')], ['expiree', 'Expirée', compte('expiree')], ['suspendue', 'Suspendue', compte('suspendue')],
-        ['cotisants', 'Cotisants', compte('cotisants')], ['seniors', 'Seniors', compte('seniors')], ['benevoles', 'Bénévoles', compte('benevoles')],
+        ...(finances ? [['cotisants', 'Cotisants', compte('cotisants')], ['seniors', 'Seniors', compte('seniors')]] as [Filtre, string, number][] : []), ['benevoles', 'Bénévoles', compte('benevoles')],
         ['intervenants', 'Intervenants', compte('intervenants')], ['gouvernement', 'Gouvernement', compte('gouvernement')],
         ['reprendre', 'Fiche famille à reprendre', aReprendre ? compte('reprendre') : undefined], ['inacheves', 'Inscription inachevée', compte('inacheves')],
       ]} />
@@ -104,14 +106,14 @@ type OngletFiche = 'resume' | 'famille' | 'paiements' | 'demandes' | 'journal';
 
 function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
   const sb = createClient();
-  const { membres, encaisser, admin, rechargerMembres, moi } = useAdmin();
+  const { membres, encaisser, admin, rechargerMembres, moi, finances, aller } = useAdmin();
   const m = membres.find((x) => x.id === id)!;
   const [onglet, setOnglet] = useState<OngletFiche>('resume');
   const [feuille, setFeuille] = useState<'' | 'roles' | 'suspendre' | 'lever'>('');
   const c = etatCarte(m);
   const tel = (m.telephone ?? '').replace(/[^\d+]/g, '');
   const wa = tel ? `https://wa.me/${tel.replace(/^\+/, '').replace(/^0(\d{9})$/, '33$1')}` : null;
-  const aidePar = m.saisie_aidee_par ? membres.find((x) => x.id === m.saisie_aidee_par) : null;
+  const aidePar = m.saisie_aidee_par ? membres.find((x) => x.id === m.saisie_aidee_par) ?? null : null;
 
   return (
     <div className="ad-page">
@@ -134,15 +136,16 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
       </header>
       <div className="ad-fiche-actions">
         <button className="btn xl" onClick={() => encaisser(m)}><Ico n="caisse" /> Encaisser</button>
+        <button className="btn o" onClick={() => aller('dossier', `m/${m.id}`)}><Ico n="dossier" /> Son dossier, son fromager, lui écrire</button>
         <button className="btn o" onClick={() => setFeuille('roles')}>Rôles et pôles</button>
         {c.cle === 'suspendue' ? <button className="btn o" onClick={() => setFeuille('lever')}>Lever la suspension</button>
           : c.cle !== 'sans_carte' && <button className="btn o ad-danger-o" onClick={() => setFeuille('suspendre')}>Suspendre la carte</button>}
       </div>
       <Puces<OngletFiche> label="Rubriques de la fiche" valeur={onglet} changer={setOnglet}
-        options={[['resume', 'Résumé'], ['famille', 'Famille'], ['paiements', 'Paiements'], ['demandes', 'Demandes'], ['journal', 'Journal']]} />
+        options={[['resume', 'Résumé'], ['famille', 'Famille'], ...(finances ? [['paiements', 'Paiements'] as [OngletFiche, string]] : []), ['demandes', 'Demandes'], ['journal', 'Journal']]} />
       {onglet === 'resume' && <Resume m={m} aidePar={aidePar} />}
       {onglet === 'famille' && <FamilleMembre m={m} />}
-      {onglet === 'paiements' && <PaiementsMembre id={m.id} />}
+      {onglet === 'paiements' && finances && <PaiementsMembre id={m.id} />}
       {onglet === 'demandes' && <DemandesMembre id={m.id} />}
       {onglet === 'journal' && <JournalMembre id={m.id} />}
 
@@ -159,6 +162,7 @@ function Ligne({ l, v }: { l: string; v: any }) {
 }
 
 function Resume({ m, aidePar }: { m: R; aidePar?: R | null }) {
+  const { finances } = useAdmin();
   const sb = createClient();
   const [refs, setRefs] = useState<{ langues: R; competences: R; village?: string }>({ langues: {}, competences: {} });
   useEffect(() => {
@@ -180,12 +184,14 @@ function Resume({ m, aidePar }: { m: R; aidePar?: R | null }) {
         <h2 className="ad-h2">Carte et participation</h2>
         <Ligne l="Carte" v={etatCarte(m).libelle} />
         <Ligne l="Valable jusqu’au" v={m.carte_valide_jusquau && fmtDate(m.carte_valide_jusquau, { dateStyle: 'long' })} />
+        {finances && <>
         <Ligne l="Formule" v={FORMULES[m.formule]} />
         <Ligne l="Formule souhaitée" v={m.formule_souhaitee && FORMULES[m.formule_souhaitee]} />
         <Ligne l="Cotisation à jour jusqu’au" v={m.cotisation_a_jour_jusquau && fmtDate(m.cotisation_a_jour_jusquau, { dateStyle: 'long' })} />
+        </>}
         <Ligne l="Rôles" v={[m.benevole && 'Bénévole', m.intervenant && 'Intervenant'].filter(Boolean).join(', ') || 'Aucun'} />
         <Ligne l="Charte signée" v={m.charte_signee_le ? fmtDate(m.charte_signee_le, { dateStyle: 'long', timeStyle: 'short' }) : 'Pas encore'} />
-        <Ligne l="Inscription aidée par" v={aidePar ? nomDe(aidePar) : null} />
+        <Ligne l="Inscription aidée par" v={aidePar ? nomDe(aidePar) : m.saisie_aidee ? 'Oui (saisie aidée)' : null} />
         <Ligne l="Compte créé le" v={m.created_at && fmtDate(m.created_at, { dateStyle: 'long' })} />
       </section>
       <section className="panneau">
@@ -194,7 +200,6 @@ function Resume({ m, aidePar }: { m: R; aidePar?: R | null }) {
         <Ligne l="Téléphone" v={m.telephone} />
         <Ligne l="Né(e) le" v={m.date_naissance && fmtDate(m.date_naissance, { dateStyle: 'long' })} />
         <Ligne l="Ville" v={[m.ville, m.departement && `(${m.departement})`, m.pays && m.pays !== 'France' ? m.pays : ''].filter(Boolean).join(' ')} />
-        <Ligne l="Lien avec la maison" v={LIENS[m.lien]} />
         <Ligne l="Présenté par" v={m.parrain} />
         <Ligne l="Village d’origine" v={refs.village ?? m.village} />
       </section>
@@ -224,14 +229,16 @@ function FamilleMembre({ m }: { m: R }) {
   const [etat, setEtat] = useState<{ arbre?: R; err?: string; personne?: string | null } | null>(null);
   useEffect(() => {
     (async () => {
-      const { data: p } = await sb.from('personnes').select('id').eq('profil_id', m.id).maybeSingle();
+      // V5 (I5) : la fiche personne vient de liste_membres_bo (personne_id) ; plus de lecture directe de personnes
+      const p = m.personne_id ? { id: m.personne_id as string } : null;
       if (!p) { setEtat({ personne: null }); return; }
       const { data, error } = await sb.rpc('arbre', { p_personne: p.id, p_generations: 1, p_collateraux: false });
       setEtat(error ? { err: messageErreur(error), personne: p.id } : { arbre: data as R, personne: p.id });
     })();
   }, [sb, m.id]);
   if (!etat) return <Chargement />;
-  const anciens: [string, any][] = [['Père', m.pere], ['Mère', m.mere], ['Conjoint', m.conjoint], ['Enfants', m.enfants], ['Frères et sœurs', m.fratrie], ['Arrivée des parents', m.annee_arrivee_parents]];
+  // V5 (I5) : ni Père, ni Mère, ni Conjoint (champs de l'ancien formulaire, jamais renvoyés par liste_membres_bo)
+  const anciens: [string, any][] = [['Enfants', m.enfants], ['Frères et sœurs', m.fratrie], ['Arrivée des parents', m.annee_arrivee_parents]];
   const aAnciens = anciens.some(([, v]) => v && String(v).trim());
   const noeuds: R[] = (etat.arbre?.noeuds ?? []).filter((n: R) => n.id !== etat.personne && n.niveau !== 'masque');
   const liens: R[] = etat.arbre?.liens ?? [];
@@ -245,7 +252,7 @@ function FamilleMembre({ m }: { m: R }) {
   const age = (n: R) => n.date_naissance ? `né(e) le ${fmtDate(n.date_naissance, { dateStyle: 'medium' })}` : n.annee_naissance ? `né(e) en ${n.annee_naissance}` : '';
   return (
     <div className="ad-pile">
-      {etat.err && <p className="erreur">Arbre indisponible : {etat.err}</p>}
+      {etat.err && <p className="erreur">Fromager indisponible : {etat.err}</p>}
       {etat.personne === null && <p className="muted">Cette personne n’a pas encore de fiche dans le registre des familles.</p>}
       {etat.arbre && (
         <div className="ad-grille-fiche">
@@ -295,25 +302,41 @@ function PaiementsMembre({ id }: { id: string }) {
   );
 }
 
+/** Demandes du membre : résumé donné par dossier_personne (ses dossiers + ceux faits pour ses proches) ; le gouvernement ne lit
+ *  plus la table demandes (D1). Repli sur la lecture directe tant que la base n'a pas la fonction. */
 function DemandesMembre({ id }: { id: string }) {
   const sb = createClient();
   const { aller } = useAdmin();
   const [l, setL] = useState<R[] | null>(null);
-  useEffect(() => { sb.from('demandes').select('id,objet,statut,urgente,created_at,services(nom)').eq('auteur_id', id).order('created_at', { ascending: false }).then(({ data }) => setL(data ?? [])); }, [sb, id]);
+  useEffect(() => {
+    (async () => {
+      const r = await sb.rpc('dossier_personne', { p_profil: id });
+      if (!r.error && r.data) {
+        const dsr = r.data as R;
+        setL([...((dsr.dossiers as R[]) ?? []), ...((dsr.demandes_pour_proches as R[]) ?? []).map((x) => ({ ...x, pour_proche: true }))]);
+        return;
+      }
+      const { data } = await sb.from('demandes').select('id,objet,statut,urgente,created_at,services(nom)').eq('auteur_id', id).order('created_at', { ascending: false });
+      setL(((data as R[]) ?? []).map((x) => ({ ...x, service: x.services?.nom })));
+    })();
+  }, [sb, id]);
   if (!l) return <Chargement />;
   return (
     <div className="ad-pile">
       {!l.length ? <Vide titre="Aucune demande visible." /> : (
         <ul className="ad-liste">
-          {l.map((d) => (
-            <li key={d.id}><button className="ad-ligne-membre" onClick={() => aller('demandes', d.id)}>
-              <span className="ad-lm-txt"><b>{d.objet}</b><span>{d.services?.nom} · {fmtDate(d.created_at, { dateStyle: 'medium' })}</span></span>
-              <span className="pastille">{STATUTS_DEMANDE[d.statut]}</span>
-            </button></li>
-          ))}
+          {l.map((d) => {
+            const conf = d.niveau === 'confidentiel';
+            return (
+              <li key={d.id}><button className="ad-ligne-membre" onClick={() => aller('demandes', d.id)}>
+                <span className="ad-lm-txt"><b>{conf ? 'Accompagnement confidentiel' : d.objet ?? d.service}</b>
+                  <span>{[d.numero, conf ? '' : d.service, d.pour_proche ? 'pour un proche' : '', fmtDate(d.created_at, { dateStyle: 'medium' })].filter(Boolean).join(' · ')}</span></span>
+                <span className={`pastille ${TON_STATUT[d.statut] ?? ''}`}>{STATUTS_DEMANDE[d.statut]}</span>
+              </button></li>);
+          })}
         </ul>
       )}
-      <p className="small">Les demandes de santé n’apparaissent pas ici : elles restent confidentielles.</p>
+      <p className="small">Les demandes de santé n’apparaissent qu’au référent et à la direction du pôle Solidarité.</p>
     </div>
   );
 }

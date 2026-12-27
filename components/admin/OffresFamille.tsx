@@ -26,9 +26,10 @@ export default function OffresFamille() {
     const res = await Promise.all(ids.map((id) => sb.rpc('auteur_offre', { p_offre: id }).then(({ data: a }) => [id, ((a as R[]) ?? [])[0] ?? null] as [string, R | null])));
     setAuteurs(Object.fromEntries(res.filter(([, a]) => a)) as Record<string, R>);
     if (ids.length) {
-      const { data: d } = await sb.from('demandes').select('offre_id').in('offre_id', ids);
+      // V5 (M7) : compteur par interets_offres() (la table demandes n'est plus lisible par le gouvernement)
+      const { data: d } = await sb.rpc('interets_offres', { p_offres: ids });
       const n: Record<string, number> = {};
-      ((d as R[]) ?? []).forEach((x) => { n[x.offre_id] = (n[x.offre_id] ?? 0) + 1; });
+      ((d as R[]) ?? []).forEach((x) => { n[x.offre_id] = Number(x.n ?? 0); });
       setInteret(n);
     }
   }, [sb]);

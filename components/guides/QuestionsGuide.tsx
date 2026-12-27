@@ -1,26 +1,64 @@
 'use client';
 // Questions d'un guide, posées à la famille au moment de sa demande (et dans l'aperçu du back-office).
-// Toutes facultatives ; « Je ne sais pas » toujours possible. Puces à toucher pour les choix, champs courts sinon.
-import { Fragment, type ReactNode } from 'react';
-import { JE_NE_SAIS_PAS, type Guide, type Question, type Valeurs } from './guides';
+// Toutes facultatives. Puces à toucher pour les choix (avec « Je ne sais pas »), champs courts sinon (laisser vide suffit).
+// Ce que la maison sait déjà (`connus`, clé « prerempli » de la question) n'est pas redemandé : « Nous savons déjà : … — Modifier ».
+// Une question à condition (« si ») n'apparaît que si la réponse attendue a été donnée.
+import { Fragment, useState, type ReactNode } from 'react';
+import { JE_NE_SAIS_PAS, questionVisible, type Guide, type Question, type Valeurs } from './guides';
 import './guides.css';
 import { ChampSuggestions, sourcePourLibelle } from '@/components/saisie/Suggestions';
 
-export default function QuestionsGuide({ guide, valeurs, changer, titre = 'Pour bien vous orienter' }: {
-  guide: Guide; valeurs: Valeurs; changer: (v: Valeurs) => void; titre?: string;
+const rempli = (x: string | string[] | undefined) => (Array.isArray(x) ? x.length > 0 : !!x?.trim());
+
+/** Questions à montrer : condition « si » remplie, et valeur inconnue (ou « Modifier » touché). */
+export function questionsAPoser(guide: Guide, valeurs: Valeurs, connus: Record<string, string> = {}, ouvertes: Set<string> = new Set()) {
+  return guide.questions.filter((q) => questionVisible(q, valeurs) && !(q.prerempli && connus[q.prerempli] && !ouvertes.has(q.id) && !rempli(valeurs[q.id])));
+}
+
+/** Réponses connues à enregistrer avec la demande (la personne les a vues) : id de question → valeur, sauf si elle a modifié. */
+export function reponsesConnues(guide: Guide | undefined, valeurs: Valeurs, connus: Record<string, string> = {}): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const q of guide?.questions ?? []) {
+    const v = q.prerempli ? connus[q.prerempli] : '';
+    if (v && !rempli(valeurs[q.id]) && questionVisible(q, valeurs)) out[q.id] = v.slice(0, 500);
+  }
+  return out;
+}
+
+export default function QuestionsGuide({ guide, valeurs, changer, titre = 'Pour bien vous orienter', connus = {} }: {
+  guide: Guide; valeurs: Valeurs; changer: (v: Valeurs) => void; titre?: string; connus?: Record<string, string>;
 }) {
+  const [ouvertes, setOuvertes] = useState<Set<string>>(new Set());
   if (!guide.questions.length && !guide.intro.trim()) return null;
-  const n = guide.questions.filter((q) => { const x = valeurs[q.id]; return Array.isArray(x) ? x.length > 0 : !!x?.trim(); }).length;
+  const aPoser = questionsAPoser(guide, valeurs, connus, ouvertes);
+  const deja = guide.questions.filter((q) => questionVisible(q, valeurs) && q.prerempli && connus[q.prerempli] && !aPoser.includes(q));
+  const n = aPoser.filter((q) => rempli(valeurs[q.id])).length;
+  const modifier = (q: Question) => {
+    const v = connus[q.prerempli ?? ''] ?? '';
+    const options = q.type === 'oui_non' ? ['Oui', 'Non'] : q.options;
+    // Choix : on ne coche que si la valeur connue est une des réponses possibles ; texte : la valeur est reprise telle quelle
+    const depart = q.type === 'texte' || q.type === 'nombre' ? v : options.includes(v) ? [v] : [];
+    setOuvertes((o) => new Set(o).add(q.id));
+    changer({ ...valeurs, [q.id]: depart });
+  };
   return (
     <section className="gd-questions" aria-labelledby={`gd-t-${guide.cle}`}>
       <div className="gd-q-tete">
         <h3 id={`gd-t-${guide.cle}`}>{titre}</h3>
         {guide.intro.trim() && <p>{guide.intro.trim()}</p>}
-        {guide.questions.length > 0 && <p className="gd-facultatif">Toutes les questions sont facultatives : répondez à ce que vous savez{n ? ` (${n} sur ${guide.questions.length})` : ''}.</p>}
+        {aPoser.length > 0 && <p className="gd-facultatif">Toutes les questions sont facultatives : répondez à ce que vous savez{n ? ` (${n} sur ${aPoser.length})` : ''}.</p>}
       </div>
-      {guide.questions.length > 0 && (
+      {deja.length > 0 && (
+        <div className="gd-connus" role="group" aria-label="Ce que nous savons déjà">
+          <p className="gd-connus-t">Nous savons déjà :</p>
+          <ul>{deja.map((q) => (
+            <li key={q.id}><span>{q.label.replace(/\s*\?$/, '')} : <b>{connus[q.prerempli!]}</b></span>
+              <button type="button" className="lien" onClick={() => modifier(q)}>Modifier</button></li>))}</ul>
+        </div>
+      )}
+      {aPoser.length > 0 && (
         <ol className="gd-q-liste">
-          {guide.questions.map((q, i) => (
+          {aPoser.map((q, i) => (
             <li key={q.id}><UneQuestion q={q} num={i + 1} valeur={valeurs[q.id]} changer={(x) => changer({ ...valeurs, [q.id]: x })} /></li>
           ))}
         </ol>
@@ -47,7 +85,6 @@ function UneQuestion({ q, num, valeur, changer }: { q: Question; num: number; va
           <input id={idq} className="input" value={v === JE_NE_SAIS_PAS ? '' : v} maxLength={q.type === 'nombre' ? 12 : 200}
             inputMode={q.type === 'nombre' ? 'decimal' : undefined} aria-describedby={q.aide ? `${idq}-aide` : undefined}
             onChange={(e) => changer(q.type === 'nombre' ? e.target.value.replace(/[^\d.,\s]/g, '') : e.target.value)} />)}
-          <button type="button" className="puce-choix" aria-pressed={v === JE_NE_SAIS_PAS} onClick={() => changer(v === JE_NE_SAIS_PAS ? '' : JE_NE_SAIS_PAS)}>{JE_NE_SAIS_PAS}</button>
         </div>
       </div>
     );

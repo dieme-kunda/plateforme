@@ -21,9 +21,10 @@ export function typeSelonAge(age?: number | null): string {
   return 'emploi';
 }
 
-/** Motifs qui ouvrent le bloc « recherche » (stage, emploi, alternance). */
+/** Motifs qui ouvrent le bloc « recherche » (stage, emploi, alternance) : seulement le service Emploi & stage.
+ *  L'orientation (Jeunesse) n'est pas une recherche de stage : elle garde son guide et son suivi simple. */
 export const estRechercheEmploi = (service?: string, motif?: string) =>
-  (service === 'emploi' && /stage|emploi|alternance|job/i.test(motif ?? '')) || (service === 'jeunesse' && /stage/i.test(motif ?? ''));
+  service === 'emploi' && /stage|emploi|alternance|job/i.test(motif ?? '');
 
 export const STATUTS_CANDIDATURE: [string, string][] = [
   ['a_envoyer', 'À envoyer'], ['envoyee', 'Envoyée'], ['relancee', 'Relancée'], ['entretien', 'Entretien'], ['obtenue', 'Obtenu'], ['refusee', 'Pas retenu'],

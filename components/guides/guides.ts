@@ -3,8 +3,13 @@
 // Sans guide pour un motif, rien ne change : les fonctions renvoient des listes vides.
 
 export type TypeQuestion = 'choix' | 'multi' | 'oui_non' | 'texte' | 'nombre';
-export type Question = { id: string; label: string; type: TypeQuestion; options: string[]; aide?: string };
-export type Guide = { cle: string; service_id: string; motif: string; intro: string; questions: Question[]; ordre: number; actif: boolean };
+/** `prerempli` : clé d'une valeur déjà connue (profil, fiche du proche, foyer) ; `si` : question posée seulement si la réponse à `si.id` contient un des textes. */
+export type Question = { id: string; label: string; type: TypeQuestion; options: string[]; aide?: string; prerempli?: string; si?: { id: string; contient: string[] } };
+/** Mode des pièces jointes côté famille (guides.pieces, BACKOFFICE_CONTRAT §6.3). */
+export type ModePieces = 'aucune' | 'sur_demande' | 'proposee' | 'au_depot';
+/** `pieces`, `pieces_types`, `accord` : colonnes ajoutées par backoffice_fiches.sql. Absentes avant la migration (undefined) : repli `piecesDuMotif`. */
+export type Guide = { cle: string; service_id: string; motif: string; intro: string; questions: Question[]; ordre: number; actif: boolean;
+  pieces?: ModePieces; pieces_types?: string[]; accord?: string | null; urgence?: boolean };
 export type Orientation = { nom: string; quand: string; url: string; tel: string };
 export type ReponseType = { titre: string; texte: string };
 export type Source = { titre: string; url: string; consulte_le: string };
@@ -19,7 +24,8 @@ export const TYPES_QUESTION: [TypeQuestion, string][] = [
   ['choix', 'Un seul choix'], ['multi', 'Plusieurs choix'], ['oui_non', 'Oui / Non'], ['texte', 'Texte court'], ['nombre', 'Nombre'],
 ];
 export const JE_NE_SAIS_PAS = 'Je ne sais pas';
-export const COLONNES_GUIDE = 'cle,service_id,motif,intro,questions,ordre,actif';
+// « * » : prend aussi pieces, pieces_types et accord dès que la base les a (backoffice_fiches.sql), sans casser avant.
+export const COLONNES_GUIDE = '*';
 
 const txt = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const liste = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -41,14 +47,99 @@ export function lireQuestions(v: unknown): Question[] {
     const options = liste(q.options).map((o) => txt(o).trim()).filter(Boolean);
     // Un « choix » sans options devient un champ texte plutôt qu'une question vide
     const t: TypeQuestion = (type === 'choix' || type === 'multi') && !options.length ? 'texte' : type;
-    return [{ id, label, type: t, options, aide: txt(q.aide).trim() || undefined }];
+    const prerempli = txt(q.prerempli).trim() || undefined;
+    const si = q.si && typeof q.si === 'object' && txt(q.si.id).trim()
+      ? { id: txt(q.si.id).trim(), contient: (Array.isArray(q.si.contient) ? q.si.contient : [q.si.contient]).map((x: unknown) => txt(x).trim()).filter(Boolean) }
+      : undefined;
+    return [{ id, label, type: t, options, aide: txt(q.aide).trim() || undefined, ...(prerempli ? { prerempli } : {}), ...(si && si.contient.length ? { si } : {}) }];
   });
 }
+
+/** Condition « si » : vraie quand la réponse à la question citée contient l'un des textes (sans tenir compte des majuscules). */
+export function questionVisible(q: Question, v: Valeurs): boolean {
+  if (!q.si) return true;
+  const x = v[q.si.id];
+  const rep = sansAccent(Array.isArray(x) ? x.join(' | ') : x ?? '');
+  return !!rep && q.si.contient.some((c) => rep.includes(sansAccent(c)));
+}
+
+const MODES_PIECES: ModePieces[] = ['aucune', 'sur_demande', 'proposee', 'au_depot'];
+const TYPES_LIBRES = ['cv', 'lettre', 'justificatif', 'photo', 'courrier', 'autre'];
+/**
+ * Pièces jointes d'un motif : la valeur de la base (guides.pieces) quand elle existe, sinon le même tableau que la migration
+ * (BACKOFFICE_CONTRAT §6.3). Jamais `identite` ni `etat_civil` en libre-service.
+ */
+export function piecesDuMotif(guide: Guide | undefined, service?: string | null, motif?: string | null): { mode: ModePieces; types: string[] } {
+  if (guide?.pieces && MODES_PIECES.includes(guide.pieces)) {
+    return { mode: guide.pieces, types: (guide.pieces_types ?? []).filter((t) => TYPES_LIBRES.includes(t)) };
+  }
+  const m = sansAccent(motif ?? '');
+  switch (service) {
+    case 'sante': return { mode: /presence|visite/.test(m) ? 'aucune' : 'sur_demande', types: [] };
+    case 'demarches': return /courrier a comprendre/.test(m) ? { mode: 'au_depot', types: ['courrier'] } : { mode: 'proposee', types: ['courrier', 'justificatif', 'autre'] };
+    case 'emploi':
+      if (/entretien/.test(m)) return { mode: 'au_depot', types: ['cv', 'autre'] };
+      if (/stage|emploi|cv/.test(m)) return { mode: 'au_depot', types: ['cv', 'lettre'] };
+      return { mode: 'proposee', types: ['cv', 'lettre', 'autre'] };
+    case 'projet': return { mode: 'proposee', types: ['autre', 'justificatif'] };
+    case 'village': return /projet/.test(m) ? { mode: 'proposee', types: ['autre', 'justificatif'] } : { mode: 'sur_demande', types: [] };
+    case 'jeunesse': return m === 'orientation' ? { mode: 'proposee', types: ['justificatif', 'autre'] } : { mode: 'sur_demande', types: [] };
+    case 'famille': return /mariage/.test(m) ? { mode: 'proposee', types: ['autre', 'photo'] } : { mode: 'sur_demande', types: [] };
+    case 'culture':
+      if (/histoire/.test(m)) return { mode: 'proposee', types: ['autre', 'photo'] };
+      return { mode: /joola/.test(m) ? 'aucune' : 'sur_demande', types: [] };
+    case 'adhesion': return { mode: /une question/.test(m) ? 'aucune' : 'sur_demande', types: [] };
+    default: return { mode: 'sur_demande', types: [] };
+  }
+}
+
+/** Texte de l'accord santé quand la base n'a pas encore guides.accord (même texte que backoffice_fiches.sql §4). */
+export const ACCORD_SANTE = 'J’accepte que les personnes du pôle Solidarité qui suivent ma demande lisent mes réponses. Je ne donne aucun détail médical (maladie, traitement, diagnostic).';
+
+/**
+ * Questions retirées en base par backoffice_fiches.sql (§6.2), masquées ici aussi tant que la migration n'est pas passée :
+ * « Pour qui ? » (le formulaire le demande déjà), l'urgence (idem), le mode de réponse (étape « Comment vous joindre »),
+ * la photo du courrier (bouton de dépôt), « Avez-vous rempli votre arbre ? » (connu), lieu et contrat du deuil (à l'appel).
+ */
+export function questionEnDouble(g: Guide, q: Question): boolean {
+  if (q.prerempli) return false;
+  const l = sansAccent(q.label);
+  if (/^(pour qui|qui)\s*\??$|qui fait la demande/.test(l)) return true;
+  // L'urgence est posée par le formulaire (seulement pour les motifs qui peuvent l'être : demandeUrgence).
+  // Une question d'id « urgence » qui demande autre chose (Logement : « courrier d'un commissaire de justice ? ») est gardée.
+  if (/^est.ce urgent|^(urgence|urgent)\s*\??$/.test(l) || (/^(urgence|urgent)$/.test(q.id) && /urgen/.test(l))) return true;
+  if (g.service_id === 'adhesion' && q.id === 'reponse') return true;
+  if (/courrier/.test(sansAccent(g.motif)) && q.id === 'photo') return true;
+  if (q.id === 'arbre' || /rempli votre (arbre|fromager)/.test(l)) return true;
+  if (g.service_id === 'sante' && /deuil/.test(sansAccent(g.motif)) && (q.id === 'lieu' || q.id === 'contrat')) return true;
+  return false;
+}
+
+/**
+ * « Est-ce urgent ? » (décision du président, 27/12) : seulement pour la santé et le handicap, le deuil, le logement ou
+ * l'hébergement, la présence ou l'hôpital, et toute situation de mise en danger ou d'expulsion. Retirée pour les autres motifs.
+ * Sans motif (« Autre chose », texte libre) : posée, la situation peut être une mise en danger.
+ * Source : guides.urgence (backoffice_fiches.sql, section 12) ; sans la colonne (base pas encore à jour) : la même règle ici.
+ */
+export function demandeUrgence(g: Guide | undefined, service: string, motif: string): boolean {
+  if (service === 'sante') return true;
+  if (g && typeof g.urgence === 'boolean') return g.urgence;
+  const m = sansAccent(motif ?? '');
+  if (!m || /autre chose/.test(m)) return true;
+  return /logement|heberg|expuls|danger|deuil|hospital|presence/.test(m);
+}
+
+/** Emploi : le bloc « recherche » pose déjà le type, le métier, les dates, le CV et la lettre ; le guide ne les redemande pas. */
+const IDS_RECHERCHE = ['niveau', 'duree', 'domaine', 'cv', 'lettre', 'age', 'recherche', 'aide', 'situation'];
+export const questionDuBlocRecherche = (q: Question) => IDS_RECHERCHE.includes(q.id) || /domaine|m[ée]tier|\bcv\b|lettre|dur[ée]e du stage|tranche d.[âa]ge/i.test(q.label);
 
 export function lireGuide(r: any): Guide {
   return {
     cle: txt(r?.cle), service_id: txt(r?.service_id), motif: txt(r?.motif), intro: txt(r?.intro),
     questions: lireQuestions(r?.questions), ordre: Number(r?.ordre ?? 0) || 0, actif: r?.actif !== false,
+    ...(r && 'pieces' in r ? { pieces: txt(r.pieces) as ModePieces, pieces_types: liste(r.pieces_types).map(txt) } : {}),
+    ...(r && 'accord' in r ? { accord: r.accord ? txt(r.accord) : null } : {}),
+    ...(r && 'urgence' in r ? { urgence: r.urgence === true } : {}),
   };
 }
 
@@ -138,7 +229,7 @@ export function dejaRepondues(questions: string[], connus: Connu[]): Map<number,
       const communs = k.propres.filter((x) => rq.includes(x)).length;
       if (k.propres.length && communs >= Math.min(2, k.propres.length)) return communs;
       if (k.plat.length >= 6 && pq.includes(` ${k.plat} `)) return 1;
-      if (k.mots.some((m) => rq.includes(m))) return 1;
+      if (k.mots.some((m) => rq.includes(m) || pq.includes(` ${m} `))) return 1;
       return 0;
     });
     const max = Math.max(0, ...notes);

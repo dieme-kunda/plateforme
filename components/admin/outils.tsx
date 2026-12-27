@@ -5,7 +5,7 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif' | 'offres';
+export type Vue = 'accueil' | 'personnes' | 'dossier' | 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif' | 'offres';
 
 /** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
 export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };
@@ -22,7 +22,12 @@ export type Ctx = {
   enLigne: boolean;
   poles: PoleAcces[];      // pôles de la personne (mes_acces)
   peutPointer: boolean;    // accès au scanner d'accueil (peut_pointer() en base)
-  tresorerie: boolean;     // est_tresorerie() : bureau ou pôle Finances (hors jeune relève)
+  tresorerie: boolean;     // est_tresorerie() : mes_acces().tresorerie (trésorier et adjoint compris)
+  registre?: boolean;      // gouvernement, président, vice-président, secrétariat : registre des membres
+  direction?: boolean;     // président ou vice-président (est_direction_bureau)
+  secretariat?: boolean;   // secrétaire ou secrétaire adjoint (est_secretariat)
+  finances?: boolean;      // voit_finances() : trésorier, trésorier adjoint, présidence
+  membresCharges?: boolean; // la liste des fiches (membres) a été lue au moins une fois
 };
 export const AdminCtx = createContext<Ctx | null>(null);
 export const useAdmin = () => {
@@ -31,13 +36,15 @@ export const useAdmin = () => {
   return c;
 };
 
-// Colonnes lues sur les profils (sans la signature, lourde)
+// Colonnes lues sur le profil de la personne connectée (sans la signature, lourde).
+// V5 : jamais le lien d'alliance (lien), pere, mere, conjoint, le jeton de carte ni les champs financiers :
+// le back-office n'en a pas besoin, et la liste des membres vient de liste_membres_bo() (BACKOFFICE_CONTRAT §3.9).
 export const COLONNES_PROFIL = [
   'id', 'numero_membre', 'email', 'telephone', 'prenom', 'nom', 'date_naissance', 'ville', 'pays', 'village', 'village_id',
-  'departement', 'metier', 'lien', 'parrain', 'pere', 'mere', 'annee_arrivee_parents', 'conjoint', 'enfants', 'fratrie',
+  'departement', 'metier', 'parrain', 'annee_arrivee_parents', 'enfants', 'fratrie',
   'langues', 'langues_codes', 'competences', 'competences_codes', 'disponibilites', 'disponibilites_codes', 'apport', 'apport_codes',
-  'foyer_parent_id', 'formule', 'formule_souhaitee', 'declare_senior', 'statut', 'carte_valide_jusquau', 'cotisation_a_jour_jusquau',
-  'carte_jeton', 'role', 'intervenant', 'benevole', 'charte_signee_le', 'consentement_rgpd', 'consentement_image', 'visible_annuaire',
+  'foyer_parent_id', 'statut', 'carte_valide_jusquau',
+  'role', 'intervenant', 'benevole', 'charte_signee_le', 'consentement_rgpd', 'consentement_image', 'visible_annuaire',
   'consentement_nouvelles', 'saisie_aidee_par', 'fiche_complete', 'created_at', 'fonction_bureau',
 ].join(',');
 

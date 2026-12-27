@@ -35,7 +35,7 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
     const { error } = oui ? await sb.rpc('c_est_moi', { p_fiche: r.id }) : await sb.rpc('pas_moi', { p_fiche: r.id });
     setOccupe('');
     if (error) return setMsg({ t: messageErreur(error), ok: false });
-    setMsg({ t: oui ? 'C’est fait : vous êtes relié à l’arbre de votre famille. Vos parents, vos frères et vos sœurs apparaissent dans votre arbre.' : 'C’est noté : nous ne vous la proposerons plus.', ok: true });
+    setMsg({ t: oui ? 'C’est fait : vous êtes relié au fromager de votre famille. Vos parents, vos frères et vos sœurs apparaissent dans votre fromager.' : 'C’est noté : nous ne vous la proposerons plus.', ok: true });
     await charger();
     if (oui) { signalerChangementFamille(); onRelie?.(); }
   };
@@ -43,7 +43,7 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
   if (!liste.length && !msg) return null;
   return (
     <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-deja">
-      {liste.length > 0 && <header><div><h2 id="fa-t-deja">Vous êtes peut-être déjà dans l’arbre</h2>
+      {liste.length > 0 && <header><div><h2 id="fa-t-deja">Vous êtes peut-être déjà dans le fromager</h2>
         <p>Un proche vous a déjà ajouté à sa famille. Si c’est bien vous, votre fiche prend sa place et vous êtes relié à lui tout de suite.</p></div></header>}
       {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status" aria-live="polite">{msg.t}</p>}
       {liste.map((r) => (
@@ -89,7 +89,7 @@ export function PropositionsFusion({ onChange }: { onChange?: () => void }) {
   return (
     <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-fusion">
       <header><div><h2 id="fa-t-fusion">Une même personne, deux fiches{'\u00a0'}?</h2>
-        <p>Quand deux proches ajoutent la même personne, on réunit les deux fiches pour que l’arbre reste juste.</p></div></header>
+        <p>Quand deux proches ajoutent la même personne, on réunit les deux fiches pour que le fromager reste juste.</p></div></header>
       {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status" aria-live="polite">{msg.t}</p>}
       {recues.map((p) => (
         <div className="fa-demande" key={p.id}>

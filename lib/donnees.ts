@@ -22,7 +22,7 @@ export type Service = { id: string; nom: string; description: string | null; pol
 export const POLES: Pole[] = [
   { id: 'juridique', nom: 'Juridique & Protection des familles', mission: "Aller au-devant des familles : assurances, banque, rapatriement, droits. Informer, orienter, puis mettre en relation avec l'avocate de l'organisation.", ordre: 1 },
   { id: 'finances', nom: 'Finances & Développement', mission: "Bâtir le budget, chercher les ressources : subventions, sponsors, partenariats et avantages de la carte d'adhérent.", ordre: 2 },
-  { id: 'solidarite', nom: 'Solidarité', mission: "D'abord l'accompagnement humain : bénévoles visiteurs, appels aux parents isolés, présence dans les épreuves.", ordre: 3 },
+  { id: 'solidarite', nom: 'Solidarité', mission: "D'abord l'accompagnement humain : accompagnants qui rendent visite, appels aux parents isolés, présence dans les épreuves.", ordre: 3 },
   { id: 'culture', nom: 'Culture & Patrimoine', mission: 'Cours de joola, mémoire des anciens, chants, danses, villages, registre des familles.', ordre: 4 },
   { id: 'education', nom: 'Éducation & Jeunesse', mission: 'Accompagner chaque jeune, de nos racines jusqu’à son avenir : orientation et avenir, programme citoyen, culture et sorties, voyage Sénégal 2027.', ordre: 5 },
   { id: 'communication', nom: 'Communication, Média & Édition', mission: 'Réseaux, site, magazine, relais interne, archives photo et vidéo.', ordre: 6 },
@@ -70,13 +70,21 @@ export const LIENS: Record<string, string> = {
   ami: 'Ami de la maison Diémé',
 };
 
+/** Lien avec la maison tel qu'on l'affiche : « Par le mariage » (lien d'alliance) n'est jamais montré, ni à l'écran ni dans un export (décision du président). */
+export const lienAffiche = (k?: string | null) => (!k || k === 'mariage' ? '' : LIENS[k] ?? '');
+
 export const STATUTS_CARTE: Record<string, string> = {
   sans_carte: 'Pas encore de carte', active: 'Carte active', expiree: 'Carte expirée', suspendue: 'Carte suspendue',
 };
 export const FORMULES: Record<string, string> = { carte_seule: 'Carte seule', cotisant: 'Cotisant', senior: 'Cotisant senior' };
+/** Statuts d'une demande : mêmes mots et mêmes couleurs dans l'espace des familles et dans le back-office.
+ *  Résolue = le besoin est réglé (seule à porter la coche ✓) ; Clôturée = fermée sans suite, ou annulée par la famille. */
 export const STATUTS_DEMANDE: Record<string, string> = {
-  nouvelle: 'Nouvelle', prise_en_charge: 'Prise en charge', en_cours: 'En cours', resolue: 'Résolue', close: 'Close',
+  nouvelle: 'Nouvelle', prise_en_charge: 'Prise en charge', en_cours: 'En cours', resolue: 'Résolue', close: 'Clôturée',
 };
+/** Couleur de la pastille (classe CSS) : à attendre (orange), en cours (neutre), résolue (vert), clôturée (neutre, jamais verte). */
+export const TON_STATUT: Record<string, string> = { nouvelle: 'att', prise_en_charge: '', en_cours: '', resolue: 'ok', close: '' };
+export const AIDE_STATUTS = 'Résolue : le besoin est réglé. Clôturée : fermée sans suite, ou annulée par la famille.';
 export const FONCTIONS: Record<string, string> = { responsable: 'Responsable de pôle', adjoint: 'Adjoint', charge_mission: 'Chargé de mission', jeune_releve: 'Jeune de la relève' };
 export const OBJETS_PAIEMENT: Record<string, string> = {
   carte: "Carte d'adhésion", cotisation_mensuelle: 'Cotisation mensuelle', cotisation_senior: 'Cotisation senior',

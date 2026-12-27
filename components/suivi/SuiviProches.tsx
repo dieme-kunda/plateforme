@@ -2,10 +2,10 @@
 /* Suivi de mes proches (espace membre) :
    - mes parents : je deviens leur référent, j'ajoute un frère ou une sœur, je lis les rapports des visites et démarches ;
    - mes enfants aux cours : présence à chaque séance et bilan du mois.
-   Les rapports sont écrits par les intervenants et bénévoles (EcrireRapport). */
+   Les rapports sont écrits par les intervenants et les accompagnants (EcrireRapport). */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { STATUTS_DEMANDE, fmtDate, fmtHeure } from '@/lib/donnees';
+import { STATUTS_DEMANDE, TON_STATUT, fmtDate, fmtHeure } from '@/lib/donnees';
 
 type R = Record<string, any>;
 
@@ -113,7 +113,7 @@ function CarteProche({ p, recharger, aller }: { p: R; recharger: () => void; all
           {demandes.length > 0 && (<>
             <span className="es-lab" style={{ margin: '6px 0 0' }}>Les demandes pour {pr}</span>
             <ul className="sv-seances">{demandes.map((d) => (
-              <li key={d.id}><span>{d.objet} · {fmtDate(d.created_at, { day: 'numeric', month: 'short' })}</span><span className={`pastille ${d.statut === 'close' ? 'ok' : 'att'}`}>{STATUTS_DEMANDE[d.statut] ?? d.statut}</span></li>))}</ul>
+              <li key={d.id}><span>{d.objet} · {fmtDate(d.created_at, { day: 'numeric', month: 'short' })}</span><span className={`pastille ${TON_STATUT[d.statut] ?? ''}`}>{STATUTS_DEMANDE[d.statut] ?? d.statut}</span></li>))}</ul>
           </>)}
           <span className="es-lab" style={{ margin: '6px 0 0' }}>Les rapports</span>
           {rapports === null ? <p className="muted" style={{ margin: 0 }}>…</p> : !rapports.length ? (

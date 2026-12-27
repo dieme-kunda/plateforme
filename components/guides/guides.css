@@ -156,3 +156,12 @@ textarea.input.gd-grand { min-height: 260px; }
 .gd-deja label { background: var(--ok-bg); cursor: default; }
 .gd-deja span { display: grid; gap: 2px; }
 .gd-deja small { color: var(--ok); font-size: 15px; }
+
+/* « Nous savons déjà » : valeurs reprises du profil ou de la fiche du proche, modifiables */
+.gd-connus { display: grid; gap: 8px; padding: 14px 16px; border-radius: 12px; background: var(--creme, #f7f1e6); border: 1px solid rgba(0,0,0,.08); }
+.gd-connus-t { margin: 0; font-weight: 700; }
+.gd-connus ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.gd-connus li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }
+.gd-accord { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; border: 2px solid var(--bronze, #9a6b3a); }
+.gd-accord input { width: 26px; height: 26px; flex: none; margin-top: 2px; }
+.gd-deja-repli { margin-top: 10px; } .gd-deja-repli summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }

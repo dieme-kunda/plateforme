@@ -139,7 +139,8 @@ export function useNoms(ids: (string | null | undefined)[]) {
   const cle = manquants.join(',');
   useEffect(() => {
     if (!manquants.length) return;
-    sb.from('profils').select('id,prenom,nom').in('id', manquants.slice(0, 200)).then(({ data }) => {
+    // V5 (I5) : noms_profils() (prénom, nom seulement) ; la table profils n'est plus lisible pour les autres comptes
+    sb.rpc('noms_profils', { p_ids: manquants.slice(0, 200) }).then(({ data }) => {
       const n: Record<string, string> = {};
       for (const i of manquants) n[i] = '';
       for (const p of (data as R[]) ?? []) n[p.id] = nomDe(p);

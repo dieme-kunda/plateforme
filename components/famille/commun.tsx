@@ -104,6 +104,8 @@ export function ageDe(dateIso?: string | null, annee?: number | null): number | 
 }
 export const estMineurDate = (dateIso?: string | null) => { const a = ageDe(dateIso); return a !== null && a < 18; };
 /** « 1920 – 1990 », « née en 1955 », « 9 ans » */
+/** Mention sobre pour une personne qui nous a quittés (jamais de croix après le nom). */
+export const decedeTexte = (p: Partial<Personne>) => (p.sexe === 'F' ? 'décédée' : p.sexe === 'M' ? 'décédé' : 'décédé(e)');
 export function datesTexte(p: Partial<Personne>): string {
   const n = p.annee_naissance ?? (p.date_naissance ? new Date(p.date_naissance).getFullYear() : null);
   const d = p.annee_deces ?? (p.date_deces ? new Date(p.date_deces).getFullYear() : null);
@@ -614,10 +616,10 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       {/* ---------- Identité (toujours visible) ---------- */}
       <section className="fa-bloc-ouvert" aria-labelledby={`${uid}-t-id`}>
         <h4 className="fa-bloc-titre" id={`${uid}-t-id`}>Identité</h4>
-        <p className="fa-bloc-but">Pour la reconnaître dans l’arbre et le registre des familles (pôle Culture & Patrimoine). Seul le prénom est demandé.</p>
+        <p className="fa-bloc-but">Pour la reconnaître dans le fromager et le registre des familles (pôle Culture & Patrimoine). Seul le prénom est demandé.</p>
 
         {!estParent && (
-          <Champ label={role === 'enfant' ? 'Fille ou garçon' : 'Une femme ou un homme'} facultatif aide="Pour dire « fils », « fille », « sœur »… dans l’arbre.">
+          <Champ label={role === 'enfant' ? 'Fille ou garçon' : 'Une femme ou un homme'} facultatif aide="Pour dire « fils », « fille », « sœur »… dans le fromager.">
             <Tuiles petites label="Sexe" valeur={f.sexe} onChange={(v) => maj('sexe', f.sexe === v ? '' : v)}
               options={role === 'enfant' ? [{ v: 'F', t: 'Une fille' }, { v: 'M', t: 'Un garçon' }] : [{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} />
           </Champ>)}
@@ -744,7 +746,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
                 <input className="input" value={f.metier} maxLength={120} onChange={(e) => maj('metier', e.target.value)} placeholder="Par exemple : ouvrier, aide-soignante, chauffeur" />
               </Champ>)}
             {voirLogement && (
-              <Champ label="Logement" facultatif aide="Sert au pôle Juridique & Patrimoine (assurances, succession, logement).">
+              <Champ label="Logement" facultatif aide="Sert au pôle Juridique & Protection des familles (assurances, succession, logement).">
                 <Tuiles petites label="Logement" valeur={f.logement} onChange={(v) => maj('logement', f.logement === v ? '' : v)}
                   options={LOGEMENTS.map(([v, t]) => ({ v, t }))} />
               </Champ>)}
@@ -798,7 +800,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       {role === 'conjoint' && (
         <details className="fa-origine" open={f.accordOrigine}>
           <summary>Son origine (facultatif)</summary>
-          <p className="small">Seulement si votre conjoint est d’accord. Cette information reste dans votre foyer : elle n’apparaît jamais dans l’arbre partagé ni dans le répertoire.</p>
+          <p className="small">Seulement si votre conjoint est d’accord. Cette information reste dans votre foyer : elle n’apparaît jamais dans le fromager partagé ni dans le répertoire.</p>
           <label className="coche"><input type="checkbox" checked={f.accordOrigine} onChange={(e) => maj('accordOrigine', e.target.checked)} />
             <span>Mon conjoint est d’accord pour que son origine soit enregistrée</span></label>
           {f.accordOrigine && (
@@ -810,7 +812,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
 
       {f.decede ? (
         <label className="coche"><input type="checkbox" checked={f.garderPrive} onChange={(e) => maj('garderPrive', e.target.checked)} />
-          <span>Garder sa fiche privée (sinon, la famille voit son nom, ses dates et son village dans l’arbre, pour honorer sa mémoire)</span></label>
+          <span>Garder sa fiche privée (sinon, la famille voit son nom, ses dates et son village dans le fromager, pour honorer sa mémoire)</span></label>
       ) : (
         <label className="coche"><input type="checkbox" checked={f.registre} onChange={(e) => maj('registre', e.target.checked)} />
           <span>{role === 'enfant'

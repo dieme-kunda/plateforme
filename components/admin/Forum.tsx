@@ -118,18 +118,21 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
   }, [inscrits, montrer]);
 
   const jetonDe = (v: string) => (/\/verif\/[0-9a-f-]{36}/i.test(v) ? v.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1]?.toLowerCase() : null);
-  const membreDe = (valeur: string) => { const j = jetonDe(valeur); return j ? membres.find((m) => String(m.carte_jeton).toLowerCase() === j) ?? null : null; };
+  // La liste des membres ne contient plus le jeton de carte : on retrouve le membre par son id (renvoyé par fiche_scan).
+  const membreParId = (id?: string | null) => (id ? membres.find((m) => m.id === id) ?? null : null);
+  const membreDe = (valeur: string) => { const j = jetonDe(valeur); return j ? membres.find((m) => m.carte_jeton && String(m.carte_jeton).toLowerCase() === j) ?? null : null; };
 
   // Mode « Vérifier une carte » : fiche de la personne, sans rien enregistrer
   const verifierCarte = useCallback(async (valeur: string) => {
     occupe.current = true;
     try {
-      const { data, error } = await sb.rpc('fiche_scan', { p_valeur: valeur });
+      const parId = valeur.startsWith('membre:') ? valeur.slice(7) : null;
+      const { data, error } = parId ? await sb.rpc('fiche_membre_scan', { p_profil: parId }) : await sb.rpc('fiche_scan', { p_valeur: valeur });
       if (error) throw error;
       const f = data as R;
       if (!f?.trouve) { montrer({ ton: 'non', titre: 'Pas une carte', message: f?.message ?? 'QR non reconnu.' }); return; }
       vibrer(f.carte_valide ? 120 : [200, 80, 200]);
-      setFiche({ ...f, membre: membreDe(valeur) });
+      setFiche({ ...f, membre: membreParId(f.id) ?? membreDe(valeur) });
     } catch (e) {
       montrer({ ton: 'non', titre: 'Impossible de lire', message: erreurReseau(e) ? 'Pas de réseau : la fiche ne peut pas s’afficher. Réessayez dans un instant.' : messageErreur(e) });
     }
@@ -146,7 +149,11 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       const { data, error } = await sb.rpc('scanner_evenement', { p_ev: evRef.current, p_valeur: valeur, p_ajouter: ajouter });
       if (error) throw error;
       const r = data as R;
-      const membre = membreDe(valeur);
+      let membre = membreParId(r.profil_id) ?? membreDe(valeur);
+      if (!membre && r.carte_valide === false && jetonDe(valeur)) {
+        const { data: fs } = await sb.rpc('fiche_scan', { p_valeur: valeur });
+        membre = membreParId((fs as R | null)?.id);
+      }
       const carteInactive = r.carte_valide === false ? 'Sa carte n’est pas active' : undefined;
       const ins = r.inscription_id ? { id: r.inscription_id, nom: r.inscrit_nom ?? r.nom, nb_personnes: r.nb_personnes, prix: r.prix } : null;
       if (r.statut === 'non_inscrit') {
@@ -289,7 +296,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
         )}
         {camera === 'marche' && <p className="forum-consigne">{mode === 'carte' ? 'Présentez la carte de membre dans le cadre' : 'Présentez le billet ou la carte dans le cadre'}</p>}
 
-        {fiche && <FicheScan f={fiche} peutEncaisser={tresorerie}
+        {fiche && <FicheScan f={fiche} peutEncaisser={fiche.voir_argent ?? tresorerie}
           encaisserCarte={() => { const m = fiche.membre; setFiche(null); occupe.current = false; encaisser(m ?? null); }}
           fermer={() => { setFiche(null); occupe.current = false; }} />}
       </div>
@@ -403,7 +410,8 @@ const OBJETS: Record<string, string> = { carte: 'Carte annuelle', cotisation_men
 // Fiche d'une carte scannée : pour information, rien n'est enregistré
 function FicheScan({ f, peutEncaisser, encaisserCarte, fermer }: { f: R; peutEncaisser: boolean; encaisserCarte: () => void; fermer: () => void }) {
   const acts: R[] = f.activites ?? [];
-  const pmts: R[] | null = f.paiements;
+  // Historique des paiements : seulement si la base le donne (voir_historique = voit_finances) ; sinon null
+  const pmts: R[] | null = f.voir_historique === false ? null : f.paiements;
   const cotisant = f.formule && f.formule !== 'carte_seule';
   return (
     <div className={`forum-fiche ${f.carte_valide ? 'ok' : 'non'}`} role="dialog" aria-label={`Carte de ${f.nom}`}>
@@ -446,14 +454,14 @@ function SaisieManuelle({ ouverte, fermer, inscrits, valider, mode = 'activite',
   const [q, setQ] = useState('');
   useEffect(() => { if (ouverte) { setCode(''); setQ(''); } }, [ouverte]);
   const vus = useMemo(() => (q.trim().length < 2 ? [] : inscrits.filter((i) => correspond(q, i.nom, i.code)).slice(0, 8)), [q, inscrits]);
-  const trouves = useMemo(() => (mode !== 'carte' || q.trim().length < 2 ? [] : membres.filter((m) => m.carte_jeton && correspond(q, m.prenom, m.nom, m.numero_membre)).slice(0, 8)), [q, membres, mode]);
+  const trouves = useMemo(() => (mode !== 'carte' || q.trim().length < 2 ? [] : membres.filter((m) => correspond(q, m.prenom, m.nom, m.numero_membre)).slice(0, 8)), [q, membres, mode]);
   if (mode === 'carte') return (
     <Feuille titre="Chercher un membre" ouverte={ouverte} fermer={fermer}>
       <label className="champ"><span>Nom, prénom ou numéro de carte</span>
         <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></label>
       <ul className="ad-resultats">
         {trouves.map((m) => (
-          <li key={m.id}><button type="button" className="ad-ligne-membre" onClick={() => valider(`https://diemekunda.com/verif/${m.carte_jeton}`)}>
+          <li key={m.id}><button type="button" className="ad-ligne-membre" onClick={() => valider(`membre:${m.id}`)}>
             <span className="ad-lm-txt"><b>{[m.prenom, m.nom].filter(Boolean).join(' ')}</b><span>{[m.numero_membre, m.ville].filter(Boolean).join(' · ')}</span></span>
             <span className="pastille ok">Voir sa fiche</span></button></li>
         ))}
