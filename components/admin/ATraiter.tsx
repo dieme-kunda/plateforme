@@ -142,7 +142,7 @@ function DecesATraiter({ actif, avecSuppressions }: { actif: boolean; avecSuppre
   if (!deces.length && !supp.length) return null;
   return (
     <section aria-labelledby="t-deces" className="ad-pile">
-      <h2 id="t-deces" className="ad-h2">Décès et suppressions de compte <span className="ad-compte">{deces.length + supp.length}</span></h2>
+      <h2 id="t-deces" className="ad-h2">Décès, suppressions <span className="ad-compte">{deces.length + supp.length}</span></h2>
       <ul className="ad-liste">
         {deces.map((d) => <CarteDeces key={d.id} d={d} apres={() => { charger(); rafraichirATraiter(); }} />)}
         {supp.map((x) => <CarteSuppression key={x.profil_id} s={x} nom={nomDe(membres.find((m) => m.id === x.profil_id))} ouvrir={() => aller('membres', x.profil_id)} />)}

@@ -327,7 +327,7 @@ export default function Admin() {
           {vue === 'communication' && ok('communication') && <Communication param={param} />}
           {vue === 'ecrire' && ok('ecrire') && <EcrireAuxMembres param={param} />}
           {vue === 'deces' && ok('deces') && <DecesSignales />}
-          {vue === 'une' && ok('une') && <div className="ad-page"><header className="ad-titre"><div><p className="lab">Communication</p><h1>Organiser l’accueil</h1></div></header><OrganiserAccueil /></div>}
+          {vue === 'une' && ok('une') && <div className="ad-page"><OrganiserAccueil /></div>}
           {vue === 'donnees' && ok('donnees') && <DonneesPersonnelles />}
           {vue === 'villages' && ok('villages') && <Villages />}
           {vue === 'journal' && ok('journal') && <Journal />}

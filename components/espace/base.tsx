@@ -44,7 +44,8 @@ const I: Record<string, string> = {
   famille: '<circle cx="12" cy="8.5" r="5"/><path d="M12 13.5V21M8 21h8M12 17l-3-2M12 16l3-2"/>',
   carte: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><rect x="13.5" y="9" width="5" height="5" rx="1"/><path d="M6 10h4.5M6 14h3"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3"/>',
-  demandes: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  // Dossier coché (maquettes V9) : la bulle est réservée à Messages, dans l'en-tête
+  demandes: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8.5 13.5l2.5 2.5 4.5-4.5"/>',
   messages: '<path d="M3 5h12v8H7l-4 3z"/><path d="M9 16h8l4 3v-9h-3"/>',
   repertoire: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7M9 12h7M9 16h4M3 7h3M3 12h3M3 17h3"/>',
   fiche: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',

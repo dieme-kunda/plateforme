@@ -251,7 +251,8 @@ export default function Site() {
             </div>
           </div>
           )}
-          <img className="forum-dessin revele" src="/forum/forum-accueil.webp" alt="Une famille accueillie au forum" loading="lazy" />
+          {/* Règle du président (27/12, 12 h 01) : pour le forum, seulement les vraies photos de l'événement, jamais une image créée.
+              Le dessin d'accueil est retiré ; les photos du 17 janvier pourront être ajoutées ici après le forum. */}
         </div>
 
       </div></section>
