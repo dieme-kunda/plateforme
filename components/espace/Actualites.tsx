@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import FilActualite from '@/components/FilActualite';
+import { domaineDe } from '@/lib/liens';
 import PageActualite from '@/components/actualites/PageActualite';
 import OrganiserAccueil from '@/components/actualites/OrganiserAccueil';
 import { lireActualites, type Actu } from '@/components/actualites/actualites';
@@ -42,6 +43,7 @@ export function PourMoi({ aller, limite = 3, titre = 'Pour vous', marquerVu = fa
                 <b>{r.titre}</b>
                 {r.message && <span className="pm-mot">« {r.message} »</span>}
                 {!r.message && r.texte && <span className="pm-texte">{r.texte}</span>}
+                {r.lien && /^https?:/i.test(r.lien) && <span className="pa-domaine" title={r.lien}>Ouvre : {domaineDe(r.lien)}</span>}
               </span>
               {r.lien
                 ? <a className="btn sm" href={r.lien} target="_blank" rel="noopener noreferrer">Voir<span className="sr"> {r.titre} (nouvel onglet)</span></a>

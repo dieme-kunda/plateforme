@@ -15,3 +15,4 @@
 .res-statut.proposee { background: color-mix(in srgb, var(--bronze, #947352) 18%, transparent); }
 .res-personnes { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
 .res-personnes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--ivoire, #f6efe4); }
+.res-domaine { color: var(--encre-2, #5B5146); font-size: 15px; overflow-wrap: anywhere; }
