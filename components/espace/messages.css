@@ -39,7 +39,7 @@
 @media (max-width: 420px) { .msg-retour-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
 .msg-fil-tete .msg-av { width: 44px; height: 44px; font-size: 16px; }
 .msg-fil-nom { display: grid; min-width: 0; }
-.msg-fil-nom h1 { margin: 0; font-size: 24px; line-height: 1.15; color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-fil-nom h1 { margin: 0; font-size: 22px; line-height: 1.15; color: var(--navy); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg-fil-nom small { color: var(--soft); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .msg-opt-tete { min-width: 48px; min-height: 48px; border-radius: 50%; border: 0; background: var(--creme2); color: var(--navy); font-size: 24px; cursor: pointer; }
 .msg-defil { overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l, 20px); padding: 14px; overscroll-behavior: contain; }

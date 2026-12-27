@@ -18,7 +18,7 @@ export default function ActualitesSite({ connecte, exclure, ouvrirForum }: { con
       <FilActualite publicSeul={!connecte} liste={liste} titre="À la une" exclure={exclure}
         ouvrirEvenement={ouvrirEvenement} ouvrirOffre={() => { location.href = '/espace#demandes'; }}
         ouvrirAnnonce={() => { location.href = connecte ? '/espace#actualites' : '/actualites'; }} />
-      <PageActualite publicSeul={!connecte} liste={liste} limite={6} exclure={exclure} titre="Les nouvelles de la maison"
+      <PageActualite publicSeul={!connecte} liste={liste} limite={6} sansUne exclure={exclure} titre="Les nouvelles de la maison"
         sousTitre={connecte ? 'Rendez-vous, annonces, bons plans et offres diffusés par les pôles.' : 'Rendez-vous, annonces et bons plans diffusés par les pôles. Certaines nouvelles sont réservées aux membres.'}
         toutVoir={{ href: '/actualites', libelle: 'Toutes les actualités' }}
         ouvrirEvenement={ouvrirEvenement} ouvrirOffre={() => { location.href = '/espace#demandes'; }} />

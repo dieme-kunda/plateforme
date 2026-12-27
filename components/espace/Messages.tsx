@@ -8,6 +8,7 @@
  * et le texte revient dans le champ.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate, fmtHeure } from '@/lib/donnees';
 import { toast } from '@/components/Toast';
@@ -328,15 +329,15 @@ function FeuilleActions({ titre, fermer, children }: { titre: string; fermer: ()
     addEventListener('keydown', esc);
     return () => { removeEventListener('keydown', esc); avant?.focus?.(); };
   }, [fermer]);
-  return (
+  // Portail : la rubrique animée (transform) ne doit pas servir de cadre à la feuille
+  return createPortal(
     <>
       <div className="msg-voile" onClick={fermer} />
       <div className="msg-feuille" role="dialog" aria-modal="true" aria-label={titre} ref={ref}>
         <p className="msg-feuille-t">{titre}</p>
         <div className="msg-feuille-actions">{children}<button type="button" className="o" onClick={fermer}>Fermer</button></div>
       </div>
-    </>
-  );
+    </>, document.body);
 }
 
 function FeuilleSignaler({ m, fermer, bloquer }: { m: Msg; fermer: () => void; bloquer: () => void }) {
@@ -359,7 +360,7 @@ function FeuilleSignaler({ m, fermer, bloquer }: { m: Msg; fermer: () => void; b
     toast(error ? 'Le signalement en ligne arrive bientôt. En attendant, écrivez à contactdiemekunda@gmail.com : le bureau regarde.' : 'Merci. Le bureau regarde ce message, et seulement lui. Votre nom n’est pas donné à l’auteur.', error ? { type: 'err', duree: 8000 } : {});
     fermer(); if (aussiBloquer) bloquer();
   };
-  return (
+  return createPortal(
     <>
       <div className="msg-voile" onClick={fermer} />
       <div className="msg-feuille" role="dialog" aria-modal="true" aria-labelledby="sig-t" ref={ref}>
@@ -374,6 +375,5 @@ function FeuilleSignaler({ m, fermer, bloquer }: { m: Msg; fermer: () => void; b
           <div className="msg-feuille-actions ligne"><button type="button" className="o" onClick={fermer}>Annuler</button><button disabled={!motif || envoi}>{envoi ? 'Envoi…' : 'Signaler'}</button></div>
         </form>
       </div>
-    </>
-  );
+    </>, document.body);
 }

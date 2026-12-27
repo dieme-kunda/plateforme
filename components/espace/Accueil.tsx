@@ -225,7 +225,7 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
 
       <PourVous aller={aller} ouvrirActivite={ouvrirActivite} />
 
-      <PageActualite publicSeul={false} liste={actus} limite={4} filtres={false} titre="Les nouvelles de la maison"
+      <PageActualite publicSeul={false} liste={actus} limite={4} filtres={false} sansUne titre="Les nouvelles de la maison"
         toutVoir={{ onClick: () => aller('actualites'), libelle: 'Toutes les actualités' }}
         ouvrirEvenement={(e) => ouvrirActivite(e.slug)} ouvrirOffre={() => aller('demandes')} />
 

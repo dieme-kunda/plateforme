@@ -58,7 +58,7 @@ export default function OrganiserAccueil() {
             <li key={x.cle} className="oa-ligne">
               <span className="oa-rang" aria-hidden="true">{k + 1}</span>
               <span className="oa-txt"><b>{x.titre}</b>
-                <small>{NOM[x.objet]}{nomPole(x.pole_id) ? ` · ${nomPole(x.pole_id)}` : ''}{x.fin ? ` · jusqu’au ${new Date(jour(x.fin)!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : ''}{x.public === false ? ' · membres' : ''}</small></span>
+                <small>{NOM[x.objet]}{nomPole(x.pole_id) ? ` · ${nomPole(x.pole_id)}` : ''}{x.fin && !x.peut_retirer ? ` · jusqu’au ${new Date(jour(x.fin)!).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : ''}{x.public === false ? ' · membres' : ''}</small></span>
               {d.peut_ordonner && (
                 <span className="oa-fleches">
                   <button type="button" onClick={() => bouger(k, -1)} disabled={k === 0} aria-label={`Monter « ${x.titre} »`}>↑</button>

@@ -9,6 +9,7 @@
  * Valider n'est pas diffuser : ce bouton est un choix à part, jamais automatique.
  */
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from '@/components/Toast';
 import { messageErreur } from '@/components/famille/commun';
@@ -77,7 +78,7 @@ export default function MettreEnAvant({ objet, id, titre, enAvantJusquau, dateLi
       ) : (
         <button ref={bouton} type="button" className={`btn o ${compact ? 'sm' : ''} mea-btn`} onClick={() => setOuvert(true)}>Mettre en avant sur l’accueil</button>
       )}
-      {ouvert && (
+      {ouvert && createPortal(
         <>
           <div className="mea-voile" onClick={fermer} />
           <div className="mea-feuille" role="dialog" aria-modal="true" aria-labelledby={`mea-t-${id}`} ref={feuille}>
@@ -100,7 +101,7 @@ export default function MettreEnAvant({ objet, id, titre, enAvantJusquau, dateLi
               </div>
             </form>
           </div>
-        </>
+        </>, document.body
       )}
     </>
   );

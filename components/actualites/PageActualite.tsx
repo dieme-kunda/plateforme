@@ -10,12 +10,14 @@ import { lienActu, lireActualites, nomRubriqueFil, RUBRIQUES_FIL, trierFil, type
 import './actualites.css';
 
 export default function PageActualite({ publicSeul, liste: fournie, limite, titre = 'Les nouvelles de la maison', sousTitre, toutVoir,
-  ouvrirEvenement, ouvrirOffre, exclure = [], niveau = 2, filtres = true, rubriqueInitiale, surRubrique }: {
+  ouvrirEvenement, ouvrirOffre, exclure = [], niveau = 2, filtres = true, rubriqueInitiale, surRubrique, sansUne = false }: {
   publicSeul: boolean; liste?: Actu[] | null; limite?: number; titre?: string; sousTitre?: string;
   /** Lien ou geste « Toutes les actualités » (affiché quand la liste est coupée) */
   toutVoir?: { href?: string; onClick?: () => void; libelle?: string };
   ouvrirEvenement?: (e: R) => void; ouvrirOffre?: (o: R) => void; exclure?: string[]; niveau?: 1 | 2; filtres?: boolean;
   rubriqueInitiale?: RubriqueFil | 'tout'; surRubrique?: (r: RubriqueFil | 'tout') => void;
+  /** Le carrousel « À la une » est juste au-dessus : ne pas répéter ses contenus */
+  sansUne?: boolean;
 }) {
   const poles = usePolesCouleurs();
   const [lu, setLu] = useState<Actu[] | null>(null);
@@ -23,11 +25,13 @@ export default function PageActualite({ publicSeul, liste: fournie, limite, titr
   const setRub = (r: RubriqueFil | 'tout') => { choisir(r); surRubrique?.(r); };
   useEffect(() => { if (fournie === undefined) lireActualites(publicSeul).then(setLu).catch(() => setLu([])); }, [publicSeul, fournie]);
   const brut = fournie !== undefined ? fournie : lu;
-  const tous = useMemo(() => trierFil((brut ?? []).filter((x) => !(x.genre === 'evenement' && exclure.includes(x.slug ?? '')))), [brut, exclure]);
+  const tous = useMemo(() => trierFil((brut ?? []).filter((x) => !(x.genre === 'evenement' && exclure.includes(x.slug ?? '')) && !(sansUne && x.une))), [brut, exclure, sansUne]);
   const presentes = RUBRIQUES_FIL.filter(([k]) => tous.some((x) => x.rubrique === k));
   const vus = tous.filter((x) => rub === 'tout' || x.rubrique === rub);
   const coupes = limite ? vus.slice(0, limite) : vus;
   const H = niveau === 1 ? 'h1' : 'h2';
+  // Tout est déjà dans « À la une » juste au-dessus : rien à répéter, seul le lien vers toutes les actualités reste
+  if (sansUne && brut !== null && tous.length === 0) return toutVoir ? (toutVoir.href ? <a className="btn o pa-tout" href={toutVoir.href}>{toutVoir.libelle ?? 'Toutes les actualités'}</a> : <button type="button" className="btn o pa-tout" onClick={toutVoir.onClick}>{toutVoir.libelle ?? 'Toutes les actualités'}</button>) : null;
 
   return (
     <section className="pa" aria-labelledby="pa-titre">
@@ -82,7 +86,7 @@ export default function PageActualite({ publicSeul, liste: fournie, limite, titr
           })}
         </ul>
       )}
-      {toutVoir && (limite ? vus.length > limite || tous.length > limite : true) && (
+      {toutVoir && (
         toutVoir.href ? <a className="btn o pa-tout" href={toutVoir.href}>{toutVoir.libelle ?? 'Toutes les actualités'}</a>
           : <button type="button" className="btn o pa-tout" onClick={toutVoir.onClick}>{toutVoir.libelle ?? 'Toutes les actualités'}</button>
       )}
