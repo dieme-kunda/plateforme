@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- Aperçu de partage générique (WhatsApp, Facebook) : 1200 × 630, rendu par outils/generer-partage.cjs.
+     Typographie V9 (Fraunces, Atkinson Next) + le décor d'identité de la maison (case, palmiers, fromager), sans aucune affiche. -->
+<html lang="fr"><head><meta charset="utf-8"><style>
+@font-face { font-family: Fraunces; src: url(../public/polices/fraunces-latin-variable.woff2) format("woff2"); font-weight: 300 900; }
+@font-face { font-family: Atkinson; src: url(../public/polices/atkinson-next-latin-600.woff2) format("woff2"); font-weight: 600; }
+@font-face { font-family: Atkinson; src: url(../public/polices/atkinson-next-latin-400.woff2) format("woff2"); font-weight: 400; }
+html, body { margin: 0; }
+.carte { width: 1200px; height: 630px; display: grid; grid-template-columns: 660px 540px; background: #FAF7F2; color: #1B283B; overflow: hidden; }
+.texte { padding: 64px 0 56px 72px; display: flex; flex-direction: column; }
+.marque { display: flex; align-items: center; gap: 16px; font: 700 30px/1 Fraunces; font-variation-settings: "SOFT" 60; }
+.marque img { width: 64px; height: 64px; border-radius: 14px; }
+h1 { margin: auto 0 0; font: 700 74px/1.02 Fraunces; font-variation-settings: "SOFT" 60; letter-spacing: -0.025em; }
+h1 span { display: block; }
+p { margin: 22px 0 0; font: 400 28px/1.4 Atkinson; color: #5A606B; }
+.fil { margin-top: 30px; width: 120px; height: 4px; border-radius: 2px; background: #947352; }
+.decor { position: relative; }
+.decor img { position: absolute; right: -70px; bottom: 0; height: 100%; mix-blend-mode: multiply; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14%); mask-image: linear-gradient(90deg, transparent 0, #000 14%); }
+</style></head><body>
+<div class="carte">
+  <div class="texte">
+    <div class="marque"><img src="../public/img/monogramme-192.webp" alt="">Diémé Kunda</div>
+    <h1><span>Kunda,</span><span>c’est la maison.</span></h1>
+    <p>L’organisation familiale : s’entraider, transmettre, bâtir.</p>
+    <div class="fil"></div>
+  </div>
+  <div class="decor"><img src="../public/img/hutte-mobile.webp" alt=""></div>
+</div>
+</body></html>
