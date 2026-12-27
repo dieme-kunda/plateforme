@@ -4,8 +4,11 @@
  * puis le FIL en plein écran (« ‹ Messages » ou le bouton Retour du téléphone ramènent à la liste).
  * Base (lot L6) : mes_conversations, marquer_canal_lu, retirer_mon_message ; L4 : bloquer_membre, garde des envois ;
  * lot communauté : signaler_contenu (repli si absent). Repli complet si les fonctions L6 manquent (lecture des salons).
- * Le message envoyé s'affiche tout de suite (« Envoi… »), puis l'heure ; en cas de refus, « Non envoyé · Réessayer »
+ * Le message envoyé s'affiche tout de suite (petite horloge), puis l'heure ; en cas de refus, « Non envoyé · Réessayer »
  * et le texte revient dans le champ.
+ * Lot L14 : messages vocaux (micro à droite de la saisie), pièces jointes (« + »), coches (aucune = pas encore arrivé,
+ * une = reçu, deux rizière = lu ; « Lu par » à l'appui long), « En ligne » / « Vu à… », « écrit… », filtres
+ * Personnes · Pôles · Groupes et salons · Non lus · Tout (le dernier choix est gardé sur l'appareil).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -16,12 +19,19 @@ import { confirmer } from '@/components/Confirmer';
 import { messageErreur } from '@/components/famille/commun';
 import { type Aller, initialesDe, Picto, type R, teinteDe } from './base';
 import { BandeauCarte } from './Paiements';
+import { bucketDe, presenceLisible, type Presence, useAccuses, useEcrit, usePresences, useReglagesMessagerie, uuid, type EtatCoche } from './messagerie';
+import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur } from './Vocal';
+import { ApercuPiece, type Brouillon, MediasConversation, MenuPieces, PieceBulle, preparer, VuePiece } from './Pieces';
 import './messages.css';
+import './messagerie.css';
 
 type Conv = { id: string; type: string; section: 'prive' | 'salon' | 'annonces' | 'pole'; nom: string; description?: string | null;
   lecture_seule: boolean; peut_ecrire: boolean; pole_id?: string | null; autre_id?: string | null; bloque?: boolean;
   dernier_contenu?: string | null; dernier_auteur?: string | null; dernier_moi?: boolean; dernier_le?: string | null; non_lus: number; ordre?: number };
-type Msg = R & { etat?: 'envoi' | 'erreur'; erreur?: string };
+type Msg = R & { etat?: 'envoi' | 'erreur'; erreur?: string; _spec?: Envoi; _local?: string | null; _localMini?: string | null };
+/** Ce qu'il faut pour (re)tenter l'envoi d'une pièce : le fichier reste sur l'appareil tant qu'il n'est pas parti. */
+type Envoi = { genre: 'vocal' | 'photo' | 'video' | 'document'; blob: Blob; type: string; ext: string; ms?: number; largeur?: number; hauteur?: number;
+  nom?: string; mini?: Blob | null; legende?: string; local: string; localMini?: string | null };
 
 const MOTIFS: [string, string][] = [
   ['blessant', 'Blessant ou insultant'], ['faux', 'Faux ou trompeur'], ['prive', 'Dévoile la vie privée de quelqu’un'],
@@ -32,13 +42,21 @@ const fonctionAbsente = (e: any) => /does not exist|PGRST202|Could not find the 
 const ini = (nom: string) => { const m = nom.trim().split(/\s+/); return initialesDe(m[0], m.length > 1 ? m[m.length - 1] : ''); };
 
 /** Avatar d'une conversation (V9) : personnes en rond teinté, maison, pôles et salons en carré arrondi. */
-function AvConv({ c, taille = 'l' }: { c: Conv; taille?: 's' | 'l' }) {
-  if (c.section === 'prive') return <span className={`av ${taille}`} data-t={teinteDe(c.autre_id ?? c.nom)} aria-hidden="true">{ini(c.nom)}</span>;
+function AvConv({ c, taille = 'l', enLigne }: { c: Conv; taille?: 's' | 'l'; enLigne?: boolean }) {
+  if (c.section === 'prive') return <span className="msg-av" aria-hidden="true"><span className={`av ${taille}`} data-t={teinteDe(c.autre_id ?? c.nom)}>{ini(c.nom)}</span>{enLigne && <i className="msg-en-ligne" />}</span>;
   if (c.section === 'salon') return <span className={`av ${taille} salon`} data-t="3" aria-hidden="true"><Picto n="groupe" /></span>;
   return <span className={`av ${taille} pole`} aria-hidden="true"><Picto n={c.section === 'annonces' ? 'accueil' : c.pole_id === 'juridique' ? 'balance' : 'pole'} /></span>;
 }
 type FiltreConv = 'tout' | 'non_lus' | 'prive' | 'pole' | 'salon';
-const FILTRES_CONV: [FiltreConv, string][] = [['tout', 'Tout'], ['non_lus', 'Non lus'], ['prive', 'Personnes'], ['pole', 'Pôles'], ['salon', 'Salons']];
+// Demande du président (22 h 43) : quelque chose en avant, « Tout » en dernier, jamais choisi d'office
+const FILTRES_CONV: [FiltreConv, string][] = [['prive', 'Personnes'], ['pole', 'Pôles'], ['salon', 'Groupes et salons'], ['non_lus', 'Non lus'], ['tout', 'Tout']];
+const CLE_FILTRE = 'dk-messages-filtre';
+/** Les annonces de la maison sont rangées avec les pôles (épinglées en tête de « Pôles »), jamais en tête de « Personnes ». */
+const dansFiltre = (c: Conv, f: FiltreConv) => f === 'tout' ? true : f === 'non_lus' ? c.non_lus > 0 && !c.bloque
+  : f === 'pole' ? c.section === 'pole' || c.section === 'annonces' : c.section === f;
+function filtreGarde(): FiltreConv | null {
+  try { const v = localStorage.getItem(CLE_FILTRE); return FILTRES_CONV.some(([k]) => k === v) ? (v as FiltreConv) : null; } catch { return null; }
+}
 
 // Dernier état connu de la liste : réaffiché tout de suite au retour sur Messages, puis actualisé
 let cacheListe: Conv[] | null = null;
@@ -78,8 +96,12 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
   const [liste, setListe] = useState<Conv[] | null>(cacheListe);
   const [ouvert, setOuvert] = useState<string | null>(canalInitial ?? null);
   const [recherche, setRecherche] = useState('');
-  const [filtre, setFiltre] = useState<FiltreConv>('tout');
+  const [filtreChoisi, setFiltreChoisi] = useState<FiltreConv | null>(() => filtreGarde());
+  const setFiltre = (f: FiltreConv) => { setFiltreChoisi(f); try { localStorage.setItem(CLE_FILTRE, f); } catch { /* rien */ } };
   const pousse = useRef(false); // l'entrée d'historique du fil vient de cet écran (Retour = history.back())
+  // Présence de mes contacts privés (la base dit qui je peux voir) : liste et en-tête du fil
+  const idsPrives = useMemo(() => (liste ?? []).filter((c) => c.section === 'prive' && c.autre_id && !c.bloque).map((c) => c.autre_id as string), [liste]);
+  const presence = usePresences(idsPrives);
 
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('mes_conversations');
@@ -110,19 +132,20 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
 
   const conv = liste?.find((c) => c.id === ouvert) ?? null;
   if (ouvert && (conv || liste === null)) {
-    return conv ? <Fil p={p} conv={conv} valide={valide} aller={aller} fermer={fermer} recharger={charger} />
+    return conv ? <Fil p={p} conv={conv} valide={valide} aller={aller} fermer={fermer} recharger={charger} presence={conv.section === 'prive' ? presence(conv.autre_id) : null} />
       : <p className="muted" aria-live="polite">Ouverture de la conversation…</p>;
   }
 
   const q = recherche.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const tous = liste ?? [];
   const cherches = tous.filter((c) => !q || c.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
-  // Annonces épinglées en tête, puis les conversations par dernier message (ordre de la base)
-  const ranges = [...cherches.filter((c) => c.section === 'annonces'), ...cherches.filter((c) => c.section !== 'annonces')];
-  const visibles = ranges.filter((c) => filtre === 'tout' ? true : filtre === 'non_lus' ? c.non_lus > 0 && !c.bloque
-    : filtre === 'salon' ? c.section === 'salon' || c.section === 'annonces' : c.section === filtre);
+  // Premier affichage : « Personnes », ou le premier filtre qui contient quelque chose ; ensuite, le dernier choix (appareil)
+  const filtre: FiltreConv = filtreChoisi ?? (FILTRES_CONV.find(([k]) => k !== 'tout' && tous.some((c) => dansFiltre(c, k)))?.[0] ?? 'tout');
+  // Annonces épinglées en tête de « Pôles » seulement ; ailleurs, l'ordre du dernier message (ordre de la base)
+  const ranges = filtre === 'pole' ? [...cherches.filter((c) => c.section === 'annonces'), ...cherches.filter((c) => c.section !== 'annonces')] : cherches;
+  const visibles = ranges.filter((c) => dansFiltre(c, filtre));
   const total = tous.filter((c) => !c.bloque).reduce((n, c) => n + (c.non_lus || 0), 0);
-  const nbNonLues = tous.filter((c) => c.non_lus > 0 && !c.bloque).length;
+  const nonLusDe = (f: FiltreConv) => tous.filter((c) => dansFiltre(c, f) && c.non_lus > 0 && !c.bloque).length;
   const libFiltre = FILTRES_CONV.find(([k]) => k === filtre)?.[1] ?? '';
 
   return (
@@ -135,10 +158,10 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
       <label className="recherche msg-recherche"><Picto n="loupe" /><span className="sr">Chercher une personne, un salon</span>
         <input className="input" type="search" placeholder="Chercher une personne, un salon" value={recherche} onChange={(e) => setRecherche(e.target.value)} /></label>
       <div className="filtres" role="group" aria-label="Trier les conversations">
-        {FILTRES_CONV.map(([k, l]) => (
+        {FILTRES_CONV.map(([k, l]) => { const n = liste ? nonLusDe(k) : 0; return (
           <button key={k} type="button" className="filtre" aria-pressed={filtre === k} onClick={() => setFiltre(k)}>
-            {l}{k === 'non_lus' && nbNonLues > 0 && <span className="compte" aria-hidden="true">{nbNonLues}</span>}
-            {k === 'non_lus' && nbNonLues > 0 && <span className="sr"> ({nbNonLues})</span>}</button>))}
+            {l}{n > 0 && <span className="compte" aria-hidden="true">{n > 99 ? '99+' : n}</span>}
+            {n > 0 && <span className="sr"> ({n} conversation{n > 1 ? 's' : ''} non lue{n > 1 ? 's' : ''})</span>}</button>); })}
       </div>
       {liste === null ? (
         <ul className="msg-liste" aria-busy="true" aria-label="Chargement des conversations">{[0, 1, 2, 3].map((k) => <li key={k} className="msg-squel" aria-hidden="true"><span className="squel o" /><span><span className="squel l1" /><span className="squel l2" /></span></li>)}</ul>
@@ -146,16 +169,19 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
         <ul className="msg-liste" aria-label={filtre === 'tout' ? 'Conversations' : `Conversations : ${libFiltre}`}>
           {visibles.map((c) => {
             const nl = c.non_lus > 0 && !c.bloque;
+            const pr = c.section === 'prive' && !c.bloque ? presence(c.autre_id) : null;
+            const prTexte = presenceLisible(pr, true);
             const apercu = c.bloque ? 'Membre bloqué' : c.dernier_contenu
               ? `${c.dernier_moi ? '' : c.section === 'prive' ? '' : c.dernier_auteur ? `${c.dernier_auteur.split(' ')[0]} : ` : ''}${c.dernier_contenu}`
               : c.section === 'annonces' ? 'Les informations officielles de la maison' : 'Aucun message pour l’instant';
             return (
               <li key={c.id}>
                 <button type="button" className={`msg-ligne${nl ? ' non-lu' : ''}${c.bloque ? ' bloque' : ''}`} onClick={() => ouvrir(c.id)}>
-                  <AvConv c={c} />
+                  <AvConv c={c} enLigne={!!pr?.enLigne} />
                   <span className="msg-corps">
-                    <b className="msg-nom">{c.nom}{c.section === 'annonces' && <><Picto n="epingle" className="msg-epingle" /><span className="sr"> (épinglé)</span></>}</b>
-                    <span className="msg-apercu">{c.dernier_moi && c.dernier_contenu && !c.bloque && <><Picto n="coche" className="msg-coche" /><span className="sr">Vous : </span></>}{apercu}</span>
+                    <span className="msg-nom-ligne"><b className="msg-nom">{c.nom}{c.section === 'annonces' && filtre === 'pole' && <><Picto n="epingle" className="msg-epingle" /><span className="sr"> (épinglé)</span></>}</b>
+                      {prTexte && <span className={`msg-presence${pr?.enLigne ? ' oui' : ''}`}><span className="sr">, </span>{prTexte}</span>}</span>
+                    <span className="msg-apercu">{c.dernier_moi && c.dernier_contenu && !c.bloque && <span className="msg-vous">Vous : </span>}{apercu}</span>
                   </span>
                   <span className="msg-cote">
                     <time className="msg-heure" dateTime={c.dernier_le ?? undefined}>{quandCourt(c.dernier_le)}</time>
@@ -180,17 +206,35 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
 }
 
 /* ================================================================ Une conversation, en plein écran */
-function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; valide: boolean; aller: Aller; fermer: () => void; recharger: () => void }) {
+/** Coches d'un de mes messages : horloge pendant l'envoi ; aucune = parti, pas encore arrivé ; une = reçu ; deux rizière = lu. */
+function Coches({ e }: { e: EtatCoche }) {
+  if (e === 'envoi') return <span className="msg-accuse envoi"><Picto n="horloge" /><span className="sr">, envoi en cours</span></span>;
+  if (e === 'parti') return <span className="sr">, parti, pas encore arrivé</span>;
+  if (e === 'recu') return <span className="msg-accuse"><Picto n="coche" /><span className="sr">, reçu</span></span>;
+  if (e === 'lu') return <span className="msg-accuse lu"><Picto n="coche2" /><span className="sr">, lu</span></span>;
+  return <span className="sr">, envoyé</span>;
+}
+
+function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; conv: Conv; valide: boolean; aller: Aller; fermer: () => void; recharger: () => void; presence: Presence | null }) {
   const sb = useMemo(() => createClient(), []);
   const [msgs, setMsgs] = useState<Msg[] | null>(null);
   const [texte, setTexte] = useState('');
   const [annonce, setAnnonce] = useState('');
   const [action, setAction] = useState<Msg | 'canal' | null>(null);
   const [signaler, setSignaler] = useState<Msg | null>(null);
+  const [menuPj, setMenuPj] = useState(false);
+  const [brouillon, setBrouillon] = useState<Brouillon | null>(null);
+  const [vue, setVue] = useState<Msg | null>(null);
+  const [galerie, setGalerie] = useState(false);
   const defil = useRef<HTMLDivElement>(null);
   const enBas = useRef(true);
   const champ = useRef<HTMLTextAreaElement>(null);
   const ecran = useRef<HTMLDivElement>(null);
+  const ecrire = conv.peut_ecrire && !conv.bloque && (valide || conv.section !== 'salon');
+  const acc = useAccuses(conv.id, conv.section !== 'annonces');
+  const { reglages } = useReglagesMessagerie();
+  const ecrit = useEcrit(conv.id, { id: p.id, prenom: p.prenom }, ecrire || conv.section === 'prive');
+  const vocal = useEnregistreur();
 
   const marquerLu = useCallback(() => {
     sb.rpc('marquer_canal_lu', { p_canal: conv.id }).then(() => dispatchEvent(new Event('dk:messages-lus')));
@@ -199,7 +243,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
     const { data } = await sb.from('messages').select('*').eq('canal_id', conv.id).order('created_at', { ascending: false }).limit(200);
     const recus = ((data as Msg[]) ?? []).reverse();
     setMsgs((m) => {
-      const enCours = (m ?? []).filter((x) => x.etat);   // garder les bulles « Envoi… » et « Non envoyé »
+      const enCours = (m ?? []).filter((x) => x.etat);   // garder les bulles en cours d'envoi et « Non envoyé »
       return [...recus, ...enCours];
     });
   }, [sb, conv.id]);
@@ -213,7 +257,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
         if (n.auteur_id !== p.id) {
           setAnnonce(`Nouveau message de ${n.auteur_nom || 'un membre'} : ${String(n.contenu).slice(0, 120)}`);
           if (document.visibilityState === 'visible') marquerLu();
-        }
+        } else acc.relire();
       })
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'messages', filter: `canal_id=eq.${conv.id}` }, (pl: any) => {
         setMsgs((m) => (m ?? []).map((x) => (x.id === pl.new.id ? { ...x, ...pl.new } : x)));
@@ -223,9 +267,10 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
     const vis = () => { if (document.visibilityState === 'visible') { lire(); marquerLu(); } };
     document.addEventListener('visibilitychange', vis);
     return () => { sb.removeChannel(ch); document.removeEventListener('visibilitychange', vis); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sb, conv.id, p.id, lire, marquerLu]);
 
-  useEffect(() => { const el = defil.current; if (el && enBas.current) el.scrollTop = el.scrollHeight; }, [msgs]);
+  useEffect(() => { const el = defil.current; if (el && enBas.current) el.scrollTop = el.scrollHeight; }, [msgs, ecrit.noms.length]);
   useEffect(() => { ecran.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }); }, []);
 
   const envoyer = async (contenu: string, remplace?: string) => {
@@ -241,18 +286,100 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
       return;
     }
     setMsgs((m) => { const sans = (m ?? []).filter((x) => x.id !== tmp.id); return sans.some((x) => x.id === (data as Msg).id) ? sans : [...sans, data as Msg]; });
+    acc.relire();
   };
   const soumettre = (e: React.FormEvent) => {
     e.preventDefault(); const c = texte.trim(); if (!c) return;
     setTexte(''); envoyer(c); champ.current?.focus();
   };
 
+  /* -------- Pièces : vocal, photo, vidéo, document. Dépôt dans le rangement privé, puis le message (règles de la base). */
+  const envoyerPiece = async (x: Envoi, remplace?: string) => {
+    const id = remplace ?? `tmp-${Date.now()}`;
+    const lib = x.genre === 'vocal' ? 'Message vocal' : x.genre === 'photo' ? 'Photo' : x.genre === 'video' ? 'Vidéo' : `Document : ${x.nom}`;
+    const tmp: Msg = { id, canal_id: conv.id, auteur_id: p.id, auteur_nom: 'Vous', contenu: lib, created_at: new Date().toISOString(), etat: 'envoi',
+      piece_genre: x.genre, piece_duree_ms: x.ms, piece_nom: x.nom, piece_taille: x.blob.size, piece_largeur: x.largeur, piece_hauteur: x.hauteur,
+      piece_legende: x.legende || null, _local: x.local, _localMini: x.localMini, _spec: x };
+    setMsgs((m) => (remplace ? (m ?? []).map((y) => (y.id === remplace ? tmp : y)) : [...(m ?? []), tmp]));
+    enBas.current = true;
+    const echec = (raison: string) => {
+      setMsgs((m) => (m ?? []).map((y) => (y.id === id ? { ...y, etat: 'erreur', erreur: raison } : y)));
+      toast(raison, { type: 'err', duree: 7000 });
+    };
+    const bucket = bucketDe(x.genre);
+    const base = `${conv.id}/${p.id}/${uuid()}`;
+    const chemin = `${base}.${x.ext}`;
+    const { error: e1 } = await sb.storage.from(bucket).upload(chemin, x.blob, { contentType: x.type, upsert: false });
+    if (e1) { echec(/exceeded|too large|413/i.test(e1.message) ? 'Fichier trop lourd pour être envoyé.' : 'Le fichier n’est pas parti : la connexion a dû couper. Touchez « Réessayer ».'); return; }
+    let mini: string | null = null;
+    if (x.genre === 'video' && x.mini) {
+      const { error: e2 } = await sb.storage.from('pieces_messages').upload(`${base}.mini.jpg`, x.mini, { contentType: 'image/jpeg', upsert: false });
+      if (!e2) mini = `${base}.mini.jpg`;
+    }
+    const { data, error } = await sb.from('messages').insert({
+      canal_id: conv.id, contenu: x.legende?.trim() || '', piece_genre: x.genre, piece_chemin: chemin, piece_mini: mini, piece_nom: x.nom ?? null,
+      piece_mime: x.type, piece_taille: x.blob.size, piece_duree_ms: x.ms != null ? Math.round(x.ms) : null,
+      piece_largeur: x.largeur ?? null, piece_hauteur: x.hauteur ?? null,
+    }).select('*').single();
+    if (error || !data) {
+      sb.storage.from(bucket).remove([chemin, ...(mini ? [mini] : [])]).then(() => {}, () => {});   // rien ne reste dans le rangement
+      echec(messageErreur(error)); return;
+    }
+    const d = { ...(data as Msg), _local: x.local, _localMini: x.localMini } as Msg;
+    setMsgs((m) => { const sans = (m ?? []).filter((y) => y.id !== id); return sans.some((y) => y.id === d.id) ? sans : [...sans, d]; });
+    acc.relire();
+  };
+  const choisiPiece = async (f: File, genre: 'media' | 'document') => {
+    setMenuPj(false);
+    const b = await preparer(f, genre);
+    if (typeof b === 'string') { toast(b, { type: 'err', duree: 8000 }); return; }
+    setBrouillon(b);
+  };
+  const envoyerBrouillon = (legende: string) => {
+    const b = brouillon; setBrouillon(null); if (!b) return;
+    envoyerPiece({ genre: b.genre, blob: b.fichier, type: b.type, ext: b.ext, ms: b.ms, largeur: b.largeur, hauteur: b.hauteur, nom: b.nom, mini: b.mini,
+      legende, local: b.url, localMini: b.mini ? URL.createObjectURL(b.mini) : null });
+    champ.current?.focus();
+  };
+  const envoyerVocal = () => {
+    const r = vocal.resultat; vocal.vider(); if (!r) return;
+    envoyerPiece({ genre: 'vocal', blob: r.blob, type: r.format.type, ext: r.format.ext, ms: Math.max(1000, r.ms), local: r.url });
+  };
+
+  /* -------- Micro : maintenir (relâcher = aperçu, glisser à gauche = annuler) ou toucher pour commencer et pour finir */
+  const geste = useRef<{ x: number; t: number } | null>(null);
+  const ignorerClic = useRef(false);
+  const [maintien, setMaintien] = useState(false);
+  const enregistre = vocal.etat === 'enreg' || vocal.etat === 'demande';
+  const microDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 || enregistre) return;
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* rien */ }
+    geste.current = { x: e.clientX, t: Date.now() }; setMaintien(true); vocal.demarrer();
+  };
+  const microMove = (e: React.PointerEvent) => {
+    const g = geste.current;
+    if (g && e.clientX - g.x < -80) { geste.current = null; setMaintien(false); ignorerClic.current = true; vocal.annuler(); toast('Message vocal annulé.'); }
+  };
+  const microUp = () => {
+    const g = geste.current; geste.current = null;
+    if (!g) return;
+    ignorerClic.current = true; setMaintien(false);
+    if (Date.now() - g.t >= 450 && vocal.etat === 'enreg') vocal.arreter();   // sinon : mode « toucher », on continue
+  };
+  const microClic = () => {
+    if (ignorerClic.current) { ignorerClic.current = false; return; }
+    if (vocal.etat === 'enreg') vocal.arreter(); else if (vocal.etat === 'repos') vocal.demarrer();
+  };
+
   const retirer = async (m: Msg) => {
     setAction(null);
-    if (!(await confirmer({ question: 'Retirer ce message ?', detail: 'Les autres verront « Message retiré par son auteur ».', oui: 'Retirer', danger: true }))) return;
+    if (!(await confirmer({ question: 'Retirer ce message ?', detail: m.piece_genre ? 'Les autres verront « Message retiré par son auteur ». Le fichier est effacé.' : 'Les autres verront « Message retiré par son auteur ».', oui: 'Retirer', danger: true }))) return;
     let { error } = await sb.rpc('retirer_mon_message', { p_id: m.id });
     if (error && fonctionAbsente(error)) ({ error } = await sb.from('messages').delete().eq('id', m.id));
     if (error) { toast(messageErreur(error), { type: 'err' }); return; }
+    // Le fichier part tout de suite (l'auteur peut effacer un fichier dont le message est retiré) ; le ménage repasse derrière
+    if (m.piece_chemin) sb.storage.from(bucketDe(m.piece_genre)).remove([m.piece_chemin, ...(m.piece_mini ? [m.piece_mini] : [])]).then(() => {}, () => {});
     toast('Message retiré.'); lire();
   };
   const bloquer = async (autre: string | null | undefined, nom: string) => {
@@ -263,9 +390,10 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
     if (error) { toast(fonctionAbsente(error) ? 'Le blocage arrive avec la prochaine mise à jour. En attendant, écrivez à la maison.' : messageErreur(error), { type: 'err' }); return; }
     toast(`${nom} est bloqué.`); recharger(); if (conv.section === 'prive') fermer();
   };
-  const copier = async (m: Msg) => { setAction(null); try { await navigator.clipboard.writeText(m.contenu); toast('Texte copié.'); } catch { toast('Copie impossible sur ce téléphone.', { type: 'err' }); } };
+  const texteDe = (m: Msg) => (m.piece_genre ? (m.piece_legende || '') : m.contenu);
+  const copier = async (m: Msg) => { setAction(null); try { await navigator.clipboard.writeText(texteDe(m)); toast('Texte copié.'); } catch { toast('Copie impossible sur ce téléphone.', { type: 'err' }); } };
 
-  // Appui long sur une bulle (téléphone) ou clic droit : les gestes du message
+  // Appui long sur une bulle (téléphone) ou clic droit : les gestes du message (et « Lu par »)
   const appui = useRef<number | null>(null);
   const gestes = (m: Msg) => ({
     onPointerDown: (e: React.PointerEvent) => { if (e.pointerType === 'mouse' || m.etat || m.retire_le) return; appui.current = window.setTimeout(() => setAction(m), 500); },
@@ -283,15 +411,21 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
     });
     return g;
   }, [msgs]);
-  const ecrire = conv.peut_ecrire && !conv.bloque && (valide || conv.section !== 'salon');
+  const nomCourt = (n?: string | null) => (n || 'Quelqu’un').split(' ')[0];
+  const ecritTexte = ecrit.noms.length ? (conv.section === 'prive' ? 'écrit…' : ecrit.noms.length === 1 ? `${ecrit.noms[0]} écrit…` : `${ecrit.noms.length} personnes écrivent…`) : '';
+  const sousTitre = ecritTexte || (conv.section === 'prive' ? presenceLisible(presence) || 'Conversation privée, vous deux seulement'
+    : conv.description || (conv.section === 'annonces' ? 'Informations officielles' : 'Salon de la maison'));
+  const etatDe = (m: Msg): EtatCoche => (m.etat === 'envoi' ? 'envoi' : m.etat ? 'aucun' : acc.etat(m.created_at));
+  const montrerMicro = vocal.possible && !texte.trim() && vocal.etat !== 'apercu';
 
   return (
     <div className="msg-fil-ecran" ref={ecran}>
       <header className="msg-fil-tete">
         <button type="button" className="msg-retour" onClick={fermer} aria-label="Revenir à la liste des messages"><Picto n="retour" /><span className="msg-retour-l">Messages</span></button>
-        <AvConv c={conv} taille="s" />
+        <AvConv c={conv} taille="s" enLigne={!!presence?.enLigne} />
         <span className="msg-fil-nom"><h1 tabIndex={-1}>{conv.nom}</h1>
-          <small>{conv.section === 'prive' ? 'Conversation privée, vous deux seulement' : conv.description || (conv.section === 'annonces' ? 'Informations officielles' : 'Salon de la maison')}</small></span>
+          <small className={ecritTexte ? 'ecrit' : presence?.enLigne && conv.section === 'prive' ? 'en-ligne' : undefined}>{sousTitre}</small></span>
+        <button type="button" className="btn-icone msg-tete-medias" onClick={() => setGalerie(true)} aria-label="Médias et documents de la conversation"><Picto n="photo" /></button>
         {conv.section === 'prive' && conv.autre_id && <button type="button" className="btn-icone msg-opt-tete" onClick={() => setAction('canal')} aria-label={`Options de la conversation avec ${conv.nom}`}><Picto n="points" /></button>}
       </header>
 
@@ -309,52 +443,99 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
                   {g.m.map((m, k) => {
                     const moi = m.auteur_id === p.id;
                     const suite = k > 0 && g.m[k - 1].auteur_id === m.auteur_id;
+                    const piece = m.piece_genre && !m.piece_retire_le && !m.retire_le;
                     return (
-                      <li key={m.id} className={`msg-bulle${moi ? ' moi' : ' recu'}${suite ? ' suite' : ''}${m.retire_le ? ' retire' : ''}${m.etat ? ` ${m.etat}` : ''}`} {...gestes(m)}>
+                      <li key={m.id} className={`msg-bulle${moi ? ' moi' : ' recu'}${suite ? ' suite' : ''}${m.retire_le ? ' retire' : ''}${m.etat ? ` ${m.etat}` : ''}${piece ? ` avec-${m.piece_genre}` : ''}`} {...gestes(m)}>
                         {!moi && !suite && conv.section !== 'prive' && <b className="msg-auteur">{m.auteur_nom}</b>}
-                        <p>{m.contenu}</p>
+                        {piece && m.piece_genre === 'vocal' ? <LecteurVocal id={m.id} chemin={m.piece_chemin} urlLocale={m._local} ms={m.piece_duree_ms} auteur={moi ? undefined : nomCourt(m.auteur_nom)} moi={moi} />
+                          : piece ? <><PieceBulle m={m} ouvrir={setVue} />{m.piece_legende && <p>{m.piece_legende}</p>}</>
+                            : <p>{m.contenu}</p>}
                         <span className="msg-pied">
-                          {m.etat === 'envoi' ? <span>Envoi…</span>
-                            : m.etat === 'erreur' ? <><span className="msg-err">Non envoyé</span><button type="button" className="lien" onClick={() => envoyer(m.contenu, m.id)}>Réessayer</button>
+                          {m.etat === 'erreur' ? <><span className="msg-err">Non envoyé</span><button type="button" className="lien" onClick={() => (m._spec ? envoyerPiece(m._spec, m.id) : envoyer(m.contenu, m.id))}>Réessayer</button>
                               <button type="button" className="lien" onClick={() => setMsgs((l) => (l ?? []).filter((x) => x.id !== m.id))}>Effacer</button></>
                             : <time dateTime={m.created_at}>{fmtHeure(m.created_at)}</time>}
-                          {moi && !m.etat && !m.retire_le && <span className="msg-accuse"><Picto n="coche" /><span className="sr">envoyé</span></span>}
-                          {!m.etat && !m.retire_le && <button type="button" className="msg-opt" onClick={() => setAction(m)} aria-label={`Options du message${moi ? '' : ` de ${m.auteur_nom}`}`}><Picto n="points" /></button>}
+                          {moi && !m.retire_le && m.etat !== 'erreur' && <Coches e={etatDe(m)} />}
+                          {!m.etat && !m.retire_le && <button type="button" className="msg-opt" onClick={() => setAction(m)} aria-label={`Options du message${moi ? '' : ` de ${m.auteur_nom}`}${moi && conv.section !== 'annonces' ? ', et qui l’a lu' : ''}`}><Picto n="points" /></button>}
                         </span>
                       </li>);
                   })}
                 </ol>
               </li>))}
+            {ecrit.noms.length > 0 && <li className="msg-ecrit" aria-hidden="true"><span className="msg-points"><i /><i /><i /></span>{conv.section !== 'prive' && <small>{ecritTexte}</small>}</li>}
           </ol>
         )}
       </div>
 
       <div className="msg-pied-fil">
+        {vocal.erreur && <p className="voc-refus" role="alert"><span>{vocal.erreur}</span><button type="button" className="lien" onClick={() => vocal.setErreur('')}>Compris</button></p>}
         {conv.bloque ? <p className="msg-info">Vous avez bloqué ce membre. Débloquez-le dans Moi, Sécurité, pour lui écrire.</p>
           : !conv.lecture_seule && !valide && conv.section === 'salon' ? (
             <div className="msg-info"><p>Pour écrire dans ce salon, votre carte doit être active.</p><button className="btn sm" onClick={() => aller('paiements')}>Activer ma carte</button></div>
           ) : ecrire ? (
-            <form onSubmit={soumettre} className="msg-composer">
-              <label className="sr" htmlFor="msg-texte">Votre message à {conv.nom}</label>
-              <textarea id="msg-texte" ref={champ} className="input" value={texte} maxLength={4000} rows={1} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message"
-                onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 900) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement).requestSubmit(); } }} />
-              <button className="msg-envoyer" disabled={!texte.trim()} aria-label="Envoyer"><Picto n="envoyer" /></button>
+            <form onSubmit={soumettre} className={`msg-composer${enregistre ? ' enreg' : ''}`}>
+              {vocal.etat === 'apercu' && vocal.resultat ? <ApercuVocal enr={vocal.resultat} annuler={vocal.annuler} envoyer={envoyerVocal} /> : <>
+                {enregistre ? <BarreEnregistrement ms={vocal.ms} maintien={maintien} annuler={() => { setMaintien(false); geste.current = null; vocal.annuler(); }} /> : <>
+                  <button type="button" className="msg-joindre" onClick={() => setMenuPj(true)} aria-label="Joindre une photo, une vidéo ou un document"><Picto n="plus" /></button>
+                  <label className="sr" htmlFor="msg-texte">Votre message à {conv.nom}</label>
+                  <textarea id="msg-texte" ref={champ} className="input" value={texte} maxLength={4000} rows={1} onChange={(e) => { setTexte(e.target.value); if (e.target.value) ecrit.signaler(); }} placeholder="Écrire un message"
+                    onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 900) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement).requestSubmit(); } }} />
+                </>}
+                {montrerMicro || enregistre
+                  ? <button key="micro" type="button" className={`msg-envoyer msg-micro${enregistre ? ' actif' : ''}${maintien ? ' maintenu' : ''}`}
+                      onPointerDown={microDown} onPointerMove={microMove} onPointerUp={microUp} onPointerCancel={microUp} onClick={microClic}
+                      onContextMenu={(e) => e.preventDefault()}
+                      aria-label={enregistre && !maintien ? 'Arrêter et réécouter' : 'Enregistrer un message vocal (maintenir appuyé, ou toucher pour commencer puis pour finir)'}
+                      aria-pressed={enregistre || undefined}><Ic n={enregistre && !maintien ? 'stop' : 'micro'} /></button>
+                  : <button key="envoyer" className="msg-envoyer" disabled={!texte.trim()} aria-label="Envoyer"><Picto n="envoyer" /></button>}
+              </>}
             </form>
           ) : <p className="msg-info">Salon en lecture seule : le gouvernement y publie les informations officielles.</p>}
       </div>
 
       {action && (
         <FeuilleActions titre={action === 'canal' ? conv.nom : 'Ce message'} fermer={() => setAction(null)}>
+          {action !== 'canal' && action.auteur_id === p.id && conv.section !== 'annonces' && <LuPar m={action} acc={acc} prive={conv.section === 'prive'} jeMontre={reglages?.montrer_lu !== false} />}
           {action !== 'canal' && action.auteur_id === p.id && <button type="button" onClick={() => retirer(action)}>Retirer mon message</button>}
-          {action !== 'canal' && <button type="button" onClick={() => copier(action)}>Copier le texte</button>}
-          {action !== 'canal' && action.auteur_id !== p.id && <button type="button" onClick={() => { setSignaler(action); setAction(null); }}>Signaler ce message</button>}
+          {action !== 'canal' && texteDe(action) && <button type="button" onClick={() => copier(action)}>Copier le texte</button>}
+          {action !== 'canal' && action.auteur_id !== p.id && <button type="button" onClick={() => { setSignaler(action); setAction(null); }}>{action.piece_genre ? 'Signaler ce message ou ce fichier' : 'Signaler ce message'}</button>}
           {action !== 'canal' && action.auteur_id !== p.id && action.auteur_id && <button type="button" className="danger" onClick={() => bloquer(action.auteur_id, action.auteur_nom || 'ce membre')}>Bloquer {action.auteur_nom || 'ce membre'}</button>}
+          {action === 'canal' && <button type="button" onClick={() => { setAction(null); setGalerie(true); }}>Médias et documents</button>}
           {action === 'canal' && <button type="button" className="danger" onClick={() => bloquer(conv.autre_id, conv.nom)}>Bloquer {conv.nom}</button>}
         </FeuilleActions>
       )}
       {signaler && <FeuilleSignaler m={signaler} fermer={() => setSignaler(null)} bloquer={() => bloquer(signaler.auteur_id, signaler.auteur_nom || 'ce membre')} />}
+      {menuPj && <MenuPieces fermer={() => setMenuPj(false)} choisi={choisiPiece} />}
+      {brouillon && <ApercuPiece b={brouillon} a={conv.nom} annuler={() => setBrouillon(null)} envoyer={envoyerBrouillon} />}
+      {vue && <VuePiece m={vue} auteur={vue.auteur_id === p.id ? 'Vous' : vue.auteur_nom || 'Un membre'} fermer={() => setVue(null)} />}
+      {galerie && <MediasConversation canal={conv.id} nom={conv.nom} fermer={() => setGalerie(false)} ouvrir={(m) => setVue(m as Msg)} />}
     </div>
   );
+}
+
+/** « Lu par », « Reçu par », « Pas encore arrivé » (appui long sur un de mes messages). */
+function LuPar({ m, acc, prive, jeMontre }: { m: Msg; acc: ReturnType<typeof useAccuses>; prive: boolean; jeMontre: boolean }) {
+  if (!acc.liste?.length) return <p className="msg-lu-par vide">Envoyé à {fmtHeure(m.created_at)}.</p>;
+  const d = acc.detail(m.created_at);
+  const noms = (l: { nom: string }[]) => l.map((a) => a.nom).join(', ');
+  if (prive) {
+    const e = acc.etat(m.created_at);
+    return (
+      <div className="msg-lu-par">
+        <p><span className={`msg-accuse${e === 'lu' ? ' lu' : ''}`}>{e === 'lu' ? <Picto n="coche2" /> : e === 'recu' ? <Picto n="coche" /> : <Picto n="horloge" />}</span>
+          <b>{e === 'lu' ? 'Lu' : e === 'recu' ? 'Reçu' : 'Pas encore arrivé'}</b>
+          <small>{e === 'parti' ? `${acc.liste[0].nom} ne s’est pas connecté depuis l’envoi.` : `Envoyé à ${fmtHeure(m.created_at)}`}</small></p>
+        {!jeMontre ? <small className="msg-lu-note">Vous ne montrez pas quand vous lisez : vous ne voyez pas non plus les lectures des autres (Moi, Ce que les autres voient).</small>
+          : d.masque && e !== 'lu' ? <small className="msg-lu-note">Cette personne ne montre pas quand elle lit.</small> : null}
+      </div>);
+  }
+  return (
+    <div className="msg-lu-par">
+      {d.lu.length > 0 && <p><span className="msg-accuse lu"><Picto n="coche2" /></span><b>Lu par</b><small>{noms(d.lu)}</small></p>}
+      {d.recu.length > 0 && <p><span className="msg-accuse"><Picto n="coche" /></span><b>Reçu par</b><small>{noms(d.recu)}</small></p>}
+      {d.attente.length > 0 && <p><span className="msg-accuse"><Picto n="horloge" /></span><b>Pas encore arrivé</b><small>{noms(d.attente)}</small></p>}
+      {!jeMontre ? <small className="msg-lu-note">Vous ne montrez pas quand vous lisez : vous ne voyez pas non plus les lectures des autres.</small>
+        : d.masque ? <small className="msg-lu-note">Certaines personnes ne montrent pas quand elles lisent.</small> : null}
+    </div>);
 }
 
 /* ---------------------------------------------------------------- Feuilles du bas (gestes d'un message, signalement) */

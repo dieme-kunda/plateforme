@@ -2,7 +2,9 @@
 // (storage.protect_objects_delete) : elle donne la liste (fichiers_a_effacer, réservée à la clé de service), cette
 // route efface par paquets de 100, puis le dit à la base (fichiers_effaces).
 // Appelée par la base (pg_cron + pg_net, tâche dk-menage-fichiers, à planifier quand la clé est posée), avec
-// l'en-tête x-dk-jeton égal à PUSH_SECRET. Tant que reglages.menage_mode vaut « essai » (D32), elle compte seulement.
+// l'en-tête x-dk-jeton égal à PUSH_SECRET. Tant que reglages.menage_mode vaut « essai » (D32), elle compte seulement,
+// SAUF les pièces des messages (lot L14, rangements « vocaux » et « pieces_messages ») : leur effacement n'est pas une durée
+// de conservation mais la suite d'un geste (message retiré, compte effacé, envoi abandonné), il se fait toujours.
 import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
@@ -26,10 +28,13 @@ export async function POST(req: Request) {
   if (error) return NextResponse.json({ erreur: 'liste' }, { status: 500 });
   const liste = (data ?? []) as { bucket: string; chemin: string; raison: string }[];
   const { data: mode } = await sb.from('reglages').select('valeur').eq('cle', 'menage_mode').maybeSingle();
-  if ((mode?.valeur ?? 'essai') !== 'reel') return NextResponse.json({ essai: true, fichiers: liste.length });
+  const essai = (mode?.valeur ?? 'essai') !== 'reel';
+  const PIECES_MESSAGES = ['vocaux', 'pieces_messages'];
+  const aEffacer = essai ? liste.filter((f) => PIECES_MESSAGES.includes(f.bucket)) : liste;
+  if (essai && !aEffacer.length) return NextResponse.json({ essai: true, fichiers: liste.length });
 
   const parBucket = new Map<string, string[]>();
-  for (const f of liste) parBucket.set(f.bucket, [...(parBucket.get(f.bucket) ?? []), f.chemin]);
+  for (const f of aEffacer) parBucket.set(f.bucket, [...(parBucket.get(f.bucket) ?? []), f.chemin]);
   const effaces: string[] = [];
   for (const [bucket, chemins] of parBucket) {
     for (let i = 0; i < chemins.length; i += 100) {
@@ -39,5 +44,5 @@ export async function POST(req: Request) {
     }
   }
   if (effaces.length) await sb.rpc('fichiers_effaces', { p_chemins: effaces });
-  return NextResponse.json({ essai: false, fichiers: liste.length, effaces: effaces.length });
+  return NextResponse.json({ essai, fichiers: liste.length, effaces: effaces.length });
 }
