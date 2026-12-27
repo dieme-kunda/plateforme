@@ -2,12 +2,12 @@
 // « À traiter » du back-office, en trois parties (décision du président, 27/12) :
 //  1. Dossiers des adhérents (mes_a_traiter + mes_a_traiter_parcours) : urgences en tête, puis retard selon le parcours,
 //     une seule action principale par carte, numéro DOS-, permanence décès (« Appeler la famille »).
-//  2. Ressources et offres à trier (a_trier, trier_a_trier) : liste compacte, cases à cocher, décisions EN LOT
+//  2. Ressources et contenus (TriContenus.tsx, V9 correctifs) : onglets À trier, À vérifier, Prêtes à publier, Publiées ;
 //     (Garder / Écarter / Plus tard), puis destinations (Envoyer aux personnes concernées avec aperçu, Mettre en avant sur
 //     l'accueil). Valider n'est pas diffuser. Les autres propositions (mots joola, villages, contenus) en lignes courtes.
 //  3. Nouveaux inscrits : regroupés, « Accueilli·e » en un geste (marquer_accueilli, lot L4).
 // Le compteur de la navigation ne compte que les parties 1 et 3. Repli propre si la base n'a pas encore les fonctions.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate } from '@/lib/donnees';
 import { EVT_NOTIF, ouvrirLien } from '@/components/Notifications';
@@ -19,7 +19,7 @@ import { paramDossier } from '@/lib/dossier';
 import { CarteDeces, CarteSuppression, useDecesAConfirmer } from './DecesSignales';
 import { fonctionManquante, messageBase } from '@/lib/parcours';
 import { toast } from '@/components/Toast';
-import { confirmer } from '@/components/Confirmer';
+import TriContenus from './TriContenus';
 
 export type LigneATraiter = { type: string; titre: string; pole_id: string | null; depuis: string | null; en_retard: boolean | null; qui: string | null; url: string | null; bouton: string | null;
   personne_id?: string | null; profil_id?: string | null; prenom?: string | null; pour_prenom?: string | null; demande_id?: string | null; urgente?: boolean | null };
@@ -129,13 +129,13 @@ export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siE
   const dossiers = liste.filter((l) => !PROPOSITIONS.has(l.type) && l.type !== 'nouvel_inscrit');
   const inscrits = liste.filter((l) => l.type === 'nouvel_inscrit');
   const propositions = liste.filter((l) => PROPOSITIONS.has(l.type));
-  const aTrier = nbTrier + propositions.length;
+  const aTrier = nbTrier + propositions.filter((x) => x.type !== 'a_revoir').length;
   const sauter = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const jour0 = fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
   const jour = jour0.charAt(0).toUpperCase() + jour0.slice(1);
   const phrase = lignes === null ? '' : [
     dossiers.length ? `${dossiers.length} dossier${dossiers.length > 1 ? 's' : ''} d’adhérent${dossiers.length > 1 ? 's' : ''}` : 'Aucun dossier d’adhérent en attente',
-    aTrier ? `${aTrier} proposition${aTrier > 1 ? 's' : ''} à trier` : '',
+    aTrier ? `${aTrier} ressource${aTrier > 1 ? 's' : ''} ou contenu${aTrier > 1 ? 's' : ''} à trier ou vérifier` : '',
     inscrits.length ? `${inscrits.length} ${inscrits.length > 1 ? 'nouveaux inscrits' : 'nouvel inscrit'}` : '',
   ].filter(Boolean).join(', ');
   return (
@@ -146,7 +146,7 @@ export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siE
           {lignes !== null && (dossiers.length + aTrier + inscrits.length > 0) && (
             <div className="at-saut" role="group" aria-label="Aller à">
               <button type="button" className="puce-choix" onClick={() => sauter('t-a-traiter')}>Dossiers<span className="at-long"> des adhérents</span> <span className="ad-compte">{dossiers.length}</span></button>
-              {aTrier > 0 && <button type="button" className="puce-choix" onClick={() => sauter('t-a-trier')}><span className="at-long">Ressources et offres à trier</span><span className="at-court">À trier</span> <span className="ad-compte">{aTrier}</span></button>}
+              {aTrier > 0 && <button type="button" className="puce-choix" onClick={() => sauter('t-a-trier')}><span className="at-long">Ressources et contenus</span><span className="at-court">Ressources</span> <span className="ad-compte">{aTrier}</span></button>}
               {inscrits.length > 0 && <button type="button" className="puce-choix" onClick={() => sauter('t-inscrits')}><span className="at-long">Nouveaux inscrits</span><span className="at-court">Inscrits</span> <span className="ad-compte">{inscrits.length}</span></button>}
             </div>)}
         </header>)}
@@ -167,7 +167,7 @@ export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siE
             <ul className="at-cartes">{dossiers.map((l, i) => <CarteDossier key={`${l.type}-${l.url}-${i}`} l={l} pole={pole} />)}</ul>
           )}
       </section>
-      <ATrier pole={pole} propositions={propositions} compter={setNbTrier} />
+      <TriContenus pole={pole} propositions={propositions} compter={setNbTrier} />
       <NouveauxInscrits l={inscrits} />
     </div>
   );
@@ -311,181 +311,4 @@ function NouveauxInscrits({ l }: { l: LigneATraiter[] }) {
 function ilYAInscrit(iso: string) {
   const j = Math.floor((Date.now() - +new Date(iso)) / 864e5);
   return j < 1 ? 'aujourd’hui' : j === 1 ? 'hier' : `il y a ${j} jours`;
-}
-
-type ATrierLigne = { objet: 'ressource' | 'offre'; id: string; titre: string; detail?: string | null; pole_id: string; propose_par?: string | null; cree_le: string; date_limite?: string | null; lien?: string | null };
-
-/** Ressources et offres à trier, en lot. */
-function ATrier({ pole, propositions, compter }: { pole?: string; propositions: LigneATraiter[]; compter?: (n: number) => void }) {
-  const sb = createClient();
-  const [l, setL] = useState<ATrierLigne[] | null>(null);
-  const [absent, setAbsent] = useState(false);
-  const [coches, setCoches] = useState<Set<string>>(new Set());
-  const [filtre, setFiltre] = useState(pole ?? 'tous');
-  const [envoi, setEnvoi] = useState(false);
-  const [destinations, setDestinations] = useState<ATrierLigne[] | null>(null);
-  const charger = useCallback(async () => {
-    const { data, error } = await sb.rpc('a_trier', { p_pole: pole ?? null });
-    if (error) { if (fonctionManquante(error)) setAbsent(true); setL([]); return; }
-    setL((data as ATrierLigne[]) ?? []); setCoches(new Set());
-  }, [sb, pole]);
-  useEffect(() => { charger(); }, [charger]);
-  useEffect(() => { compter?.(l?.length ?? 0); }, [l, compter]);
-  const caseTout = useRef<HTMLInputElement>(null);
-  const cle = (x: ATrierLigne) => `${x.objet}:${x.id}`;
-  const poles = useMemo(() => [...new Set((l ?? []).map((x) => x.pole_id))], [l]);
-  const visibles = (l ?? []).filter((x) => filtre === 'tous' || x.pole_id === filtre);
-  const choisis = visibles.filter((x) => coches.has(cle(x)));
-  const mixte = choisis.length > 0 && choisis.length < visibles.length;
-  useEffect(() => { if (caseTout.current) caseTout.current.indeterminate = mixte; }, [mixte]);
-  // La feuille « Et maintenant, à qui ? » reste ouverte même quand la liste vient de se vider
-  if (!destinations && absent && !propositions.length) return null;
-  if (!destinations && l && !l.length && !propositions.length) return null;
-
-  const decider = async (decision: 'garder' | 'ecarter' | 'plus_tard') => {
-    if (!choisis.length) return;
-    if (decision === 'ecarter' && !(await confirmer({ question: `Écarter ${choisis.length} élément(s) ? Ils ne seront ni gardés ni diffusés.`, oui: 'Écarter' }))) return;
-    setEnvoi(true);
-    const { data, error } = await sb.rpc('trier_a_trier', { p_elements: choisis.map((x) => ({ objet: x.objet, id: x.id })), p_decision: decision });
-    setEnvoi(false);
-    if (error) { toast(messageBase(error, 'Le tri n’a pas été enregistré.'), { type: 'err' }); return; }
-    const r = data as { traites: number; refuses: number };
-    toast(`${r.traites} élément(s) ${decision === 'garder' ? 'gardé(s) dans la bibliothèque du pôle' : decision === 'ecarter' ? 'écarté(s)' : 'remis à plus tard (dans 7 jours)'}${r.refuses ? ` · ${r.refuses} hors de vos pôles` : ''}.`);
-    if (decision === 'garder') setDestinations(choisis);
-    charger();
-  };
-
-  const basculer = (x: ATrierLigne) => setCoches((c) => { const n = new Set(c); if (n.has(cle(x))) n.delete(cle(x)); else n.add(cle(x)); return n; });
-  const valable = (x: ATrierLigne) => (x.date_limite ? `jusqu’au ${fmtDate(x.date_limite, { day: 'numeric', month: 'short' })}` : x.detail || 'Sans date limite');
-  return (
-    <section aria-labelledby="t-a-trier" className="ad-pile at-section at-trier">
-      <header>
-        <h2 id="t-a-trier" className="ad-h2">Ressources et offres à trier {(l?.length ?? 0) + propositions.length > 0 && <span className="ad-compte">{(l?.length ?? 0) + propositions.length}</span>}</h2>
-        {(l?.length ?? 0) > 0 && <p className="at-aide">Cochez, puis décidez en une fois. « Garder » range dans la bibliothèque du pôle sans rien diffuser : vous choisissez ensuite à qui l’envoyer. Ce qui est daté et passé disparaît tout seul.</p>}
-      </header>
-      {!pole && poles.length > 1 && (
-        <div className="at-filtres" role="group" aria-label="Pôle">
-          {['tous', ...poles].map((p) => <button key={p} type="button" className="puce-choix" aria-pressed={filtre === p} onClick={() => { setFiltre(p); setCoches(new Set()); }}>{p === 'tous' ? 'Tous les pôles' : poleCourt(p)}</button>)}
-        </div>)}
-      {l === null ? <div className="tri sq-tri" role="status" aria-label="Chargement des propositions"><i className="sq-l1" /><i className="sq-l2" /></div> : visibles.length > 0 && (
-        <div className="tri">
-          <div className="tri-tete">
-            <label className="case-bo"><input ref={caseTout} type="checkbox" checked={choisis.length === visibles.length} onChange={(e) => setCoches(e.target.checked ? new Set(visibles.map(cle)) : new Set())} />
-              <span className="sr">Tout cocher ({visibles.length})</span></label>
-            <span aria-hidden="true">{choisis.length ? `${choisis.length} coché${choisis.length > 1 ? 's' : ''} sur ${visibles.length}` : `Tout cocher (${visibles.length})`}</span>
-            <span className="tri-col">Pôle</span><span className="tri-col">Valable</span><span className="tri-col">Proposé</span><span className="tri-col" />
-          </div>
-          <ul className="tri-liste">{visibles.map((x) => (
-            <li key={cle(x)} className={`tri-ligne${coches.has(cle(x)) ? ' choisi' : ''}`}>
-              <label className="case-bo"><input type="checkbox" checked={coches.has(cle(x))} onChange={() => basculer(x)} /><span className="sr">Choisir « {x.titre} »</span></label>
-              <span className="tri-txt"><b>{x.titre}</b>
-                <small>{x.objet === 'offre' ? `Offre de la famille${x.propose_par ? `, ${x.propose_par}` : ''}` : `Ressource${x.propose_par ? `, proposée par ${x.propose_par}` : ''}`}</small>
-                <small className="tri-tel"><span className="etiquette-pole">{poleCourt(x.pole_id)}</span>, {valable(x)}</small></span>
-              <span className="tri-col etiquette-pole">{poleCourt(x.pole_id)}</span>
-              <span className="tri-col c">{valable(x)}</span>
-              <span className="tri-col c">{ilYACourt(x.cree_le)}</span>
-              <span className="tri-col">{x.lien && /^https:\/\//.test(x.lien) && <a className="lien-bo" href={x.lien} target="_blank" rel="noopener noreferrer">Lire<span className="sr"> « {x.titre} » (nouvel onglet)</span></a>}</span>
-            </li>))}</ul>
-          {choisis.length > 0 && (
-            <div className="at-lot" role="group" aria-label="Décision pour la sélection">
-              <span className="at-lot-n" aria-live="polite">{choisis.length} coché{choisis.length > 1 ? 's' : ''}</span>
-              <button type="button" className="btn clair" disabled={envoi} onClick={() => decider('garder')}><Ico n="garder" taille={22} />Garder</button>
-              <button type="button" className="btn fantome" disabled={envoi} onClick={() => decider('plus_tard')}><Ico n="horloge" taille={22} />Plus tard</button>
-              <button type="button" className="btn fantome" disabled={envoi} onClick={() => decider('ecarter')}><Ico n="fermer" taille={22} />Écarter</button>
-            </div>)}
-        </div>)}
-      {propositions.length > 0 && <>
-        <h3 className="at-sous-titre">Autres propositions à vérifier</h3>
-        <ul className="carte-bo rangees">{propositions.map((x, i) => (
-          <li key={`${x.type}-${i}`} className="rangee sans-avatar"><span className="rangee-txt"><b>{x.titre}</b>{x.qui && <small>{x.qui}</small>}</span>
-            <span className="rangee-act"><button type="button" className="btn contour petit" onClick={() => ouvrirLien(x.url || '/admin')}>{x.bouton || 'Ouvrir'}</button></span></li>))}</ul>
-      </>}
-      <Feuille titre="Et maintenant, à qui ?" ouverte={!!destinations} fermer={() => setDestinations(null)} cote
-        pied={<button type="button" className="btn" onClick={() => setDestinations(null)}>Terminé</button>}>
-        {destinations && <Destinations l={destinations} />}
-      </Feuille>
-    </section>
-  );
-}
-function ilYACourt(iso: string) {
-  const j = Math.floor((Date.now() - +new Date(iso)) / 864e5);
-  return j < 1 ? 'aujourd’hui' : `il y a ${j} j`;
-}
-
-const CIBLES: [string, string][] = [
-  // L2b : besoins déclarés dans le profil (« Sur quoi aimeriez-vous être aidé ? ») ; santé : seulement le pôle Solidarité
-  ['aide_caf', 'A demandé de l’aide : CAF et allocations'], ['aide_logement', 'A demandé de l’aide : logement'], ['aide_emploi', 'A demandé de l’aide : emploi et formation'],
-  ['aide_papiers', 'A demandé de l’aide : papiers et démarches'], ['aide_scolarite', 'A demandé de l’aide : scolarité des enfants'], ['aide_juridique', 'A demandé de l’aide : questions juridiques'],
-  ['jeune', '16-25 ans'], ['etudiant', 'Étudiants'], ['recherche_emploi', 'En recherche d’emploi'], ['senior', 'Aînés (63 ans et plus)'],
-  ['retraite', 'Retraités'], ['locataire', 'Locataires'], ['heberge', 'Hébergés'], ['parent', 'Parents d’enfants mineurs'],
-  ['soutien_scolaire', 'Besoin de soutien scolaire'], ['orientation', 'Orientation'], ['stage_alternance', 'Stage ou alternance'], ['activites', 'Activités et sorties'], ['garde', 'Garde d’enfant'],
-];
-
-/** Destinations après « Garder » : envoyer aux personnes concernées (aperçu d'abord) ; mettre en avant sur l'accueil. */
-function Destinations({ l }: { l: ATrierLigne[] }) {
-  const sb = createClient();
-  const ressources = l.filter((x) => x.objet === 'ressource');
-  const [cibles, setCibles] = useState<string[]>([]);
-  const [deps, setDeps] = useState('');
-  const [apercu, setApercu] = useState<Record<string, number> | null>(null);
-  const [fin, setFin] = useState(() => new Date(Date.now() + 14 * 86400e3).toISOString().slice(0, 10));
-  const [envoi, setEnvoi] = useState(false);
-  const [pourVisiteurs, setPourVisiteurs] = useState(false);
-  const criteres = () => ({ ...(cibles.length ? { cibles } : {}), ...(deps.trim() ? { departements: deps.split(/[\s,;]+/).filter(Boolean) } : {}) });
-  const voir = async () => {
-    setEnvoi(true);
-    const res = await Promise.all(ressources.map((x) => sb.rpc('envoyer_ressource', { p_ressource: x.id, p_criteres: criteres(), p_essai: true }).then(({ data, error }) => [x.id, error ? -1 : Number((data as R)?.destinataires ?? 0)] as [string, number])));
-    setEnvoi(false); setApercu(Object.fromEntries(res));
-  };
-  const envoyer = async () => {
-    const total = Object.values(apercu ?? {}).filter((n) => n > 0).reduce((a, b) => a + b, 0);
-    if (!total || !(await confirmer({ question: `Envoyer à ${total} famille(s) ? Elles le verront dans « Aides et bons plans » (jamais la nuit).`, oui: 'Envoyer' }))) return;
-    setEnvoi(true);
-    let n = 0;
-    for (const x of ressources) {
-      const { data, error } = await sb.rpc('envoyer_ressource', { p_ressource: x.id, p_criteres: criteres(), p_essai: false });
-      if (error) { toast(messageBase(error), { type: 'err' }); continue; }
-      n += Number((data as R)?.destinataires ?? 0);
-    }
-    setEnvoi(false); setApercu(null); toast(`Envoyé à ${n} famille(s).`);
-  };
-  const avant = async () => {
-    setEnvoi(true);
-    let n = 0;
-    // Intégration L6 : mettre_sur_accueil applique la règle de L2 (mettre_en_avant) ET range le contenu dans l'ordre de l'accueil
-    // (Communication) ; « aussi pour les visiteurs » ne vaut que pour une ressource (jamais une offre, jamais la carte de l'avocate).
-    for (const x of l) {
-      let { error } = await sb.rpc('mettre_sur_accueil', { p_objet: x.objet, p_id: x.id, p_jusqu_au: fin, p_public: x.objet === 'ressource' && pourVisiteurs });
-      if (error && fonctionManquante(error)) ({ error } = await sb.rpc('mettre_en_avant', { p_objet: x.objet, p_id: x.id, p_oui: true, p_jusqu_au: fin }));
-      if (error) toast(messageBase(error), { type: 'err' }); else n++;
-    }
-    setEnvoi(false); toast(`${n} élément(s) mis en avant sur l’accueil jusqu’au ${fmtDate(fin, { day: 'numeric', month: 'long' })}.`);
-  };
-  const total = Object.values(apercu ?? {}).filter((n) => n > 0).reduce((a, b) => a + b, 0);
-  return (
-    <div className="ad-pile">
-      <p className="ok-ligne"><Ico n="ok" taille={22} />{l.length} élément{l.length > 1 ? 's' : ''} gardé{l.length > 1 ? 's' : ''} dans la bibliothèque du pôle. Vous pouvez aussi :</p>
-      {ressources.length > 0 && (
-        <fieldset className="groupe"><legend><Ico n="envoyer" />Envoyer aux personnes concernées</legend>
-          <p>Seulement les familles qui ont accepté le partage avec les pôles. Sans choix, le public de chaque ressource. Aucune donnée de santé hors Solidarité.</p>
-          <div className="puces" role="group" aria-label="Public">{CIBLES.map(([k, lib]) => (
-            <button key={k} type="button" className="puce-choix" aria-pressed={cibles.includes(k)} onClick={() => { setApercu(null); setCibles((c) => (c.includes(k) ? c.filter((y) => y !== k) : [...c, k])); }}>{lib}</button>))}</div>
-          <label className="champ"><span>Départements (facultatif, séparés par des virgules)</span><input className="input" value={deps} inputMode="numeric" placeholder="93, 95" onChange={(e) => { setApercu(null); setDeps(e.target.value); }} /></label>
-          {apercu && (
-            <div className="apercu-bo" role="status"><Ico n="equipe" />
-              <div><b>{total} famille{total > 1 ? 's' : ''}</b>
-                <ul>{ressources.map((x) => <li key={x.id}>{x.titre} : {apercu[x.id] < 0 ? 'indisponible' : `${apercu[x.id]} famille${apercu[x.id] > 1 ? 's' : ''}`}</li>)}</ul></div>
-            </div>)}
-          <span className="em-actions">
-            <button type="button" className="btn contour petit" disabled={envoi} onClick={voir}>Voir combien de familles</button>
-            <button type="button" className="btn petit" disabled={envoi || !apercu} onClick={envoyer}><Ico n="envoyer" taille={20} />Envoyer</button>
-          </span>
-        </fieldset>)}
-      <fieldset className="groupe"><legend><Ico n="annonce" />Mettre en avant sur l’accueil</legend>
-        <label className="champ"><span>Jusqu’au</span><input className="input" type="date" value={fin} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setFin(e.target.value)} /></label>
-        {ressources.length > 0 && <label className="pe-case"><input type="checkbox" checked={pourVisiteurs} onChange={(e) => setPourVisiteurs(e.target.checked)} /><span>Aussi pour les visiteurs du site (ressources seulement)</span></label>}
-        <button type="button" className="btn contour petit" style={{ justifySelf: 'start' }} disabled={envoi} onClick={avant}>Mettre en avant</button>
-      </fieldset>
-    </div>
-  );
 }

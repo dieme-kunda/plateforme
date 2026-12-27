@@ -10,6 +10,7 @@ import { fonctionManquante, messageBase } from '@/lib/parcours';
 import { toast } from '@/components/Toast';
 import { Chargement, Feuille, Ico, Puces, Vide, correspond, useAdmin, type R } from './outils';
 import './parcours.css';
+import LienVerifiable from './LienVerifiable';
 
 export type Objet = 'fiche' | 'service' | 'modele';
 type Onglet = 'a_revoir' | Objet | 'parcours' | 'reglages';
@@ -117,7 +118,9 @@ export default function ARevoir({ mode = 'verifier' }: { mode?: 'verifier' | 're
               <li key={`${x.objet}-${x.cle}`} className={x.statut === 'a_reverifier' || x.raison === 'Revue dépassée' ? 'urgent' : ''}>
                 <div className="rv-tete"><b>{x.titre}</b><span className={`pastille ${ton}`}>{ls}</span>{x.raison !== ls && <span className="pastille">{x.raison}</span>}</div>
                 <span className="small">{NOM_OBJET[x.objet as Objet]} · {nomPole(x.pole_id)} · version {x.version} · vérifié le {x.verifie_le ? fmtDate(x.verifie_le, { dateStyle: 'medium' }) : '—'} · prochaine revue le {fmtDate(x.prochaine_revue, { dateStyle: 'medium' })}</span>
-                {/^https:\/\//.test(String(x.source ?? '')) ? <a className="small" href={x.source} target="_blank" rel="noopener noreferrer">Ouvrir la source officielle</a> : x.source ? <span className="small">Source : {x.source}</span> : null}
+                {/* V9 correctifs : l'adresse EXACTE enregistrée, à côté du titre (un lien « accueil du site » est signalé) */}
+                {x.source ? <LienVerifiable lien={x.source} compact /> : x.objet !== 'modele' && <span className="small">Aucun lien enregistré.</span>}
+                {/^https?:\/\//.test(String(x.source ?? '')) && <a className="small" href={x.source} target="_blank" rel="noopener noreferrer">Ouvrir le lien<span className="sr"> (nouvel onglet)</span></a>}
                 <span className="em-actions">
                   {/* G12 : un contenu « à faire valider » se lit puis se valide ; « Revu, rien à changer » ne le laisserait pas inactif */}
                   <button type="button" className="btn sm o" onClick={() => lire(x.objet, x.cle)}>Lire</button>
@@ -246,13 +249,14 @@ export function Lecture({ objet, l }: { objet: Objet; l: R }) {
     <div className="ad-pile">{l.pour_qui && <p style={{ margin: 0 }}><b>Pour qui :</b> {l.pour_qui}</p>}
       <ol>{((l.etapes as any[]) ?? []).map((e, i) => <li key={i}>{typeof e === 'string' ? e : e?.texte ?? JSON.stringify(e)}</li>)}</ol>
       {l.a_garder && <p style={{ margin: 0 }}><b>À garder pour soi :</b> {l.a_garder}</p>}
-      {l.lien_officiel && <a className="btn o sm" href={l.lien_officiel} target="_blank" rel="noopener noreferrer" style={{ justifySelf: 'start' }}>Lien officiel</a>}
+      <LienVerifiable lien={l.lien_officiel} libelle="Lien officiel enregistré" />
       <p className="small" style={{ margin: 0 }}>Source : {l.source_titre ?? '—'}{l.source_date ? ` (${l.source_date})` : ''}</p></div>);
   return (
     <div className="ad-pile"><p style={{ margin: 0 }}><b>{l.nom}</b>{l.pour_qui ? ` · ${l.pour_qui}` : ''}</p>
       <p style={{ margin: 0 }}>{[l.telephone && `Tél. ${l.telephone}`, l.adresse, l.horaires].filter(Boolean).join(' · ')}</p>
       {l.limites && <p className="small" style={{ margin: 0 }}>{l.limites}</p>}
-      {l.source_url && <a className="lien" href={l.source_url} target="_blank" rel="noopener noreferrer">Page source</a>}</div>);
+      {l.site && <LienVerifiable lien={l.site} libelle="Site du service" />}
+      <LienVerifiable lien={l.source_url} libelle="Page source enregistrée" /></div>);
 }
 
 /** Parcours du pôle : marquer comme relu, régler les délais par étape, activer les actions à valider. */

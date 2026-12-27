@@ -356,3 +356,25 @@ textarea.input { min-height: 120px; resize: vertical; }
 }
 /* Bandeau « nouvelle version » */
 .maj { position: fixed; z-index: 70; left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: var(--nuit); color: var(--kapok); border-radius: 16px; padding: 12px 14px 12px 18px; box-shadow: var(--ombre); font-size: 17px; max-width: 560px; margin: 0 auto; }
+
+/* ---------- V9 correctifs (27/12) : visuel de marque des cartes SANS photo (typographique, généré par le code) ---------- */
+.vm { position: relative; overflow: hidden; display: grid; align-content: center; justify-items: start; gap: 6px; padding: 18px 20px; min-height: 140px;
+  background: radial-gradient(130% 120% at 100% 0%, color-mix(in srgb, var(--vm-pole) 38%, var(--nuit)) 0%, var(--nuit) 58%); color: var(--kapok); isolation: isolate; }
+.vm-bande { position: absolute; z-index: -1; right: -30%; top: -40%; width: 80%; height: 180%; transform: rotate(18deg); background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--vm-pole) 55%, transparent), transparent); opacity: .45; }
+.vm-mono { width: 56px; height: 56px; border-radius: 14px; background: var(--kapok); padding: 6px; object-fit: contain; }
+.vm-nom { font: 650 22px/1.1 var(--f-titre); font-variation-settings: var(--titre-axes); letter-spacing: .01em; }
+.vm-pole { font: 700 15px/1.2 var(--f-texte); color: var(--sable); overflow-wrap: anywhere; }
+.vm-date { font: 600 15px/1.3 var(--f-texte); color: var(--kapok); opacity: .9; overflow-wrap: anywhere; }
+.vm-demo, .etq-demo { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--mil, #C98A1B); color: #1B1405; font: 800 15px/1.2 var(--f-texte); letter-spacing: .02em; text-transform: uppercase; }
+.fil-carte.avec-marque { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: stretch; }
+.fil-carte.avec-marque .vm { grid-row: 1; border-radius: 0; }
+.fil-carte.avec-marque .fil-corps { grid-row: 2; align-self: end; }
+@media (min-width: 720px) {
+  .fil-carte.avec-marque { grid-template-columns: minmax(0, 1fr) minmax(220px, 32%); grid-template-rows: 1fr; }
+  .fil-carte.avec-marque .vm { grid-column: 2; grid-row: 1; min-height: 100%; padding: 28px; }
+  .fil-carte.avec-marque .fil-corps { grid-column: 1; grid-row: 1; }
+  .fil-carte.avec-marque .vm-mono { width: 76px; height: 76px; }
+  .fil-carte.avec-marque .vm-nom { font-size: 28px; }
+}
+.fil-carte.avec-marque .fil-voile { display: none; }
+.fil-etiquettes .fil-demo { background: var(--mil, #C98A1B) !important; color: #1B1405 !important; font-weight: 800; text-transform: uppercase; } /* !important : passe devant les teintes .illus / .avec-image (étiquette Démo toujours lisible) */

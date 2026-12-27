@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { domaineDe, lienGeneral, lienValide, type ResultatLien } from '@/lib/liens';
 import { Ico } from './outils';
+import './tri.css';
 
 export default function LienVerifiable({ lien, libelle = 'Lien enregistré', compact }: { lien?: string | null; libelle?: string; compact?: boolean }) {
   const [res, setRes] = useState<ResultatLien | null>(null);

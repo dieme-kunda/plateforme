@@ -6,6 +6,7 @@
 import Affiche, { COULEURS, afficheValidee } from '@/components/affiches/Affiche';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { nomCourt, usePolesCouleurs, type R } from '@/components/activites/commun';
+import VisuelMarque from '@/components/VisuelMarque';
 import { lienActu, lireActualites, nomRubriqueFil, trierFil, trierUne, type Actu } from '@/components/actualites/actualites';
 import '@/components/actualites/actualites.css';
 
@@ -97,14 +98,16 @@ export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonc
               : l ? <a className="btn cr" href={l.href} {...(l.externe ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{l.libelle}{l.externe && <span className="sr"> (nouvel onglet)</span>}</a>
                 : it.genre === 'annonce' && ouvrirAnnonce ? <button type="button" className="btn cr" onClick={() => ouvrirAnnonce(it.src)}>Lire l’annonce</button> : null;
           return (
-            <article key={it.cle} className={`fil-carte fil-${it.genre}${affiche ? ' avec-affiche' : it.image ? ' avec-image' : ' illus'}`}
+            <article key={it.cle} className={`fil-carte fil-${it.genre}${affiche ? ' avec-affiche' : it.image ? ' avec-image' : ' illus avec-marque'}`}
               style={{ ['--fc' as any]: affiche ? COULEURS[it.src.affiche.couleur % COULEURS.length] : coul }}
               aria-roledescription="diapositive" aria-label={`${k + 1} sur ${vus.length}`}>
               {affiche ? <div className="fil-affiche"><Affiche a={it.src.affiche} e={it.src as any} /></div>
-                : it.image ? <img className="fil-img" src={it.image} alt="" loading={k ? 'lazy' : 'eager'} decoding="async" /> : null}
+                : it.image ? <img className="fil-img" src={it.image} alt="" loading={k ? 'lazy' : 'eager'} decoding="async" />
+                  : <VisuelMarque pole={pole ? nomCourt(pole.nom) : null} couleur={pole?.couleur} date={it.quand} demo={it.demo} />}
               <div className="fil-voile" aria-hidden="true" />
               <div className="fil-corps">
                 <div className="fil-etiquettes">
+                  {it.demo && <span className="fil-demo">Démo</span>}
                   {it.une && <span className="fil-une">À la une</span>}
                   <span className="fil-genre">{nomRubriqueFil(it.rubrique)}</span>
                   {pole && <span className="fil-pole">{nomCourt(pole.nom)}</span>}
