@@ -1,9 +1,13 @@
 'use client';
 /** Ma carte et Mes paiements : carte, formule, cotisation, payer pour un proche, don, reçus ;
  * bandeau « carte en attente » et « Comment payer » (repris par les autres rubriques). */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import CarteMembre from '@/components/CarteMembre';
+import { CartePass, PhotoCarte, type CarteInfos } from '@/components/CarteMembre';
+import QR from '@/components/QR';
+import { createPortal } from 'react-dom';
+import { ChoixPhoto, PHOTOS_ACTIVES, usePhotos } from '@/components/famille/Photo';
+import type { Fiche as FicheFamille } from '@/components/famille/commun';
 import PucesFamille from '@/components/saisie/PucesFamille';
 import type { ProcheMembre } from '@/components/saisie/Recherche';
 import { FORMULES, OBJETS_PAIEMENT, MOYENS, FORUM_DATE, fmtDate, carteValable, finCarte } from '@/lib/donnees';
@@ -280,20 +284,70 @@ function FaireUnDon() {
 }
 
 export function MaCarte({ p, aller, lignee }: { p: R; aller: Aller; lignee?: string | null }) {
-  // La carte seule, prête à être montrée : pas de texte à faire défiler. Le reste est dans « Mes paiements ».
+  // La carte seule, prête à être montrée (format « pass », vertical). Le reste est dans « Mes paiements ».
+  const sb = createClient();
   const valide = carteValable(p);
-  const presenter = () => { location.href = '/carte'; };
+  // La photo vient du profil (ma fiche de personne, même rangement que l'avatar) ; sans photo : les initiales
+  const [moiP, setMoiP] = useState<{ id: string; photo?: string | null } | null>(null);
+  const chargerMoi = useCallback(() => { sb.rpc('ma_fiche_famille').then(({ data }) => { const m = (data as FicheFamille | null)?.moi; if (m) setMoiP({ id: m.id, photo: m.photo }); }); }, [sb]);
+  useEffect(() => { chargerMoi(); }, [chargerMoi]);
+  const url = usePhotos([moiP?.photo])(moiP?.photo);
+  const [photoOuverte, setPhotoOuverte] = useState(false);
+  const [presenter, setPresenter] = useState(false);
+  const c: CarteInfos = { prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.formule, statut: p.statut, valide_jusquau: p.carte_valide_jusquau,
+    jeton: p.carte_jeton, lignee, id: moiP?.id ?? p.id, photoUrl: url, foyer: [p.nom, p.ville].filter(Boolean).join(', ') || null };
   return (
     <div className="es-carte-seule">
       <h2 className="sr-only">Ma carte</h2>
-      <div className="es-carte-boite"><CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.formule, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton, lignee }} onPresenter={presenter} /></div>
-      <a className="btn xl es-presenter" href="/carte"><Picto n="qr" />Présenter ma carte</a>
-      <p className="muted es-carte-note">Votre carte et vos billets en grand, même sans réseau.</p>
+      <CartePass c={c} onPresenter={valide && p.carte_jeton ? () => setPresenter(true) : undefined} />
+      <div className="actions-carte">
+        {valide && p.carte_jeton
+          ? <button type="button" className="btn" onClick={() => setPresenter(true)}><Picto n="qr" />Présenter ma carte</button>
+          : <button type="button" className="btn" onClick={() => aller('paiements')}>Activer ma carte</button>}
+        {PHOTOS_ACTIVES && moiP && <button type="button" className="btn o" aria-expanded={photoOuverte} onClick={() => setPhotoOuverte(!photoOuverte)}><Picto n="photo" />{moiP.photo ? 'Changer ma photo' : 'Ajouter ma photo'}</button>}
+      </div>
+      {PHOTOS_ACTIVES && moiP && photoOuverte && (
+        <div className="panneau es-carte-photo"><ChoixPhoto personneId={moiP.id} actuelle={moiP.photo} onFini={() => { chargerMoi(); setPhotoOuverte(false); }} /></div>)}
+      {PHOTOS_ACTIVES && moiP && !moiP.photo && !photoOuverte && (
+        <p className="es-carte-note">Avec votre photo, la personne qui vérifie votre carte à l’entrée vous reconnaît d’un coup d’œil.</p>)}
+      <p className="note-discrete"><Picto n="cadenas" /><span>Votre photo vient de votre profil. Elle n’est montrée qu’à vous et, à l’entrée, à la personne qui vérifie votre carte. <a className="lien" href="/carte">Votre carte et vos billets, même sans réseau</a></span></p>
       {valide
         ? <button type="button" className="lien" onClick={() => aller('paiements')}>Ma cotisation et mes reçus</button>
-        : <button type="button" className="btn o" onClick={() => aller('paiements')}>Activer ma carte</button>}
+        : <button type="button" className="lien" onClick={() => aller('paiements')}>Comment activer ma carte</button>}
+      {presenter && <Presenter c={c} fermer={() => setPresenter(false)} />}
     </div>
   );
+}
+
+/** « Présenter ma carte » : plein écran nuit pour l'entrée (photo, nom, numéro, grand QR), l'écran reste allumé. */
+function Presenter({ c, fermer }: { c: CarteInfos; fermer: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const avant = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>('button')?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
+    addEventListener('keydown', esc);
+    const debord = document.body.style.overflow; document.body.style.overflow = 'hidden';
+    // Garder l'écran allumé pendant le contrôle (si le téléphone le permet)
+    let verrou: any = null;
+    (navigator as any).wakeLock?.request?.('screen').then((v: any) => { verrou = v; }).catch(() => {});
+    return () => { removeEventListener('keydown', esc); document.body.style.overflow = debord; verrou?.release?.().catch?.(() => {}); avant?.focus?.(); };
+  }, [fermer]);
+  const nom = [c.prenom, c.nom].filter(Boolean).join(' ');
+  const annee = c.valide_jusquau ? c.valide_jusquau.slice(0, 4) : '';
+  // Portail : la rubrique animée (transform) ne doit pas servir de cadre au plein écran
+  return createPortal(
+    <div className="pres" role="dialog" aria-modal="true" aria-label={`Carte de ${nom}, à présenter`} ref={ref}>
+      <div className="pres-haut"><button type="button" className="pres-fermer" onClick={fermer}><Picto n="retour" />Ma carte</button></div>
+      <div className="pres-corps">
+        <PhotoCarte c={c} taille={120} />
+        <h1>{nom}</h1>
+        <p className="num">{c.numero}</p>
+        {c.jeton && <span className="pres-qr"><QR valeur={`https://diemekunda.com/verif/${c.jeton}`} taille={228} alt="Code QR de vérification de la carte" /></span>}
+        {annee && <span className="valide"><Picto n="coche" />Carte valable en {annee}</span>}
+        <p className="aide">Montrez cet écran à la personne de l’accueil00a0: elle scanne le code.</p>
+      </div>
+    </div>, document.body);
 }
 
 /* ================================================================ Mes paiements : formule, ce qui reste à régler, relevé */

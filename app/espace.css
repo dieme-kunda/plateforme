@@ -578,12 +578,27 @@ main.pc { min-height: 100dvh; background: radial-gradient(90% 60% at 50% 0%, #2f
 .es-pourvous .pv-pour { color: var(--bronze-texte); font-weight: 600; }
 .es-pourvous .pastille { justify-self: start; }
 
-/* ---------- Ma carte : la carte seule, comme dans un portefeuille de téléphone */
-.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.es-carte-seule { display: grid; gap: 18px; justify-items: center; align-content: center; min-height: calc(100svh - 250px); padding: 8px 0 12px; }
-.es-carte-boite { width: min(460px, 100%); }
-.es-carte-note { margin: 0; text-align: center; font-size: var(--t-texte); }
-@media (min-width: 900px) { .es-carte-seule { min-height: auto; padding-top: 24px; } }
+/* ---------- Ma carte : le pass vertical, comme un billet dans le téléphone ---------- */
+.es-carte-seule { display: grid; gap: 14px; justify-items: stretch; max-width: 430px; margin: 0 auto; padding: 4px 0 12px; }
+.actions-carte { display: grid; gap: 10px; }
+.actions-carte .btn { width: 100%; }
+.es-carte-note { margin: 0; font-size: var(--t-meta); color: var(--encre-2); text-align: center; }
+.es-carte-seule > .lien { justify-self: center; }
+.es-carte-photo { display: grid; gap: 10px; }
+/* Présenter ma carte : plein écran nuit pour l'entrée */
+.pres { position: fixed; inset: 0; z-index: 85; background: var(--nuit); color: var(--encre-sur-nuit); display: grid; grid-template-rows: auto minmax(0, 1fr); padding: max(8px, env(safe-area-inset-top)) var(--marge) max(16px, env(safe-area-inset-bottom)); overflow: auto; animation: apparait var(--m-moyen) both; }
+.pres-fermer { display: inline-flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 12px 0 4px; border: 0; background: none; color: var(--encre-sur-nuit); font: 600 var(--t-texte) var(--f-texte); cursor: pointer; border-radius: var(--r-rond); }
+.pres-fermer svg { width: 24px; height: 24px; stroke-width: 2; }
+.pres-fermer:focus-visible { outline: 3px solid var(--sable); }
+.pres-corps { display: grid; justify-items: center; align-content: center; gap: 12px; text-align: center; padding: 8px 0 12px; }
+.pres h1 { margin: 6px 0 0; font: 700 32px/1.05 var(--f-titre); color: var(--encre-sur-nuit); }
+.pres .num { margin: 0; font: 600 20px/1.2 var(--f-texte); letter-spacing: .03em; color: var(--sable); }
+.pres-qr { width: min(264px, 72vw); aspect-ratio: 1; border-radius: 22px; background: #fff; padding: 18px; margin-top: 4px; display: block; }
+.pres-qr img { width: 100% !important; height: 100% !important; display: block; image-rendering: pixelated; }
+/* !important : le composant QR pose une taille en ligne ; ici le code remplit son cadre blanc. */
+.pres .valide { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--r-rond); background: var(--riziere); color: #fff; font: 700 var(--t-texte)/1 var(--f-texte); }
+.pres .valide svg { width: 20px; height: 20px; stroke-width: 2.4; }
+.pres .aide { margin: 0; font-size: var(--t-meta); color: var(--sable); max-width: 30ch; }
 
 /* ---------- Mes paiements */
 .es-statut { background: var(--nuit); color: #FFF9EC; border-radius: var(--r-carte); padding: 22px 22px 18px; display: grid; gap: 14px; }
@@ -705,3 +720,48 @@ main.pc { min-height: 100dvh; background: radial-gradient(90% 60% at 50% 0%, #2f
 .es-reprise { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--banco); font-size: var(--t-petit, 18px); }
 .es-reponse-tache { display: grid; gap: 8px; }
 .es-reponse-tache .puces { margin: 0; }
+
+/* ---------- Demande suivie (V9) : pôle, titre, pour qui, à qui est la main, ce que vous devez faire, les étapes ---------- */
+.demande-tete { display: grid; gap: 6px; justify-items: start; }
+.dm-pole { margin: 0; display: inline-flex; align-items: center; gap: 8px; font: 600 var(--t-meta)/1.3 var(--f-texte); color: var(--bronze-texte); }
+.dm-pole svg { width: 22px; height: 22px; }
+.demande-tete .pour { margin: 0; color: var(--encre); }
+.demande-tete .meta { margin: 0; font-size: var(--t-meta); color: var(--encre-2); }
+.es .dm-suivi { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 4px 12px; align-items: start; border-radius: var(--r-carte); padding: 14px 16px; font-size: var(--t-texte); background: var(--riziere-fond); color: var(--encre); }
+.es .dm-suivi svg { width: 24px; height: 24px; stroke: var(--riziere); stroke-width: var(--icone-trait); margin-top: 1px; }
+.es .dm-suivi .dm-main { font: 700 var(--t-texte)/1.3 var(--f-texte); color: var(--riziere); }
+.es .dm-suivi.main-famille { background: var(--mil-fond); }
+.es .dm-suivi.main-famille svg, .es .dm-suivi.main-famille .dm-main { stroke: var(--mil); color: var(--mil); }
+.es .dm-suivi.retard { background: var(--laterite-fond); }
+.es .dm-suivi.retard svg, .es .dm-suivi.retard .dm-main { stroke: var(--laterite); color: var(--laterite); }
+/* « Le fil » : frise verticale, filet bronze continu (plein = fait, pointillé = à venir) */
+.dem-etapes { list-style: none; margin: 0; padding: 0; position: relative; }
+.dem-etapes li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 14px; padding-bottom: 18px; position: relative; }
+.dem-etapes li::before { content: ""; position: absolute; left: 15px; top: 30px; bottom: -2px; width: 2px; background: var(--bronze); }
+.dem-etapes li.ici::before, .dem-etapes li.a-venir::before, .dem-etapes li.clos::before { background: repeating-linear-gradient(var(--trait-fort) 0 4px, transparent 4px 8px); }
+.dem-etapes li:last-child::before { display: none; }
+.dem-etapes li:last-child { padding-bottom: 0; }
+.dem-etapes .pt { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 700 var(--t-meta)/1 var(--f-texte); background: var(--blanc); border: 2px solid var(--trait-fort); color: var(--encre-2); position: relative; z-index: 1; }
+.dem-etapes .pt svg { width: 18px; height: 18px; stroke-width: 2.4; }
+.dem-etapes li.fait .pt { background: var(--nuit); border-color: var(--nuit); color: var(--encre-sur-nuit); }
+.dem-etapes li.ici .pt { border: 3px solid var(--bronze); color: var(--bronze-texte); box-shadow: 0 0 0 5px rgba(148,115,82,.18); }
+.dem-etapes b { display: block; font-weight: 600; line-height: 1.3; padding-top: 5px; }
+.dem-etapes li.ici b { color: var(--bronze-texte); }
+.dem-etapes li.a-venir b { color: var(--encre-2); font-weight: 400; }
+/* Frise compacte des cartes de la liste */
+.es-frise li i svg { width: 16px; height: 16px; stroke-width: 2.6; }
+.es-dem { border: 0; box-shadow: var(--ombre-1); }
+.es-dem:hover { border: 0; box-shadow: var(--ombre-2); transform: none; }
+.es-dem-tete svg { width: 30px; height: 30px; stroke: var(--bronze-texte); }
+.es-dem-tete b { font: 650 var(--t-fort)/1.25 var(--f-titre); color: var(--nuit); }
+.es-dem-tete span { font-size: var(--t-meta); }
+/* Échanges avec la maison : mêmes bulles que les messages */
+.es-bulle { border: 0; box-shadow: var(--ombre-1); background: var(--blanc); border-radius: 18px 18px 18px var(--r-bulle-queue); padding: 8px 12px 8px; }
+.es-bulle.moi { background: var(--nuit); color: var(--encre-sur-nuit); box-shadow: none; border-radius: 18px 18px var(--r-bulle-queue) 18px; }
+.es-bulle small { font: 600 var(--t-meta) var(--f-texte); color: var(--bronze-texte); }
+.es-bulle.moi small { color: var(--sable); }
+.es-fil { background-color: #F7F2EB; border-radius: var(--r-carte); padding: 14px 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='none' stroke='%23F1EBE2' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M3 8h10M19 24h10M8 19v10M24 3v10'/%3E%3C/g%3E%3C/svg%3E"); }
+.es-ecrire textarea.input { border-radius: 24px; min-height: 52px; height: 52px; padding: 13px 16px; }
+.es .es-dos { font: 600 var(--t-meta) var(--f-texte); padding: 4px 12px; }
+.es .es-conf { border-radius: var(--r-carte); font-size: var(--t-meta); }

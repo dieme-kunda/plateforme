@@ -76,15 +76,6 @@ export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: 
     <section className="panneau sp" aria-labelledby="t-sp">
       {s.etape && <p className="es-lab" id="t-sp" style={{ margin: 0 }}>{s.etape}{s.attendu_de === 'famille' && ouverte && !deuilRecent ? ' · à vous de jouer' : ''}</p>}
 
-      {nous.length > 0 && (
-        <div className="sp-bloc">
-          <h3>Nous nous en occupons</h3>
-          <ul className="sp-nous">{nous.map((n, i) => (
-            <li key={i} className={n.etat === 'fait' ? 'fait' : ''}><span aria-hidden="true">{n.etat === 'fait' ? '✓' : '⏳'}</span>
-              <span>{n.libelle}{n.etat === 'fait' ? <small> · fait{n.fait_le ? ` le ${fmtDate(n.fait_le, { day: 'numeric', month: 'long' })}` : ''}</small> : <small> · en cours</small>}</span></li>))}
-          </ul>
-        </div>)}
-
       {taches.length > 0 && (
         <div className="sp-bloc">
           <h3 id={s.etape ? undefined : 't-sp'}>Ce que vous devez faire <small>{faites} sur {taches.length} fait{faites > 1 ? 's' : ''}</small></h3>
@@ -96,7 +87,7 @@ export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: 
               return (
                 <li key={t.id} className={t.faite_le ? 'fait' : ''}>
                   {t.type === 'piece' ? (
-                    <div className="sp-case"><span className="sp-coche" aria-hidden="true">{t.faite_le ? '✓' : ''}</span>
+                    <div className="sp-case"><span className="sp-coche" aria-hidden="true">{t.faite_le ? <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg> : null}</span>
                       <span><b>{t.libelle}</b><small>{t.faite_le ? 'Document accepté par la maison.' : 'Envoyez-le depuis « Documents », plus bas (numéros masqués). La ligne se coche quand la maison l’a accepté.'}</small></span></div>
                   ) : (estQuestion(t) || estProposition(t)) && ouverte && !t.faite_le ? (
                     <div className="es-reponse-tache">
@@ -159,6 +150,16 @@ export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: 
           </ul>
           <p className="small" style={{ margin: 0 }}>Quand vous cochez une ligne ou répondez, la personne qui suit votre demande est prévenue.</p>
         </div>)}
+
+      {nous.length > 0 && (
+        <div className="sp-bloc">
+          <h3>Nous nous en occupons</h3>
+          <ul className="sp-nous">{nous.map((n, i) => (
+            <li key={i} className={n.etat === 'fait' ? 'fait' : ''}><span className="sp-pic" aria-hidden="true">{n.etat === 'fait' ? <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg> : <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>}</span>
+              <span>{n.libelle}{n.etat === 'fait' ? <small> · fait{n.fait_le ? ` le ${fmtDate(n.fait_le, { day: 'numeric', month: 'long' })}` : ''}</small> : <small> · en cours</small>}</span></li>))}
+          </ul>
+        </div>)}
+
       <p className="erreur" role="alert">{err}</p>
     </section>
   );
