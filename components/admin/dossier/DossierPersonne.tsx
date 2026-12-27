@@ -11,9 +11,10 @@ import ListeDossiers, { useOuvrirDemande } from './ListeDossiers';
 import FamilleDossier from './FamilleDossier';
 import NotesPersonne from './NotesPersonne';
 import { ActivitesDossier, ChronologieDossier, FicheDossier, FinancesDossier, SuiviDossier } from './Blocs';
+import CourrierPersonne, { useCourrierPersonne } from '@/components/courrier/CourrierPersonne';
 import '@/components/guides/guides.css';
 
-type Onglet = 'dossiers' | 'famille' | 'fiche' | 'chrono' | 'activites' | 'suivi' | 'notes' | 'finances';
+type Onglet = 'dossiers' | 'famille' | 'fiche' | 'chrono' | 'activites' | 'suivi' | 'notes' | 'finances' | 'courrier';
 
 export default function DossierPersonne({ param }: { param?: string }) {
   const sb = createClient();
@@ -23,6 +24,8 @@ export default function DossierPersonne({ param }: { param?: string }) {
   const [err, setErr] = useState('');
   const [onglet, setOnglet] = useState<Onglet | null>(null);
   const ouvrirDemande = useOuvrirDemande();
+  // L13 : courrier extérieur des dossiers que je suis (null : base sans L13 ; [] : rien à montrer)
+  const courrier = useCourrierPersonne(d?.identite.personne_id);
 
   const charger = useCallback(async () => {
     if (!cible.personne && !cible.profil) { setErr('Aucune personne choisie.'); return; }
@@ -52,6 +55,7 @@ export default function DossierPersonne({ param }: { param?: string }) {
   if (d.suivi?.length) onglets.push(['suivi', 'Suivi', d.suivi.length]);
   if (d.droits.peut_noter || notes.length) onglets.push(['notes', 'Notes', notes.length]);
   if (d.finances) onglets.push(['finances', 'Finances']);
+  if (courrier?.length) onglets.push(['courrier', 'Courrier extérieur', courrier.reduce((n, l) => n + l.non_lus, 0) || undefined]);
   const actif: Onglet = onglet && onglets.some(([k]) => k === onglet) ? onglet : cible.demande && onglets.some(([k]) => k === 'dossiers') ? 'dossiers' : (d.dossiers?.length ? 'dossiers' : 'famille');
 
   // « Retour à la demande » quand on vient d'une demande que l'on traite
@@ -79,6 +83,7 @@ export default function DossierPersonne({ param }: { param?: string }) {
       {actif === 'suivi' && d.suivi && <SuiviDossier suivi={d.suivi} />}
       {actif === 'notes' && <NotesPersonne personneId={d.identite.personne_id} notes={notes} peutNoter={d.droits.peut_noter} recharger={charger} />}
       {actif === 'finances' && d.finances && <FinancesDossier f={d.finances} />}
+      {actif === 'courrier' && courrier && <CourrierPersonne lignes={courrier} prenom={prenom} focus={cible.demande} />}
     </div>
   );
 }

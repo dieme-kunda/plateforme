@@ -1,0 +1,142 @@
+/* Courrier avec l'extérieur (lot L13) : style V9 (« la maison »), limité aux écrans du courrier (.cr).
+   Les jetons reprennent V9-design/jetons.css ; quand le lot « style V9 » chargera jetons.css partout,
+   ces valeurs locales deviennent inutiles (elles sont identiques). */
+@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Fraunces"; src: url("/polices/fraunces-latin-variable.woff2") format("woff2-variations"), url("/polices/fraunces-latin-variable.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: swap; }
+
+.cr {
+  --c-nuit: #1B283B; --c-nuit-2: #26364F; --c-bronze: #947352; --c-bronze-t: #7A5D40; --c-sable: #D8C3A5;
+  --c-banco: #EDE4D8; --c-banco-2: #E3D7C6; --c-kapok: #FAF7F2; --c-blanc: #fff;
+  --c-riziere: #2E6A4F; --c-riziere-f: #DDEBE2; --c-laterite: #A6432A; --c-laterite-f: #F6E1D9; --c-mil: #6B4A0E; --c-mil-f: #FBF1DC;
+  --c-encre: #1E2633; --c-encre-2: #5A606B; --c-sur-nuit: #F3EADF; --c-trait: #E2D9CC; --c-trait-fort: #CDBFAC;
+  --c-ombre-1: 0 1px 2px rgba(27, 40, 59, .06), 0 6px 18px rgba(27, 40, 59, .07);
+  --c-ombre-2: 0 8px 28px rgba(27, 40, 59, .16);
+  --c-titre: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --c-texte: "Atkinson Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--c-texte); font-size: 17px; line-height: 1.5; color: var(--c-encre);
+  display: grid; gap: 16px; min-width: 0;
+}
+.cr *, .cr *::before, .cr *::after { box-sizing: border-box; }
+.cr h2, .cr h3, .cr-titre { font-family: var(--c-titre); font-variation-settings: "SOFT" 60, "WONK" 0; font-weight: 680; color: var(--c-nuit); margin: 0; letter-spacing: 0; text-transform: none; }
+.cr h2 { font-size: 24px; line-height: 1.2; }
+.cr h3 { font-size: 20px; line-height: 1.25; }
+.cr h2::before, .cr h3::before { content: none !important; }
+.cr p { margin: 0; }
+.cr .cr-meta { font-size: 15px; color: var(--c-encre-2); }
+.cr .cr-lab { font-size: 15px; font-weight: 600; color: var(--c-bronze-t); text-transform: none; letter-spacing: 0; font-family: var(--c-texte); }
+
+/* Cartes : blanches, ombre légère, plus de bordure beige */
+.cr-carte { background: var(--c-blanc); border-radius: 20px; box-shadow: var(--c-ombre-1); padding: 18px; display: grid; gap: 14px; min-width: 0; }
+.cr-carte.doux { background: var(--c-banco); box-shadow: none; }
+.cr-carte.doux.cr-suggestion { background: var(--c-riziere-f); border: 2px solid var(--c-riziere); }
+.cr-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cr-tete > div { display: grid; gap: 4px; min-width: 0; }
+
+/* Boutons (Atkinson 700, pilule, 48 px) */
+.cr-btn { font: 700 17px/1 var(--c-texte); letter-spacing: 0; text-transform: none; min-height: 48px; padding: 0 22px; border-radius: 999px;
+  border: 1.5px solid var(--c-nuit); background: var(--c-nuit); color: var(--c-sur-nuit); display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  cursor: pointer; transition: transform .14s ease, background .14s ease; text-decoration: none; }
+.cr-btn:hover { background: var(--c-nuit-2); }
+.cr-btn:active { transform: scale(.98); }
+.cr-btn:disabled { opacity: .55; cursor: default; transform: none; }
+.cr-btn.contour { background: var(--c-blanc); color: var(--c-nuit); border-color: var(--c-trait-fort); }
+.cr-btn.doux { background: var(--c-banco); color: var(--c-nuit); border-color: var(--c-banco); }
+.cr-btn.sm { min-height: 44px; padding: 0 16px; font-size: 15px; }
+.cr-btn.plein { width: 100%; }
+.cr-btn .ico { width: 22px; height: 22px; }
+.cr-lien { background: none; border: 0; padding: 0; font: 600 16px var(--c-texte); color: var(--c-bronze-t); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.cr-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .cr-btn { transition: none; } .cr-btn:active { transform: none; } }
+
+/* Étiquettes */
+.cr-pastille { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font: 600 15px/1.4 var(--c-texte); background: var(--c-banco); color: var(--c-encre); }
+.cr-pastille.ok { background: var(--c-riziere-f); color: var(--c-riziere); }
+.cr-pastille.att { background: var(--c-mil-f); color: var(--c-mil); }
+.cr-pastille.err { background: var(--c-laterite-f); color: var(--c-laterite); }
+.cr-pastille .ico { width: 18px; height: 18px; }
+.cr-compte { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: var(--c-riziere); color: #fff; font: 700 14px/1 var(--c-texte); }
+
+/* Adresse du dossier (à donner par téléphone) */
+.cr-adresse { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--c-kapok); border: 1px dashed var(--c-trait-fort); border-radius: 12px; padding: 10px 12px; }
+.cr-adresse code { font: 600 15px var(--c-texte); color: var(--c-nuit); word-break: break-all; }
+
+/* Fil de conversation (« tout en mode WhatsApp ») sur vannerie pâle */
+.cr-fil { list-style: none; margin: 0; padding: 14px 10px; display: grid; gap: 12px; border-radius: 16px;
+  background-color: #F6F1E9;
+  background-image: repeating-linear-gradient(45deg, rgba(148, 115, 82, .045) 0 6px, transparent 6px 12px), repeating-linear-gradient(-45deg, rgba(148, 115, 82, .045) 0 6px, transparent 6px 12px); }
+.cr-bulle { max-width: min(560px, 92%); border-radius: 20px; padding: 12px 14px; display: grid; gap: 6px; box-shadow: 0 1px 1px rgba(27, 40, 59, .06); }
+.cr-bulle.entrant { background: var(--c-blanc); justify-self: start; border-top-left-radius: 6px; }
+.cr-bulle.sortant { background: var(--c-nuit); color: var(--c-sur-nuit); justify-self: end; border-top-right-radius: 6px; }
+.cr-bulle.sortant .cr-meta, .cr-bulle.sortant .cr-qui { color: var(--c-sable); }
+.cr-bulle.non-lu { box-shadow: 0 0 0 2px var(--c-riziere); }
+.cr-qui { font: 600 15px var(--c-texte); color: var(--c-bronze-t); display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.cr-objet { font-weight: 700; }
+.cr-corps { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cr-corps.replie { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.cr-pieces { display: flex; flex-wrap: wrap; gap: 8px; }
+.cr-piece { display: inline-flex; align-items: center; gap: 6px; border-radius: 12px; padding: 6px 10px; background: var(--c-banco); color: var(--c-nuit); font: 600 15px var(--c-texte); border: 0; cursor: pointer; min-height: 40px; }
+.cr-bulle.sortant .cr-piece { background: rgba(243, 234, 223, .14); color: var(--c-sur-nuit); cursor: default; }
+.cr-piece .ico { width: 18px; height: 18px; }
+.cr-etat { font-size: 15px; display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.cr-bulle.sortant .cr-etat { color: var(--c-sable); }
+.cr-etat.err { color: var(--c-laterite); }
+.cr-bulle.sortant .cr-etat.err { color: #F6C7B8; }
+
+/* Formulaire « Écrire à un service » */
+.cr-champ { display: grid; gap: 6px; }
+.cr-champ > span { font: 600 16px var(--c-texte); color: var(--c-encre); }
+.cr-champ > small { font-size: 15px; color: var(--c-encre-2); }
+.cr input[type=text], .cr input[type=email], .cr input[type=search], .cr select, .cr textarea {
+  font: 400 17px/1.4 var(--c-texte); color: var(--c-encre); background: var(--c-blanc); border: 1.5px solid var(--c-trait-fort); border-radius: 12px;
+  padding: 11px 12px; min-height: 48px; width: 100%; }
+.cr textarea { min-height: 180px; resize: vertical; }
+.cr input:focus-visible, .cr select:focus-visible, .cr textarea:focus-visible, .cr button:focus-visible { outline: 3px solid var(--c-bronze); outline-offset: 2px; }
+.cr-choix { display: grid; gap: 8px; }
+.cr-option { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--c-trait); background: var(--c-blanc); cursor: pointer; min-height: 52px; text-align: left; font: inherit; color: inherit; width: 100%; }
+.cr-option[aria-pressed=true], .cr-option:has(input:checked) { border-color: var(--c-nuit); box-shadow: inset 0 0 0 1px var(--c-nuit); }
+.cr-option > span { display: grid; min-width: 0; }
+.cr-option b { font-weight: 600; }
+.cr-option small { font-size: 15px; color: var(--c-encre-2); overflow-wrap: anywhere; }
+.cr-option input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--c-nuit); flex: none; }
+.cr-recap { display: grid; gap: 10px; margin: 0; }
+.cr-recap > div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; }
+.cr-recap dt { font-weight: 600; color: var(--c-encre-2); }
+.cr-recap dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .cr-recap > div { grid-template-columns: 1fr; gap: 2px; } }
+.cr-alerte { border-radius: 14px; padding: 12px 14px; background: var(--c-mil-f); color: var(--c-mil); display: grid; gap: 8px; }
+.cr-alerte.err { background: var(--c-laterite-f); color: var(--c-laterite); }
+.cr-alerte.ok { background: var(--c-riziere-f); color: var(--c-riziere); }
+.cr-alerte b { font-weight: 700; }
+.cr-erreur { color: var(--c-laterite); font-weight: 600; }
+.cr-erreur:empty { display: none; }
+
+/* Liste « à trier » et étapes de mise en service */
+.cr-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.cr-etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: etape; }
+.cr-etapes > li { position: relative; padding: 0 0 22px 52px; counter-increment: etape; display: grid; gap: 8px; }
+.cr-etapes > li::before { content: counter(etape); position: absolute; left: 0; top: 0; width: 36px; height: 36px; border-radius: 50%; background: var(--c-nuit); color: var(--c-sur-nuit); display: grid; place-items: center; font: 700 17px var(--c-texte); }
+.cr-etapes > li::after { content: ""; position: absolute; left: 17px; top: 40px; bottom: 4px; width: 2px; background: var(--c-bronze); opacity: .5; }
+.cr-etapes > li:last-child::after { display: none; }
+.cr-etapes > li.fait::before { content: "✓"; background: var(--c-riziere); }
+.cr-dns { width: 100%; border-collapse: collapse; font-size: 15px; }
+.cr-dns th, .cr-dns td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--c-trait); vertical-align: top; }
+.cr-dns th { color: var(--c-encre-2); font-weight: 600; }
+.cr-dns code { font: 600 15px var(--c-texte); color: var(--c-nuit); word-break: break-all; }
+.cr-tableau { overflow-x: auto; }
+@media (max-width: 640px) {
+  .cr-dns thead { display: none; }
+  .cr-dns tr { display: grid; grid-template-columns: 1fr; padding: 8px 0; border-bottom: 1px solid var(--c-trait); }
+  .cr-dns td { border: 0; padding: 2px 0; }
+  .cr-dns td[data-l]::before { content: attr(data-l) " : "; color: var(--c-encre-2); font-weight: 600; }
+}
+.cr-sous { display: flex; gap: 8px; flex-wrap: wrap; }
+.cr-puce { font: 600 15px var(--c-texte); min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--c-trait-fort); background: var(--c-blanc); color: var(--c-nuit); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.cr-puce[aria-pressed=true] { background: var(--c-nuit); color: var(--c-sur-nuit); border-color: var(--c-nuit); }
+.cr-vide { display: grid; gap: 10px; justify-items: start; padding: 6px 0; }
+.cr-squelette { height: 84px; border-radius: 16px; background: linear-gradient(90deg, var(--c-banco) 0%, #F4EEE5 50%, var(--c-banco) 100%); background-size: 200% 100%; animation: cr-lueur 1.4s ease-in-out infinite; }
+@keyframes cr-lueur { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .cr-squelette { animation: none; } }
+.cr-prefixe { white-space: nowrap; flex: none; }
+.cr-prefixe + input { min-width: 0; }

@@ -8,6 +8,7 @@ import BlocRecherche, { rechercheEnBase, rechercheVide, type Recherche } from '@
 import SuiviEmploi from '@/components/emploi/SuiviEmploi';
 import Pieces from '@/components/demandes/Pieces';
 import SuiviParcours from '@/components/demandes/SuiviParcours';
+import SuiviCourrierFamille from '@/components/courrier/SuiviCourrierFamille';
 import CoinEmploi from '@/components/emploi/CoinEmploi';
 import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
 import { ACCORD_SANTE, COLONNES_GUIDE, demandeUrgence, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
@@ -784,6 +785,8 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
       </div>
       {/* Parcours de réponse : « Nous nous en occupons », « Ce que vous devez faire », fiches et services (rien si la base n'est pas à jour) */}
       <SuiviParcours demande={d.id} ouverte={OUVERTE(d.statut)} onAgi={chargerSuivi} deuilRecent={deuil && Date.now() - +new Date(d.created_at) < 24 * 3600e3} />
+      {/* L13 : « La maison a écrit à la CAF », « La CAF a répondu » (sans le contenu) */}
+      <SuiviCourrierFamille demande={d.id} />
       {rassemblement && (
         <div className="panneau" style={{ display: 'grid', gap: 10 }}>
           <p className="es-lab" style={{ margin: 0 }}>Le rassemblement</p>
