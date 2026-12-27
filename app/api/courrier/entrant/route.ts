@@ -1,7 +1,9 @@
 // Webhook « inbound parsing » de Brevo : chaque e-mail reçu sur *@reponses.diemekunda.com arrive ici en JSON
 // (événement inboundEmailProcessed, tableau items). Protégé par COURRIER_WEBHOOK_SECRET (Authorization: Bearer,
 // en-tête x-dk-secret ou ?secret=). Écrit par la clé de service (SUPABASE_SERVICE_ROLE_KEY) via courrier_recevoir(),
-// qui trie, refuse le spam et ignore les doublons. Rien du contenu n'est écrit dans les journaux du serveur.
+// qui trie, refuse le spam et ignore les doublons. Seul le jeton de l'adresse du dossier range tout seul (jamais un dossier
+// de santé) ; sinon « Courrier à trier », dossier suggéré. Échec en base → 500 (Brevo renvoie). Rien du contenu n'est écrit
+// dans les journaux du serveur.
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { MAX_CORPS_WEBHOOK, MAX_PIECE, MAX_TOTAL_RECU, TYPES_PIECES, memeSecret, nomSur, secretRecu, telechargerPieceBrevo } from '@/lib/courrier';
@@ -68,6 +70,9 @@ export async function POST(req: Request) {
       await sb.rpc('courrier_piece_recue', { p_message: r.id, p_chemin: chemin, p_nom: String(p.Name ?? 'piece').slice(0, 200), p_type: type, p_taille: contenu.byteLength });
     }
   }
+  // Vérification 2 : si l'écriture en base a échoué pour un e-mail, on répond 500 pour que Brevo le renvoie
+  // (les e-mails déjà enregistrés reviennent alors en « doublon » : rien n'est écrit deux fois).
+  if (traites.includes('erreur')) return reponse({ ok: false, traites }, 500);
   // Brevo n'a besoin que d'un 200 : on ne renvoie que les statuts (aucun contenu, aucune adresse)
   return reponse({ ok: true, traites });
 }

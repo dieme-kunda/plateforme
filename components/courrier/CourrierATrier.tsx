@@ -13,8 +13,8 @@ import { Pieces } from './CourrierDossier';
 import { absente, erreurCourrier, libType, TYPES_CONTACT, type PieceCourrier } from './commun';
 import './courrier.css';
 
-type MessageATrier = { id: string; pole_id: string; de_nom?: string | null; de_adresse?: string | null; service_nom?: string | null; objet?: string | null; corps?: string | null; le: string; pieces: PieceCourrier[] };
-type Dossier = { id: string; numero: string; objet: string; pole_id: string; prenom?: string | null };
+type Dossier = { id: string; numero: string; objet: string; pole_id: string; prenom?: string | null; sante?: boolean };
+type MessageATrier = { id: string; pole_id: string; de_nom?: string | null; de_adresse?: string | null; service_nom?: string | null; objet?: string | null; corps?: string | null; le: string; pieces: PieceCourrier[]; suggestion?: Dossier | null };
 type ContactPropose = { id: string; nom: string; type: string; email: string; pole_id: string; propose_par?: string | null; le: string };
 type Donnees = { poles: string[]; adresses: { pole_id: string; adresse: string }[]; messages: MessageATrier[]; dossiers: Dossier[]; contacts: ContactPropose[] };
 
@@ -23,14 +23,17 @@ const nomPole = (id: string) => POLES.find((p) => p.id === id)?.nom ?? id;
 function CarteMessage({ m, dossiers, fait }: { m: MessageATrier; dossiers: Dossier[]; fait: () => void }) {
   const sb = createClient();
   const [q, setQ] = useState('');
-  const [cible, setCible] = useState('');
+  const sug = m.suggestion ?? null;
+  const [cible, setCible] = useState(sug?.id ?? '');
   const [ouvert, setOuvert] = useState(false);
+  // le dossier suggéré est toujours dans la liste (même s'il n'est pas parmi les 200 plus récents)
+  const tous = useMemo(() => (sug && !dossiers.some((x) => x.id === sug.id) ? [sug, ...dossiers] : dossiers), [dossiers, sug]);
   const liste = useMemo(() => {
     const s = sansAccent(q.trim());
-    return dossiers.filter((d) => !s || sansAccent(`${d.numero} ${d.prenom ?? ''} ${d.objet}`).includes(s)).slice(0, 50);
-  }, [dossiers, q]);
-  const ranger = async () => {
-    const d = dossiers.find((x) => x.id === cible); if (!d) return;
+    return tous.filter((d) => !s || d.id === cible || sansAccent(`${d.numero} ${d.prenom ?? ''} ${d.objet}`).includes(s)).slice(0, 50);
+  }, [tous, q, cible]);
+  const ranger = async (id?: string) => {
+    const d = tous.find((x) => x.id === (id ?? cible)); if (!d) return;
     const { error } = await sb.rpc('courrier_ranger', { p_message: m.id, p_demande: d.id });
     if (error) { toast(erreurCourrier(error), { type: 'err' }); return; }
     toast(`Rangé dans ${d.numero}. Le référent est prévenu.`); rafraichirATraiter(); fait();
@@ -51,14 +54,20 @@ function CarteMessage({ m, dossiers, fait }: { m: MessageATrier; dossiers: Dossi
       {m.corps && <p className={`cr-corps${long && !ouvert ? ' replie' : ''}`}>{m.corps}</p>}
       {long && <button className="cr-lien" onClick={() => setOuvert((o) => !o)}>{ouvert ? 'Replier' : 'Lire tout'}</button>}
       <Pieces pieces={m.pieces} recues />
+      {sug && (
+        <div className="cr-carte doux cr-suggestion" style={{ gap: 10 }}>
+          <p><b>Dossier suggéré : {sug.numero}</b>{sug.prenom ? ` · ${sug.prenom}` : ''} · {sug.objet.slice(0, 80)}</p>
+          <p className="cr-meta">La maison ne range seule que les réponses envoyées à l’adresse propre au dossier.{sug.sante ? ' Pour un dossier de santé, la direction de Solidarité confirme toujours.' : ' Ici, le numéro ou l’expéditeur peut être imité : vérifiez que l’e-mail concerne bien ce dossier.'}</p>
+          <div className="cr-actions"><button className="cr-btn" onClick={() => ranger(sug.id)}><Ico n="dossier" />Ranger dans ce dossier</button></div>
+        </div>)}
       <div className="cr-carte doux" style={{ gap: 10 }}>
-        <label className="cr-champ"><span>Ranger dans le dossier</span>
+        <label className="cr-champ"><span>{sug ? 'Ou ranger dans un autre dossier' : 'Ranger dans le dossier'}</span>
           <input type="search" placeholder="Numéro DOS- ou prénom" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Chercher un dossier" /></label>
         <select value={cible} onChange={(e) => setCible(e.target.value)} aria-label="Dossier où ranger cet e-mail">
           <option value="">Choisir un dossier…</option>
           {liste.map((d) => <option key={d.id} value={d.id}>{d.numero}{d.prenom ? ` · ${d.prenom}` : ''} · {d.objet.slice(0, 60)}</option>)}
         </select>
-        <div className="cr-actions"><button className="cr-btn" disabled={!cible} onClick={ranger}><Ico n="dossier" />Ranger</button>
+        <div className="cr-actions"><button className="cr-btn" disabled={!cible} onClick={() => ranger()}><Ico n="dossier" />Ranger</button>
           <button className="cr-btn contour" onClick={ecarter}>Écarter</button></div>
       </div>
     </li>);
@@ -109,7 +118,7 @@ export default function CourrierATrier({ param }: { param?: string }) {
   return (
     <div className="ad-page cr">
       <div className="cr-tete"><div><h2 className="cr-titre" style={{ fontSize: 29 }}>Courrier à trier</h2>
-        <p className="cr-meta">Les e-mails reçus qui n’ont pas trouvé leur dossier tout seuls. Rangez-les en un clic.</p></div></div>
+        <p className="cr-meta">Les e-mails qui ne sont pas arrivés à l’adresse propre d’un dossier. Quand le numéro DOS ou l’expéditeur fait penser à un dossier, il est déjà proposé : un clic pour confirmer.</p></div></div>
       {d.poles.length > 1 && (
         <nav className="cr-sous" aria-label="Pôles">
           <button className="cr-puce" aria-pressed={!actif} onClick={() => { setPole(null); history.replaceState(null, '', '#courrier'); }}>Tous</button>
@@ -119,7 +128,7 @@ export default function CourrierATrier({ param }: { param?: string }) {
       <section className="cr" aria-labelledby="cr-t-atrier">
         <h3 id="cr-t-atrier">E-mails sans dossier {messages.length > 0 && <span className="cr-compte">{messages.length}</span>}</h3>
         {messages.length ? <ul className="cr-liste">{messages.map((m) => <CarteMessage key={m.id} m={m} dossiers={d.dossiers.filter((x) => x.pole_id === m.pole_id)} fait={charger} />)}</ul>
-          : <div className="cr-carte cr-vide"><p><b>Rien à trier.</b></p><p className="cr-meta">Les réponses des services se rangent seules quand elles arrivent à l’adresse du dossier ou portent son numéro DOS.</p></div>}
+          : <div className="cr-carte cr-vide"><p><b>Rien à trier.</b></p><p className="cr-meta">Les réponses des services se rangent seules quand elles arrivent à l’adresse propre du dossier (sauf un dossier de santé, toujours confirmé ici par Solidarité).</p></div>}
       </section>
       {contacts.length > 0 && (
         <section className="cr" aria-labelledby="cr-t-carnet">
@@ -128,11 +137,11 @@ export default function CourrierATrier({ param }: { param?: string }) {
         </section>)}
       <section className="cr-carte doux" aria-labelledby="cr-t-transfert">
         <h3 id="cr-t-transfert">Un e-mail reçu ailleurs ?</h3>
-        <p>Vous avez reçu la réponse d’un service sur votre boîte personnelle (Gmail…) ? Pas besoin de la connecter : <b>transférez</b> l’e-mail à l’adresse du pôle, en gardant le numéro DOS- dans l’objet. Il se range tout seul dans le bon dossier.</p>
+        <p>Vous avez reçu la réponse d’un service sur votre boîte personnelle (Gmail…) ? Pas besoin de la connecter : <b>transférez</b> l’e-mail à l’adresse du pôle, en gardant le numéro DOS- dans l’objet. Il arrive ici avec le bon dossier déjà proposé : un clic pour le ranger.</p>
         {adresses.map((a) => (
           <div key={a.pole_id} className="cr-adresse"><span className="cr-meta">Pôle {nomPole(a.pole_id)}</span><code>{a.adresse}</code>
             <button className="cr-lien" onClick={async () => { if (await copier(a.adresse)) toast('Adresse copiée.'); }}>Copier</button></div>))}
-        <p className="cr-meta">Sans numéro DOS dans l’objet, l’e-mail arrive ici, dans « Courrier à trier ».</p>
+        <p className="cr-meta">Sans numéro DOS dans l’objet, l’e-mail arrive aussi ici : choisissez le dossier dans la liste.</p>
       </section>
     </div>);
 }

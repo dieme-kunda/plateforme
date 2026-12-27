@@ -119,13 +119,13 @@ export default function MiseEnService() {
         </li>
         <li>
           <h3>Essai</h3>
-          <p>Depuis votre téléphone, envoyez un e-mail à <Copie t={e.poles.find((p) => p.id === e.pole_defaut)?.a_trier ?? `juridique@${rep}`} /> avec un numéro DOS- existant dans l’objet. Il doit apparaître dans le dossier en moins d’une minute (sinon dans « Courrier à trier »). Puis, depuis un dossier, « Écrire à un service » vers votre propre adresse : vous devez le recevoir, et votre réponse doit revenir dans le dossier.</p>
+          <p>Depuis votre téléphone, envoyez un e-mail à <Copie t={e.poles.find((p) => p.id === e.pole_defaut)?.a_trier ?? `juridique@${rep}`} /> avec un numéro DOS- existant dans l’objet. Il doit apparaître en moins d’une minute dans « Courrier à trier », avec ce dossier déjà proposé (un numéro DOS ne range jamais tout seul : il peut être imité). Puis, depuis un dossier, « Écrire à un service » vers votre propre adresse : vous devez le recevoir, et votre réponse (envoyée à l’adresse propre au dossier) doit se ranger toute seule dans le dossier. Un dossier de santé passe toujours par « Courrier à trier » de Solidarité.</p>
         </li>
       </ol>
 
       <section className="cr-carte" aria-labelledby="cr-t-adresses">
         <h3 id="cr-t-adresses">Les adresses des pôles</h3>
-        <p className="cr-meta">Expéditeur des messages, et adresse où transférer un e-mail reçu ailleurs (avec le numéro DOS- dans l’objet).</p>
+        <p className="cr-meta">Expéditeur des messages, et adresse où transférer un e-mail reçu ailleurs (avec le numéro DOS- dans l’objet : il arrive dans « Courrier à trier », dossier proposé, un clic pour le ranger).</p>
         <div className="cr-tableau"><table className="cr-dns">
           <thead><tr><th>Pôle</th><th>Expéditeur</th><th>Transférer à</th></tr></thead>
           <tbody>{e.poles.map((p) => <tr key={p.id}><td data-l="Pôle">{p.pole_nom}</td><td data-l="Expéditeur">{p.nom}<br /><code>{p.email}</code></td><td data-l="Transférer à"><Copie t={p.a_trier} /></td></tr>)}</tbody>

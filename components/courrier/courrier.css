@@ -30,6 +30,7 @@
 /* Cartes : blanches, ombre légère, plus de bordure beige */
 .cr-carte { background: var(--c-blanc); border-radius: 20px; box-shadow: var(--c-ombre-1); padding: 18px; display: grid; gap: 14px; min-width: 0; }
 .cr-carte.doux { background: var(--c-banco); box-shadow: none; }
+.cr-carte.doux.cr-suggestion { background: var(--c-riziere-f); border: 2px solid var(--c-riziere); }
 .cr-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cr-tete > div { display: grid; gap: 4px; min-width: 0; }
 

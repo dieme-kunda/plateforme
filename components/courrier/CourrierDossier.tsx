@@ -134,9 +134,9 @@ export default function CourrierDossier({ demande, prenom, compact }: { demande:
         <details className="cr-carte doux">
           <summary style={{ cursor: 'pointer', fontWeight: 600 }}>Adresses de ce dossier</summary>
           <div style={{ display: 'grid', gap: 10, marginTop: 10 }}>
-            <p className="cr-meta">Les services répondent à l’adresse propre au dossier (elle est mise d’office en « Répondre à ») :</p>
+            <p className="cr-meta">Les services répondent à l’adresse propre au dossier (elle est mise d’office en « Répondre à ») ; leurs réponses se rangent ici toutes seules{fil.sante ? ', après confirmation par la direction de Solidarité (dossier de santé)' : ''} :</p>
             <div className="cr-adresse"><code>{fil.adresse_dossier}</code><button className="cr-lien" onClick={() => copierAdresse(fil.adresse_dossier!)}>Copier</button></div>
-            <p className="cr-meta">Un e-mail reçu ailleurs (votre Gmail, par exemple) ? Transférez-le à <b>{fil.expediteur.a_trier}</b> en gardant « {fil.numero} » dans l’objet : il se range ici tout seul.</p>
+            <p className="cr-meta">Un e-mail reçu ailleurs (votre Gmail, par exemple) ? Transférez-le à <b>{fil.expediteur.a_trier}</b> en gardant « {fil.numero} » dans l’objet : il arrive dans « Courrier à trier » avec ce dossier déjà proposé, la direction du pôle le range en un clic.</p>
           </div>
         </details>)}
 

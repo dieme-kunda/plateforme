@@ -140,7 +140,7 @@ export default function EcrireService({ fil, ouverte, fermer, fait, prenom, depa
           <label className="cr-champ"><span>Objet</span>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span className="cr-pastille cr-prefixe" aria-hidden="true">[{fil.numero}]</span>
               <input type="text" value={objet} onChange={(e) => setObjet(e.target.value)} placeholder="Dossier de prime d’activité" maxLength={200} aria-describedby="cr-objet-aide" /></div>
-            <small id="cr-objet-aide">Le numéro {fil.numero} reste en tête de l’objet : la réponse se range toute seule dans ce dossier.</small></label>
+            <small id="cr-objet-aide">Le numéro {fil.numero} reste en tête de l’objet. La réponse revient à l’adresse propre du dossier : {fil.sante ? 'la direction de Solidarité la confirme dans « Courrier à trier » (dossier de santé).' : 'elle se range toute seule dans ce dossier.'}</small></label>
           <label className="cr-champ"><span>Message</span><textarea value={corps} onChange={(e) => setCorps(e.target.value)} maxLength={8000} />
             <small>Jamais de RIB, de numéro de sécurité sociale ni de mot de passe : la maison refuse l’envoi.</small></label>
           <fieldset className="cr-champ" style={{ border: 0, padding: 0, margin: 0 }}>
