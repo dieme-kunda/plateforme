@@ -24,7 +24,7 @@ export async function GET(req: Request) {
   const a = u.searchParams.get('a'); const e = u.searchParams.get('e');
   // Coût et abus bornés : une seule forme d'adresse (?a= ou ?e=, slug valide). Tout le reste, et tout contenu introuvable,
   // non public ou de démonstration, renvoie vers l'image fixe de la maison (aucune image générée pour un identifiant deviné).
-  const generique = () => new Response(null, { status: 307, headers: { Location: new URL('/img/partage-maison-1200x630.jpg', u).toString(), 'Cache-Control': CACHE } });
+  const generique = () => new Response(null, { status: 307, headers: { Location: '/img/partage-maison-1200x630.jpg', 'Cache-Control': CACHE } });
   const cle = a ?? e;
   if (!cle || (a && e) || !SLUG.test(cle) || [...u.searchParams.keys()].length !== 1) return generique();
   let trouve = false;
