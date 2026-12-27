@@ -10,6 +10,8 @@ import { DepensesPole } from './finances/Depenses';
 import Activites, { OngletsPole, useCouleurPole } from './Activites';
 import RessourcesPole from './Ressources';
 import BlocATraiter from './ATraiter';
+import BesoinsPole from './BesoinsPole';
+import ReglageAvocate from './ReglageAvocate';
 import { Chargement, Ico, Puces, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 
 type Def = [string, string]; // clé, libellé
@@ -285,6 +287,10 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
           </section>
         )}
         {!cols.length && !v.noms && <p className="muted">Les noms sont visibles par le responsable et l’adjoint du pôle.</p>}
+
+        {/* L2b : besoins déclarés (équipe du pôle) ; réglage de l'avocate (président, responsable Juridique) */}
+        <BesoinsPole pole={pole} />
+        {pole === 'juridique' && <ReglageAvocate />}
 
         {!['communication', 'finances'].includes(pole) && <RessourcesPole pole={pole} />}
 

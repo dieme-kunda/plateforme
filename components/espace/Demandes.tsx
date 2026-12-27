@@ -18,6 +18,12 @@ import { toast } from '@/components/Toast';
 import { type Aller, ETAPES_ACCOMP, lireMesDemandes, MOTIFS, Picto, pictoService, type R, URGENCE, URGENCE_TEL } from './base';
 import { FeuilleService, Urgence } from './commun';
 import { BandeauCarte, CommentPayer } from './Paiements';
+import { type Avocate, type DemandeAvocat, lireAvocate, nomCourt, ouverte as avOuverte } from '@/components/avocate/commun';
+import { InclusPrestation, PhotoAvocate } from '@/components/avocate/CarteAvocate';
+import PageJuridique from '@/components/avocate/PageJuridique';
+import DemandeAvocate from '@/components/avocate/DemandeAvocate';
+import SuiviAvocate, { LigneAvocat } from '@/components/avocate/SuiviAvocate';
+import EspaceAvocate from '@/components/avocate/EspaceAvocate';
 
 const MODES = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)'], ['email', 'Par e-mail']];
 const CRENEAUX = ['Le matin', 'L’après-midi', 'Le soir', 'Le week-end'];
@@ -56,25 +62,69 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
   const routeNouvelle = /^nouvelle(\/\d)?$/.test(route);
   const routeDeces = route === 'deces' || !!extra.deces;
   const routeRappel = route === 'rappel' || !!extra.rappel;
-  const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail' | 'rappel'>(routeRappel ? 'rappel' : extra.service || extra.nouvelle || routeNouvelle || routeDeces ? 'nouvelle' : extra.voir ? 'detail' : 'liste');
-  const [voir, setVoir] = useState<string | null>(extra.voir && !routeNouvelle && !routeDeces && !routeRappel ? extra.voir : null);
+  // L2b : #demandes/juridique (page du pôle), #demandes/avocate (espace de l'avocate), #demandes/avocat/<id> (suivi),
+  // #demandes/avocat-rdv, #demandes/avocat-contrat, #demandes/avocat-confirmer/<id> (formulaire)
+  const routeAvocat = /^(juridique|avocate|avocat\/.+|avocat-rdv|avocat-contrat|avocat-confirmer\/.+)$/.test(route) ? route : (extra.juridique ? 'juridique' : '');
+  const [av, setAv] = useState<string>(routeAvocat);
+  const [avocate, setAvocate] = useState<Avocate | null>(null);
+  const [mesAvocat, setMesAvocat] = useState<DemandeAvocat[] | null>(null);
+  const [aRepondreAvocate, setARepondreAvocate] = useState(0);
+  const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail' | 'rappel'>(routeRappel ? 'rappel' : extra.service || extra.nouvelle || routeNouvelle || routeDeces ? 'nouvelle' : extra.voir && !routeAvocat ? 'detail' : 'liste');
+  const [voir, setVoir] = useState<string | null>(extra.voir && !routeNouvelle && !routeDeces && !routeRappel && !routeAvocat ? extra.voir : null);
   const [depart, setDepart] = useState<{ service?: string; motif?: string; offre?: R; deces?: boolean; etape?: number }>(
     routeDeces ? { service: 'sante', motif: 'Deuil', deces: true } : { service: extra.service, motif: extra.motif, etape: routeNouvelle ? (route.includes('/') ? Number(route.split('/')[1]) : 1) : undefined });
   const ouvrir = (v: 'nouvelle' | 'detail' | 'rappel', h: string) => { if (location.hash !== `#demandes/${h}`) history.pushState({ dk: 'demandes' }, '', `#demandes/${h}`); setVue(v); };
-  const versListe = () => { if (history.state?.dk === 'demandes' && !history.state?.fin) history.back(); else { if (location.hash.startsWith('#demandes/')) history.replaceState(null, '', '#demandes'); setVue('liste'); charger(); } };
+  const versListe = () => { if (history.state?.dk === 'demandes' && !history.state?.fin) history.back(); else { if (location.hash.startsWith('#demandes/')) history.replaceState(null, '', '#demandes'); setAv(''); setVue('liste'); charger(); } };
+  const ouvrirAv = (h: string, remplacer = false) => { const u = `#demandes/${h}`; if (location.hash !== u) (remplacer ? history.replaceState : history.pushState).call(history, { dk: 'demandes', fin: remplacer || undefined }, '', u); setAv(h); window.scrollTo({ top: 0 }); };
   // Sans carte : le service demandé (tuile de l'accueil, lien du site public) s'ouvre en feuille explicative
   const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
     lireMesDemandes(sb, p.id, 'id,numero,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id,auteur_id')
       .then(setListe);
+    // L'avocate : fiche (réglage) et mes demandes ; repli silencieux si la base n'est pas à jour
+    lireAvocate(sb).then((a) => {
+      setAvocate(a);
+      if (a.moi) sb.rpc('demandes_avocate').then(({ data }) => setARepondreAvocate(((data as DemandeAvocat[]) ?? []).filter((x) => x.statut === 'demandee').length));
+    });
+    sb.rpc('mes_demandes_avocate').then(({ data, error }) => setMesAvocat(error ? [] : ((data as DemandeAvocat[]) ?? [])));
   }, [sb, p.id]);
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [vue]);
 
+  // ---- L'avocate de l'organisation (lot L2b) : accessible aussi sans carte active (prestation facturée par l'avocate)
+  if (av) {
+    const a = avocate ?? { affiche: false };
+    if (avocate === null || mesAvocat === null) return <p className="muted" aria-live="polite">…</p>;
+    if (av === 'avocate') return a.moi ? <EspaceAvocate retour={versListe} /> : <p className="muted">Cet espace est réservé à l’avocate de l’organisation.</p>;
+    if (av === 'juridique') return <PageJuridique a={a} mesDemandes={mesAvocat} retour={versListe} ouvrir={(id) => ouvrirAv(`avocat/${id}`)}
+      demander={(t) => ouvrirAv(t === 'contrat' ? 'avocat-contrat' : 'avocat-rdv')}
+      faireDemande={() => { setAv(''); setDepart({ service: 'demarches' }); ouvrir('nouvelle', 'nouvelle'); }} />;
+    if (av === 'avocat-rdv' || av === 'avocat-contrat' || av.startsWith('avocat-confirmer/')) {
+      const prop = av.startsWith('avocat-confirmer/') ? mesAvocat.find((x) => x.id === av.split('/')[1]) ?? null : null;
+      return <DemandeAvocate p={p} a={a} type={av === 'avocat-contrat' ? 'contrat' : 'rdv'} proposition={prop} fermer={versListe}
+        fini={(id) => { charger(); ouvrirAv(`avocat/${id}`, true); }} />;
+    }
+    const d = mesAvocat.find((x) => x.id === av.split('/')[1]);
+    if (!d) return <div className="es-pile"><p>Cette demande n’est plus disponible.</p><button className="btn o" onClick={versListe}>Mes demandes</button></div>;
+    return <SuiviAvocate d={d} a={a} retour={versListe} actualiser={charger} confirmer={() => ouvrirAv(`avocat-confirmer/${d.id}`)} />;
+  }
+  const entreeAvocate = (
+    <>
+      {avocate?.moi && <button type="button" className="av-entree" onClick={() => ouvrirAv('avocate')}>
+        <PhotoAvocate a={avocate} /><span><b>Mon espace avocate</b><small>Les demandes de rendez-vous et de contrats</small></span>
+        {aRepondreAvocate > 0 ? <span className="av-compte" aria-label={`${aRepondreAvocate} à répondre`}>{aRepondreAvocate}</span> : <i aria-hidden="true">›</i>}</button>}
+      {avocate && !avocate.moi && <button type="button" className="av-entree" onClick={() => ouvrirAv('juridique')}>
+        <PhotoAvocate a={avocate} /><span><b>Juridique et avocate</b><small>{avocate.affiche && avocate.prenom ? `Être défendu, divorcer, un contrat : rendez-vous avec ${avocate.prenom}, l’avocate de la famille` : 'Ce qui est inclus, et le rendez-vous avec l’avocate de l’organisation'}</small></span><i aria-hidden="true">›</i></button>}
+      {!!mesAvocat?.length && <div style={{ display: 'grid', gap: 10 }}><p className="es-lab" style={{ margin: 0 }}>Avec l’avocate</p>
+        {mesAvocat.filter((x) => avOuverte(x.statut) || Date.now() - +new Date(x.maj_le) < 30 * 86400e3).map((x) => <LigneAvocat key={x.id} d={x} ouvrir={() => ouvrirAv(`avocat/${x.id}`)} />)}</div>}
+    </>
+  );
+
   if (!valide) return (
     <div className="es-pile">
       <div className="es-titre"><h2>Demandes d’accompagnement</h2></div>
+      {entreeAvocate}
       <BandeauCarte aller={aller} />
       <Urgence compact />
       <p className="es-lab" style={{ margin: 0 }}>Touchez un service pour savoir ce qu’il fait pour vous</p>
@@ -94,7 +144,7 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
 
   if (vue === 'rappel') return <EtreRappele p={p} services={services} fermer={versListe} fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
   if (vue === 'nouvelle') return <NouvelleDemande key={`${depart.service}-${depart.motif}-${depart.deces ? 'd' : ''}`} p={p} services={services} depart={depart.service} motifDepart={depart.motif} offre={depart.offre} pour={extra.pour}
-    deces={!!depart.deces} etapeDepart={depart.etape} annuler={versListe}
+    deces={!!depart.deces} etapeDepart={depart.etape} annuler={versListe} avocate={avocate} versJuridique={() => { effacerBrouillon(); setVue('liste'); ouvrirAv('juridique', true); }}
     fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
 
   const d = liste?.find((x) => x.id === voir);
@@ -109,6 +159,7 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
       </div>
       <BoutonDeces ouvrir={() => { setDepart({ service: 'sante', motif: 'Deuil', deces: true }); ouvrir('nouvelle', 'deces'); }} />
       <Urgence compact />
+      {entreeAvocate}
       {liste === null ? <p className="muted">…</p> : liste.length ? (
         <div style={{ display: 'grid', gap: 12 }}>
           {liste.map((x) => {
@@ -153,7 +204,7 @@ const ETAPES_DEUIL: [string, string][] = [
   ['Rien n’est annoncé sans votre accord.', 'Seul le pôle Solidarité lit votre demande. La famille Diémé Kunda n’est prévenue que si vous le voulez.'],
 ];
 
-function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces, etapeDepart, annuler, fini }: { p: R; services: R[]; depart?: string; motifDepart?: string; offre?: R; pour?: string; deces?: boolean; etapeDepart?: number; annuler: () => void; fini: (id: string) => void }) {
+function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces, etapeDepart, annuler, fini, avocate, versJuridique }: { p: R; services: R[]; depart?: string; motifDepart?: string; offre?: R; pour?: string; deces?: boolean; etapeDepart?: number; annuler: () => void; fini: (id: string) => void; avocate?: Avocate | null; versJuridique?: () => void }) {
   const sb = createClient();
   // Brouillon gardé dans le téléphone (un mauvais toucher, le bouton Retour, un appel : rien n'est perdu)
   const [brouillon] = useState<R | null>(() => {
@@ -380,6 +431,14 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
           <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2 tabIndex={-1}>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
           <p className="es-reprise" style={{ margin: 0 }}><b>Un seul toucher suffit :</b> choisissez ce qui vous concerne, puis « Continuer ». Le reste est facultatif.</p>
           {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</div>}
+          {s?.pole_id === 'juridique' && (
+            <details className="panneau" style={{ display: 'grid', gap: 10 }}>
+              <summary><b>Inclus ou prestation de l’avocate ?</b> <span className="muted">Touchez pour savoir</span></summary>
+              <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
+                <InclusPrestation a={avocate} titre={false} />
+                {versJuridique && <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={versJuridique}>Pour être défendu : rendez-vous avec {nomCourt(avocate)}</button>}
+              </div>
+            </details>)}
           <div className="champ"><span>De quoi s’agit-il ?</span>
             <div className="puces">{motifsDuService(guides, f.service_id, MOTIFS[f.service_id] ?? []).map((m) => (
               <button key={m} type="button" className="puce-choix" aria-pressed={m !== 'Autre chose' && f.motif === m}

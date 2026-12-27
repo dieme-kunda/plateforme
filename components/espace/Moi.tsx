@@ -15,6 +15,7 @@ import { type Aller, initialesDe, type Lignee, Picto, type R, texteLignee, URGEN
 import { Installer } from './Accueil';
 import { CompleterFiche } from './Famille';
 import { EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
+import MesBesoins from '@/components/besoins/MesBesoins';
 
 /** Une ligne de réglage, comme dans les paramètres d'un téléphone. */
 function Ligne({ n, t, d, f, href }: { n: string; t: string; d?: string; f?: () => void; href?: string }) {
@@ -119,6 +120,10 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <Ligne n="paiements" t="Mes paiements et mes reçus" f={() => aller('paiements')} />
           <Ligne n="accompagne" t="Une personne m’aide" d="Un proche qui fait les démarches avec vous" f={() => ouvrir('aidant')} />
         </ul>
+      </section>
+
+      <section aria-labelledby="moi-besoins"><p className="es-lab" id="moi-besoins">Être aidé</p>
+        <div className="panneau"><MesBesoins /></div>
       </section>
 
       <section aria-labelledby="moi-voient"><p className="es-lab" id="moi-voient">Ce que les autres voient</p>

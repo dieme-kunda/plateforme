@@ -1,0 +1,55 @@
+/* L'avocate de l'organisation et « Inclus ou prestation ? » (lot L2b) — mobile d'abord, charte existante */
+.av-carte { display: grid; gap: 14px; background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--navy); border-radius: var(--r-l, 20px); padding: 20px; }
+.av-carte-tete { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; }
+.av-photo { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; background: var(--creme2); border: 3px solid var(--creme); }
+.av-photo.vide { display: grid; place-items: center; font: 700 34px var(--titre); color: var(--navy); }
+.av-carte-tete .es-lab { margin: 0 0 2px; }
+.av-nom { margin: 0; font: 700 clamp(24px, 6vw, 30px)/1.15 var(--titre); color: var(--navy); }
+.av-titre { margin: 4px 0 0; font-size: var(--t-petit, 18px); color: var(--ink); }
+.av-carte p { margin: 0; }
+.av-domaines { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.av-domaines li { font: 600 16px/1 var(--cond); letter-spacing: .03em; color: var(--navy); background: var(--creme2); border-radius: 999px; padding: 8px 12px; }
+.av-liens { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--t-petit, 18px); }
+.av-liens a { color: var(--navy); text-decoration: underline; text-underline-offset: 3px; }
+.av-actions { display: grid; gap: 10px; }
+.av-actions .btn { justify-content: center; }
+@media (min-width: 620px) { .av-actions { grid-template-columns: 1fr 1fr; } }
+
+.av-deux { display: grid; gap: 12px; }
+@media (min-width: 760px) { .av-deux { grid-template-columns: 1fr 1fr; } }
+.av-bloc { display: grid; gap: 8px; border-radius: 18px; padding: 16px 18px; border: 2px solid var(--line); background: var(--card); }
+.av-bloc h3 { margin: 0; font: 700 var(--t-h3, 22px)/1.2 var(--titre); }
+.av-bloc .av-qui { margin: 0; font: 600 16px var(--cond); letter-spacing: .05em; text-transform: uppercase; }
+.av-bloc ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; }
+.av-bloc.inclus { border-color: #2f7a4b; background: #f1f8f3; }
+.av-bloc.inclus .av-qui, .av-bloc.inclus h3 { color: #1f5c37; }
+.av-bloc.presta { border-color: var(--navy); background: #f3f5fa; }
+.av-bloc.presta .av-qui, .av-bloc.presta h3 { color: var(--navy); }
+
+.av-garde { display: grid; gap: 8px; margin: 0; padding: 14px 16px 14px 34px; background: var(--creme); border-radius: 14px; font-size: var(--t-petit, 18px); }
+.av-secret { display: flex; gap: 10px; align-items: start; background: var(--att-bg); color: var(--att); border-radius: 14px; padding: 14px 16px; font-size: 19px; font-weight: 600; }
+.av-secret svg { width: 24px; height: 24px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.9; margin-top: 2px; }
+
+.av-ligne { display: grid; gap: 6px; text-align: left; width: 100%; padding: 16px 18px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+.av-ligne b { font: 700 20px/1.2 var(--titre); color: var(--navy); }
+.av-ligne span { color: var(--soft); font-size: 17px; }
+.av-ligne:focus-visible { outline: 3px solid var(--bronze); outline-offset: 3px; }
+.av-entree { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; text-align: left; width: 100%; padding: 14px 16px; border-radius: 18px; border: 2px solid var(--navy); background: var(--card); color: var(--navy); font: inherit; cursor: pointer; }
+.av-entree img, .av-entree .av-photo { width: 56px; height: 56px; }
+.av-entree b { display: block; font: 700 21px/1.2 var(--titre); }
+.av-entree small { display: block; color: var(--ink); font-size: 17px; }
+.av-entree i { font-style: normal; font-size: 28px; }
+.av-entree:focus-visible { outline: 3px solid var(--bronze); outline-offset: 3px; }
+.av-compte { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 999px; background: var(--att); color: #fff; font: 700 16px var(--cond); }
+
+/* Besoins déclarés */
+.bs { display: grid; gap: 14px; }
+.bs-liste { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.bs-choix { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); cursor: pointer; }
+.bs-choix input { width: 26px; height: 26px; margin-top: 2px; accent-color: var(--navy); }
+.bs-choix b { display: block; font-size: 20px; }
+.bs-choix small { display: block; color: var(--soft); font-size: 17px; }
+.bs-choix:has(input:checked) { border-color: var(--navy); background: #f3f5fa; }
+.bs-accord { margin-left: 12px; }
+.bs-resume { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bs-resume li { font: 600 17px/1 var(--cond); color: var(--navy); background: var(--creme2); border-radius: 999px; padding: 8px 12px; }
