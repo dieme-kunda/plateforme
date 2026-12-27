@@ -9,7 +9,7 @@ import { ouvrirConversation } from './ecrire';
 
 export default function EnteteDossier({ d, versNotes }: { d: Dossier; versNotes?: () => void }) {
   const sb = createClient();
-  const { moi, encaisser, membres } = useAdmin();
+  const { moi, encaisser, membres, poles } = useAdmin();
   const [err, setErr] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const id = d.identite;
@@ -47,6 +47,8 @@ export default function EnteteDossier({ d, versNotes }: { d: Dossier; versNotes?
             {id.decede && <span className="pastille">Décédé(e)</span>}
             {taille > 1 && <span className="pastille">Foyer de {taille}</span>}
             {d.dossiers && <span className="pastille">{enCours} dossier{enCours > 1 ? 's' : ''} en cours · {clos} clos</span>}
+            {/* Pourquoi on voit ce dossier : la famille a accepté le partage avec les pôles (et rien dans mon pôle) */}
+            {id.consentement_poles === true && !dossiers.some((x) => poles.some((p) => p.id === (x as unknown as { pole_id?: string }).pole_id)) && <span className="pastille ok">A accepté le partage avec les pôles</span>}
           </div>
         </div>
       </div>

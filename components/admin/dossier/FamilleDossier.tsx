@@ -39,7 +39,7 @@ export default function FamilleDossier({ personneId, nom, foyers }: { personneId
           <button type="button" className="btn o sm" aria-expanded={fromager} onClick={() => setFromager((v) => !v)}>{fromager ? 'Replier' : 'Voir son fromager'}</button>
         </div>
         <p className="small" style={{ margin: 0 }}>Les fiches que la famille n’a pas choisi de montrer restent privées, ici aussi. « Voir sa fiche » sur un membre ouvre son dossier.</p>
-        {fromager && <Arbre depart={{ id: personneId, nom }} ancre onMembre={(p) => aller('dossier', p.id)} />}
+        {fromager && <Arbre depart={{ id: personneId, nom }} ancre vueEquipe onMembre={(p) => aller('dossier', p.id)} />}
       </section>
     </div>
   );

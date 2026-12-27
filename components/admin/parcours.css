@@ -60,3 +60,27 @@ a.pe-meta { color: var(--bronze-t); word-break: break-all; }
 .rv-versions { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: var(--t-mini); }
 .rv-form { display: grid; gap: 10px; }
 .rv-form textarea { min-height: 160px; }
+
+/* « À traiter » en trois parties (lot L2) */
+.ad-a-traiter li.at-carte { display: grid; gap: 8px; align-items: start; }
+.ad-a-traiter li.at-carte.urgent { border-left: 6px solid var(--err); }
+.at-haut { display: flex; flex-wrap: wrap; gap: 6px; }
+.at-haut:empty { display: none; }
+.at-principal { width: 100%; justify-content: center; min-height: 52px; }
+@media (min-width: 760px) { .at-principal { width: auto; justify-self: start; } }
+.at-carte .lien { justify-self: start; }
+.at-perm { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--creme2, #f3ece4); }
+.at-compacte { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.at-compacte li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.at-compacte li:last-child { border-bottom: 0; }
+.at-compacte li > span, .at-compacte .pe-case > span { display: grid; gap: 2px; }
+.at-lot { position: sticky; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 4; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--navy, #1B283B); color: var(--creme, #f8f3ef); }
+.at-lot .btn.o { color: var(--creme, #f8f3ef); border-color: rgba(248,243,239,.6); background: transparent; }
+.at-lot .small { margin-right: auto; }
+.at-tout { font-weight: 600; }
+.pe-retenu { opacity: .65; }
+.pe-recap { display: grid; gap: 10px; }
+.pe-recap ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.pe-recap .clore { color: var(--err); font-weight: 700; }
+/* Sur téléphone, les échanges avec la famille d'abord (lire le dernier message avant de répondre) */
+@media (max-width: 759px) { .ad-grille-demande > .ad-fil-avant { order: -1; } }

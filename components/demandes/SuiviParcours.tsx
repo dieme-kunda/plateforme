@@ -9,11 +9,22 @@ import { fmtDate } from '@/lib/donnees';
 import { lienTel, messageBase, type SuiviFamille, type TacheFamille } from '@/lib/parcours';
 import './suivi-parcours.css';
 
-export default function SuiviParcours({ demande, ouverte, onAgi }: { demande: string; ouverte: boolean; onAgi?: () => void }) {
+/** Ligne qui attend une réponse : une question de l'équipe ou une proposition (rendez-vous, accompagnant). */
+const estQuestion = (t: TacheFamille) => t.type === 'a_faire' && /^Répondre à la question/i.test(t.libelle);
+const estProposition = (t: TacheFamille) => t.type === 'rdv';
+/** Choix proposés dans le libellé : « (oui / non / plus tard) » → Oui, Non, Plus tard. */
+const choixDe = (libelle: string) => {
+  const m = libelle.match(/\((oui\s*\/[^)]*)\)/i);
+  return m ? m[1].split('/').map((x) => x.trim()).filter(Boolean).map((x) => x.charAt(0).toUpperCase() + x.slice(1)) : [];
+};
+
+export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: { demande: string; ouverte: boolean; onAgi?: () => void; deuilRecent?: boolean }) {
   const sb = createClient();
   const [s, setS] = useState<SuiviFamille | null>(null);
   const [ouvertes, setOuvertes] = useState<string[]>([]);
   const [err, setErr] = useState(''); const [enCours, setEnCours] = useState('');
+  const [textes, setTextes] = useState<Record<string, string>>({});
+  const [ecrit, setEcrit] = useState('');
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('suivi_famille', { p_demande: demande });
     if (error) { setS(null); return; } // base pas à jour (fonctionManquante) ou demande non accessible : rien
@@ -39,13 +50,31 @@ export default function SuiviParcours({ demande, ouverte, onAgi }: { demande: st
     if (error) { setErr(messageBase(error, 'Ce n’est pas enregistré. Réessayez.')); return; }
     await charger(); onAgi?.();
   };
+  // G5 : répondre là où on lit ; la réponse part dans le fil et coche la ligne (repondre_tache)
+  const repondre = async (t: TacheFamille, reponse: string) => {
+    if (!reponse.trim()) return;
+    setErr(''); setEnCours(t.id);
+    const { error } = await sb.rpc('repondre_tache', { p_tache: t.id, p_reponse: reponse.trim() });
+    setEnCours('');
+    if (error) {
+      // Base pas encore à jour : la réponse part comme un message, la ligne se coche
+      if (/repondre_tache|could not find|PGRST202|42883/i.test(`${error.code} ${error.message}`)) {
+        const q = t.libelle.replace(/^Répondre à (la question|la proposition) : /, '');
+        const m = await sb.from('demande_messages').insert({ demande_id: demande, contenu: `${q}\n→ ${reponse.trim()}` });
+        if (m.error) { setErr(messageBase(m.error, 'Votre réponse n’est pas partie. Réessayez.')); return; }
+        await sb.rpc('cocher_tache', { p_tache: t.id, p_faite: true });
+      } else { setErr(messageBase(error, 'Votre réponse n’est pas partie. Réessayez.')); return; }
+    }
+    setTextes((x) => ({ ...x, [t.id]: '' })); setEcrit('');
+    await charger(); onAgi?.();
+  };
   const basculer = (id: string) => setOuvertes((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]));
   const fiche = (cle?: string | null) => s.fiches?.find((f) => f.cle === cle);
   const service = (id?: string | null) => s.services?.find((x) => x.id === id);
 
   return (
     <section className="panneau sp" aria-labelledby="t-sp">
-      {s.etape && <p className="es-lab" id="t-sp" style={{ margin: 0 }}>{s.etape}{s.attendu_de === 'famille' && ouverte ? ' · à vous de jouer' : ''}</p>}
+      {s.etape && <p className="es-lab" id="t-sp" style={{ margin: 0 }}>{s.etape}{s.attendu_de === 'famille' && ouverte && !deuilRecent ? ' · à vous de jouer' : ''}</p>}
 
       {nous.length > 0 && (
         <div className="sp-bloc">
@@ -69,10 +98,36 @@ export default function SuiviParcours({ demande, ouverte, onAgi }: { demande: st
                   {t.type === 'piece' ? (
                     <div className="sp-case"><span className="sp-coche" aria-hidden="true">{t.faite_le ? '✓' : ''}</span>
                       <span><b>{t.libelle}</b><small>{t.faite_le ? 'Document accepté par la maison.' : 'Envoyez-le depuis « Documents », plus bas (numéros masqués). La ligne se coche quand la maison l’a accepté.'}</small></span></div>
+                  ) : (estQuestion(t) || estProposition(t)) && ouverte && !t.faite_le ? (
+                    <div className="es-reponse-tache">
+                      <div className="sp-case"><span className="sp-coche" aria-hidden="true" />
+                        <span><b>{t.libelle.replace(/^Répondre à (la question|la proposition) : /, '')}</b>
+                          {t.detail && <small className="sp-pre">{t.detail}</small>}</span></div>
+                      {estProposition(t) ? (
+                        <div className="es-actions" style={{ marginTop: 0 }}>
+                          <button type="button" className="btn sm" disabled={enCours === t.id} onClick={() => repondre(t, 'Oui, ça me va.')}>Oui, ça me va</button>
+                          <button type="button" className="btn o sm" disabled={enCours === t.id} onClick={() => repondre(t, 'Non merci.')}>Non merci</button>
+                          <button type="button" className="lien" onClick={() => setEcrit(ecrit === t.id ? '' : t.id)}>Répondre autrement</button>
+                        </div>
+                      ) : choixDe(t.libelle).length > 0 ? (
+                        <div className="puces" role="group" aria-label="Votre réponse">
+                          {choixDe(t.libelle).map((c) => <button key={c} type="button" className="puce-choix" disabled={enCours === t.id} onClick={() => repondre(t, c)}>{c}</button>)}
+                          <button type="button" className="lien" onClick={() => setEcrit(ecrit === t.id ? '' : t.id)}>Écrire ma réponse</button>
+                        </div>
+                      ) : null}
+                      {(ecrit === t.id || (estQuestion(t) && !choixDe(t.libelle).length)) && (
+                        <form className="es-ecrire" onSubmit={(e) => { e.preventDefault(); repondre(t, textes[t.id] ?? ''); }}>
+                          <label className="sr" htmlFor={`rep-${t.id}`}>Votre réponse</label>
+                          <textarea id={`rep-${t.id}`} className="input" value={textes[t.id] ?? ''} maxLength={1000} placeholder="Votre réponse…"
+                            onChange={(e) => setTextes((x) => ({ ...x, [t.id]: e.target.value }))} />
+                          <button className="btn sm" disabled={enCours === t.id || !(textes[t.id] ?? '').trim()}>Répondre</button>
+                        </form>)}
+                    </div>
                   ) : (
                     <label className="sp-case">
                       <input type="checkbox" checked={!!t.faite_le} disabled={!ouverte || enCours === t.id} onChange={() => cocher(t)} />
                       <span><b>{t.libelle}</b>
+                        {t.reponse && <small>Votre réponse : {t.reponse}</small>}
                         {t.echeance && <small>À faire avant le {fmtDate(t.echeance, { day: 'numeric', month: 'long' })}</small>}
                         {t.detail && t.type !== 'orientation' && t.type !== 'fiche' && <small className="sp-pre">{t.detail}</small>}</span>
                     </label>)}
@@ -102,7 +157,7 @@ export default function SuiviParcours({ demande, ouverte, onAgi }: { demande: st
                 </li>);
             })}
           </ul>
-          <p className="small" style={{ margin: 0 }}>Quand vous cochez une ligne, la personne qui suit votre demande est prévenue.</p>
+          <p className="small" style={{ margin: 0 }}>Quand vous cochez une ligne ou répondez, la personne qui suit votre demande est prévenue.</p>
         </div>)}
       <p className="erreur" role="alert">{err}</p>
     </section>
