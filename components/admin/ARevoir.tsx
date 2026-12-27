@@ -7,11 +7,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate } from '@/lib/donnees';
 import { fonctionManquante, messageBase } from '@/lib/parcours';
+import { toast } from '@/components/Toast';
 import { Chargement, Feuille, Ico, Puces, Vide, correspond, useAdmin, type R } from './outils';
 import './parcours.css';
 
 type Objet = 'fiche' | 'service' | 'modele';
-type Onglet = 'a_revoir' | Objet;
+type Onglet = 'a_revoir' | Objet | 'parcours' | 'reglages';
 const TABLE: Record<Objet, { t: string; cle: string; titre: string }> = {
   fiche: { t: 'fiches_demarches', cle: 'cle', titre: 'titre' },
   service: { t: 'services_exterieurs', cle: 'code', titre: 'nom' },
@@ -50,14 +51,21 @@ export default function ARevoir() {
     if (error) { if (fonctionManquante(error)) setAbsent(true); else setErr(messageBase(error)); setLignes([]); return; }
     setLignes((data as R[]) ?? []);
   }, [sb, gouv, dirige]);
-  useEffect(() => { if (onglet === 'a_revoir') chargerRevoir(); else chargerTable(onglet); }, [onglet, chargerRevoir, chargerTable]);
-  const recharger = () => (onglet === 'a_revoir' ? chargerRevoir() : chargerTable(onglet));
+  useEffect(() => { if (onglet === 'a_revoir') chargerRevoir(); else if (onglet !== 'parcours' && onglet !== 'reglages') chargerTable(onglet); }, [onglet, chargerRevoir, chargerTable]);
+  const recharger = () => (onglet === 'a_revoir' ? chargerRevoir() : onglet === 'parcours' || onglet === 'reglages' ? undefined : chargerTable(onglet));
+  const [lecture, setLecture] = useState<{ objet: Objet; ligne: R } | null>(null);
+  const lire = async (objet: Objet, cle: string) => {
+    setErr('');
+    const { data, error } = await sb.from(TABLE[objet].t).select('*').eq(TABLE[objet].cle, cle).maybeSingle();
+    if (error || !data) { setErr(error ? messageBase(error) : 'Contenu introuvable.'); return; }
+    setLecture({ objet, ligne: data as R });
+  };
 
   const revu = async (objet: Objet, cle: string, valider: boolean) => {
     setErr(''); setOk('');
     const { data, error } = await sb.rpc('marquer_revu', { p_objet: objet, p_cle: cle, p_valider: valider, p_source_date: null });
     if (error) { setErr(messageBase(error)); return; }
-    setOk(`${valider ? 'Validé' : 'Revu'} : prochaine revue le ${fmtDate(String(data), { dateStyle: 'long' })}.`); recharger();
+    setOk(`${valider ? 'Validé (les actions qui l’utilisent sont activées)' : 'Revu'} : prochaine revue le ${fmtDate(String(data), { dateStyle: 'long' })}.`); toast(valider ? 'Validé.' : 'Revu.'); recharger();
   };
   const ouvrirEdition = async (objet: Objet, cle: string) => {
     setErr('');
@@ -89,23 +97,30 @@ export default function ARevoir() {
       <header className="ad-titre"><div><p className="lab">Réglages des réponses</p><h1>Contenus à revoir</h1></div></header>
       <p className="muted">Chaque fiche, service et réponse type a une source, une date de vérification et une date de prochaine revue. Toute modification garde l’ancienne version.</p>
       <Puces label="Contenus" valeur={onglet} changer={(v) => { setOnglet(v); setQ(''); }} options={[
-        ['a_revoir', 'À revoir', revoir?.length], ['modele', 'Réponses types'], ['fiche', 'Fiches démarches'], ['service', 'Services extérieurs']]} />
-      <label className="champ"><span>Rechercher</span><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Titre, pôle, organisme…" /></label>
+        ['a_revoir', 'À revoir', revoir?.length], ['parcours', 'Parcours et délais'], ['modele', 'Réponses types'], ['fiche', 'Fiches démarches'], ['service', 'Services extérieurs'],
+        ...(gouv ? [['reglages', 'Permanence décès']] as [Onglet, string][] : [])]} />
+      {onglet !== 'reglages' && <label className="champ"><span>Rechercher</span><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Titre, pôle, organisme…" /></label>}
       {ok && <p className="succes" role="status">{ok}</p>}
       <p className="erreur" role="alert">{err}</p>
 
-      {onglet === 'a_revoir' ? (!revoir ? <Chargement /> : !revoir.length ? <Vide titre="Rien à revoir." texte="Tous les contenus de vos pôles sont à jour pour les 30 prochains jours." /> : (
+      {onglet === 'parcours' ? <Parcours q={q} dirige={dirige} /> : onglet === 'reglages' ? <Permanence /> : onglet === 'a_revoir' ? (!revoir ? <Chargement /> : !revoir.length ? <Vide titre="Rien à revoir." texte="Tous les contenus de vos pôles sont à jour pour les 30 prochains jours." /> : (
         <ul className="rv-liste">
           {filtre(revoir, (x) => [x.titre, x.cle, nomPole(x.pole_id)]).map((x) => {
             const [ls, ton] = STATUT[x.statut] ?? [x.statut, ''];
             return (
               <li key={`${x.objet}-${x.cle}`} className={x.statut === 'a_reverifier' || x.raison === 'Revue dépassée' ? 'urgent' : ''}>
-                <div className="rv-tete"><b>{x.titre}</b><span className={`pastille ${ton}`}>{ls}</span><span className="pastille">{x.raison}</span></div>
+                <div className="rv-tete"><b>{x.titre}</b><span className={`pastille ${ton}`}>{ls}</span>{x.raison !== ls && <span className="pastille">{x.raison}</span>}</div>
                 <span className="small">{NOM_OBJET[x.objet as Objet]} · {nomPole(x.pole_id)} · version {x.version} · vérifié le {x.verifie_le ? fmtDate(x.verifie_le, { dateStyle: 'medium' }) : '—'} · prochaine revue le {fmtDate(x.prochaine_revue, { dateStyle: 'medium' })}</span>
                 {/^https:\/\//.test(String(x.source ?? '')) ? <a className="small" href={x.source} target="_blank" rel="noopener noreferrer">Ouvrir la source officielle</a> : x.source ? <span className="small">Source : {x.source}</span> : null}
                 <span className="em-actions">
-                  <button type="button" className="btn sm" onClick={() => revu(x.objet, x.cle, false)}>Revu, rien à changer</button>
-                  {(x.statut === 'a_valider' || x.statut === 'source_verifiee' || x.statut === 'propose') && <button type="button" className="btn sm o" onClick={() => revu(x.objet, x.cle, true)}>Vérifié, valider</button>}
+                  {/* G12 : un contenu « à faire valider » se lit puis se valide ; « Revu, rien à changer » ne le laisserait pas inactif */}
+                  <button type="button" className="btn sm o" onClick={() => lire(x.objet, x.cle)}>Lire</button>
+                  {x.statut === 'a_valider'
+                    ? <button type="button" className="btn sm" onClick={() => revu(x.objet, x.cle, true)}>Vérifié, valider</button>
+                    : <>
+                      <button type="button" className="btn sm" onClick={() => revu(x.objet, x.cle, false)}>Revu, rien à changer</button>
+                      {(x.statut === 'source_verifiee' || x.statut === 'propose') && <button type="button" className="btn sm o" onClick={() => revu(x.objet, x.cle, true)}>Vérifié, valider</button>}
+                    </>}
                   <button type="button" className="btn sm o" onClick={() => ouvrirEdition(x.objet, x.cle)}><Ico n="crayon" taille={20} /> Modifier</button>
                   <button type="button" className="lien" onClick={() => ouvrirVersions(x.objet, x.cle, x.titre)}>Versions</button>
                 </span>
@@ -132,6 +147,9 @@ export default function ARevoir() {
       <Feuille titre={edition ? `Modifier : ${NOM_OBJET[edition.objet]}` : ''} ouverte={!!edition} fermer={() => setEdition(null)} large>
         {edition && <Editeur objet={edition.objet} ligne={edition.ligne} fermer={(m) => { setEdition(null); if (m) { setOk(m); recharger(); } }} />}
       </Feuille>
+      <Feuille titre={lecture ? `${NOM_OBJET[lecture.objet]} : ${lecture.ligne[TABLE[lecture.objet].titre]}` : ''} ouverte={!!lecture} fermer={() => setLecture(null)} large>
+        {lecture && <Lecture objet={lecture.objet} l={lecture.ligne} />}
+      </Feuille>
       <Feuille titre={versions ? `Versions : ${versions.titre}` : ''} ouverte={!!versions} fermer={() => setVersions(null)}>
         {versions && (!versions.l ? <Chargement /> : !versions.l.length ? <p className="muted">Aucune modification depuis la création.</p> : (
           <ol className="rv-versions">{versions.l.map((v) => (
@@ -147,7 +165,7 @@ type Champ = { k: string; l: string; type?: 'texte' | 'lignes' | 'date' | 'aide'
 const CHAMPS: Record<Objet, Champ[]> = {
   modele: [
     { k: 'titre', l: 'Titre' },
-    { k: 'texte', l: 'Texte de la réponse', type: 'texte', aide: 'Champs remplis par la base : {prenom}, {motif}, {accompagnant}, {reponses}, {questions}, {taches}, {interne}, {pieces_recues}, {pieces_manquantes}, {service}, {service_contact}, {service_a_apporter}, {fiche}, {rdv}, {solution}. Pas de RIB, de numéro de sécurité sociale ni de document médical.' },
+    { k: 'texte', l: 'Texte de la réponse', type: 'texte', aide: 'Champs remplis par la base : {prenom}, {motif}, {accompagnant}, {numero}, {fiche}, {service}, {service_contact}, {service_a_apporter}, {rdv}, {interne}. Blocs complets (intitulé et liste, ou rien du tout) : {bloc_questions}, {bloc_reponses}, {bloc_taches}, {bloc_pieces_recues}, {bloc_pieces_manquantes}, {bloc_interne}, {bloc_solution}. Mettez un bloc seul sur sa ligne. Tout autre champ entre accolades est refusé. Pas de RIB, de numéro de sécurité sociale ni de document médical.' },
     { k: 'prochaine_revue', l: 'Prochaine revue', type: 'date' },
   ],
   fiche: [
@@ -205,4 +223,115 @@ function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; fermer: (ms
       <p className="erreur" role="alert">{err}</p>
     </form>
   );
+}
+
+/** « Lire » : le contenu tel que la famille ou l'équipe le verra, avant de valider. */
+function Lecture({ objet, l }: { objet: Objet; l: R }) {
+  if (objet === 'modele') {
+    // Aperçu avec un exemple fictif : les blocs vides disparaissent, comme dans la base
+    const ex: Record<string, string> = { prenom: 'Awa', motif: 'CAF', accompagnant: 'Rokia', numero: 'DOS-2027-0001', fiche: 'Faire une réclamation à la CAF', service: 'France Services',
+      service_contact: 'Tél. 01 00 00 00 00', service_a_apporter: 'le courrier', rdv: 'un appel demain matin', interne: 'nous appelons la CAF pour vous',
+      bloc_questions: 'Pour bien vous aider, dites-nous si vous le pouvez :\n- Y a-t-il une date limite ?', bloc_taches: 'Il reste dans votre liste « Ce que vous devez faire » :\n- Envoyer : le courrier',
+      bloc_pieces_recues: 'Merci, nous avons bien reçu :\n- Le courrier', bloc_pieces_manquantes: '', bloc_reponses: '', bloc_interne: '', bloc_solution: '' };
+    const t = String(l.texte ?? '').replace(/\{([a-z_]+)\}/g, (_, k) => ex[k] ?? `{${k}}`).replace(/\n{2,}/g, '\n').replace(/^\s*\n/gm, '');
+    return <div className="ad-pile"><p className="small" style={{ margin: 0 }}>Ce que la famille lira (exemple fictif) :</p><pre style={{ whiteSpace: 'pre-wrap', margin: 0, fontSize: 17 }}>{t}</pre></div>;
+  }
+  if (objet === 'fiche') return (
+    <div className="ad-pile">{l.pour_qui && <p style={{ margin: 0 }}><b>Pour qui :</b> {l.pour_qui}</p>}
+      <ol>{((l.etapes as any[]) ?? []).map((e, i) => <li key={i}>{typeof e === 'string' ? e : e?.texte ?? JSON.stringify(e)}</li>)}</ol>
+      {l.a_garder && <p style={{ margin: 0 }}><b>À garder pour soi :</b> {l.a_garder}</p>}
+      {l.lien_officiel && <a className="btn o sm" href={l.lien_officiel} target="_blank" rel="noopener noreferrer" style={{ justifySelf: 'start' }}>Lien officiel</a>}
+      <p className="small" style={{ margin: 0 }}>Source : {l.source_titre ?? '—'}{l.source_date ? ` (${l.source_date})` : ''}</p></div>);
+  return (
+    <div className="ad-pile"><p style={{ margin: 0 }}><b>{l.nom}</b>{l.pour_qui ? ` · ${l.pour_qui}` : ''}</p>
+      <p style={{ margin: 0 }}>{[l.telephone && `Tél. ${l.telephone}`, l.adresse, l.horaires].filter(Boolean).join(' · ')}</p>
+      {l.limites && <p className="small" style={{ margin: 0 }}>{l.limites}</p>}
+      {l.source_url && <a className="lien" href={l.source_url} target="_blank" rel="noopener noreferrer">Page source</a>}</div>);
+}
+
+/** Parcours du pôle : marquer comme relu, régler les délais par étape, activer les actions à valider. */
+function Parcours({ q, dirige }: { q: string; dirige: string[] }) {
+  const sb = createClient();
+  const { gouv } = useAdmin();
+  const [l, setL] = useState<R[] | null>(null);
+  const [etapes, setEtapes] = useState<R[]>([]);
+  const [actions, setActions] = useState<R[]>([]);
+  const [ouvert, setOuvert] = useState('');
+  const charger = useCallback(async () => {
+    let req = sb.from('parcours').select('cle,libelle,pole_id,statut,relu_le').order('libelle');
+    if (!gouv) req = req.in('pole_id', dirige.length ? dirige : ['-']);
+    const { data } = await req;
+    setL((data as R[]) ?? []);
+  }, [sb, gouv, dirige]);
+  useEffect(() => { charger(); }, [charger]);
+  useEffect(() => {
+    if (!ouvert) return;
+    sb.from('parcours_etapes').select('*').eq('parcours_cle', ouvert).order('ordre').then(({ data }) => setEtapes((data as R[]) ?? []));
+    sb.from('actions_types').select('cle,libelle,etape_ordre,statut,actif').eq('parcours_cle', ouvert).eq('statut', 'a_valider').then(({ data }) => setActions((data as R[]) ?? []));
+  }, [sb, ouvert]);
+  const appel = async (f: string, args: Record<string, unknown>, ok: string) => {
+    const { error } = await sb.rpc(f, args);
+    if (error) { toast(fonctionManquante(error) ? 'Cette action arrive avec la mise à jour de la base.' : messageBase(error), { type: 'err' }); return false; }
+    toast(ok); return true;
+  };
+  if (!l) return <Chargement />;
+  const liste = q.trim() ? l.filter((x) => correspond(q, x.libelle, x.cle)) : l;
+  if (!liste.length) return <Vide titre="Aucun parcours." texte="Rien pour les pôles que vous dirigez." />;
+  return (
+    <ul className="rv-liste">{liste.map((x) => (
+      <li key={x.cle}>
+        <div className="rv-tete"><b>{x.libelle}</b><span className={`pastille ${x.statut === 'valide' ? 'ok' : 'att'}`}>{x.statut === 'valide' ? `Relu${x.relu_le ? ` le ${fmtDate(x.relu_le, { dateStyle: 'medium' })}` : ''}` : 'Pas encore relu'}</span></div>
+        <span className="em-actions">
+          {x.statut !== 'valide' && <button type="button" className="btn sm" onClick={async () => { if (await appel('relire_parcours', { p_cle: x.cle }, 'Parcours marqué comme relu.')) charger(); }}>Marquer comme relu</button>}
+          <button type="button" className="btn sm o" aria-expanded={ouvert === x.cle} onClick={() => setOuvert(ouvert === x.cle ? '' : x.cle)}>{ouvert === x.cle ? 'Replier' : 'Délais et actions'}</button>
+        </span>
+        {ouvert === x.cle && <div className="ad-pile">
+          {etapes.map((e) => <DelaiEtape key={e.ordre} parcours={x.cle} e={e} enregistrer={(h, hu) => appel('regler_delai', { p_parcours: x.cle, p_ordre: e.ordre, p_heures: h, p_heures_urgent: hu }, 'Délai enregistré.')} />)}
+          {actions.length > 0 && <><p className="lab" style={{ margin: 0 }}>Actions à valider</p>
+            <ul className="pe-liste">{actions.map((a) => <li key={a.cle}>{a.libelle} <button type="button" className="lien" onClick={async () => { if (await appel('marquer_revu', { p_objet: 'action', p_cle: a.cle, p_valider: true, p_source_date: null }, 'Action activée.')) setActions((z) => z.filter((y) => y.cle !== a.cle)); }}>Activer</button></li>)}</ul></>}
+        </div>}
+      </li>))}</ul>
+  );
+}
+
+function DelaiEtape({ e, enregistrer }: { parcours: string; e: R; enregistrer: (h: number, hu: number) => Promise<boolean> }) {
+  const [h, setH] = useState(String(e.delai_heures)); const [hu, setHu] = useState(String(e.delai_urgent_heures));
+  const change = h !== String(e.delai_heures) || hu !== String(e.delai_urgent_heures);
+  return (
+    <div className="pe-ligne">
+      <span style={{ flex: '1 1 100%' }}><b>{e.ordre}. {String(e.titre_equipe).split(/[,:(]/)[0]}</b>{e.delai_note ? <span className="pe-meta"> {e.delai_note}</span> : null}</span>
+      <label className="champ"><span>Délai (heures{Number(h) > 4 ? ' ouvrées' : ''})</span><input className="input" type="number" min={1} max={720} value={h} onChange={(x) => setH(x.target.value)} /></label>
+      <label className="champ"><span>Si urgent (heures)</span><input className="input" type="number" min={1} max={720} value={hu} onChange={(x) => setHu(x.target.value)} /></label>
+      {change && <button type="button" className="btn o sm" onClick={() => enregistrer(Number(h), Number(hu))}>Enregistrer</button>}
+    </div>);
+}
+
+/** Permanence décès (gouvernement, présidence) : titulaire et suppléant, prévenus pour un deuil urgent, même la nuit. */
+function Permanence() {
+  const sb = createClient();
+  const { membres } = useAdmin();
+  const [p, setP] = useState<R | null>(null);
+  const [t, setT] = useState(''); const [s, setS] = useState('');
+  const [absente, setAbsente] = useState(false);
+  useEffect(() => {
+    sb.rpc('permanence_deces').then(({ data, error }) => {
+      if (error) { setAbsente(fonctionManquante(error)); return; }
+      const d = data as R; setP(d); setT(d?.titulaire?.id ?? ''); setS(d?.suppleant?.id ?? '');
+    });
+  }, [sb]);
+  if (absente) return <Vide titre="Cet écran arrive avec la mise à jour de la base." texte="La permanence décès se règle ici dès que la migration du lot L2 est appliquée." />;
+  const enregistrer = async () => {
+    const { error } = await sb.rpc('regler_permanence_deces', { p_titulaire: t || null, p_suppleant: s || null });
+    if (error) { toast(messageBase(error), { type: 'err' }); return; }
+    toast('Permanence décès enregistrée.');
+  };
+  const options = [...membres].sort((a, b) => String(a.prenom ?? '').localeCompare(String(b.prenom ?? '')));
+  return (
+    <div className="ad-pile panneau">
+      <p style={{ margin: 0 }}>Pour un décès signalé dans l’application, la direction Solidarité et la permanence sont prévenues tout de suite, <b>même la nuit</b> (seul cas permis). Sans rappel de la famille, la permanence est relancée à 20 min, 1 h puis 3 h. La permanence voit le prénom et le téléphone de la famille, jamais la demande.</p>
+      {p && <p className="small" style={{ margin: 0 }}>Aujourd’hui : {p.titulaire?.nom ?? '—'} (titulaire){p.suppleant ? `, ${p.suppleant.nom} (suppléant·e)` : ''}.</p>}
+      <label className="champ"><span>Titulaire</span><select className="input" value={t} onChange={(e) => setT(e.target.value)}><option value="">Choisir…</option>{options.map((m) => <option key={m.id} value={m.id}>{m.prenom} {m.nom}</option>)}</select></label>
+      <label className="champ"><span>Suppléant·e</span><select className="input" value={s} onChange={(e) => setS(e.target.value)}><option value="">Personne</option>{options.filter((m) => m.id !== t).map((m) => <option key={m.id} value={m.id}>{m.prenom} {m.nom}</option>)}</select></label>
+      <button type="button" className="btn" style={{ justifySelf: 'start' }} disabled={!t} onClick={enregistrer}>Enregistrer</button>
+    </div>);
 }

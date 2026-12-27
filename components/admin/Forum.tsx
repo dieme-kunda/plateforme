@@ -1,22 +1,33 @@
 'use client';
 // Scanner plein écran, en deux modes : « Accueil d'une activité » (feuille d'émargement : à arriver / arrivés,
-// ajout d'un membre absent de la liste sur décision, reste à régler) et « Vérifier une carte » (fiche, rien n'est enregistré).
-// File d'attente hors ligne, saisie manuelle, inscription sur place.
+// carte d'un membre qui entre d'office quand l'entrée est libre, « + 1 entrée sans billet », reste à régler)
+// et « Vérifier une carte » (fiche, rien n'est enregistré).
+// Lot L1 (forum du 17 janvier) :
+//  - mode essai hors du jour de l'activité (bandeau bleu, billet ESSAI-00, rien n'est enregistré) ;
+//  - un seul appel à la fois et un délai maximal de 5 s : au-delà, le scan est gardé et renvoyé (réseau faible) ;
+//  - hors ligne, un même billet ne compte jamais deux fois (file dédoublonnée, liste locale mise à jour) ;
+//  - compteur unique « dans la salle » (présents + entrées sans billet), le même que sur la fiche de l'activité.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate, fmtHeure } from '@/lib/donnees';
+import { toast } from '@/components/Toast';
+import QR from '@/components/QR';
 import { Feuille, Ico, correspond, erreurReseau, eur, messageErreur, vibrer, useAdmin, type R } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
+import { DelaiDepasse, avecDelai, ecrireLS, estJourJ, fonctionAbsente, lireLS, useReglagesCaisse } from './forumOutils';
+import './forum.css';
 
 const CLE_FILE = 'dk-admin-file-scans';
+const CLE_FILE_ENTREES = 'dk-admin-file-entrees';
 const CLE_EVS = 'dk-admin-evenements';
 const cleListe = (ev: string) => `dk-admin-inscrits-${ev}`;
+export const BILLET_ESSAI = 'ESSAI-00';
+const estBilletEssai = (v: string) => /ESSAI-?00/i.test(v);
 
-type EnAttente = { id: string; ev: string; valeur: string; le: string };
-type Retour = { ton: 'ok' | 'deja' | 'non' | 'file' | 'liste'; titre: string; nom?: string | null; message?: string; membre?: R | null; carteInactive?: string; aRegler?: R | null; valeur?: string; tenir?: boolean };
-
-const lireLS = <T,>(cle: string, defaut: T): T => { try { const v = localStorage.getItem(cle); return v ? JSON.parse(v) as T : defaut; } catch { return defaut; } };
-const ecrireLS = (cle: string, v: any) => { try { localStorage.setItem(cle, JSON.stringify(v)); } catch { /* stockage plein ou privé */ } };
+type EnAttente = { id: string; ev: string; valeur: string; le: string; delai?: boolean };
+type EntreeAttente = { id: string; ev: string; n: number; le: string };
+type Bilan = { t: string; ev?: string; valeur?: string };
+type Retour = { ton: 'ok' | 'deja' | 'non' | 'file' | 'liste' | 'essai'; titre: string; nom?: string | null; message?: string; membre?: R | null; carteInactive?: string; aRegler?: R | null; valeur?: string; tenir?: boolean };
 
 // Événement proposé par défaut : le prochain (ou celui en cours), sinon le plus récent
 export function evenementParDefaut(evs: R[]): string {
@@ -30,7 +41,7 @@ export function useEvenements() {
   const [evs, setEvs] = useState<R[]>([]);
   useEffect(() => {
     setEvs(lireLS<R[]>(CLE_EVS, []));
-    sb.from('evenements').select('id,slug,titre,debut,fin,capacite,prix_carte,prix_cotisant,inscriptions_ouvertes,public,reserve_porteurs')
+    sb.from('evenements').select('id,slug,titre,debut,fin,seances,capacite,prix_carte,prix_cotisant,inscriptions_ouvertes,public,reserve_porteurs')
       .neq('statut', 'brouillon').order('debut', { ascending: false }).then(({ data }) => { if (data) { setEvs(data); ecrireLS(CLE_EVS, data); } });
   }, [sb]);
   return evs;
@@ -38,18 +49,25 @@ export function useEvenements() {
 
 type Mode = 'activite' | 'carte';
 const CLE_MODE = 'dk-admin-mode-scan';
+const nouvelId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+/** Membre « minimal » à partir d'une fiche de carte (quand la liste des membres n'est pas chargée : chargé de mission Finances). */
+const membreDeFiche = (f?: R | null): R | null => (f?.id ? { id: f.id, prenom: f.nom, nom: '', numero_membre: f.numero, ville: f.ville, statut: f.statut, carte_valide_jusquau: f.carte_jusquau } : null);
 
 export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepart?: string }) {
   const sb = createClient();
   // Inscrire sur place : tout scanneur (peutPointer). Encaisser : la trésorerie seulement (est_tresorerie en base).
   const { encaisser, inscrire, membres, enLigne, peutPointer, tresorerie } = useAdmin();
+  const { tarifs } = useReglagesCaisse();
   const evs = useEvenements();
   const [mode, setModeEtat] = useState<Mode>('activite');
   const [ev, setEv] = useState('');
   const [inscrits, setInscrits] = useState<R[]>([]);
+  const [compteur, setCompteur] = useState<R | null>(null);
   const [file, setFile] = useState<EnAttente[]>([]);
+  const [fileEntrees, setFileEntrees] = useState<EntreeAttente[]>([]);
+  const [essaiEntrees, setEssaiEntrees] = useState(0);
   const [envoiFile, setEnvoiFile] = useState(false);
-  const [bilanFile, setBilanFile] = useState<string[]>([]);
+  const [bilanFile, setBilanFile] = useState<Bilan[]>([]);
   const [retour, setRetour] = useState<Retour | null>(null);
   const [fiche, setFiche] = useState<R | null>(null);
   const [aEncaisser, setAEncaisser] = useState<R | null>(null);
@@ -58,15 +76,18 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
   const [lampe, setLampe] = useState<null | boolean>(null);
   const [saisie, setSaisie] = useState(false);
   const [liste, setListe] = useState(false);
+  const [maintenant, setMaintenant] = useState(() => Date.now());
   const scanRef = useRef<any>(null);
   const dernier = useRef<{ v: string; t: number }>({ v: '', t: 0 });
-  const occupe = useRef(false);
+  const occupe = useRef(false);   // un résultat est à l'écran : la caméra n'envoie rien
+  const enCours = useRef(false);  // un appel est en cours : verrou contre le double envoi (réseau faible)
   const minuteur = useRef<any>(null);
   const evRef = useRef(ev); evRef.current = ev;
   const modeRef = useRef(mode); modeRef.current = mode;
 
   const setMode = (m: Mode) => { setModeEtat(m); ecrireLS(CLE_MODE, m); setRetour(null); setFiche(null); occupe.current = false; };
   useEffect(() => { if (!evDepart) { const m = lireLS<Mode>(CLE_MODE, 'activite'); if (m === 'carte' || m === 'activite') setModeEtat(m); } }, [evDepart]);
+  useEffect(() => { const t = setInterval(() => setMaintenant(Date.now()), 60_000); return () => clearInterval(t); }, []);
 
   // « Scanner l'entrée » depuis une activité (#forum/<id>) : le scanner s'ouvre sur cette activité
   const depart = useRef(evDepart);
@@ -74,8 +95,22 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     if (depart.current && evs.some((e) => e.id === depart.current)) { setEv(depart.current); setModeEtat('activite'); depart.current = undefined; return; }
     if (!ev && evs.length) setEv(evenementParDefaut(evs));
   }, [evs, ev]);
-  useEffect(() => { setFile(lireLS<EnAttente[]>(CLE_FILE, [])); }, []);
+  useEffect(() => { setFile(lireLS<EnAttente[]>(CLE_FILE, [])); setFileEntrees(lireLS<EntreeAttente[]>(CLE_FILE_ENTREES, [])); }, []);
   const evActuel = evs.find((e) => e.id === ev);
+  // Mode essai : l'activité n'a pas lieu aujourd'hui (heure de Paris). La base n'enregistre rien non plus (pointer, scanner_evenement, compter_entree).
+  const essai = mode === 'activite' && !!evActuel && !estJourJ(evActuel, maintenant);
+  const essaiRef = useRef(essai); essaiRef.current = essai;
+  useEffect(() => { setEssaiEntrees(0); }, [ev]);
+
+  // Compteur unique (compteur_evenement) ; repli sur la liste si la fonction n'est pas encore en base
+  const chargerCompteur = useCallback(async () => {
+    if (!ev) return;
+    try {
+      const { data, error } = await sb.rpc('compteur_evenement', { p_ev: ev });
+      if (error) throw error;
+      setCompteur(data as R);
+    } catch (e) { if (fonctionAbsente(e)) setCompteur(null); /* hors ligne : on garde le dernier chiffre */ }
+  }, [sb, ev]);
 
   // Liste des inscrits (feuille d'émargement + recherche hors ligne)
   const chargerInscrits = useCallback(async () => {
@@ -86,35 +121,56 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       const { data, error } = await sb.rpc('liste_accueil', { p_evenement: ev });
       if (error) throw error;
       setInscrits(data ?? []); ecrireLS(cleListe(ev), data ?? []);
-    } catch { /* hors ligne : on garde la copie locale */ }
-  }, [sb, ev]);
-  useEffect(() => { setInscrits([]); chargerInscrits(); const t = setInterval(chargerInscrits, 20000); return () => clearInterval(t); }, [chargerInscrits]);
+    } catch { /* hors ligne ou hors de la fenêtre d'accueil : on garde la copie locale */ }
+    chargerCompteur();
+  }, [sb, ev, chargerCompteur]);
+  useEffect(() => { setInscrits([]); setCompteur(null); chargerInscrits(); const t = setInterval(chargerInscrits, 20000); return () => clearInterval(t); }, [chargerInscrits]);
 
   const fileDeCetEv = file.filter((f) => f.ev === ev);
-  const attendus = inscrits.reduce((s, i) => s + (i.nb_personnes || 1), 0);
-  const entres = inscrits.filter((i) => i.pointe_le).reduce((s, i) => s + (i.nb_personnes || 1), 0);
+  const entreesEnAttente = fileEntrees.filter((f) => f.ev === ev).reduce((s, f) => s + f.n, 0);
+  const personnes = (i: R) => i.nb_personnes || 1;
+  const attendus = compteur?.inscrits ?? inscrits.reduce((s, i) => s + personnes(i), 0);
+  // Arrivés réels : présences de la journée (F11 « arrives »), sinon le billet pointé
+  const arrivesDe = (i: R) => (typeof i.arrives === 'number' ? i.arrives : i.pointe_le ? personnes(i) : 0);
+  const presents = compteur?.presents ?? inscrits.reduce((s, i) => s + arrivesDe(i), 0);
+  const sansBillet = essai ? essaiEntrees : (compteur?.sans_billet ?? 0);
+  const dansLaSalle = essai ? essaiEntrees : (compteur?.dans_la_salle ?? presents + sansBillet);
+  const capacite = compteur?.capacite ?? evActuel?.capacite ?? null;
+  const taux = capacite ? (dansLaSalle + entreesEnAttente) / capacite : 0;
 
   const montrer = useCallback((r: Retour) => {
     setRetour(r); occupe.current = true;
     vibrer(r.ton === 'ok' ? 120 : r.ton === 'deja' ? [80, 60, 80] : r.ton === 'non' || r.ton === 'liste' ? [200, 80, 200] : 60);
     clearTimeout(minuteur.current);
-    // vert sans rien à régler et « mis en file » s'effacent seuls ; l'orange « déjà passé » et le reste attendent un geste (OK)
+    // vert sans rien à régler, essai et « gardé » s'effacent seuls ; l'orange « déjà passé » et le reste attendent un geste (OK)
     const attendre = r.ton === 'non' || r.ton === 'liste' || r.ton === 'deja' || !!r.tenir || !!r.carteInactive || !!r.aRegler;
-    if (!attendre) minuteur.current = setTimeout(() => { setRetour(null); occupe.current = false; }, r.ton === 'ok' ? 2200 : 2800);
+    if (!attendre) minuteur.current = setTimeout(() => { setRetour(null); occupe.current = false; }, r.ton === 'ok' ? 1600 : 2600);
   }, []);
   const effacer = () => { clearTimeout(minuteur.current); setRetour(null); occupe.current = false; };
 
-  const mettreEnFile = useCallback((valeur: string) => {
+  // Hors ligne (ou réseau trop lent) : le scan est gardé. Un même code n'est jamais gardé deux fois,
+  // et la liste locale le marque arrivé : un 2e passage du même billet affiche « Déjà scanné ».
+  const mettreEnFile = useCallback((valeur: string, delai = false) => {
     const deja = lireLS<EnAttente[]>(CLE_FILE, []);
-    const local = inscrits.find((i) => i.code === valeur.trim().toUpperCase());
+    const code = valeur.trim().toUpperCase().replace(/^.*[/=]/, '');
+    const local = inscrits.find((i) => i.code === code);
     if (deja.some((f) => f.ev === evRef.current && f.valeur === valeur)) {
-      montrer({ ton: 'deja', titre: 'Déjà scanné', nom: local?.nom, message: 'Ce code attend déjà d’être envoyé (hors ligne).' });
+      montrer({ ton: 'deja', titre: 'Déjà scanné', nom: local?.nom, message: 'Ce billet a déjà été scanné sur cet appareil : il sera envoyé au retour du réseau. Ne le comptez pas deux fois.' });
       return;
     }
-    const n = [...deja, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, ev: evRef.current, valeur, le: new Date().toISOString() }];
+    if (local?.pointe_le) {
+      montrer({ ton: 'deja', titre: 'Déjà passé', nom: local.nom, message: `Arrivé à ${fmtHeure(local.pointe_le)}${local.hors_ligne ? ' (scan gardé sur cet appareil)' : ''}.` });
+      return;
+    }
+    const n = [...deja, { id: nouvelId(), ev: evRef.current, valeur, le: new Date().toISOString(), delai }];
     ecrireLS(CLE_FILE, n); setFile(n);
-    montrer({ ton: 'file', titre: local ? (local.pointe_le ? 'Déjà passé ?' : 'Bienvenue !') : 'Scan mis de côté', nom: local?.nom, tenir: !!local?.pointe_le,
-      message: 'Pas de réseau : le scan est gardé sur cet appareil et sera envoyé dès le retour du réseau.' });
+    if (local) {
+      const maj = inscrits.map((i) => (i.id === local.id ? { ...i, pointe_le: new Date().toISOString(), arrives: personnes(i), hors_ligne: true } : i));
+      setInscrits(maj); ecrireLS(cleListe(evRef.current), maj);
+    }
+    montrer({ ton: 'file', titre: local ? 'Bienvenue !' : 'Gardé', nom: local ? `${local.nom}${personnes(local) > 1 ? ` (+${personnes(local) - 1})` : ''}` : null,
+      message: delai ? 'Le réseau est lent : le scan est gardé et sera envoyé tout seul. Faites entrer la personne.'
+        : 'Pas de réseau : le scan est gardé sur cet appareil et sera envoyé dès le retour du réseau. Faites entrer la personne.' });
   }, [inscrits, montrer]);
 
   const jetonDe = (v: string) => (/\/verif\/[0-9a-f-]{36}/i.test(v) ? v.match(/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)?.[1]?.toLowerCase() : null);
@@ -127,32 +183,50 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     occupe.current = true;
     try {
       const parId = valeur.startsWith('membre:') ? valeur.slice(7) : null;
-      const { data, error } = parId ? await sb.rpc('fiche_membre_scan', { p_profil: parId }) : await sb.rpc('fiche_scan', { p_valeur: valeur });
+      const { data, error } = await avecDelai(parId ? sb.rpc('fiche_membre_scan', { p_profil: parId }) : sb.rpc('fiche_scan', { p_valeur: valeur }), 8000);
       if (error) throw error;
       const f = data as R;
       if (!f?.trouve) { montrer({ ton: 'non', titre: 'Pas une carte', message: f?.message ?? 'QR non reconnu.' }); return; }
       vibrer(f.carte_valide ? 120 : [200, 80, 200]);
-      setFiche({ ...f, membre: membreParId(f.id) ?? membreDe(valeur) });
+      setFiche({ ...f, membre: membreParId(f.id) ?? membreDe(valeur) ?? membreDeFiche(f) });
     } catch (e) {
-      montrer({ ton: 'non', titre: 'Impossible de lire', message: erreurReseau(e) ? 'Pas de réseau : la fiche ne peut pas s’afficher. Réessayez dans un instant.' : messageErreur(e) });
+      montrer({ ton: 'non', titre: 'Impossible de lire', message: e instanceof DelaiDepasse || erreurReseau(e) ? 'Pas de réseau : la fiche ne peut pas s’afficher. Réessayez dans un instant.' : messageErreur(e) });
     }
   }, [sb, membres, montrer]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Mode « Accueil d'une activité » : on coche la présence ; un membre absent de la liste n'est plus ajouté sans qu'on le décide
+  // Mode « Accueil d'une activité » : on coche la présence
   const pointer = useCallback(async (brut: string, ajouter = false) => {
     const valeur = brut.trim();
     if (!valeur) return;
     if (modeRef.current === 'carte') { verifierCarte(valeur); return; }
-    if (!evRef.current) return;
-    if (!navigator.onLine) { mettreEnFile(valeur); return; }
+    if (!evRef.current || enCours.current) return;
+    enCours.current = true; occupe.current = true;
     try {
-      const { data, error } = await sb.rpc('scanner_evenement', { p_ev: evRef.current, p_valeur: valeur, p_ajouter: ajouter });
+      if (estBilletEssai(valeur)) {
+        montrer({ ton: 'essai', titre: 'Essai réussi', nom: 'Billet d’essai', message: 'Le jour J, le nom de la personne s’affiche ici, en vert. Rien n’est enregistré.' });
+        return;
+      }
+      if (essaiRef.current) {
+        // Hors du jour : la base répond « essai » (ou refuse avant la veille) et n'écrit rien
+        try {
+          const { data, error } = await avecDelai(sb.rpc('scanner_evenement', { p_ev: evRef.current, p_valeur: valeur, p_ajouter: false }), 5000);
+          if (error) throw error;
+          const r = data as R;
+          montrer({ ton: 'essai', titre: 'Essai réussi', nom: r?.nom ?? null, message: 'QR bien lu. L’accueil ouvre le jour de l’activité : rien n’est enregistré.' });
+        } catch {
+          montrer({ ton: 'essai', titre: 'Essai réussi', message: 'QR bien lu. L’accueil ouvre le jour de l’activité : rien n’est enregistré.' });
+        }
+        return;
+      }
+      if (!navigator.onLine) { mettreEnFile(valeur); return; }
+      const { data, error } = await avecDelai(sb.rpc('scanner_evenement', { p_ev: evRef.current, p_valeur: valeur, p_ajouter: ajouter }), 5000);
       if (error) throw error;
       const r = data as R;
+      if (r.statut === 'essai') { montrer({ ton: 'essai', titre: 'Essai réussi', nom: r.nom, message: r.message }); return; }
       let membre = membreParId(r.profil_id) ?? membreDe(valeur);
       if (!membre && r.carte_valide === false && jetonDe(valeur)) {
         const { data: fs } = await sb.rpc('fiche_scan', { p_valeur: valeur });
-        membre = membreParId((fs as R | null)?.id);
+        membre = membreParId((fs as R | null)?.id) ?? membreDeFiche(fs as R | null);
       }
       const carteInactive = r.carte_valide === false ? 'Sa carte n’est pas active' : undefined;
       const ins = r.inscription_id ? { id: r.inscription_id, nom: r.inscrit_nom ?? r.nom, nb_personnes: r.nb_personnes, prix: r.prix } : null;
@@ -165,42 +239,95 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       } else if (r.statut === 'deja') {
         montrer({ ton: 'deja', titre: 'Déjà passé', nom: r.nom, message: `${String(r.message).replace('Déjà pointé', 'Arrivé')}.`, membre, carteInactive, aRegler: r.a_regler ? ins : null });
       } else {
-        montrer({ ton: 'ok', titre: r.ajoute ? 'Ajouté et bienvenue !' : 'Bienvenue !', nom: r.nom, membre, carteInactive, aRegler: r.a_regler ? ins : null });
+        montrer({ ton: 'ok', titre: 'Bienvenue !', nom: r.nom, message: r.ajoute ? 'Membre ajouté à la liste.' : undefined, membre, carteInactive, aRegler: r.a_regler ? ins : null });
       }
       chargerInscrits();
     } catch (e) {
-      if (erreurReseau(e)) mettreEnFile(valeur);
+      if (e instanceof DelaiDepasse) mettreEnFile(valeur, true);
+      else if (erreurReseau(e)) mettreEnFile(valeur);
       else montrer({ ton: 'non', titre: 'Refusé', message: messageErreur(e) });
-    }
+    } finally { enCours.current = false; }
   }, [sb, membres, montrer, mettreEnFile, chargerInscrits, verifierCarte]); // eslint-disable-line react-hooks/exhaustive-deps
   const pointerRef = useRef(pointer); pointerRef.current = pointer;
 
-  // Envoi de la file au retour du réseau
+  // « + 1 entrée sans billet » : la famille venue sans rien entre sur un toucher, le compteur reste juste
+  const compterEntree = useCallback(async (n: number) => {
+    if (!evRef.current) return;
+    vibrer(40);
+    if (essaiRef.current) {
+      setEssaiEntrees((x) => Math.max(0, x + n));
+      toast(`Essai : ${n > 0 ? `+ ${n}` : `− ${-n}`}. Le jour J, ce bouton compte les personnes venues sans billet. Rien n’est enregistré.`);
+      return;
+    }
+    const garder = () => {
+      const l = [...lireLS<EntreeAttente[]>(CLE_FILE_ENTREES, []), { id: nouvelId(), ev: evRef.current, n, le: new Date().toISOString() }];
+      ecrireLS(CLE_FILE_ENTREES, l); setFileEntrees(l);
+      toast(`${n > 0 ? `+ ${n}` : `− ${-n}`} gardé sur cet appareil : envoyé dès le retour du réseau.`);
+    };
+    if (!navigator.onLine) { garder(); return; }
+    try {
+      const { data, error } = await avecDelai(sb.rpc('compter_entree', { p_ev: evRef.current, p_n: n }), 5000);
+      if (error) throw error;
+      const r = data as R;
+      if (r?.essai) { toast(r.message ?? 'Essai : rien n’est enregistré.'); return; }
+      setCompteur(r);
+      toast(n > 0 ? `+ ${n} entrée${n > 1 ? 's' : ''} sans billet · ${r.dans_la_salle} dans la salle` : `Corrigé : ${r.dans_la_salle} dans la salle`, { type: 'ok' });
+    } catch (e) {
+      if (e instanceof DelaiDepasse || erreurReseau(e)) garder();
+      else if (fonctionAbsente(e)) toast('Le compteur des entrées sans billet n’est pas encore en service.', { type: 'err' });
+      else toast(messageErreur(e), { type: 'err' });
+    }
+  }, [sb]);
+
+  // Envoi de la file au retour du réseau (scans, puis entrées sans billet)
   const viderFile = useCallback(async () => {
     const f = lireLS<EnAttente[]>(CLE_FILE, []);
-    if (!f.length || !navigator.onLine || envoiFile) return;
+    const fe = lireLS<EntreeAttente[]>(CLE_FILE_ENTREES, []);
+    if ((!f.length && !fe.length) || !navigator.onLine || envoiFile) return;
     setEnvoiFile(true);
-    const reste: EnAttente[] = []; const bilan: string[] = [];
+    const reste: EnAttente[] = []; const resteE: EntreeAttente[] = []; const bilan: Bilan[] = [];
     let coupe = false;
     for (const x of f) {
       if (coupe) { reste.push(x); continue; }
       try {
-        const { data, error } = await sb.rpc('scanner_evenement', { p_ev: x.ev, p_valeur: x.valeur, p_ajouter: false });
+        const { data, error } = await avecDelai(sb.rpc('scanner_evenement', { p_ev: x.ev, p_valeur: x.valeur, p_ajouter: false }), 8000);
         if (error) throw error;
         const r = data as R;
-        bilan.push(r.statut === 'entre' || r.statut === 'deja' ? `${r.statut === 'deja' ? 'Déjà passé' : 'Arrivée enregistrée'} : ${r.nom ?? x.valeur} (${fmtHeure(x.le)})${r.a_regler ? ` · ${eur(r.prix)} à régler` : ''}`
-          : r.statut === 'non_inscrit' ? `Pas sur la liste : ${r.nom} (${fmtHeure(x.le)}) — à ajouter si besoin` : `Refusé : ${x.valeur.slice(0, 12)}… — ${r.message ?? 'inconnu'}`);
+        const h = fmtHeure(x.le);
+        bilan.push(r.statut === 'entre' ? { t: `Arrivée enregistrée : ${r.nom ?? x.valeur} (${h})${r.a_regler ? ` · ${eur(r.prix)} à régler` : ''}` }
+          : r.statut === 'deja' ? { t: `${x.delai ? 'Arrivée confirmée' : 'Déjà passé (compté une seule fois)'} : ${r.nom ?? x.valeur} (${h})${r.a_regler ? ` · ${eur(r.prix)} à régler` : ''}` }
+          : r.statut === 'non_inscrit' ? { t: `Pas sur la liste : ${r.nom} (${h})`, ev: x.ev, valeur: x.valeur }
+          : r.statut === 'essai' ? { t: `Essai, non enregistré : ${x.valeur.slice(0, 12)}…` }
+          : { t: `Refusé : ${x.valeur.slice(0, 12)}… — ${r.message ?? 'inconnu'}` });
       } catch (e) {
-        if (erreurReseau(e)) { coupe = true; reste.push(x); } else bilan.push(`Refusé : ${x.valeur.slice(0, 12)}… — ${messageErreur(e)}`);
+        if (e instanceof DelaiDepasse || erreurReseau(e)) { coupe = true; reste.push(x); } else bilan.push({ t: `Refusé : ${x.valeur.slice(0, 12)}… — ${messageErreur(e)}` });
+      }
+    }
+    for (const x of fe) {
+      if (coupe) { resteE.push(x); continue; }
+      try {
+        const { data, error } = await avecDelai(sb.rpc('compter_entree', { p_ev: x.ev, p_n: x.n }), 8000);
+        if (error) throw error;
+        bilan.push({ t: (data as R)?.essai ? `Entrées sans billet hors du jour, non comptées (${x.n})` : `Entrées sans billet : ${x.n > 0 ? '+' : ''}${x.n} (${fmtHeure(x.le)})` });
+      } catch (e) {
+        if (e instanceof DelaiDepasse || erreurReseau(e)) { coupe = true; resteE.push(x); } else bilan.push({ t: `Entrées sans billet refusées (${x.n}) — ${messageErreur(e)}` });
       }
     }
     ecrireLS(CLE_FILE, reste); setFile(reste);
-    if (bilan.length) setBilanFile((b) => [...bilan, ...b].slice(0, 30));
+    ecrireLS(CLE_FILE_ENTREES, resteE); setFileEntrees(resteE);
+    if (bilan.length) setBilanFile((b) => [...bilan, ...b].slice(0, 40));
     setEnvoiFile(false);
     chargerInscrits();
   }, [sb, envoiFile, chargerInscrits]);
   useEffect(() => { if (enLigne) viderFile(); }, [enLigne]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => { if (navigator.onLine) viderFile(); }, 15000); return () => clearInterval(t); }, [viderFile]);
+  const ajouterDepuisBilan = async (b: Bilan, k: number) => {
+    if (!b.ev || !b.valeur) return;
+    const { data, error } = await sb.rpc('scanner_evenement', { p_ev: b.ev, p_valeur: b.valeur, p_ajouter: true });
+    if (error) { toast(messageErreur(error), { type: 'err' }); return; }
+    setBilanFile((l) => l.map((x, i) => (i === k ? { t: `Ajouté à la liste : ${(data as R)?.nom ?? ''}` } : x)));
+    chargerInscrits();
+  };
 
   // Caméra
   const demarrer = useCallback(async () => {
@@ -215,7 +342,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
         qrbox: (l: number, h: number) => { const c = Math.floor(Math.min(l, h) * 0.68); return { width: c, height: c }; },
       }, (txt: string) => {
         const now = Date.now();
-        if (occupe.current) return;
+        if (occupe.current || enCours.current) return;
         if (txt === dernier.current.v && now - dernier.current.t < 4000) return;
         dernier.current = { v: txt, t: now };
         pointerRef.current(txt);
@@ -252,6 +379,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
   const quitter = async () => { await arreter(); fermer(); };
   const reste = inscrits.filter((i) => !i.pointe_le).length;
   const arrives = inscrits.filter((i) => i.pointe_le).length;
+  const attente = fileDeCetEv.length + fileEntrees.filter((f) => f.ev === ev).length;
 
   return (
     <div className="forum" role="region" aria-label="Accueil et scan">
@@ -269,19 +397,28 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
               {evs.map((e) => <option key={e.id} value={e.id}>{e.titre} — {fmtDate(e.debut, { dateStyle: 'medium' })}</option>)}
             </select>
           </div>
-          <div className="forum-compteur" aria-live="polite">
-            <b>{entres + fileDeCetEv.length}</b><span>arrivés / {evActuel?.capacite ? `${attendus} inscrits · ${evActuel.capacite} places` : `${attendus} inscrits`}</span>
+          <div className={`forum-compteur fc-${taux >= 1 ? 'plein' : taux >= 0.8 ? 'presque' : 'ok'}`} aria-live="polite">
+            <b>{dansLaSalle}</b>
+            <span>{essai ? 'en essai' : 'dans la salle'}{capacite ? ` / ${capacite} places` : ''}</span>
+            <small>{presents} avec billet · {sansBillet} sans billet · {attendus} inscrits{entreesEnAttente || fileDeCetEv.length ? ` · ${fileDeCetEv.length + Math.max(0, entreesEnAttente)} en attente d’envoi` : ''}</small>
+            {capacite ? <span className="fc-jauge" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round(taux * 100))}%` }} /></span> : null}
           </div>
         </>)}
-        {mode === 'carte' && <p className="forum-aide-mode">Scannez la carte d’un membre : sa carte, sa cotisation et ses activités s’affichent. Rien n’est enregistré.</p>}
+        {mode === 'carte' && <p className="forum-aide-mode">Scannez la carte d’un membre : sa carte et ses activités s’affichent. Rien n’est enregistré.</p>}
       </div>
 
-      {(!enLigne || fileDeCetEv.length > 0) && (
+      {essai && (
+        <div className="forum-essai" role="status">
+          <Ico n="guide" />
+          <span><b>Mode essai :</b> l’accueil ouvre le jour de l’activité. Rien n’est enregistré. Entraînez-vous avec le billet d’essai <b>{BILLET_ESSAI}</b> (dans l’espace bénévole) ou un vrai billet.</span>
+        </div>
+      )}
+      {(!enLigne || attente > 0) && (
         <div className={`forum-reseau ${enLigne ? 'att' : 'off'}`} role="status">
           <Ico n="nuage" />
-          <span>{!enLigne ? <b>Pas de réseau : ne rechargez pas cette page, les scans sont gardés.</b> : 'Réseau revenu.'}
-            {fileDeCetEv.length > 0 && <> {fileDeCetEv.length} scan{fileDeCetEv.length > 1 ? 's' : ''} en attente d’envoi.</>}</span>
-          {enLigne && fileDeCetEv.length > 0 && <button className="btn cr sm" disabled={envoiFile} onClick={viderFile}>{envoiFile ? 'Envoi…' : 'Envoyer maintenant'}</button>}
+          <span>{!enLigne ? <b>Pas de réseau : continuez, ne rechargez pas cette page. Tout est gardé.</b> : 'Réseau revenu.'}
+            {attente > 0 && <> {attente} envoi{attente > 1 ? 's' : ''} en attente.</>}</span>
+          {enLigne && attente > 0 && <button className="btn cr sm" disabled={envoiFile} onClick={viderFile}>{envoiFile ? 'Envoi…' : 'Envoyer maintenant'}</button>}
         </div>
       )}
 
@@ -296,11 +433,19 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
         )}
         {camera === 'marche' && <p className="forum-consigne">{mode === 'carte' ? 'Présentez la carte de membre dans le cadre' : 'Présentez le billet ou la carte dans le cadre'}</p>}
 
-        {fiche && <FicheScan f={fiche} peutEncaisser={fiche.voir_argent ?? tresorerie}
+        {fiche && <FicheScan f={fiche} peutEncaisser={fiche.voir_argent ?? tresorerie} tarifCarte={tarifs.carte}
           encaisserCarte={() => { const m = fiche.membre; setFiche(null); occupe.current = false; encaisser(m ?? null); }}
           fermer={() => { setFiche(null); occupe.current = false; }} />}
       </div>
 
+      {mode === 'activite' && ev && (
+        <div className="forum-entrees" role="group" aria-label="Entrées sans billet">
+          <button className="btn forum-plus1" onClick={() => compterEntree(1)}><Ico n="ajout" /> 1 entrée sans billet</button>
+          <button className="btn cr" onClick={() => compterEntree(2)} aria-label="2 entrées sans billet">+ 2</button>
+          <button className="btn cr" onClick={() => compterEntree(3)} aria-label="3 entrées sans billet">+ 3</button>
+          <button className="btn o forum-moins1" onClick={() => compterEntree(-1)} aria-label="Corriger : une entrée sans billet de moins" disabled={!essai && sansBillet <= 0 && entreesEnAttente <= 0}>− 1</button>
+        </div>
+      )}
       <div className="forum-bas">
         {mode === 'activite' && <button className="btn cr forum-liste-btn" onClick={() => setListe(true)} disabled={!ev}><Ico n="carnet" /> Liste · {reste} à arriver · {arrives} arrivés</button>}
         <button className="btn cr" onClick={() => setSaisie(true)}><Ico n="clavier" /> {mode === 'carte' ? 'Chercher un membre' : 'Taper un code'}</button>
@@ -311,8 +456,8 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
 
       {bilanFile.length > 0 && (
         <details className="forum-bilan">
-          <summary>Scans envoyés après coupure ({bilanFile.length})</summary>
-          <ul>{bilanFile.map((b, i) => <li key={i}>{b}</li>)}</ul>
+          <summary>Envoyés après coupure ({bilanFile.length})</summary>
+          <ul>{bilanFile.map((b, i) => <li key={i}>{b.t}{b.valeur && <> <button className="btn cr sm" onClick={() => ajouterDepuisBilan(b, i)}>L’ajouter</button></>}</li>)}</ul>
           <button className="lien" onClick={() => setBilanFile([])}>Effacer cette liste</button>
         </details>
       )}
@@ -320,7 +465,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       {retour && (
         <div className={`forum-retour ${retour.ton}`} role="alert" onClick={!['non', 'liste', 'deja'].includes(retour.ton) && !retour.tenir && !retour.carteInactive && !retour.aRegler ? effacer : undefined}>
           <div className="forum-retour-in">
-            <Ico n={retour.ton === 'ok' ? 'ok' : retour.ton === 'file' ? 'nuage' : 'alerte'} taille={64} />
+            <Ico n={retour.ton === 'ok' || retour.ton === 'essai' ? 'ok' : retour.ton === 'file' ? 'nuage' : 'alerte'} taille={64} />
             <p className="forum-retour-titre">{retour.titre}</p>
             {retour.nom && <p className="forum-retour-nom">{retour.nom}</p>}
             {retour.message && <p className="forum-retour-msg">{retour.message}</p>}
@@ -332,7 +477,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
             )}
             {retour.carteInactive && retour.ton !== 'liste' && (
               <div className="forum-retour-carte">
-                <p><b>{retour.carteInactive}.</b> Vous pouvez encaisser la carte (30 €) maintenant.</p>
+                <p><b>{retour.carteInactive}.</b> {tresorerie ? `Vous pouvez encaisser la carte (${eur(tarifs.carte)}) maintenant.` : 'Elle peut prendre sa carte à la caisse.'}</p>
                 {tresorerie && retour.membre && <button className="btn cr xl" onClick={(e) => { e.stopPropagation(); const m = retour.membre; effacer(); encaisser(m); }}>Encaisser la carte</button>}
               </div>
             )}
@@ -367,16 +512,17 @@ function ListeEmargement({ ouverte, fermer, inscrits, titre, faireEntrer }: { ou
   const reste = inscrits.filter((i) => !i.pointe_le);
   const passes = [...inscrits.filter((i) => i.pointe_le)].sort((a, b) => +new Date(b.pointe_le) - +new Date(a.pointe_le));
   const base = onglet === 'reste' ? reste : passes;
-  const vus = q.trim().length >= 2 ? base.filter((i) => correspond(q, i.nom, i.code)) : base;
+  const vus = q.trim().length >= 2 ? base.filter((i) => correspond(q, i.nom, i.code, i.avec)) : base;
   const pers = (l: R[]) => l.reduce((s, i) => s + (i.nb_personnes || 1), 0);
+  const arr = (l: R[]) => l.reduce((s, i) => s + (typeof i.arrives === 'number' ? i.arrives : (i.nb_personnes || 1)), 0);
   return (
     <Feuille titre={`Liste · ${titre}`} ouverte={ouverte} fermer={fermer} large>
       <div className="ad-pile">
         <div className="tuiles petites forum-onglets">
           <button type="button" className="tuile" aria-pressed={onglet === 'reste'} onClick={() => setOnglet('reste')}><b>À arriver · {pers(reste)}</b><span>Pas encore passés à l’accueil</span></button>
-          <button type="button" className="tuile" aria-pressed={onglet === 'passes'} onClick={() => setOnglet('passes')}><b>Arrivés · {pers(passes)}</b><span>Déjà scannés ou cochés</span></button>
+          <button type="button" className="tuile" aria-pressed={onglet === 'passes'} onClick={() => setOnglet('passes')}><b>Arrivés · {arr(passes)}</b><span>Personnes déjà entrées</span></button>
         </div>
-        <label className="champ"><span>Chercher un nom ou un code</span>
+        <label className="champ"><span>Chercher un nom, le prénom d’un enfant ou un code</span>
           <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" /></label>
         {!vus.length && <p className="muted">{onglet === 'reste' ? (reste.length ? 'Personne à ce nom parmi ceux qui doivent arriver.' : 'Tout le monde est arrivé.') : 'Personne n’est encore arrivé.'}</p>}
         <ul className="ad-resultats">
@@ -386,12 +532,12 @@ function ListeEmargement({ ouverte, fermer, inscrits, titre, faireEntrer }: { ou
               <li key={i.id}>
                 {onglet === 'reste' ? (
                   <button type="button" className="ad-ligne-membre" onClick={() => faireEntrer(i.code)}>
-                    <span className="ad-lm-txt"><b>{i.nom}</b><span>{[`${i.nb_personnes || 1} pers.`, i.code, du ? `${eur(i.prix)} à régler` : Number(i.prix ?? 0) > 0 ? 'payé' : ''].filter(Boolean).join(' · ')}</span></span>
+                    <span className="ad-lm-txt"><b>{i.nom}</b><span>{[`${i.nb_personnes || 1} pers.`, i.avec ? `avec ${i.avec}` : '', i.code, du ? `${eur(i.prix)} à régler` : Number(i.prix ?? 0) > 0 ? 'payé' : ''].filter(Boolean).join(' · ')}</span></span>
                     <span className="pastille ok">Faire entrer</span>
                   </button>
                 ) : (
                   <div className="ad-ligne-membre">
-                    <span className="ad-lm-txt"><b>{i.nom}</b><span>{[`${i.nb_personnes || 1} pers.`, `arrivé à ${fmtHeure(i.pointe_le)}`].join(' · ')}</span></span>
+                    <span className="ad-lm-txt"><b>{i.nom}</b><span>{[typeof i.arrives === 'number' && i.arrives !== (i.nb_personnes || 1) ? `${i.arrives} sur ${i.nb_personnes || 1} pers.` : `${i.nb_personnes || 1} pers.`, i.avec ? `avec ${i.avec}` : '', `arrivé à ${fmtHeure(i.pointe_le)}${i.hors_ligne ? ' (gardé hors ligne)' : ''}`].filter(Boolean).join(' · ')}</span></span>
                     {du ? <span className="pastille att">{eur(i.prix)} à régler</span> : <span className="pastille ok">Présent</span>}
                   </div>
                 )}
@@ -408,7 +554,7 @@ const FORMULES: Record<string, string> = { carte_seule: 'Carte seule', cotisant:
 const OBJETS: Record<string, string> = { carte: 'Carte annuelle', cotisation_mensuelle: 'Cotisation', cotisation_senior: 'Cotisation senior', don: 'Don', inscription: 'Activité', cagnotte: 'Cagnotte' };
 
 // Fiche d'une carte scannée : pour information, rien n'est enregistré
-function FicheScan({ f, peutEncaisser, encaisserCarte, fermer }: { f: R; peutEncaisser: boolean; encaisserCarte: () => void; fermer: () => void }) {
+function FicheScan({ f, peutEncaisser, encaisserCarte, fermer, tarifCarte }: { f: R; peutEncaisser: boolean; encaisserCarte: () => void; fermer: () => void; tarifCarte: number }) {
   const acts: R[] = f.activites ?? [];
   // Historique des paiements : seulement si la base le donne (voir_historique = voit_finances) ; sinon null
   const pmts: R[] | null = f.voir_historique === false ? null : f.paiements;
@@ -422,7 +568,7 @@ function FicheScan({ f, peutEncaisser, encaisserCarte, fermer }: { f: R; peutEnc
         </div>
         <ul className="forum-fiche-etat">
           <li className={f.carte_valide ? 'ok' : 'non'}><span>Carte</span><b>{f.carte_valide ? `Active jusqu’au ${fmtDate(f.carte_jusquau, { dateStyle: 'medium' })}` : f.statut === 'active' ? 'Expirée' : 'Pas encore active'}</b></li>
-          <li className={cotisant ? (f.cotisation_a_jour ? 'ok' : 'att') : ''}><span>Formule</span><b>{FORMULES[f.formule] ?? f.formule}{cotisant ? (f.cotisation_a_jour ? ` · à jour jusqu’au ${fmtDate(f.cotisation_jusquau, { dateStyle: 'medium' })}` : ' · cotisation pas à jour') : ''}</b></li>
+          {f.formule != null && <li className={cotisant ? (f.cotisation_a_jour ? 'ok' : 'att') : ''}><span>Formule</span><b>{FORMULES[f.formule] ?? f.formule}{cotisant ? (f.cotisation_a_jour ? ` · à jour jusqu’au ${fmtDate(f.cotisation_jusquau, { dateStyle: 'medium' })}` : ' · cotisation pas à jour') : ''}</b></li>}
           <li className={f.charte ? 'ok' : 'att'}><span>Charte</span><b>{f.charte ? 'Signée' : 'Pas encore signée'}</b></li>
         </ul>
         <h3>Ses activités</h3>
@@ -430,7 +576,7 @@ function FicheScan({ f, peutEncaisser, encaisserCarte, fermer }: { f: R; peutEnc
           <ul className="forum-fiche-liste">{acts.map((a, k) => (
             <li key={k}><span><b>{a.titre}</b><small>{fmtDate(a.date, { dateStyle: 'medium' })}</small></span>
               <span className="forum-fiche-pastilles">{a.annulee ? <i className="att">Annulée</i> : a.present ? <i className="ok">Venu</i> : new Date(a.date) > new Date() ? <i>Inscrit</i> : <i className="att">Pas venu</i>}
-                {Number(a.prix ?? 0) > 0 && !a.annulee && (a.paye ? <i className="ok">Payé</i> : <i className="att">{eur(a.prix)} à régler</i>)}</span></li>))}</ul>
+                {a.paye != null && Number(a.prix ?? 0) > 0 && !a.annulee && (a.paye ? <i className="ok">Payé</i> : <i className="att">{eur(a.prix)} à régler</i>)}</span></li>))}</ul>
         )}
         {pmts && (<>
           <h3>Ses paiements</h3>
@@ -441,7 +587,7 @@ function FicheScan({ f, peutEncaisser, encaisserCarte, fermer }: { f: R; peutEnc
           )}
         </>)}
         <div className="forum-retour-actions">
-          {!f.carte_valide && peutEncaisser && f.membre && <button className="btn cr xl" onClick={encaisserCarte}>Encaisser la carte</button>}
+          {!f.carte_valide && peutEncaisser && f.membre && <button className="btn cr xl" onClick={encaisserCarte}>Encaisser la carte ({eur(tarifCarte)})</button>}
           <button className="btn cr xl" onClick={fermer}>Scanner une autre carte</button>
         </div>
       </div>
@@ -450,11 +596,26 @@ function FicheScan({ f, peutEncaisser, encaisserCarte, fermer }: { f: R; peutEnc
 }
 
 function SaisieManuelle({ ouverte, fermer, inscrits, valider, mode = 'activite', membres = [] }: { ouverte: boolean; fermer: () => void; inscrits: R[]; valider: (v: string) => void; mode?: Mode; membres?: R[] }) {
+  const sb = createClient();
   const [code, setCode] = useState('');
   const [q, setQ] = useState('');
-  useEffect(() => { if (ouverte) { setCode(''); setQ(''); } }, [ouverte]);
-  const vus = useMemo(() => (q.trim().length < 2 ? [] : inscrits.filter((i) => correspond(q, i.nom, i.code)).slice(0, 8)), [q, inscrits]);
-  const trouves = useMemo(() => (mode !== 'carte' || q.trim().length < 2 ? [] : membres.filter((m) => correspond(q, m.prenom, m.nom, m.numero_membre)).slice(0, 8)), [q, membres, mode]);
+  const [distants, setDistants] = useState<R[] | null>(null);
+  const [cherche, setCherche] = useState(false);
+  useEffect(() => { if (ouverte) { setCode(''); setQ(''); setDistants(null); } }, [ouverte]);
+  const vus = useMemo(() => (q.trim().length < 2 ? [] : inscrits.filter((i) => correspond(q, i.nom, i.code, i.avec)).slice(0, 8)), [q, inscrits]);
+  const locaux = useMemo(() => (mode !== 'carte' || q.trim().length < 2 || !membres.length ? [] : membres.filter((m) => correspond(q, m.prenom, m.nom, m.numero_membre, m.ville)).slice(0, 8)), [q, membres, mode]);
+  // Bénévoles et pôles n'ont pas la liste des membres : recherche à l'accueil en base (nom, n°, ville ; ni téléphone ni finances, jamais un mineur)
+  useEffect(() => {
+    if (mode !== 'carte' || membres.length || q.trim().length < 2) { setDistants(null); return; }
+    const t = setTimeout(async () => {
+      setCherche(true);
+      const { data, error } = await sb.rpc('chercher_membre_accueil', { p_q: q.trim() });
+      setCherche(false);
+      setDistants(error ? [] : ((data as R[]) ?? []).map((m) => ({ ...m, prenom: m.nom, nom: '' })));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, mode, membres.length, sb]);
+  const trouves = membres.length ? locaux : distants ?? [];
   if (mode === 'carte') return (
     <Feuille titre="Chercher un membre" ouverte={ouverte} fermer={fermer}>
       <label className="champ"><span>Nom, prénom ou numéro de carte</span>
@@ -463,10 +624,12 @@ function SaisieManuelle({ ouverte, fermer, inscrits, valider, mode = 'activite',
         {trouves.map((m) => (
           <li key={m.id}><button type="button" className="ad-ligne-membre" onClick={() => valider(`membre:${m.id}`)}>
             <span className="ad-lm-txt"><b>{[m.prenom, m.nom].filter(Boolean).join(' ')}</b><span>{[m.numero_membre, m.ville].filter(Boolean).join(' · ')}</span></span>
-            <span className="pastille ok">Voir sa fiche</span></button></li>
+            {typeof m.carte_valide === 'boolean' ? <span className={`pastille ${m.carte_valide ? 'ok' : 'att'}`}>{m.carte_valide ? 'Carte active' : m.a_une_carte ? 'Carte pas active' : 'Pas de carte'}</span>
+              : <span className="pastille ok">Voir sa fiche</span>}</button></li>
         ))}
       </ul>
-      {q.trim().length >= 2 && !trouves.length && <p className="muted">Aucun membre à ce nom.</p>}
+      {cherche && <p className="muted">Recherche…</p>}
+      {q.trim().length >= 2 && !cherche && (membres.length || distants) && !trouves.length && <p className="muted">Aucun membre à ce nom.</p>}
     </Feuille>
   );
   return (
@@ -479,20 +642,20 @@ function SaisieManuelle({ ouverte, fermer, inscrits, valider, mode = 'activite',
         <button className="btn plein" disabled={code.length < 4}>Faire entrer</button>
       </form>
       <div className="ad-sep"><span>ou</span></div>
-      <label className="champ"><span>Chercher un inscrit par son nom</span>
-        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom ou code" autoComplete="off" />
+      <label className="champ"><span>Chercher un inscrit : nom, prénom d’un enfant ou code</span>
+        <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, prénom ou code" autoComplete="off" />
       </label>
       <ul className="ad-resultats">
         {vus.map((i) => (
           <li key={i.id}>
             <button type="button" className="ad-ligne-membre" onClick={() => valider(i.code)} disabled={!!i.pointe_le}>
-              <span className="ad-lm-txt"><b>{i.nom}</b><span>{[`${i.nb_personnes} pers.`, i.code].filter(Boolean).join(' · ')}</span></span>
-              {i.pointe_le ? <span className="pastille att">Entré à {fmtHeure(i.pointe_le)}</span> : <span className="pastille ok">Faire entrer</span>}
+              <span className="ad-lm-txt"><b>{i.nom}</b><span>{[`${i.nb_personnes} pers.`, i.avec ? `avec ${i.avec}` : '', i.code].filter(Boolean).join(' · ')}</span></span>
+              {i.pointe_le ? <span className="pastille att">Entré à {fmtHeure(i.pointe_le)}</span> : <span className="pastille ok">Faire entrer{(i.nb_personnes || 1) > 1 ? ` (${i.nb_personnes})` : ''}</span>}
             </button>
           </li>
         ))}
       </ul>
-      {q.trim().length >= 2 && !vus.length && <p className="muted">Personne à ce nom pour cet événement. Vous pouvez l’inscrire sur place.</p>}
+      {q.trim().length >= 2 && !vus.length && <p className="muted">Personne à ce nom pour cet événement. Vous pouvez l’inscrire sur place, ou la compter en « entrée sans billet ».</p>}
     </Feuille>
   );
 }
@@ -508,7 +671,7 @@ export function InscriptionSurPlace({ ouverte, evDepart, fermer }: { ouverte: bo
   const [entrer, setEntrer] = useState(true);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
-  const [fait, setFait] = useState<{ code: string; nom: string; entre: boolean } | null>(null);
+  const [fait, setFait] = useState<{ code: string; nom: string; entre: boolean; note?: string } | null>(null);
   useEffect(() => { if (ouverte) { setNom(''); setTel(''); setNb(1); setEntrer(true); setErr(''); setFait(null); setEnvoi(false); setEv(evDepart || evenementParDefaut(evs)); } }, [ouverte]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ouverte && !ev && evs.length) setEv(evDepart || evenementParDefaut(evs)); }, [evs, ouverte, ev, evDepart]);
   const e = evs.find((x) => x.id === ev);
@@ -520,10 +683,14 @@ export function InscriptionSurPlace({ ouverte, evDepart, fermer }: { ouverte: bo
       const { data: code, error } = await sb.rpc('inscrire_sur_place', { p_evenement: ev, p_nom: nom.trim(), p_tel: tel.trim() || null, p_nb: nb });
       const data = { code: code as string };
       if (error) throw error;
-      let entre = false;
-      if (entrer) { const { data: p } = await sb.rpc('pointer', { ev, valeur: data.code }); entre = !!(p as R[])?.[0]?.ok; }
+      let entre = false; let note: string | undefined;
+      if (entrer) {
+        const { data: p } = await sb.rpc('pointer', { ev, valeur: data.code });
+        const r = (p as R[])?.[0]; entre = !!r?.ok;
+        if (!entre && r?.message) note = r.message; // hors du jour : « Essai… rien n'est enregistré » (l'inscription, elle, est faite)
+      }
       vibrer(80);
-      setFait({ code: data.code, nom: nom.trim(), entre });
+      setFait({ code: data.code, nom: nom.trim(), entre, note });
     } catch (x) { setErr(messageErreur(x)); }
     setEnvoi(false);
   };
@@ -536,8 +703,10 @@ export function InscriptionSurPlace({ ouverte, evDepart, fermer }: { ouverte: bo
         <div className="ad-fait">
           <Ico n="ok" taille={48} />
           <b>{fait.nom} est inscrit{fait.entre ? ' et entré' : ''}.</b>
+          {fait.note && <p className="small">{fait.note}</p>}
+          <QR valeur={fait.code} taille={180} alt={`Billet ${fait.code}`} />
           <p>Code du billet : <span className="ad-code-grand">{fait.code}</span></p>
-          <p className="small">Notez ce code ou faites-le photographier : il sert de billet.</p>
+          <p className="small">Faites photographier ce QR ou notez le code : il sert de billet.</p>
           <button className="btn o" onClick={() => { setFait(null); setNom(''); setTel(''); setNb(1); }}>Inscrire une autre personne</button>
         </div>
       ) : (

@@ -61,3 +61,17 @@ export async function desactiverNotifications(sb: { rpc: (f: string, a?: Record<
   })();
   await Promise.race([travail, new Promise((r) => setTimeout(r, 3000))]);
 }
+
+/**
+ * V8 (L3) : enregistre le fuseau du téléphone (« Africa/Dakar ») pour les heures calmes, sans rien demander.
+ * Une fois par session d'onglet ; la base n'écrit que s'il a changé. Jamais bloquant, repli silencieux si la
+ * fonction poser_fuseau n'existe pas encore en base.
+ */
+export function poserFuseau(sb: { rpc: (f: string, a?: Record<string, unknown>) => PromiseLike<{ error: unknown }> }) {
+  if (typeof window === 'undefined') return;
+  try {
+    const f = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (!f || sessionStorage.getItem('dk-fuseau') === f) return;
+    Promise.resolve(sb.rpc('poser_fuseau', { p_fuseau: f })).then(({ error }) => { if (!error) { try { sessionStorage.setItem('dk-fuseau', f); } catch { /* rien */ } } }, () => {});
+  } catch { /* rien */ }
+}

@@ -1,9 +1,9 @@
 /* Demandes : pièces (dépôt, pièces demandées, à refaire), bandeau de suivi et actions de la famille.
    S'appuie sur globals.css et emploi.css (.em-liste, .em-piece, .em-badge, .em-actions). */
-.pc { display: grid; gap: 14px; }
+.pieces-bloc { display: grid; gap: 14px; }
 .pc-sous { margin: 4px 0 0; font: 700 18px var(--cond); letter-spacing: .03em; color: var(--bronze-t); }
-.pc .em-piece { grid-template-columns: auto 1fr; }
-.pc .em-piece > .em-actions { grid-column: 1 / -1; }
+.pieces-bloc .em-piece { grid-template-columns: auto 1fr; }
+.pieces-bloc .em-piece > .em-actions { grid-column: 1 / -1; }
 .pc-attente { border-color: var(--bronze); background: #fffaf3; }
 .pc-refaire { border-color: var(--err); }
 .pc-etat { justify-self: start; }

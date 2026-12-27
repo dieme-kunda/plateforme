@@ -2,14 +2,30 @@
 // Cloche « Mes notifications » : pastille des non lues (temps réel), panneau avec la liste,
 // « Tout marquer comme lu », et un appui qui ouvre l'adresse de la notification et la marque comme lue.
 // Base (lot 0) : table notifications, RPC mes_notifications, notifications_non_lues, marquer_notifications_lues.
+// V8 (L3) : catégories, fils regroupés (« (3) »), étiquette « Urgent », lien « Réglages », rechargement sur UPDATE
+// (un fil regroupé est une mise à jour), temps réel seulement quand l'application est visible, fuseau du téléphone.
 // Plusieurs cloches peuvent être affichées en même temps (barre latérale + téléphone) : elles partagent un seul abonnement.
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
+import { poserFuseau } from '@/lib/push';
 import '@/app/espace.css';
 import './notifications.css';
 
-export type Notif = { id: number; type: string; titre: string; corps: string | null; url: string | null; priorite: number | null; creee_le: string; lue_le: string | null };
+export type Notif = {
+  id: number; type: string; titre: string; corps: string | null; url: string | null; priorite: number | null; creee_le: string; lue_le: string | null;
+  /** V8 (L3) : absents tant que le SQL du lot n'est pas appliqué */
+  categorie?: string | null; urgente?: boolean | null; nombre?: number | null;
+};
+
+/** Adresse de l'écran des réglages (Moi › Notifications et e-mails). */
+export const LIEN_REGLAGES_NOTIF = '/espace#moi/notifications';
+
+/** Libellés courts des catégories (la base les calcule : _categorie_notif). */
+export const CATEGORIES_NOTIF: Record<string, string> = {
+  demandes: 'Mes demandes', famille: 'Famille', messages: 'Messages', activites: 'Activités', engagement: 'Engagement',
+  annonces: 'Annonces', equipe: 'Pôle et bureau', ressources: 'Pour vous', resume: 'Résumé',
+};
 
 /** Événement envoyé quand une nouvelle notification arrive (le bloc « À traiter » se recharge). */
 export const EVT_NOTIF = 'dk:notifications';
@@ -31,24 +47,36 @@ export async function recompterNotifications() {
 function demarrer() {
   const sb = createClient();
   let fini = false;
+  let uid: string | null = null;
   let canal: ReturnType<typeof sb.channel> | null = null;
-  recompterNotifications();
-  // Même méthode que les messages des demandes : postgres_changes filtré sur la personne connectée
-  sb.auth.getUser().then(({ data }) => {
-    const uid = data.user?.id;
-    if (fini || !uid) return;
+  // Temps réel seulement quand l'application est visible (fiabilité § 4.3) : moins de connexions ouvertes,
+  // et la batterie du téléphone est épargnée. Au retour, on recompte et on se réabonne.
+  const brancher = () => {
+    if (fini || !uid || canal || document.visibilityState !== 'visible') return;
+    // Même méthode que les messages des demandes : postgres_changes filtré sur la personne connectée
     canal = sb.channel(`notif-${uid}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `profil_id=eq.${uid}` }, (pl: any) => {
         recompterNotifications();
-        if (pl?.eventType === 'INSERT') window.dispatchEvent(new Event(EVT_NOTIF));
+        // UPDATE : un fil regroupé (« (3) ») remonte ; le panneau ouvert se recharge aussi
+        if (pl?.eventType === 'INSERT' || pl?.eventType === 'UPDATE') window.dispatchEvent(new Event(EVT_NOTIF));
       })
       .subscribe();
+  };
+  const debrancher = () => { if (canal) { sb.removeChannel(canal); canal = null; } };
+  recompterNotifications();
+  sb.auth.getUser().then(({ data }) => {
+    uid = data.user?.id ?? null;
+    if (fini || !uid) return;
+    brancher();
+    poserFuseau(sb); // heures calmes dans le fuseau du téléphone (une fois par session)
   });
-  // Le temps réel peut se couper quand le téléphone met l'application en veille : on recompte au retour
-  const reveil = () => { if (document.visibilityState === 'visible') recompterNotifications(); };
-  document.addEventListener('visibilitychange', reveil);
-  const t = setInterval(recompterNotifications, 120000);
-  return () => { fini = true; if (canal) sb.removeChannel(canal); document.removeEventListener('visibilitychange', reveil); clearInterval(t); };
+  const visibilite = () => {
+    if (document.visibilityState === 'visible') { recompterNotifications(); brancher(); window.dispatchEvent(new Event(EVT_NOTIF)); }
+    else debrancher();
+  };
+  document.addEventListener('visibilitychange', visibilite);
+  const t = setInterval(() => { if (document.visibilityState === 'visible') recompterNotifications(); }, 120000);
+  return () => { fini = true; debrancher(); document.removeEventListener('visibilitychange', visibilite); clearInterval(t); };
 }
 function sAbonner(f: () => void) {
   ecouteurs.add(f);
@@ -146,25 +174,34 @@ function Panneau({ fermer }: { fermer: () => void }) {
       <div className="es-feuille nt-panneau" role="dialog" aria-modal="true" aria-labelledby="nt-titre" ref={ref}>
         <div className="poignee" />
         <div className="es-feuille-tete"><h2 id="nt-titre">Mes notifications</h2><button type="button" className="es-fermer" onClick={fermer} aria-label="Fermer">×</button></div>
-        {aLire && <button type="button" className="lien nt-tout" onClick={() => marquer(null)}>Tout marquer comme lu</button>}
+        <div className="nt-actions">
+          {aLire && <button type="button" className="lien nt-tout" onClick={() => marquer(null)}>Tout marquer comme lu</button>}
+          <a className="lien nt-reglages" href={LIEN_REGLAGES_NOTIF} onClick={(e) => { e.preventDefault(); fermer(); ouvrirLien(LIEN_REGLAGES_NOTIF); }}>Réglages</a>
+        </div>
         {err && <p className="erreur" role="alert">{err}</p>}
         {liste === null ? (!err && <p className="muted" role="status">Chargement…</p>) : !liste.length ? (
-          <p className="muted nt-vide">Rien pour le moment. Quand la maison vous répond, qu’une demande avance ou qu’une activité vous concerne, vous le voyez ici.</p>
+          <p className="muted nt-vide">Rien pour le moment. Quand la maison vous répond, qu’une demande avance ou qu’une activité vous concerne, vous le voyez ici. Rien ne sonne la nuit (21 h – 8 h), sauf un deuil ou une urgence.</p>
         ) : (
           <ul>
-            {liste.map((n) => (
-              <li key={n.id}>
-                <button type="button" className={`nt-item${n.lue_le ? '' : ' nonlue'}${n.priorite === 2 ? ' urgente' : ''}`} onClick={() => ouvrir(n)}>
-                  <span className="nt-point" aria-hidden="true" />
-                  <span className="nt-txt">
-                    <b>{n.titre}</b>
-                    {n.corps && <span>{n.corps}</span>}
-                    <small>{quand(n.creee_le)}{n.priorite === 2 ? ' · important' : ''}{n.lue_le ? '' : ' · non lue'}</small>
-                  </span>
-                  <i aria-hidden="true">›</i>
-                </button>
-              </li>
-            ))}
+            {liste.map((n) => {
+              const urgente = n.urgente ?? n.priorite === 2;
+              const resume = n.categorie === 'resume' || n.type?.startsWith('resume.');
+              const cat = n.categorie && !resume ? CATEGORIES_NOTIF[n.categorie] : null;
+              return (
+                <li key={n.id}>
+                  <button type="button" className={`nt-item${n.lue_le ? '' : ' nonlue'}${urgente ? ' urgente' : ''}${resume ? ' resume' : ''}`} onClick={() => ouvrir(n)}>
+                    {resume ? <span className="nt-resume" aria-hidden="true">☰</span> : <span className="nt-point" aria-hidden="true" />}
+                    <span className="nt-txt">
+                      {urgente && !n.lue_le && <em className="nt-urgent">Urgent</em>}
+                      <b>{n.titre}</b>
+                      {n.corps && <span>{n.corps}</span>}
+                      <small>{quand(n.creee_le)}{cat ? ` · ${cat}` : ''}{resume ? ' · résumé' : ''}{n.lue_le ? '' : ' · non lue'}</small>
+                    </span>
+                    <i aria-hidden="true">›</i>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

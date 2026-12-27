@@ -6,6 +6,9 @@
 
 /* En-tête de l'espace : bouton rond */
 .app-haut .nt-cloche.nt-espace { width: 48px; padding: 0; justify-content: center; }
+/* Bulle « Messages » de l'en-tête (V9) : pastille verte, comme les non-lus d'une messagerie */
+.app-haut .nt-cloche.nt-messages .nt-pastille { background: var(--ok); }
+.app-haut .nt-cloche.nt-messages[aria-current=page] { background: rgba(226,199,166,.18); }
 
 /* Barre latérale du back-office : une ligne comme la navigation */
 .nt-cloche.nt-admin { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 10px 14px; border: 1.5px solid rgba(226,199,166,.35); border-radius: 12px; background: transparent; color: var(--creme); font: 600 19px var(--cond); letter-spacing: .03em; text-align: left; }
@@ -48,3 +51,11 @@
 .ad-a-traiter li .pastille { flex: none; }
 
 @media (prefers-reduced-motion: reduce) { .nt-panneau { animation: none !important; } }
+
+/* V8 (L3) : réglages, étiquette « Urgent », résumé */
+.nt-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin: -4px 0 8px; }
+.nt-actions .nt-tout { margin: 0; }
+.nt-actions .nt-reglages { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; }
+.nt-urgent { justify-self: start; font: 700 14px/1 var(--cond); letter-spacing: .06em; text-transform: uppercase; font-style: normal; color: #fff; background: var(--err); border-radius: 999px; padding: 4px 10px; margin-bottom: 2px; }
+.nt-item .nt-resume { width: 22px; margin-top: 2px; font: 700 18px/1 var(--cond); color: var(--bronze); text-align: center; flex: none; }
+.nt-item.resume.nonlue { background: #f6efe6; }

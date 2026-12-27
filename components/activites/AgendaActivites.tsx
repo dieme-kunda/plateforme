@@ -134,6 +134,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
     if (error) { setErr({ id: e.id, m: messageErreur(error) }); return; }
     await charger(); rechargerPlaces();
   };
+  const entreeLibre = (e: R) => e.slug === 'forum-2027' || (e.type !== 'cours' && e.public && !e.reserve_porteurs && (e.prix_carte == null || Number(e.prix_carte) === 0) && (e.format ?? 'sur_place') === 'sur_place');
   const calendrier = (e: R) => telechargerIcs({ slug: e.slug, titre: e.titre, debut: prochaineDate(e), fin: prochaineDate(e) === e.debut ? e.fin : null, lieu: e.lieu, adresse: e.adresse, description: e.accroche });
 
   return (
@@ -182,7 +183,11 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
             return (
               <li key={e.id} style={{ ['--pc' as any]: x?.couleur }}>
                 <span className="act-histo-date"><b>{fmtDate(e.debut, { day: 'numeric' })}</b>{fmtDate(e.debut, { month: 'short', year: 'numeric' })}</span>
-                <span className="act-histo-txt"><b>{e.titre}</b><small>{[x ? nomCourt(x.nom) : null, e.lieu].filter(Boolean).join(' · ')}</small></span>
+                <span className="act-histo-txt"><b>{e.titre}</b><small>{[x ? nomCourt(x.nom) : null, e.lieu].filter(Boolean).join(' · ')}</small>
+                  {/* Messages de l'organisateur des 30 derniers jours (dont les remerciements envoyés après l'activité) */}
+                  {(msgs[e.id] ?? []).filter((m) => +new Date(m.created_at) > Date.now() - 30 * 864e5).map((m) => (
+                    <span key={m.id} className={`act-histo-msg${m.merci ? ' merci' : ''}`}><small>{m.merci ? 'Merci · ' : ''}{fmtDate(m.created_at, { day: 'numeric', month: 'short' })}</small> {m.texte}</span>))}
+                </span>
                 <span className="act-histo-etat"><span className={`pastille ${etat[1]}`}>{etat[0]}</span>
                   {montant > 0 && !b.annulee_le && (e.statut !== 'annule' || b.paye_le) && <small>{euros(montant)}{e.statut === 'annule' ? ' · réglé, à rembourser' : b.paye_le ? ' · réglé' : ' · non réglé'}</small>}</span>
               </li>);
@@ -222,6 +227,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                         {prixInscrit > 0 && !b.paye_le && e.lien_paiement && <a className="btn act-payer" href={e.lien_paiement} target="_blank" rel="noopener noreferrer"><Picto n="euro" taille={22} /> Payer maintenant</a>}
                         {inf?.lien_visio && <a className="btn" href={inf.lien_visio} target="_blank" rel="noopener noreferrer"><Picto n="visio" taille={22} /> Rejoindre le cours en ligne</a>}
                         <a className="btn" href={`/carte?billet=${encodeURIComponent(e.slug)}`}>Présenter mon billet</a>
+                        {b.nb_personnes > 1 && <a className="btn o" href={`/activites/${encodeURIComponent(e.slug)}`}>Les billets de toute la famille ({b.nb_personnes})</a>}
                         <button className="btn o" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button>
                       </div>
                     </>)}
@@ -285,7 +291,9 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                 </div>
               ) : (
                 <div className="es-actions">
-                  <button className="btn act-p" onClick={() => ouvrir(e)}>Je m’inscris</button>
+                  {/* Entrée libre (le forum) : l'inscription se fait sur la fiche, qui nomme chaque enfant et donne un billet à chacun */}
+                  {entreeLibre(e) ? <a className="btn act-p" href={`/activites/${encodeURIComponent(e.slug)}`}>Je m’inscris (et ma famille)</a>
+                    : <button className="btn act-p" onClick={() => ouvrir(e)}>Je m’inscris</button>}
                   <button className="btn o" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button>
                 </div>
               )}

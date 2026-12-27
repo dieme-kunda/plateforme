@@ -9,14 +9,16 @@ import { FORMATS, nomLien } from '@/lib/rubriques';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate, fmtHeure } from '@/lib/donnees';
+import { toast } from '@/components/Toast';
 import {
   COLS_EV, CarteActivite, Picto, TYPES, aVenir, infosActivite, textePlaces, usePlacesRestantes, couleurSure, datesDe, dateLongue, deposerPhoto, euros, finDe, libType, lienInvitation,
-  lienWhatsApp, nomCourt, prochaineDate, stylePole, texteWhatsApp, usePolesCouleurs, versIso, versLocal, type PoleInfo,
+  lienWhatsApp, localPlusJours, nomCourt, prochaineDate, stylePole, texteWhatsApp, usePolesCouleurs, versIso, versLocal, type PoleInfo,
 } from '@/components/activites/commun';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, RIEN_ENREGISTRE, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 import Emargement from './Emargement';
 import AccompagnementSortie from './AccompagnementSortie';
+import MettreEnAvant from '@/components/actualites/MettreEnAvant';
 import { FeuilleRembourser } from './finances/Registre';
 import { pctEconomie, prixCotisantDe, useRemise } from '@/lib/remise';
 
@@ -345,7 +347,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
           <div className="act-photo">
             <span className="lab">Une photo</span>
             <div className="act-photo-apercu">
-              {f.photo_url ? <img src={f.photo_url} alt="Aperçu de la photo de l’activité" /> : <div><Picto n="photo" taille={48} /><p className="small">Un lieu, un objet, un paysage. Pas de visage.</p></div>}
+              {f.photo_url ? <img src={f.photo_url} alt="Aperçu de la photo de l’activité" /> : <div><Picto n="photo" taille={48} /><p className="small">Une vraie photo de l’activité, jamais une image créée ou d’illustration. Pas d’enfant reconnaissable. Sans photo, la carte reste sobre.</p></div>}
             </div>
             <div className="act-photo-actions">
               <label className="btn o">
@@ -356,8 +358,10 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
             </div>
             <small className="aide">JPEG, PNG ou WebP. Une grande photo est réduite automatiquement.</small>
           </div>
-          <button type="button" className="tuile" aria-pressed={!!f.a_la_une} onClick={() => ch('a_la_une', !f.a_la_une)}>
-            <b>Mettre à la une</b><span>L’activité passe en premier dans la bannière « À la une » du site et de l’espace des membres.</span></button>
+          {/* Intégration L6 : la mise en avant se fait avec une date de fin (mettre_sur_accueil), plus par un interrupteur sans fin */}
+          {dejaPublie && f.id
+            ? <div className="champ"><span className="lab">Sur l’accueil</span><MettreEnAvant objet="evenement" id={f.id} titre={f.titre} /></div>
+            : <p className="small">Une fois l’activité publiée, vous pourrez la mettre en avant sur l’accueil, avec une date de fin.</p>}
         </section>
       )}
 
@@ -365,8 +369,8 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
         <section className="act-etape" aria-labelledby="t-e1">
           <h2 id="t-e1">Quand et où</h2>
           <div className="grille2">
-            <label className="champ"><span>Date et heure</span><input className="input" type="datetime-local" value={f.debut} onChange={(e) => ch('debut', e.target.value)} /></label>
-            <label className="champ"><span>Fin (facultatif)</span><input className="input" type="datetime-local" value={f.fin} min={f.debut} onChange={(e) => ch('fin', e.target.value)} /></label>
+            <label className="champ"><span>Date et heure <small>(heure de Paris)</small></span><input className="input" type="datetime-local" value={f.debut} onChange={(e) => ch('debut', e.target.value)} /></label>
+            <label className="champ"><span>Fin (facultatif, heure de Paris)</span><input className="input" type="datetime-local" value={f.fin} min={f.debut} onChange={(e) => ch('fin', e.target.value)} /></label>
           </div>
           {(f.type === 'cours' || f.type === 'atelier' || (f.seances as string[]).length > 0) && (
             <div className="act-seances-form">
@@ -382,7 +386,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
                 <button className="btn o sm" onClick={() => {
                   const l = f.seances as string[]; const dernier = l[l.length - 1] || f.debut;
                   let suivante = '';
-                  if (dernier) { const d = new Date(dernier); d.setDate(d.getDate() + 7); suivante = versLocal(d.toISOString()); }
+                  if (dernier) suivante = localPlusJours(dernier, 7); // même heure de Paris, une semaine plus tard (quel que soit le fuseau du téléphone)
                   ch('seances', [...l, suivante]);
                 }}><Ico n="ajout" taille={22} /> Ajouter une séance (une semaine plus tard)</button>
               </div>
@@ -475,8 +479,11 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
 /* ---------------------------------------------------------------- Fiche organisateur */
 function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; vers: (s?: string) => void }) {
   const sb = createClient();
-  const { moi, aller, peutPointer, gouv, inscrire, tresorerie, poles: mesPoles } = useAdmin();
+  const { moi, aller, peutPointer, gouv, inscrire, tresorerie, poles: mesPoles, secretariat, direction } = useAdmin();
   const { peutCreer, peutPublier } = useDroits();
+  const [compteur, setCompteur] = useState<R | null>(null);
+  const [merci, setMerci] = useState('');
+  const [envoiMerci, setEnvoiMerci] = useState(false);
   const [aEncaisser, setAEncaisser] = useState<R | null>(null);
   const [aRembourser, setARembourser] = useState<{ p: R; reste: number } | null>(null);
   const [e, setE] = useState<R | null>(null);
@@ -509,6 +516,9 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
     setErrParts(''); setParts(((data as R[]) ?? []).map((i) => ({ ...i, paye_note: recus.get(i.id) ?? null })));
     const { data: pers } = await sb.rpc('personnes_inscrites', { p_evenement: id });
     setAvec((pers as R[]) ?? []);
+    // Compteur unique (même chiffre qu'au scanner) : présents de la journée + entrées sans billet
+    const { data: c, error: ec } = await sb.rpc('compteur_evenement', { p_ev: id });
+    setCompteur(ec ? null : (c as R));
   }, [sb, id]);
   const chargerMsgs = useCallback(async () => {
     const { data } = await sb.from('evenement_messages').select('*').eq('evenement_id', id).order('created_at', { ascending: false });
@@ -526,10 +536,15 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
   const info = poles.find((p) => p.id === e.pole_id) ?? null;
   const gere = peutCreer(e.pole_id);
   const publie = peutPublier(e.pole_id);
+  // Activité sans pôle (le forum) : le secrétariat et la direction du bureau informent et remercient aussi (la base vérifie)
+  const informe = gere || (!e.pole_id && (!!secretariat || !!direction)) || e.organisateur_id === moi.id;
   const l = parts ?? [];
   const personnes = l.reduce((s, i) => s + (i.nb_personnes || 1), 0);
   const payes = l.filter((i) => i.paye_le).reduce((s, i) => s + (i.nb_personnes || 1), 0);
-  const presents = l.filter((i) => i.pointe_le).reduce((s, i) => s + (i.nb_personnes || 1), 0);
+  const presentsBillets = l.filter((i) => i.pointe_le).reduce((s, i) => s + (i.nb_personnes || 1), 0);
+  const presents = compteur ? Number(compteur.dans_la_salle ?? 0) : presentsBillets;
+  const sansBillet = compteur ? Number(compteur.sans_billet ?? 0) : 0;
+  const commence = +new Date(e.debut) <= Date.now();
   const payant = e.prix_carte != null && Number(e.prix_carte) > 0;
   const restantes = !e.capacite ? null : places[e.id] ?? (parts && !errParts ? Math.max(0, e.capacite - personnes) : null);
   const vus = l.filter((i) => (filtre === 'tous' || (filtre === 'a_payer' ? !i.paye_le && Number(i.prix ?? 0) > 0 : !i.pointe_le))
@@ -555,8 +570,29 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
     const deja = Number(pmt.deja_rembourse ?? 0);
     setARembourser({ p: pmt, reste: Math.round((Number(pmt.montant) - deja) * 100) / 100 });
   };
-  const basculerPresent = (i: R) => majInscription(i, i.pointe_le ? { pointe_le: null, pointe_par: null } : { pointe_le: new Date().toISOString(), pointe_par: moi.id },
-    i.pointe_le ? `${i.nom} : présence retirée.` : `${i.nom} : présent.`);
+  // Bouton « Présent » : basculer_present écrit le billet ET la feuille de présence, jamais avant le jour de l'activité.
+  // Repli (base pas encore à jour) : l'ancienne mise à jour directe du billet.
+  const basculerPresent = async (i: R) => {
+    const present = !i.pointe_le;
+    setParts((x) => (x ?? []).map((y) => (y.id === i.id ? { ...y, pointe_le: present ? new Date().toISOString() : null } : y)));
+    const { error } = await sb.rpc('basculer_present', { p_inscription: i.id, p_present: present });
+    if (error && (error.code === 'PGRST202' || /could not find the function/i.test(error.message ?? ''))) {
+      return majInscription(i, present ? { pointe_le: new Date().toISOString(), pointe_par: moi.id } : { pointe_le: null, pointe_par: null },
+        present ? `${i.nom} : présent.` : `${i.nom} : présence retirée.`);
+    }
+    if (error) { setErr(messageErreur(error)); chargerParts(); return; }
+    flash(present ? `${i.nom} : présent${(i.nb_personnes || 1) > 1 ? ` avec sa famille (${i.nb_personnes})` : ''}.` : `${i.nom} : présence retirée.`);
+    chargerParts();
+  };
+  const remercier = async () => {
+    if (merci.trim().length < 5) return;
+    setEnvoiMerci(true);
+    const { data, error } = await sb.rpc('remercier_participants', { p_evenement: e.id, p_texte: merci.trim() });
+    setEnvoiMerci(false);
+    if (error) { setErr(/could not find the function/i.test(error.message ?? '') ? 'Les remerciements ne sont pas encore en service : envoyez un message aux inscrits.' : messageErreur(error)); return; }
+    toast(`Merci envoyé : visible 30 jours dans l’agenda des inscrits${Number(data) > 0 ? `, ${data} membre${Number(data) > 1 ? 's' : ''} venu${Number(data) > 1 ? 's' : ''} prévenu${Number(data) > 1 ? 's' : ''}` : ''}.`, { type: 'ok' });
+    chargerMsgs();
+  };
 
   const exporter = () => exporterCsv(`activite-${e.slug}-${aujourdhui()}.csv`,
     ['Nom', 'Personnes', 'Accompagnants', 'Téléphone', 'E-mail', 'Contact d’urgence', 'Téléphone d’urgence', 'Remarque', 'Prix par personne', 'Payé le', 'Reçu', 'Présent', 'Membre', 'Carte active', 'Inscrit le'],
@@ -610,7 +646,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
         <div className="act-chiffre"><b>{personnes}</b><span>{personnes > 1 ? 'personnes inscrites' : 'personne inscrite'}</span></div>
         <div className="act-chiffre"><b>{restantes ?? (e.capacite ? e.capacite : '∞')}</b><span>{restantes == null ? (e.capacite ? 'places au total' : 'places sans limite') : restantes === 0 ? 'complet' : restantes > 1 ? 'places restantes' : 'place restante'}</span></div>
         {payant && <div className="act-chiffre"><b>{payes}<small> / {personnes}</small></b><span>ont payé</span></div>}
-        <div className="act-chiffre"><b>{presents}</b><span>{presents > 1 ? 'présents' : 'présent'}</span></div>
+        <div className="act-chiffre"><b>{presents}</b><span>{presents > 1 ? 'présents' : 'présent'}{sansBillet > 0 ? ` (dont ${sansBillet} sans billet)` : ''}{compteur?.jour && compteur.aujourdhui === false ? ` le ${fmtDate(compteur.jour, { day: 'numeric', month: 'short' })}` : ''}</span></div>
       </div>
 
       <div className="act-actions">
@@ -619,6 +655,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
         <BoutonCopier texte={lienInvitation(e)} libelle="Copier le lien d’invitation" />
         <a className="btn o" href={lienWhatsApp(wa)} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" /> Partager sur WhatsApp</a>
         {gere && <button className="btn o" onClick={dupliquer}><Ico n="ajout" /> Dupliquer</button>}
+        {gere && e.statut === 'publie' && <MettreEnAvant objet="evenement" id={e.id} titre={e.titre} />}
         {gere && e.statut === 'publie' && <button className="btn o" onClick={() => majEv({ inscriptions_ouvertes: !e.inscriptions_ouvertes }, e.inscriptions_ouvertes ? 'Inscriptions fermées.' : 'Inscriptions ouvertes.')}>{e.inscriptions_ouvertes ? 'Fermer les inscriptions' : 'Rouvrir les inscriptions'}</button>}
         {gere && e.statut !== 'annule' && <button className="btn o ad-danger-o" onClick={() => setAnnuler(true)}>Annuler l’activité</button>}
         {gere && e.statut === 'annule' && publie && <button className="btn o" onClick={() => majEv({ statut: 'publie', inscriptions_ouvertes: true }, 'Activité rétablie.')}>Rétablir l’activité</button>}
@@ -629,7 +666,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
         <div className="ad-titre"><h2 id="t-parts" className="ad-h2" style={{ margin: 0 }}>Les inscrits <span className="ad-compte">{l.length}</span></h2>
           <div className="act-actions">
             {l.length > 0 && <button className="btn o sm" onClick={exporter}><Ico n="export" /> Exporter (tableur)</button>}
-            {gouv && <button className="btn o sm" onClick={() => inscrire(e.id)}><Ico n="ajout" /> Inscrire quelqu’un</button>}
+            {(gouv || (!e.pole_id && (!!secretariat || !!direction))) && <button className="btn o sm" onClick={() => inscrire(e.id)}><Ico n="ajout" /> Inscrire quelqu’un</button>}
             <button className="btn o sm" onClick={chargerParts}>Actualiser</button>
           </div></div>
         {errParts ? <p className="panneau"><Ico n="cadenas" taille={22} /> {errParts}</p> : !parts ? <Chargement /> : !l.length ? (
@@ -685,7 +722,19 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
       {/* Informer les inscrits */}
       <section className="ad-pile" aria-labelledby="t-msgs">
         <h2 id="t-msgs" className="ad-h2">Informer les inscrits</h2>
-        {gere && (
+        {informe && commence && e.statut !== 'annule' && (
+          <div className="panneau act-ecrire">
+            <label className="champ"><span>Remercier les participants</span>
+              <textarea className="input" value={merci} onChange={(x) => setMerci(x.target.value)} maxLength={2000}
+                placeholder={`Merci d’être venus si nombreux à « ${e.titre} » ! Les photos arrivent bientôt.`} /></label>
+            <div className="act-actions">
+              <button className="btn act-p" disabled={merci.trim().length < 5 || envoiMerci} onClick={remercier}>{envoiMerci ? 'Envoi…' : 'Remercier les participants'}</button>
+              {merci.trim() && <BoutonCopier texte={`*${e.titre}*\n${merci.trim()}\n\n— Diémé Kunda`} libelle="Copier pour WhatsApp" />}
+            </div>
+            <small className="aide">Le message reste 30 jours dans l’agenda des inscrits ; les membres venus reçoivent une notification (une seule fois). Les visiteurs sans compte : copiez le texte dans le groupe WhatsApp.</small>
+          </div>
+        )}
+        {informe && (
           <div className="panneau act-ecrire">
             <label className="champ"><span>Votre message</span>
               <textarea ref={ecrire} className="input" value={texte} onChange={(x) => setTexte(x.target.value)} maxLength={2000} placeholder="Par exemple : rendez-vous avancé à 13 h, pensez à vos billets de métro." /></label>
@@ -702,8 +751,8 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
             {msgs.map((m) => (
               <li key={m.id} className={`act-message${m.important ? ' important' : ''}`}>
                 <div className="act-message-tete">
-                  <small>{m.important ? 'Important · ' : ''}{fmtDate(m.created_at, { dateStyle: 'medium', timeStyle: 'short' })}</small>
-                  {gere && <button className="lien" onClick={() => setSuppMsg(m)}>Supprimer</button>}
+                  <small>{m.merci ? 'Remerciements · ' : m.important ? 'Important · ' : ''}{fmtDate(m.created_at, { dateStyle: 'medium', timeStyle: 'short' })}</small>
+                  {informe && <button className="lien" onClick={() => setSuppMsg(m)}>Supprimer</button>}
                 </div>
                 <p>{m.texte}</p>
               </li>

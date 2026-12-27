@@ -199,3 +199,8 @@
 .act-histo-txt small, .act-histo-etat small { color: var(--soft); font-size: 16px; }
 .act-histo-etat { display: grid; gap: 4px; justify-items: end; text-align: right; }
 @media (max-width: 520px) { .act-histo li { grid-template-columns: 52px minmax(0, 1fr); } .act-histo-etat { grid-column: 2; justify-items: start; text-align: left; } }
+
+/* Lot L1 : date, heure de fin et adresse imprimées sur chaque billet */
+.billet-quand { font-size: 14px; line-height: 1.35; opacity: .9; }
+.act-histo-msg { display: block; margin-top: 4px; font-size: 16px; line-height: 1.4; color: var(--ink); }
+.act-histo-msg.merci { padding: 6px 10px; border-radius: 10px; background: var(--ok-bg, #e8f3ec); }

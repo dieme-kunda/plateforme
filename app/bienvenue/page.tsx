@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { DECALOGUE, ENGAGEMENT, RUPTURES } from '@/lib/charte';
 import Signature from '@/components/Signature';
 import CarteMembre from '@/components/CarteMembre';
+import MesBesoins from '@/components/besoins/MesBesoins';
 import EnTete from '@/components/EnTete';
 import ChoixVillage from '@/components/ChoixVillage';
 import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
@@ -616,6 +617,8 @@ export default function Bienvenue() {
                 <p><b>En ligne :</b> le paiement par carte bancaire et par prélèvement ouvre bientôt. Nous vous préviendrons dans votre espace.</p>
                 <p className="small" style={{ margin: 0 }}>Un décès, une hospitalisation ? Appelez tout de suite le <a href="tel:+33652358960">06 52 35 89 60</a>.</p>
               </div>)}
+            {/* L2b : facultatif, sans écran obligatoire en plus */}
+            <div className="panneau" style={{ margin: '18px 0' }}><MesBesoins inscription /></div>
             <div className="bv-recap">
               {([
                 ['Qui je suis', `${nomComplet(p)}${p.date_naissance ? ` · ${age} ans` : ''}${p.ville ? ` · ${p.ville}` : ''}${p.departement ? ` (${nomDepartement(p.departement)})` : ''}`, 'moi'],

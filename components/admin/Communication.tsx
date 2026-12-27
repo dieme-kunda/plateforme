@@ -4,7 +4,7 @@ import { COLS_EV } from '../activites/commun';
 // Communication : annonces (publications avec bouton d'action) et événements (tarifs, capacité, inscriptions), inscrits + export.
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { deposerPhoto } from '@/components/activites/commun';
+import { deposerPhoto, versIso, versLocal } from '@/components/activites/commun';
 import { POLES, SITE, fmtDate, fmtHeure } from '@/lib/donnees';
 import Activites from './Activites';
 import ReglagesTarifs, { ReglagesAccompagnement } from './ReglagesTarifs';
@@ -23,8 +23,9 @@ export default function Communication({ param }: { param?: string }) {
   return (
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Communication</p><h1>Annonces et événements</h1></div></header>
-      <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['contacts', 'Contacts'], ['evenements', 'Événements (ancien formulaire)'], ...(gouv ? [['reglages', 'Remise et âge senior'] as [Onglet, string]] : [])]} />
-      {onglet === 'contacts' ? <Contacts /> : onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <><ReglagesTarifs /><ReglagesAccompagnement /></> : <Activites vue="communication" prefixe="activites" />}
+      {/* L4 (D30) : le secrétariat et la présidence ont les annonces seulement ; le reste demeure au gouvernement */}
+      {gouv && <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['contacts', 'Contacts'], ['evenements', 'Événements (ancien formulaire)'], ['reglages', 'Remise et âge senior']]} />}
+      {!gouv || onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'contacts' ? <Contacts /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <><ReglagesTarifs /><ReglagesAccompagnement /></> : <Activites vue="communication" prefixe="activites" />}
     </div>
   );
 }
@@ -170,7 +171,7 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
 
 // ---------------- Événements ----------------
 const VIDE_EV: R = { titre: '', slug: '', accroche: '', description: '', lieu: '', adresse: '', debut: '', fin: '', capacite: '', tarif: '', prix_carte: '', prix_cotisant: '', public: true, reserve_porteurs: false, inscriptions_ouvertes: true };
-const versLocal = (iso?: string | null) => { if (!iso) return ''; const d = new Date(iso); const p = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+// Saisie toujours en heure de Paris, quel que soit le fuseau du téléphone (diaspora B1, lot L1)
 const slugDe = (t: string, d: string) => `${t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50)}${d ? `-${d.slice(0, 10)}` : ''}`;
 
 function Evenements({ nouveau }: { nouveau: boolean }) {
@@ -246,7 +247,7 @@ function FormEvenement({ depart, fermer, fini }: { depart: R; fermer: () => void
     if ((pc !== null && (Number.isNaN(pc) || pc < 0)) || (pk !== null && (Number.isNaN(pk) || pk < 0))) { setEnvoi(false); setErr('Les prix doivent être des nombres positifs.'); return; }
     const ligne: R = {
       titre: e.titre.trim(), slug: e.slug, accroche: e.accroche.trim() || null, description: e.description.trim() || null, lieu: e.lieu.trim() || null,
-      adresse: e.adresse.trim() || null, debut: new Date(e.debut).toISOString(), fin: e.fin ? new Date(e.fin).toISOString() : null,
+      adresse: e.adresse.trim() || null, debut: versIso(e.debut), fin: e.fin ? versIso(e.fin) : null,
       capacite: num(e.capacite), tarif: e.tarif.trim() || null, prix_carte: pc, prix_cotisant: pk ?? pc,
       public: !!e.public, reserve_porteurs: !!e.reserve_porteurs, inscriptions_ouvertes: !!e.inscriptions_ouvertes,
     };
@@ -263,8 +264,8 @@ function FormEvenement({ depart, fermer, fini }: { depart: R; fermer: () => void
         <label className="champ"><span>Accroche</span><input className="input" value={e.accroche} onChange={(x) => ch('accroche', x.target.value)} maxLength={200} /></label>
         <label className="champ"><span>Description</span><textarea className="input" value={e.description} onChange={(x) => ch('description', x.target.value)} /></label>
         <div className="grille2">
-          <label className="champ"><span>Début</span><input className="input" type="datetime-local" value={e.debut} onChange={(x) => ch('debut', x.target.value)} /></label>
-          <label className="champ"><span>Fin (facultatif)</span><input className="input" type="datetime-local" value={e.fin} min={e.debut} onChange={(x) => ch('fin', x.target.value)} /></label>
+          <label className="champ"><span>Début (heure de Paris)</span><input className="input" type="datetime-local" value={e.debut} onChange={(x) => ch('debut', x.target.value)} /></label>
+          <label className="champ"><span>Fin (facultatif, heure de Paris)</span><input className="input" type="datetime-local" value={e.fin} min={e.debut} onChange={(x) => ch('fin', x.target.value)} /></label>
           <label className="champ"><span>Lieu</span><input className="input" value={e.lieu} onChange={(x) => ch('lieu', x.target.value)} /></label>
           <label className="champ"><span>Adresse</span><ChampSuggestions valeur={e.adresse} onChange={(v) => ch('adresse', v)} chercher={chercherAdresses} min={4} placeholder="Tapez l’adresse : numéro, rue, ville" /></label>
           <label className="champ"><span>Capacité (places)</span><input className="input" inputMode="numeric" value={e.capacite} onChange={(x) => ch('capacite', x.target.value.replace(/\D/g, ''))} placeholder="Sans limite" /></label>

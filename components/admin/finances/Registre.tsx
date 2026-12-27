@@ -1,12 +1,14 @@
 'use client';
 // Registre : tous les reçus (R- encaissements, A- remboursements), filtres, détail avec traçabilité complète,
 // remboursement (écriture inverse, jamais d'effacement), export tableur.
+// L4 (A12) : filtre par activité (événement) avec son total encaissé, remboursé, net et par moyen ; bouton « Total du forum »
+// (période du jour du forum, heure de Paris) ; export « registre-<activité>-… .csv ». Remboursement : la carte ou le mois est annulé.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate, OBJETS_PAIEMENT } from '@/lib/donnees';
 import { usePolesCouleurs } from '@/components/activites/commun';
 import { Chargement, Feuille, Ico, Puces, Vide, correspond, eur, exporterCsv, jourDe, messageErreur, useAdmin, vibrer, type R } from '../outils';
-import { ChoixPeriode, MOYENS_TOUS, dateFr, eur2, infoPole, toutesLesLignes, libMoyen, libObjet, lireMontant, montantCsv, saisieMontant, useNoms, usePeriode } from './commun';
+import { ChoixPeriode, MOYENS_TOUS, dateFr, eur2, infoPole, periodeDe, toutesLesLignes, libMoyen, libObjet, lireMontant, montantCsv, saisieMontant, useNoms, usePeriode } from './commun';
 import type { Onglet } from './Finances';
 
 const decaler = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
@@ -23,6 +25,8 @@ export default function Registre({ recu, vers }: { recu?: string; vers: (o: Ongl
   const [sens, setSens] = useState<'tous' | 'encaissement' | 'remboursement'>('tous');
   const [q, setQ] = useState('');
   const [n, setN] = useState(80);
+  const [activite, setActivite] = useState('tous');
+  const [evs, setEvs] = useState<Record<string, R>>({});
 
   const charger = useCallback(async () => {
     // Fenêtre élargie d'un jour (fuseau de Paris), puis filtre exact sur le jour local
@@ -34,8 +38,26 @@ export default function Registre({ recu, vers }: { recu?: string; vers: (o: Ongl
   }, [sb, p.debut, p.fin]);
   useEffect(() => { setListe(null); charger(); }, [charger]);
 
+  // Activités présentes dans la période (titres lus dans evenements)
+  const idsEv = useMemo(() => Array.from(new Set((liste ?? []).map((x) => x.evenement_id).filter(Boolean))) as string[], [liste]);
+  useEffect(() => {
+    const manquants = idsEv.filter((i) => !evs[i]);
+    if (!manquants.length) return;
+    sb.from('evenements').select('id,titre,slug,debut').in('id', manquants)
+      .then(({ data }) => setEvs((e) => ({ ...e, ...Object.fromEntries(((data as R[]) ?? []).map((v) => [v.id, v])) })));
+  }, [sb, idsEv, evs]);
+  // « Total du forum » : la dernière activité dont l'adresse commence par « forum », sur son jour (heure de Paris)
+  const totalForum = async () => {
+    const { data } = await sb.from('evenements').select('id,titre,slug,debut').ilike('slug', 'forum%').order('debut', { ascending: false }).limit(1);
+    const ev = (data as R[] | null)?.[0];
+    if (!ev) { setErr('Aucune activité « forum » trouvée.'); return; }
+    const jour = jourDe(ev.debut);
+    setEvs((e) => ({ ...e, [ev.id]: ev })); setActivite(ev.id); setP(periodeDe('perso', jour, jour));
+  };
+  const evChoisi = activite !== 'tous' ? evs[activite] : null;
+
   const nomPar = useNoms(useMemo(() => (liste ?? []).map((x) => x.encaisse_par), [liste]));
-  const vus = (liste ?? []).filter((x) => (objet === 'tous' || x.objet === objet) && (moyen === 'tous' || x.moyen === moyen)
+  const vus = (liste ?? []).filter((x) => (activite === 'tous' || x.evenement_id === activite) && (objet === 'tous' || x.objet === objet) && (moyen === 'tous' || x.moyen === moyen)
     && (pole === 'tous' || (pole === 'sans_pole' ? !x.pole_id : x.pole_id === pole)) && (sens === 'tous' || x.sens === sens)
     && correspond(q, x.numero_recu, x.payeur_nom, OBJETS_PAIEMENT[x.objet], x.note, x.reference));
   const signe = (x: R) => (x.sens === 'remboursement' ? -1 : 1) * Number(x.montant);
@@ -43,7 +65,9 @@ export default function Registre({ recu, vers }: { recu?: string; vers: (o: Ongl
   const enc = vus.filter((x) => x.sens !== 'remboursement').reduce((s, x) => s + Number(x.montant), 0);
   const remb = vus.filter((x) => x.sens === 'remboursement').reduce((s, x) => s + Number(x.montant), 0);
 
-  const exporter = () => exporterCsv(`registre-dieme-kunda-${p.debut}-${p.fin}.csv`,
+  const parMoyen = Object.entries(vus.reduce<Record<string, number>>((a, x) => { a[x.moyen] = (a[x.moyen] ?? 0) + signe(x); return a; }, {}));
+  const slugAct = evChoisi ? String(evChoisi.slug || evChoisi.titre || 'activite').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : 'dieme-kunda';
+  const exporter = () => exporterCsv(`registre-${slugAct}-${p.debut}-${p.fin}.csv`,
     ['Reçu', 'Date', 'Heure', 'Sens', 'Payeur', 'Objet', 'Pôle', 'Montant', 'Montant signé', 'Moyen', 'Référence', 'Note / motif', 'Reçu d’origine', 'Encaissé par', 'Déposé en banque le'],
     vus.map((x) => [x.numero_recu, fmtDate(x.created_at, { dateStyle: 'short' }), fmtDate(x.created_at, { timeStyle: 'short' }),
       x.sens === 'remboursement' ? 'Remboursement' : 'Encaissement', x.payeur_nom ?? '', libObjet(x.objet), infoPole(poles, x.pole_id).nom,
@@ -55,6 +79,7 @@ export default function Registre({ recu, vers }: { recu?: string; vers: (o: Ongl
       <div className="fin-entete">
         <ChoixPeriode p={p} changer={setP} />
         <button className="btn o sm" onClick={charger}>Actualiser</button>
+        <button className="btn o sm" onClick={totalForum}><Ico n="scan" /> Total du forum</button>
       </div>
       <div className="ad-filtres">
         <Puces label="Sens" valeur={sens} changer={setSens} options={[['tous', 'Tout'], ['encaissement', 'Encaissements (R-)'], ['remboursement', 'Remboursements (A-)']]} />
@@ -68,6 +93,12 @@ export default function Registre({ recu, vers }: { recu?: string; vers: (o: Ongl
             <select className="input" value={moyen} onChange={(e) => setMoyen(e.target.value)}>
               <option value="tous">Tous les moyens</option>
               {Object.entries(MOYENS_TOUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select></label>
+          <label className="champ"><span>Activité</span>
+            <select className="input" value={activite} onChange={(e) => setActivite(e.target.value)}>
+              <option value="tous">Toutes les activités</option>
+              {activite !== 'tous' && !idsEv.includes(activite) && <option value={activite}>{evChoisi?.titre ?? 'Activité choisie'}</option>}
+              {idsEv.map((i) => <option key={i} value={i}>{evs[i] ? `${evs[i].titre} · ${fmtDate(evs[i].debut, { dateStyle: 'short' })}` : 'Activité…'}</option>)}
             </select></label>
           <label className="champ"><span>Pôle</span>
             <select className="input" value={pole} onChange={(e) => setPole(e.target.value)}>
@@ -83,6 +114,12 @@ export default function Registre({ recu, vers }: { recu?: string; vers: (o: Ongl
       </div>
       <p className="erreur" role="alert">{err}</p>
       {!liste ? (!err && <Chargement />) : (<>
+        {evChoisi && (
+          <div className="panneau fin-total-activite" role="status">
+            <h3 className="ad-h2" style={{ margin: 0 }}>{evChoisi.titre} · {fmtDate(evChoisi.debut, { dateStyle: 'long' })}</h3>
+            <p style={{ margin: 0 }}>Encaissé <b>{eur(enc)}</b>{remb > 0 && <> · remboursé <b>{eur(remb)}</b></>} · net <b>{eur(net)}</b> · {vus.length} reçu{vus.length > 1 ? 's' : ''}</p>
+            {parMoyen.length > 0 && <p className="small" style={{ margin: 0 }}>{parMoyen.map(([k, v]) => `${libMoyen(k)} : ${eur(v)}`).join(' · ')}</p>}
+          </div>)}
         <p className="ad-resume"><b>{vus.length}</b> reçu{vus.length > 1 ? 's' : ''} · encaissé <b>{eur(enc)}</b>{remb > 0 && <> · remboursé <b>{eur(remb)}</b></>} · net <b>{eur(net)}</b></p>
         {!vus.length ? <Vide titre="Aucun reçu ne correspond." texte="Changez la période ou les filtres." /> : (
           <ul className="ad-liste">
@@ -230,7 +267,9 @@ export function FeuilleRembourser({ paiement, reste, fermer, fait }: { paiement:
   if (numero) return (
     <Feuille titre="Remboursement enregistré" ouverte fermer={() => fait(numero)} pied={<button className="btn xl plein" onClick={() => fait(numero)}>Terminé</button>}>
       <div className="ad-fait"><Ico n="ok" taille={44} /><b>Reçu {numero}</b><p>{eur(m)} rendus à {paiement.payeur_nom || 'la personne'} ({libMoyen(moyen)}), par {moi.prenom ?? ''} {moi.nom ?? ''}.</p>
-        <p className="small">Le reçu {paiement.numero_recu} reste au registre ; le remboursement apparaît à côté, avec son motif.</p></div>
+        <p className="small">Le reçu {paiement.numero_recu} reste au registre ; le remboursement apparaît à côté, avec son motif.</p>
+        {m >= reste - 1e-9 && ['carte', 'cotisation_mensuelle', 'cotisation_senior'].includes(paiement.objet) && (
+          <p className="small"><b>{paiement.objet === 'carte' ? 'La carte correspondante est annulée' : 'Le mois de cotisation correspondant est retiré'}</b> (remboursement total).</p>)}</div>
     </Feuille>
   );
   return (

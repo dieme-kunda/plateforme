@@ -2,12 +2,19 @@
 // Membres : liste lisible, recherche, filtres en puces, export ; fiche membre complète.
 // Source : liste_membres_bo() (chargée par app/admin/page.tsx) : jamais le lien d'alliance (« Par le mariage »), ni père, mère,
 // conjoint ; formule et cotisation vides pour qui n'a pas voit_finances(). Repli sur profils tant que la base n'a pas la fonction.
+// L4 : ouvert au secrétariat et à la présidence (lecture ; encaisser, rôles et suspension restent à leurs titulaires) ;
+// « Sortie et fin de compte » : décès, démission ou exclusion, effacement, parent de rattachement ; retrait d'un pôle avec
+// l'aperçu des dossiers confiés ; demandes de suppression ; membre sans e-mail (D19, ouvert après le forum).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { FORMULES, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, TON_STATUT, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, correspond, estCotisant, etatCarte, eur, exporterCsv, initiales, messageErreur, nomDe, useAdmin, type R } from './outils';
 import { phraseJournal, useNomsJournal } from './Journal';
 import DoublonsArbre from './Doublons';
+import { toast } from '@/components/Toast';
+import { confirmer } from '@/components/Confirmer';
+import { CarteSuppression, resumeDeces } from './DecesSignales';
+import MembreSansEmail from './MembreSansEmail';
 
 type Filtre = 'tous' | 'sans_carte' | 'active' | 'expiree' | 'suspendue' | 'cotisants' | 'seniors' | 'echeance' | 'benevoles' | 'intervenants' | 'gouvernement' | 'reprendre' | 'inacheves';
 
@@ -19,8 +26,15 @@ export default function Membres({ param }: { param?: string }) {
 
 function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
   const sb = createClient();
-  const { membres, aller, finances } = useAdmin();
+  const { membres, aller, finances, gouv, secretariat } = useAdmin();
   const [q, setQ] = useState('');
+  const [suppressions, setSuppressions] = useState<R[]>([]);
+  const [sansEmail, setSansEmail] = useState(false);
+  useEffect(() => {
+    if (!gouv && !secretariat) return;
+    sb.from('demandes_suppression_compte').select('profil_id,demande_le,motif,statut').eq('statut', 'en_attente').order('demande_le')
+      .then(({ data }) => setSuppressions((data as R[]) ?? []), () => setSuppressions([]));
+  }, [sb, gouv, secretariat]);
   const [filtre, setFiltre] = useState<Filtre>(filtreDepart ?? 'tous');
   const [n, setN] = useState(50);
   const [aReprendre, setAReprendre] = useState<Set<string> | null>(null);
@@ -60,8 +74,18 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
     <div className="ad-page">
       <header className="ad-titre">
         <div><p className="lab">La maison</p><h1>Membres <span className="ad-titre-n">{signes.length}</span></h1></div>
-        <button className="btn o sm" onClick={exporter}><Ico n="export" /> Exporter en tableur</button>
+        <div className="ad-barre">
+          {(gouv || secretariat) && <button className="btn o sm" onClick={() => setSansEmail(true)}><Ico n="plus" /> Membre sans e-mail</button>}
+          <button className="btn o sm" onClick={exporter}><Ico n="export" /> Exporter en tableur</button>
+        </div>
       </header>
+      {suppressions.length > 0 && (
+        <section className="ad-pile" aria-labelledby="t-suppr">
+          <h2 id="t-suppr" className="ad-h2">Suppressions de compte demandées <span className="ad-compte">{suppressions.length}</span></h2>
+          <ul className="ad-liste">{suppressions.map((x) => (
+            <CarteSuppression key={x.profil_id} s={x} nom={nomDe(membres.find((m) => m.id === x.profil_id))} ouvrir={() => aller('membres', x.profil_id)} />))}</ul>
+        </section>)}
+      <MembreSansEmail ouverte={sansEmail} fermer={() => setSansEmail(false)} />
       <DoublonsArbre />
       <input className="input ad-grande-recherche" type="search" placeholder="Rechercher un nom, un téléphone, un numéro, une ville…" value={q}
         onChange={(e) => { setQ(e.target.value); setN(50); }} aria-label="Rechercher un membre" />
@@ -106,10 +130,18 @@ type OngletFiche = 'resume' | 'famille' | 'paiements' | 'demandes' | 'journal';
 
 function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
   const sb = createClient();
-  const { membres, encaisser, admin, rechargerMembres, moi, finances, aller } = useAdmin();
+  const { membres, encaisser, admin, rechargerMembres, moi, finances, aller, gouv, tresorerie } = useAdmin();
   const m = membres.find((x) => x.id === id)!;
   const [onglet, setOnglet] = useState<OngletFiche>('resume');
-  const [feuille, setFeuille] = useState<'' | 'roles' | 'suspendre' | 'lever'>('');
+  const [feuille, setFeuille] = useState<'' | 'roles' | 'suspendre' | 'lever' | 'sortie'>('');
+  const [compte, setCompte] = useState<R | null>(null);
+  const lireCompte = useCallback(async () => {
+    const { data, error } = await sb.rpc('etat_compte_bo', { p_profil: id });
+    setCompte(error ? null : (data as R));
+  }, [sb, id]);
+  useEffect(() => { lireCompte(); }, [lireCompte]);
+  const finCompte = compte?.decede_le ? `Décédé(e) le ${fmtDate(compte.decede_le, { dateStyle: 'long' })}`
+    : compte?.efface_le ? 'Compte effacé' : compte?.sortie_le ? (compte.sortie_type === 'exclusion' ? 'Exclu(e) de la maison' : 'A quitté la maison (démission)') : '';
   const c = etatCarte(m);
   const tel = (m.telephone ?? '').replace(/[^\d+]/g, '');
   const wa = tel ? `https://wa.me/${tel.replace(/^\+/, '').replace(/^0(\d{9})$/, '33$1')}` : null;
@@ -127,6 +159,9 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
             <span className={`pastille ${c.ton} grande`}>{c.libelle}</span>
             {estCotisant(m) && <span className="pastille ok grande">{FORMULES[m.formule]} à jour</span>}
             {m.role !== 'membre' && <span className="pastille grande">{m.role === 'admin' ? 'Administrateur' : 'Gouvernement'}</span>}
+            {finCompte && <span className="pastille err grande">{finCompte}</span>}
+            {compte?.suppression?.statut === 'en_attente' && <span className="pastille att grande">Suppression demandée</span>}
+            {compte?.mineur && compte?.foyer_parent && <span className="pastille grande">Rattaché(e) à {compte.foyer_parent}</span>}
           </div>
           {tel && <div className="ad-fiche-contact">
             <a className="btn o sm" href={`tel:${tel}`}><Ico n="tel" /> Appeler</a>
@@ -135,11 +170,12 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
         </div>
       </header>
       <div className="ad-fiche-actions">
-        <button className="btn xl" onClick={() => encaisser(m)}><Ico n="caisse" /> Encaisser</button>
+        {tresorerie && !compte?.decede_le && !compte?.efface_le && <button className="btn xl" onClick={() => encaisser(m)}><Ico n="caisse" /> Encaisser</button>}
         <button className="btn o" onClick={() => aller('dossier', `m/${m.id}`)}><Ico n="dossier" /> Son dossier, son fromager, lui écrire</button>
-        <button className="btn o" onClick={() => setFeuille('roles')}>Rôles et pôles</button>
-        {c.cle === 'suspendue' ? <button className="btn o" onClick={() => setFeuille('lever')}>Lever la suspension</button>
-          : c.cle !== 'sans_carte' && <button className="btn o ad-danger-o" onClick={() => setFeuille('suspendre')}>Suspendre la carte</button>}
+        {gouv && <button className="btn o" onClick={() => setFeuille('roles')}>Rôles et pôles</button>}
+        {gouv && (c.cle === 'suspendue' ? <button className="btn o" onClick={() => setFeuille('lever')}>Lever la suspension</button>
+          : c.cle !== 'sans_carte' && <button className="btn o ad-danger-o" onClick={() => setFeuille('suspendre')}>Suspendre la carte</button>)}
+        {compte && <button className="btn o" onClick={() => setFeuille('sortie')}>Sortie et fin de compte</button>}
       </div>
       <Puces<OngletFiche> label="Rubriques de la fiche" valeur={onglet} changer={setOnglet}
         options={[['resume', 'Résumé'], ['famille', 'Famille'], ...(finances ? [['paiements', 'Paiements'] as [OngletFiche, string]] : []), ['demandes', 'Demandes'], ['journal', 'Journal']]} />
@@ -152,6 +188,8 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
       <FeuilleRoles ouverte={feuille === 'roles'} m={m} admin={admin} fermer={() => setFeuille('')} recharger={rechargerMembres} />
       <FeuilleSuspension ouverte={feuille === 'suspendre' || feuille === 'lever'} lever={feuille === 'lever'} m={m} parQui={nomDe(moi)}
         fermer={() => setFeuille('')} recharger={rechargerMembres} sb={sb} />
+      {compte && <FeuilleSortie ouverte={feuille === 'sortie'} m={m} compte={compte} gouv={gouv} moiId={moi.id}
+        fermer={() => setFeuille('')} recharger={async () => { await Promise.all([rechargerMembres(), lireCompte()]); }} />}
     </div>
   );
 }
@@ -344,7 +382,7 @@ function DemandesMembre({ id }: { id: string }) {
 function JournalMembre({ id }: { id: string }) {
   const sb = createClient();
   const [l, setL] = useState<R[] | null>(null);
-  useEffect(() => { sb.from('journal').select('*').or(`objet_id.eq.${id},acteur_id.eq.${id}`).order('le', { ascending: false }).limit(100).then(({ data }) => setL(data ?? [])); }, [sb, id]);
+  useEffect(() => { sb.from('journal').select('*').or(`personne_id.eq.${id},objet_id.eq.${id},acteur_id.eq.${id}`)  /* intégration L3 : personne_id (journal classé) */.order('le', { ascending: false }).limit(100).then(({ data }) => setL(data ?? [])); }, [sb, id]);
   const noms = useNomsJournal(l ?? []);
   if (!l) return <Chargement />;
   if (!l.length) return <Vide titre="Rien au journal pour cette personne." />;
@@ -401,11 +439,21 @@ function FeuilleRoles({ ouverte, m, admin, fermer, recharger }: { ouverte: boole
     setAjoutPole(''); chargerPoles();
     setMsg((data as R)?.nb_postes > 2 ? `${fait} Attention : ${nomDe(m)} a maintenant ${(data as R).nb_postes} postes dans les pôles (la règle est 2 au maximum).` : fait);
   };
+  // L4 (C12) : avant de retirer, dire ce qui sera confié à la direction du pôle (dossiers_de_membre) ; la personne perd l'accès.
   const retirer = async (pole: string) => {
     setErr(''); setMsg('');
+    const { data: ap } = await sb.rpc('dossiers_de_membre', { p_profil: m.id, p_pole: pole });
+    const a = (ap as R) ?? {};
+    const charge = [a.dossiers ? `${a.dossiers} dossier${a.dossiers > 1 ? 's' : ''}` : '', a.taches ? `${a.taches} tâche${a.taches > 1 ? 's' : ''}` : ''].filter(Boolean).join(' et ');
+    const ok = await confirmer({
+      question: `Retirer ${nomDe(m)} du pôle ${nomPole(pole)} ?`,
+      detail: `${charge ? `${m.prenom ?? 'Cette personne'} suit ${charge} : ils seront confiés à la direction du pôle, qui est prévenue. ` : ''}Elle n’aura plus accès aux dossiers de ce pôle.`,
+      oui: 'Retirer du pôle', non: 'Revenir', danger: true,
+    });
+    if (!ok) return;
     const { error } = await sb.rpc('retirer_du_pole', { p_profil: m.id, p_pole: pole });
     if (error) { setErr(messageErreur(error)); return; }
-    chargerPoles(); setMsg(`${nomDe(m)} est retiré(e) du pôle ${nomPole(pole)}.`);
+    chargerPoles(); setMsg(`${nomDe(m)} est retiré(e) du pôle ${nomPole(pole)}.${charge ? ` ${charge} confié(s) à la direction du pôle.` : ''}`);
   };
   return (
     <Feuille titre={`Rôles et pôles de ${nomDe(m)}`} ouverte={ouverte} fermer={fermer}
@@ -488,6 +536,101 @@ function FeuilleSuspension({ ouverte, lever, m, parQui, fermer, recharger, sb }:
             <small>10 caractères au moins.</small></label>
         </div>
       )}
+    </Feuille>
+  );
+}
+
+/** L4 : « Sortie et fin de compte » : décès (bureau, direction Solidarité), démission ou exclusion et retour (gouvernement),
+ *  effacement complet (gouvernement), parent de rattachement d'un mineur (gouvernement). */
+function FeuilleSortie({ ouverte, m, compte, gouv, moiId, fermer, recharger }: {
+  ouverte: boolean; m: R; compte: R; gouv: boolean; moiId: string; fermer: () => void; recharger: () => Promise<void>;
+}) {
+  const sb = createClient();
+  const { membres } = useAdmin();
+  const [action, setAction] = useState<'' | 'deces' | 'demission' | 'exclusion' | 'retour' | 'effacer' | 'parent'>('');
+  const [motif, setMotif] = useState('');
+  const [date, setDate] = useState('');
+  const [parent, setParent] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState('');
+  const [fait, setFait] = useState('');
+  useEffect(() => { if (ouverte) { setAction(''); setMotif(''); setDate(''); setParent(''); setErr(''); setFait(''); } }, [ouverte]);
+  const fini = !!(compte.decede_le || compte.efface_le);
+  const sorti = !!compte.sortie_le && ['demission', 'exclusion'].includes(compte.sortie_type);
+  const soi = m.id === moiId;
+  const parents = membres.filter((x) => x.id !== m.id && x.charte_signee_le && x.date_naissance && x.date_naissance <= new Date(Date.now() - 18 * 365.25 * 864e5).toISOString().slice(0, 10));
+
+  const valider = async () => {
+    setEnvoi(true); setErr('');
+    let r: { data: any; error: any };
+    if (action === 'deces') {
+      if (!compte.personne_id) { setEnvoi(false); setErr('Ce membre n’a pas de fiche au registre : écrivez à l’administrateur technique.'); return; }
+      r = await sb.rpc('declarer_deces_membre', { p_personne: compte.personne_id, p_date: date || null, p_garder_prive: true });
+    } else if (action === 'demission' || action === 'exclusion') {
+      r = await sb.rpc('sortie_membre', { p_profil: m.id, p_type: action, p_motif: motif.trim() });
+    } else if (action === 'retour') {
+      r = await sb.rpc('annuler_sortie_membre', { p_profil: m.id, p_motif: motif.trim() });
+    } else if (action === 'parent') {
+      r = await sb.rpc('changer_parent_rattachement', { p_mineur: m.id, p_parent: parent || null, p_motif: motif.trim() });
+    } else {
+      r = await sb.rpc('effacer_compte', { p_profil: m.id, p_motif: motif.trim() });
+      if (!r.error) {
+        // Les fichiers (pièces, photos) se retirent du stockage par l'écran ; la base renvoie leurs chemins
+        const chemins: string[] = (r.data as R)?.chemins ?? [];
+        const pieces = chemins.filter((c) => c.startsWith('demandes/')), photos = chemins.filter((c) => !c.startsWith('demandes/'));
+        if (pieces.length) await sb.storage.from('pieces').remove(pieces);
+        if (photos.length) await sb.storage.from('photos').remove(photos.map((c) => c.replace(/^photos\//, '')));
+      }
+    }
+    setEnvoi(false);
+    if (r.error) { setErr(messageErreur(r.error)); return; }
+    const texte = action === 'deces' ? resumeDeces(r.data as R)
+      : action === 'demission' || action === 'exclusion' ? `Sortie enregistrée. ${(r.data as R)?.dossiers ? `${(r.data as R).dossiers} dossier(s) confié(s) à la direction des pôles. ` : ''}Rôles, pôles, salons et répertoire retirés.`
+      : action === 'retour' ? 'Retour enregistré : la personne retrouve son compte. Ses rôles et pôles sont à redonner si besoin.'
+      : action === 'parent' ? 'Rattachement modifié.'
+      : 'Compte effacé : plus rien d’identifiant ne reste ; les reçus et les dossiers restent, anonymes. Supprimez maintenant le compte dans Supabase > Authentication > Users (rien d’autre ne sera détruit).';
+    setFait(texte); toast(action === 'effacer' ? 'Compte effacé.' : 'C’est enregistré.', { type: 'ok' });
+    await recharger();
+  };
+  const besoinMotif = action !== 'deces' && action !== '';
+  const pret = !envoi && !!action && (!besoinMotif || motif.trim().length >= 10) && (action !== 'parent' || !!parent);
+  const choix: [typeof action, string, string, boolean][] = [
+    ['deces', 'Déclarer le décès', 'Après avoir parlé avec la famille. Carte, relances, notifications et répertoire s’arrêtent.', !fini],
+    ['demission', 'Démission', 'La personne quitte la maison. Ses dossiers sont confiés.', gouv && !fini && !sorti && !soi],
+    ['exclusion', 'Exclusion', 'Décision du bureau, motif écrit. La carte est suspendue.', gouv && !fini && !sorti && !soi],
+    ['retour', 'Annuler la sortie', 'La personne revient.', gouv && sorti],
+    ['parent', 'Changer de parent de rattachement', 'Pour un mineur (décès, séparation, placement).', gouv && !!compte.mineur && !fini],
+    ['effacer', 'Effacer le compte', compte.suppression?.statut === 'en_attente' ? 'Le membre l’a demandé. Rien d’identifiant ne reste.' : 'Rien d’identifiant ne reste. À faire à la demande du membre.', gouv && !compte.efface_le && !soi],
+  ];
+  const visibles = choix.filter((c) => c[3]);
+  return (
+    <Feuille titre={`Sortie et fin de compte : ${nomDe(m)}`} ouverte={ouverte} fermer={fermer}
+      pied={fait ? <button className="btn xl plein" onClick={fermer}>Fermer</button> : <><p className="erreur" role="alert">{err}</p>
+        <button className={`btn xl plein${action === 'effacer' || action === 'exclusion' ? ' danger' : ''}`} disabled={!pret} onClick={valider}>
+          {envoi ? 'Enregistrement…' : action ? choix.find((c) => c[0] === action)![1] : 'Choisissez une action'}</button></>}>
+      {fait ? <div className="ad-fait"><Ico n="ok" taille={48} /><p>{fait}</p></div> : (
+        <div className="ad-pile">
+          {compte.suppression?.statut === 'en_attente' && <p className="ad-horsligne">Suppression demandée le {fmtDate(compte.suppression.demande_le, { dateStyle: 'long' })}{compte.suppression.motif ? ` : « ${compte.suppression.motif} »` : ''}. Délai de 30 jours, annulable par le membre.</p>}
+          {!visibles.length ? <p className="muted">Aucune action possible pour votre fonction sur ce compte.</p> : (
+            <div className="tuiles">
+              {visibles.map(([k, l, aide]) => (
+                <button key={k} type="button" className="tuile" aria-pressed={action === k} onClick={() => { setAction(k); setErr(''); }}><b>{l}</b><span>{aide}</span></button>))}
+            </div>)}
+          {action === 'deces' && (
+            <label className="champ"><span>Date du décès (facultative)</span>
+              <input className="input" type="date" max={new Date().toISOString().slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} /></label>)}
+          {action === 'parent' && (
+            <label className="champ"><span>Nouveau parent de rattachement (membre majeur)</span>
+              <select className="input" value={parent} onChange={(e) => setParent(e.target.value)}>
+                <option value="">Choisir…</option>
+                {parents.map((p) => <option key={p.id} value={p.id}>{nomDe(p)}{p.numero_membre ? ` · ${p.numero_membre}` : ''}</option>)}
+              </select></label>)}
+          {besoinMotif && (
+            <label className="champ"><span>Motif (inscrit au journal)</span>
+              <textarea className="input" value={motif} onChange={(e) => setMotif(e.target.value)} maxLength={500} />
+              <small>10 caractères au moins.</small></label>)}
+          {action === 'effacer' && <p className="small">Les dossiers sont clos et vidés de leurs textes, les pièces et photos supprimées, la fiche du registre vidée, le journal purgé de ses données. Les reçus restent (obligation comptable), au nom « Ancien membre ». Refusé si un prêt du Fonds d’avenir n’est pas soldé.</p>}
+        </div>)}
     </Feuille>
   );
 }

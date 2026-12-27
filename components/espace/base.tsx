@@ -44,7 +44,8 @@ const I: Record<string, string> = {
   famille: '<circle cx="12" cy="8.5" r="5"/><path d="M12 13.5V21M8 21h8M12 17l-3-2M12 16l3-2"/>',
   carte: '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><rect x="13.5" y="9" width="5" height="5" rx="1"/><path d="M6 10h4.5M6 14h3"/>',
   agenda: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h3"/>',
-  demandes: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  // Dossier coché (maquettes V9) : la bulle est réservée à Messages, dans l'en-tête
+  demandes: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8.5 13.5l2.5 2.5 4.5-4.5"/>',
   messages: '<path d="M3 5h12v8H7l-4 3z"/><path d="M9 16h8l4 3v-9h-3"/>',
   repertoire: '<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 8h7M9 12h7M9 16h4M3 7h3M3 12h3M3 17h3"/>',
   fiche: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
@@ -81,6 +82,7 @@ export const pictoService = (id: string) => (id === 'famille' ? 'famille-s' : id
 /* ---------------------------------------------------------------- Rubriques */
 export const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'accueil', l: 'Accueil', d: 'Où j’en suis, ce qui se passe' },
+  { k: 'actualites', l: 'Actualités', d: 'Les nouvelles de la maison, ce que les pôles vous envoient' },
   { k: 'famille', l: 'Mon foyer', court: 'Famille', d: 'Mon foyer, mes racines, mon fromager' },
   { k: 'oncles', l: 'Côté mère', d: 'La famille de ma mère' },
   { k: 'repertoire', l: 'Répertoire', d: 'Les membres de la famille : leur fiche, leur famille, leur écrire' },
@@ -93,7 +95,7 @@ export const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'accompagne', l: 'Comment ça marche', d: 'Ce qui se passe après une demande' },
   { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
   { k: 'accompagner', l: 'Accompagner des sorties', d: 'Me positionner sur les sorties qui cherchent des adultes' },
-  { k: 'messages', l: 'Messages', d: 'Les salons de la maison' },
+  { k: 'messages', l: 'Messages', d: 'Mes conversations et les salons de la maison' },
   { k: 'joola', l: 'Apprendre le joola', d: 'Mots, dialogues et phrases du diola fogny' },
   { k: 'moi', l: 'Moi', d: 'Mon profil, mes réglages' },
   { k: 'fiche', l: 'Mes informations', d: 'Ce que la maison sait de moi' },
@@ -102,17 +104,19 @@ export const RUB: { k: string; l: string; court?: string; d: string }[] = [
 ];
 /** Les entrées du menu ; chacune regroupe des rubriques (sous-onglets). */
 export const GROUPES: { k: string; l: string; court: string; d: string; sous: string[] }[] = [
-  { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Où j’en suis, ce qui se passe', sous: ['accueil'] },
+  { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Où j’en suis, les nouvelles de la maison', sous: ['accueil', 'actualites'] },
   { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, mon fromager, côté mère, le suivi de mes proches', sous: ['famille', 'oncles', 'suivi'] },
   { k: 'repertoire', l: 'Répertoire', court: 'Répertoire', d: 'Retrouver un membre : sa fiche, sa famille, lui écrire', sous: ['repertoire'] },
   { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte et mes paiements', sous: ['carte', 'paiements'] },
   { k: 'demandes', l: 'Demandes', court: 'Demandes', d: 'Demander de l’aide, fonds d’avenir, bons plans', sous: ['demandes', 'projet', 'ressources', 'accompagne'] },
   { k: 'agenda', l: 'Agenda', court: 'Agenda', d: 'Événements, billets, sorties à accompagner', sous: ['agenda', 'accompagner'] },
-  { k: 'messages', l: 'Messages', court: 'Messages', d: 'Les salons de la maison', sous: ['messages'] },
+  { k: 'messages', l: 'Messages', court: 'Messages', d: 'Mes conversations et les salons de la maison', sous: ['messages'] },
   { k: 'joola', l: 'Apprendre le joola', court: 'Joola', d: 'Mots, dialogues et phrases du diola fogny', sous: ['joola'] },
   { k: 'moi', l: 'Moi', court: 'Moi', d: 'Mon profil, mes réglages, l’aide', sous: ['moi', 'fiche', 'benevole', 'aide'] },
 ];
 export const groupeDe = (k: string) => GROUPES.find((g) => g.sous.includes(k)) ?? GROUPES[0];
+/** Barre du bas (téléphone), arbitrage du président (27/12, maquettes V9 validées) : Accueil · Famille · Ma carte · Demandes · Moi.
+ *  Messages s'ouvre depuis l'en-tête (bulle avec les non-lus, à côté de la cloche), comme une messagerie. */
 export const BAS = ['accueil', 'famille', 'carte', 'demandes', 'moi'];
 export const lib = (k: string) => RUB.find((r) => r.k === k)!;
 /** mes_acces() : niveau d'accès de la personne connectée (bénévole, pôles, gouvernement). */

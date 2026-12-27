@@ -16,9 +16,13 @@ import { createClient } from '@/lib/supabase/client';
 import { SERVICES, STATUTS_DEMANDE, TON_STATUT, AIDE_STATUTS, fmtDate } from '@/lib/donnees';
 import FicheAide from './FicheAide';
 import ProchaineEtape from './ProchaineEtape';
+import InclusOuPrestation from './InclusOuPrestation';
 import { COLONNES_GUIDE, lireFiche, lireGuide, memeMotif, pairesReponses, piecesDuMotif, type Connu, type FicheEquipe, type Guide } from '@/components/guides/guides';
 import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { paramDossier } from '@/lib/dossier';
+import { confirmer } from '@/components/Confirmer';
+import { toast } from '@/components/Toast';
+import { MESSAGE_PIECE_INTERDITE } from '@/lib/piecesInterdites';
 
 /** Demandes vues depuis le tableau d'un pôle : filtrées sur ce pôle, navigation #<vue>/<pôle>/<demande>. */
 export type DansPole = { vue: Vue; pole: string; nom: string };
@@ -38,7 +42,9 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const [err, setErr] = useState('');
   // Le gouvernement qui est aussi membre actif du pôle lit comme le pôle (niveau « complet ») : chemin habituel
-  const resumeSeulement = gouv && !(dans && mesPoles.some((p) => p.id === dans.pole && p.fonction !== 'jeune_releve'));
+  // B1 : le président, direction de la Solidarité, lit les demandes de santé comme tout responsable du pôle
+  const membreActif = !!dans && mesPoles.some((p) => p.id === dans.pole && p.fonction !== 'jeune_releve');
+  const resumeSeulement = gouv && !membreActif;
   const charger = useCallback(async () => {
     // « * » : prend aussi numero (DOS-…) et beneficiaire_id dès que la base les a (backoffice_dossier.sql), sans casser avant
     let q = sb.from('demandes').select('*');
@@ -59,7 +65,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
       if (r.error.code !== 'PGRST202' && r.error.code !== '42883') { setErr(messageErreur(r.error)); setSuivi([]); return; }
       setResumes(null); // base pas encore à jour : ancien chemin ci-dessous
     }
-    if (gouv) {
+    if (gouv && !membreActif) {
       // Bureau : suivi_demandes (V5 : jamais de demande santé) + détail lisible
       const [s, d] = await Promise.all([sb.rpc('suivi_demandes'), q]);
       if (s.error) setErr(messageErreur(s.error)); else setErr('');
@@ -75,7 +81,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
     setSuivi(lignes.map((x) => ({ id: x.id, service: noms.get(x.service_id) ?? 'Demande', pole: dans?.nom ?? x.pole_id, statut: x.statut, sante: x.sante,
       urgente: x.urgente, objet: x.objet, created_at: x.created_at, updated_at: x.updated_at })).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)));
     setDetail(new Map(lignes.map((x) => [x.id, x])));
-  }, [sb, dans, gouv, resumeSeulement]);
+  }, [sb, dans, gouv, resumeSeulement, membreActif]);
   useEffect(() => { charger(); const t = setInterval(charger, 30000); return () => clearInterval(t); }, [charger]);
 
   if (param && suivi) {
@@ -90,7 +96,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
   const parPole = suivi.filter((x) => pole === 'tous' || x.pole === pole);
   const ouvertes = parPole.filter((x) => ['nouvelle', 'prise_en_charge', 'en_cours'].includes(x.statut));
   const terminees = parPole.filter((x) => ['resolue', 'close'].includes(x.statut));
-  const tri = (a: R, b: R) => Number(b.urgente) - Number(a.urgente) || +new Date(a.created_at) - +new Date(b.created_at);
+  const tri = (a: R, b: R) => Number(!!b.urgente) - Number(!!a.urgente) || +new Date(a.created_at) - +new Date(b.created_at);
   const colonnes: [Statut, R[]][] = vue === 'ouvertes'
     ? (['nouvelle', 'prise_en_charge', 'en_cours'] as Statut[]).map((k) => [k, ouvertes.filter((x) => x.statut === k).sort(tri)])
     : (['resolue', 'close'] as Statut[]).map((k) => [k, terminees.filter((x) => x.statut === k).sort((a, b) => +new Date(b.updated_at) - +new Date(a.updated_at))]);
@@ -99,7 +105,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
     <div className={dans ? 'ad-pile' : 'ad-page'}>
       {dans ? <h2 className="ad-h2">Demandes du pôle</h2> : <header className="ad-titre"><div><p className="lab">Accompagnement</p><h1>Demandes</h1></div></header>}
       {resumeSeulement && resumes && <p className="muted">Vous voyez le résumé des demandes : le contenu, les réponses de la famille et l’échange restent au pôle. Touchez une demande pour ouvrir le dossier de la personne ou la réorienter. Le référent est nommé par la direction du pôle.</p>}
-      {gouv && !resumes && <p className="muted">Les demandes de santé ne sont visibles que du référent et de la direction du pôle Solidarité.</p>}
+      {gouv && !resumes && !membreActif && <p className="muted">Les demandes de santé ne sont visibles que du référent et de la direction du pôle Solidarité.</p>}
       <p className="erreur" role="alert">{err}</p>
       {!dans && <Puces label="Pôle" valeur={pole} changer={setPole} options={[['tous', 'Tous les pôles', suivi.length], ...poles.map((p) => [p, p, suivi.filter((x) => x.pole === p).length] as [string, string, number])]} />}
       <Puces label="État" valeur={vue} changer={setVue} options={[['ouvertes', 'À traiter', ouvertes.length], ['terminees', 'Terminées', terminees.length]]} />
@@ -118,7 +124,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
                           <span className="ad-cd-haut">
                             {s.urgente && <span className="pastille err">Urgent</span>}
                             {s.sante && <span className="pastille"><Ico n="cadenas" taille={18} /> Confidentiel</span>}
-                            <span className="small">{fmtDate(s.created_at, { dateStyle: 'medium' })}</span>
+                            <span className="small">{(d?.numero ?? s.numero) ? `${d?.numero ?? s.numero} · ` : ''}{fmtDate(s.created_at, { dateStyle: 'medium' })}</span>
                           </span>
                           <b>{s.sante && !d ? s.service : (d?.objet ?? s.objet ?? s.service)}</b>
                           <span className="small">{s.service} · {s.pole}</span>
@@ -178,7 +184,10 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const membreHors = (id?: string | null): R | null => (id && nomsHors[id] ? { id, prenom: nomsHors[id].split(' ')[0], nom: nomsHors[id].split(' ').slice(1).join(' ') } : null);
   const [msgs, setMsgs] = useState<R[]>([]);
   const [texte, setTexte] = useState('');
-  const [interne, setInterne] = useState(false);
+  // G2 : le panneau « Prochaine étape » est la façon d'écrire à la famille ; ce champ sert d'abord aux notes internes
+  const [interne, setInterne] = useState(true);
+  const [panneau, setPanneau] = useState(false);
+  const [choixRef, setChoixRef] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState(''); const [ok, setOk] = useState('');
   const [equipe, setEquipe] = useState<R[]>([]);
@@ -215,6 +224,8 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   ] as [string, string, string[]][]).filter(([, v]) => v.trim()) : [];
   const peutModifierGuide = !!guide && (gouv || maFonction === 'responsable' || maFonction === 'adjoint');
   const inserer = (t: string) => {
+    // Avec le panneau, le texte part dans « Réponse à la famille » (un seul chemin, relu, avec récapitulatif)
+    if (panneau) { window.dispatchEvent(new CustomEvent('dk:pe-ajouter', { detail: t })); document.getElementById('t-pe')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     setInterne(false);
     setTexte((x) => (x.trim() ? `${x.trimEnd()}\n\n${t}` : t));
     setTimeout(() => { const z = zoneMessage.current; if (!z) return; z.scrollIntoView({ behavior: 'smooth', block: 'center' }); z.focus({ preventScroll: true }); z.setSelectionRange(z.value.length, z.value.length); }, 60);
@@ -231,24 +242,40 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
     setPrenomPour(''); setProche(null);
     if (!d?.pour_personne_id) return;
     let fini = false;
-    sb.from('personnes').select('prenom,date_naissance,annee_naissance,ville,classe').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => {
+    (async () => {
+      // Lot L8 : personne_de_demande (prénom, âge, mineur, classe, ville ; jamais la date de naissance) ; sinon la table (avant L8)
+      const r = await sb.rpc('personne_de_demande', { p_demande: d.id });
+      let data: R | null = !r.error ? ((Array.isArray(r.data) ? r.data[0] : r.data) as R | null) : null;
+      if (!data) { const t = await sb.from('personnes').select('prenom,date_naissance,annee_naissance,ville,classe').eq('id', d.pour_personne_id).maybeSingle(); data = (t.data as R | null) ?? null; }
       if (fini || !data) return;
-      setProche(data as R);
+      setProche(data);
       if (data.prenom) setPrenomPour(String(data.prenom).trim().split(/\s+/)[0]);
-    });
+    })();
     return () => { fini = true; };
   }, [sb, d?.pour_personne_id]);
   const ageProche = (() => {
     if (!proche) return null;
+    if (proche.age != null) return Number(proche.age);
     if (proche.date_naissance) { const n = new Date(proche.date_naissance); const a = new Date(); let x = a.getFullYear() - n.getFullYear(); if (a < new Date(a.getFullYear(), n.getMonth(), n.getDate())) x--; return x; }
     return proche.annee_naissance ? new Date().getFullYear() - Number(proche.annee_naissance) : null;
   })();
   const pourProche = !!d?.pour_personne_id;
   const pourAutre = !pourProche && typeof (d?.reponses as R | null)?.pour_qui === 'string' ? String((d!.reponses as R).pour_qui) : '';
-  const mineur = ageProche != null && ageProche < 18;
+  const mineur = proche?.mineur === true || (ageProche != null && ageProche < 18);
   const prenomDossier = pourProche ? (prenomPour || 'la personne') : (prenomAuteur || 'la personne');
   const cibleDossier = d ? paramDossier({ personne: d.beneficiaire_id ?? d.pour_personne_id, profil: d.auteur_id, demande: d.id }) : null;
   const ouvrirDossier = cibleDossier ? () => aller('dossier', cibleDossier) : undefined;
+  // « Répondre sans écrire » (aînés) : la famille a demandé à être appelée
+  const prefereOral = msgs.some((m) => d && m.auteur_id === d.auteur_id && !m.interne && /^(Appelez-moi plutôt|Je n’ai pas compris)/.test(String(m.contenu ?? '')));
+  const deuil = !!d && d.service_id === 'sante' && /^deuil$/i.test(String(d.motif ?? '').trim());
+  const [rassemblement, setRassemblement] = useState<{ disponible: boolean; id?: string | null } | null>(null);
+  useEffect(() => {
+    setRassemblement(null);
+    if (!deuil || !d) return;
+    let fini = false;
+    sb.rpc('rassemblement_de_demande', { p_demande: d.id }).then(({ data, error }) => { if (!fini && !error && data) setRassemblement(data as { disponible: boolean; id?: string | null }); });
+    return () => { fini = true; };
+  }, [sb, deuil, d]);
   const referent = d?.referent_id ? (gouv ? membres.find((m) => m.id === d.referent_id) : (d.referent_id === moi.id ? moi : membreHors(d.referent_id))) : null;
 
   const chargerMsgs = useCallback(async () => {
@@ -281,13 +308,33 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
     if (!data?.length) { setErr(d.auteur_id === moi?.id ? 'Vous êtes l’auteur de cette demande : une autre personne du pôle doit la traiter.' : d.sante ? 'Cette demande de santé est réservée au référent et à la direction du pôle.' : 'Rien n’a été enregistré : vous ne pouvez pas traiter cette demande.'); return; }
     setOk(msgOk); recharger();
   };
+  // B2 : « Résolue » et « Clôturée » préviennent la famille : on demande confirmation
+  const changerStatut = async (k: Statut) => {
+    if (!d || statut === k) return;
+    if (k === 'resolue' || k === 'close') {
+      const ok = await confirmer({ question: `La famille sera prévenue que sa demande est ${k === 'close' ? 'fermée' : 'réglée'}.`, detail: panneau ? 'Pour lui écrire un mot de clôture, utilisez plutôt « Clore avec solution » dans le panneau Prochaine étape.' : undefined, oui: k === 'close' ? 'Clôturer' : 'Marquer réglée', non: 'Annuler', danger: k === 'close' });
+      if (!ok) return;
+    }
+    await maj({ statut: k }, `Statut : ${STATUTS_DEMANDE[k]}.`);
+  };
+  const attribuer = async () => {
+    if (!d || choixRef === null || choixRef === (d.referent_id ?? '')) return;
+    const nom = equipe.find((m) => m.id === choixRef);
+    if (!(await confirmer({ question: choixRef ? `Confier la demande à ${nomDe(nom ?? {})} ?` : 'Retirer le référent ?', detail: choixRef ? 'La personne et la famille sont prévenues.' : undefined, oui: 'Confirmer' }))) return;
+    await maj({ referent_id: choixRef || null, ...(choixRef && statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Référent mis à jour.');
+    setChoixRef(null);
+  };
   const envoyer = async () => {
     if (!d || !texte.trim()) return;
+    if (!interne) {
+      if (pieceInterdite(texte)) { setErr(MESSAGE_PIECE_INTERDITE); return; }
+      if (!(await confirmer({ question: `Envoyer ce message à ${prenomAuteur || 'la famille'} ?`, detail: texte.trim().slice(0, 240), oui: 'Envoyer' }))) return;
+    }
     setEnvoi(true); setErr('');
     const { error } = await sb.from('demande_messages').insert({ demande_id: d.id, contenu: texte.trim(), interne });
     setEnvoi(false);
     if (error) { setErr(messageErreur(error)); return; }
-    setTexte(''); chargerMsgs();
+    setTexte(''); chargerMsgs(); toast(interne ? 'Note ajoutée.' : 'Message envoyé à la famille.');
   };
 
   const statut = (d?.statut ?? s.statut) as Statut;
@@ -315,7 +362,8 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             {s.urgente && <span className="pastille err grande">Urgent</span>}
             {s.sante && <span className="pastille grande"><Ico n="cadenas" taille={18} /> Confidentiel</span>}
             {d && <span className={`pastille grande${referent ? '' : ' att'}`}>{referent ? `Référent : ${nomDe(referent)}` : d.referent_id ? 'Référent désigné' : 'Sans référent'}</span>}
-            {pourProche && <span className="pastille grande">Pour : {prenomPour || 'un proche'}</span>}
+            {pourProche && <span className="pastille grande">Pour : {prenomPour || 'un proche'}{mineur ? ' (mineur)' : ''}</span>}
+            {prefereOral && <span className="pastille grande att"><Ico n="tel" taille={18} /> Préfère l’oral</span>}
           </div>
           {d && <p className="ad-pour" style={{ margin: '10px 0 0', fontSize: 20 }}><b>Pour : {pourProche ? [prenomPour || 'un proche', ageProche != null ? `${ageProche} ans` : '', proche?.ville].filter(Boolean).join(', ') : pourAutre ? pourAutre.replace(/^Un autre proche : /, '') : (prenomAuteur || 'la personne elle-même')}</b>
             {(pourProche || pourAutre) && prenomAuteur ? <> · demandé par {nomAuteur || prenomAuteur}</> : null}</p>}
@@ -370,16 +418,17 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             <div className="ad-barre">
               {d.referent_id !== moi.id && <button className="btn" onClick={() => maj({ referent_id: moi.id, ...(statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Vous êtes référent de cette demande.')}>Je m’en occupe</button>}
               {peutAttribuer && <label className="champ"><span>Attribuer à…</span>
-                <select className="input" value={d.referent_id ?? ''} onChange={(e) => maj({ referent_id: e.target.value || null, ...(e.target.value && statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Référent mis à jour.')}>
+                <select className="input" value={choixRef ?? d.referent_id ?? ''} onChange={(e) => setChoixRef(e.target.value)}>
                   <option value="">Personne</option>
                   {equipe.map((m) => <option key={m.id} value={m.id}>{nomDe(m)}</option>)}
                 </select></label>}
+              {peutAttribuer && choixRef !== null && choixRef !== (d.referent_id ?? '') && <button className="btn o" onClick={attribuer}>Attribuer</button>}
             </div>
             <fieldset className="ad-fs"><legend className="lab">Statut</legend>
               <ol className="ad-statuts">
                 {ORDRE.map((k, i) => (
                   <li key={k}>
-                    <button type="button" className="puce-choix" aria-pressed={statut === k} onClick={() => statut !== k && maj({ statut: k }, `Statut : ${STATUTS_DEMANDE[k]}.`)}>
+                    <button type="button" className="puce-choix" aria-pressed={statut === k} onClick={() => changerStatut(k)}>
                       {i + 1}. {STATUTS_DEMANDE[k]}
                     </button>
                   </li>
@@ -404,18 +453,28 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             </section>
           )}
 
+          {deuil && rassemblement?.disponible && (
+            <section className="panneau ad-pile ad-o4">
+              <h2 className="ad-h2">Le rassemblement</h2>
+              <p className="small" style={{ margin: 0 }}>Veillée, présences, messages et voitures : seulement avec l’accord de la famille pour l’annonce.</p>
+              <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => aller('communication', rassemblement.id ? `rassemblements/${rassemblement.id}` : `rassemblements/nouveau/${d.id}`)}>
+                {rassemblement.id ? 'Ouvrir le rassemblement' : 'Préparer le rassemblement'}</button>
+            </section>)}
+
           {d.pour_personne_id && !mineur && (
             <section className="panneau ad-pile ad-o5">
               <h2 className="ad-h2">Rapport pour la famille</h2>
-              <p className="small" style={{ margin: 0 }}>Cette demande est faite pour un parent. Après chaque visite, courses ou démarche, écrivez ce qui a été fait : ses enfants référents le lisent dans leur espace.</p>
+              <p className="small" style={{ margin: 0 }}>Cette demande est faite pour un proche. Après chaque visite, courses ou démarche, écrivez ce qui a été fait : ses enfants référents le lisent dans leur espace.</p>
               <EcrireRapport personneDepart={d.pour_personne_id} demande={d.id} />
             </section>
           )}
 
           {/* Parcours de réponse : prochaine étape, actions en un clic, réponse type, « Confirmer et envoyer » (absent si la base n'est pas à jour) */}
-          {peutTraiter && !['resolue', 'close'].includes(d.statut) && <div className="ad-o5 pe-pleine"><ProchaineEtape demande={d.id} onEnvoye={() => { chargerMsgs(); recharger(); }} /></div>}
+          {peutTraiter && !['resolue', 'close'].includes(d.statut) && <div className="ad-o5 pe-pleine"><ProchaineEtape demande={d.id} onEnvoye={() => { chargerMsgs(); recharger(); }} onCharge={setPanneau} /></div>}
+          {/* L2b : « Inclus ou prestation ? » et passerelle vers l'avocate (pôle Juridique, jamais la santé) */}
+          {peutTraiter && d.pole_id === 'juridique' && !d.sante && !['resolue', 'close'].includes(d.statut) && <div className="ad-o5"><InclusOuPrestation demande={d.id} prenom={prenomAuteur} inserer={inserer} fait={() => { chargerMsgs(); recharger(); }} /></div>}
 
-          <section className="panneau ad-pile ad-fil-zone ad-o5">
+          <section className="panneau ad-pile ad-fil-zone ad-o5 ad-fil-avant">
             <h2 className="ad-h2">Échanges</h2>
             {!peutTraiter ? <p className="muted">Les échanges avec la famille sont réservés au responsable, à l’adjoint et aux chargés de mission du pôle.</p>
               : !msgs.length ? <p className="muted">Aucun message. Écrivez au membre pour lui dire que sa demande est prise en charge.</p> : (
@@ -430,12 +489,12 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             )}
             {peutTraiter && <>
             <div className="puces" role="group" aria-label="Type de message">
-              <button type="button" className="puce-choix" aria-pressed={!interne} onClick={() => setInterne(false)}>Message à la famille</button>
               <button type="button" className="puce-choix" aria-pressed={interne} onClick={() => setInterne(true)}>Note interne</button>
+              <button type="button" className="puce-choix" aria-pressed={!interne} onClick={() => setInterne(false)}>Message à la famille{panneau ? ' (hors panneau)' : ''}</button>
             </div>
             <label className="champ"><span>{interne ? 'Note interne (invisible de la famille)' : `Message à ${prenomAuteur || 'la personne'}`}</span>
               <textarea ref={zoneMessage} className="input" value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={4000} /></label>
-            <button className="btn" disabled={envoi || !texte.trim()} onClick={envoyer}>{envoi ? 'Envoi…' : interne ? 'Ajouter la note' : 'Envoyer au membre'}</button>
+            <button className="btn" disabled={envoi || !texte.trim()} onClick={envoyer}>{envoi ? 'Envoi…' : interne ? 'Ajouter la note' : 'Envoyer à la famille'}</button>
             </>}
           </section>
         </div>
@@ -471,7 +530,7 @@ function Reorienter({ demande, serviceActuel, fait }: { demande: string; service
     if (!ouvert) return;
     sb.from('services').select('id,nom,confidentiel').order('ordre').then(({ data }) => {
       const lus = ((data as R[]) ?? []).length ? (data as R[]) : (SERVICES as R[]);
-      setServices(lus.filter((x) => !x.confidentiel && x.id !== 'sante' && x.id !== serviceActuel));
+      setServices(lus.filter((x) => !x.confidentiel && x.id !== 'sante' && x.id !== 'rappel' && x.id !== serviceActuel));
     });
   }, [sb, ouvert, serviceActuel]);
   const valider = async () => {
@@ -481,7 +540,7 @@ function Reorienter({ demande, serviceActuel, fait }: { demande: string; service
       setErr(error.code === 'PGRST202' || error.code === '42883' ? 'La réorientation arrive avec la mise à jour de la base.' : error.code === 'P0001' && error.message ? error.message : messageErreur(error));
       return;
     }
-    setOuvert(false); setOk('Demande réorientée : le nouveau pôle est prévenu.'); await fait();
+    setOuvert(false); setOk('Demande réorientée : le nouveau pôle et la famille sont prévenus.'); toast('Demande réorientée.'); await fait();
   };
   if (!ouvert) return <>{ok && <p className="succes" role="status">{ok}</p>}<button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Ce n’est pas pour ce pôle : réorienter</button></>;
   return (
@@ -489,7 +548,7 @@ function Reorienter({ demande, serviceActuel, fait }: { demande: string; service
       <label className="champ"><span>Vers quel service ?</span>
         <select className="input" value={choix} onChange={(e) => setChoix(e.target.value)} required>
           <option value="">Choisir…</option>{services.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>
-      <p className="small" style={{ margin: 0 }}>Le référent est retiré et le nouveau pôle est prévenu. Une demande de santé ne se réoriente pas.</p>
+      <p className="small" style={{ margin: 0 }}>Le référent est retiré, le nouveau pôle et la famille sont prévenus, le parcours repart de zéro. Une demande de santé ne se réoriente pas ; un pôle sans personne pour répondre est refusé.</p>
       <span className="em-actions"><button className="btn sm" disabled={!choix}>Réorienter</button>
         <button type="button" className="btn sm o" onClick={() => setOuvert(false)}>Annuler</button></span>
       {err && <p className="erreur" role="alert">{err}</p>}

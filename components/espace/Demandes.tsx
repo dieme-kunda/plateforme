@@ -13,39 +13,122 @@ import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/compo
 import { ACCORD_SANTE, COLONNES_GUIDE, demandeUrgence, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { messageErreur } from '@/components/famille/commun';
 import { POLES, SERVICES, STATUTS_DEMANDE, fmtDate, fmtHeure } from '@/lib/donnees';
+import { echeanceLisible } from '@/lib/parcours';
+import { toast } from '@/components/Toast';
 import { type Aller, ETAPES_ACCOMP, lireMesDemandes, MOTIFS, Picto, pictoService, type R, URGENCE, URGENCE_TEL } from './base';
 import { FeuilleService, Urgence } from './commun';
 import { BandeauCarte, CommentPayer } from './Paiements';
+import { type Avocate, type DemandeAvocat, lireAvocate, nomCourt, ouverte as avOuverte } from '@/components/avocate/commun';
+import { InclusPrestation, PhotoAvocate } from '@/components/avocate/CarteAvocate';
+import PageJuridique from '@/components/avocate/PageJuridique';
+import DemandeAvocate from '@/components/avocate/DemandeAvocate';
+import SuiviAvocate, { LigneAvocat } from '@/components/avocate/SuiviAvocate';
+import EspaceAvocate from '@/components/avocate/EspaceAvocate';
 
 const MODES = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)'], ['email', 'Par e-mail']];
 const CRENEAUX = ['Le matin', 'L’après-midi', 'Le soir', 'Le week-end'];
 const FRISE = ['nouvelle', 'prise_en_charge', 'en_cours', 'resolue'];
 const nomPole = (id?: string | null) => POLES.find((x) => x.id === id)?.nom ?? 'concerné';
+/** Service « Être rappelé » : jamais une tuile, seulement le bouton « Être rappelé ». */
+const tuiles = (l: R[]) => l.filter((x) => x.id !== 'rappel');
+const estDeuil = (service?: string, motif?: string) => service === 'sante' && /^deuil$/i.test((motif ?? '').trim());
+/** Motifs scolaires : la demande est pour un enfant (« Pour quel enfant ? »). */
+const MOTIFS_ENFANT = /^(école de mon enfant|aide aux devoirs|orientation|cours du soir)/i;
+const BROUILLON = 'dk-brouillon-demande';
+const lireBrouillon = (): R | null => { try { const b = JSON.parse(sessionStorage.getItem(BROUILLON) ?? 'null'); return b && Date.now() - (b.t ?? 0) < 24 * 3600e3 ? b : null; } catch { return null; } };
+const effacerBrouillon = () => { try { sessionStorage.removeItem(BROUILLON); } catch { /* rien */ } };
+/** Numéro de dossier, avec « Copier » (à donner si l'on appelle la maison). */
+export function NumeroDossier({ numero }: { numero?: string | null }) {
+  if (!numero) return null;
+  const copier = async () => { try { await navigator.clipboard.writeText(numero); toast('Numéro copié.'); } catch { toast(`Votre numéro : ${numero}`); } };
+  return <span className="es-dos">Dossier {numero}<button type="button" className="lien" onClick={copier} aria-label={`Copier le numéro ${numero}`}>Copier</button></span>;
+}
+/** Bouton « Un décès dans la famille » : un seul écran, urgent d'office (aussi pour l'accueil, lot L6). */
+export function BoutonDeces({ ouvrir }: { ouvrir: () => void }) {
+  return (
+    <button type="button" className="es-deces" onClick={ouvrir}>
+      <b>Un décès dans la famille</b>
+      <span>Dites-le-nous en un écran : une personne de la maison vous rappelle, même le soir. Seul le pôle Solidarité le lit.</span>
+    </button>
+  );
+}
 
 export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: Aller; extra: R }) {
   const sb = createClient();
   const [services, setServices] = useState<R[]>(SERVICES as R[]);
   const [liste, setListe] = useState<R[] | null>(null);
-  const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail'>(extra.service || extra.nouvelle ? 'nouvelle' : extra.voir ? 'detail' : 'liste');
-  const [voir, setVoir] = useState<string | null>(extra.voir ?? null);
-  const [depart, setDepart] = useState<{ service?: string; motif?: string; offre?: R }>({ service: extra.service, motif: extra.motif });
+  // #demandes/nouvelle[/étape], #demandes/deces, #demandes/rappel, #demandes/<id> : le bouton Retour du téléphone reste dans la rubrique
+  const route = String(extra.voir ?? '');
+  const routeNouvelle = /^nouvelle(\/\d)?$/.test(route);
+  const routeDeces = route === 'deces' || !!extra.deces;
+  const routeRappel = route === 'rappel' || !!extra.rappel;
+  // L2b : #demandes/juridique (page du pôle), #demandes/avocate (espace de l'avocate), #demandes/avocat/<id> (suivi),
+  // #demandes/avocat-rdv, #demandes/avocat-contrat, #demandes/avocat-confirmer/<id> (formulaire)
+  const routeAvocat = /^(juridique|avocate|avocat\/.+|avocat-rdv|avocat-contrat|avocat-confirmer\/.+)$/.test(route) ? route : (extra.juridique ? 'juridique' : '');
+  const [av, setAv] = useState<string>(routeAvocat);
+  const [avocate, setAvocate] = useState<Avocate | null>(null);
+  const [mesAvocat, setMesAvocat] = useState<DemandeAvocat[] | null>(null);
+  const [aRepondreAvocate, setARepondreAvocate] = useState(0);
+  const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail' | 'rappel'>(routeRappel ? 'rappel' : extra.service || extra.nouvelle || routeNouvelle || routeDeces ? 'nouvelle' : extra.voir && !routeAvocat ? 'detail' : 'liste');
+  const [voir, setVoir] = useState<string | null>(extra.voir && !routeNouvelle && !routeDeces && !routeRappel && !routeAvocat ? extra.voir : null);
+  const [depart, setDepart] = useState<{ service?: string; motif?: string; offre?: R; deces?: boolean; etape?: number }>(
+    routeDeces ? { service: 'sante', motif: 'Deuil', deces: true } : { service: extra.service, motif: extra.motif, etape: routeNouvelle ? (route.includes('/') ? Number(route.split('/')[1]) : 1) : undefined });
+  const ouvrir = (v: 'nouvelle' | 'detail' | 'rappel', h: string) => { if (location.hash !== `#demandes/${h}`) history.pushState({ dk: 'demandes' }, '', `#demandes/${h}`); setVue(v); };
+  const versListe = () => { if (history.state?.dk === 'demandes' && !history.state?.fin) history.back(); else { if (location.hash.startsWith('#demandes/')) history.replaceState(null, '', '#demandes'); setAv(''); setVue('liste'); charger(); } };
+  const ouvrirAv = (h: string, remplacer = false) => { const u = `#demandes/${h}`; if (location.hash !== u) (remplacer ? history.replaceState : history.pushState).call(history, { dk: 'demandes', fin: remplacer || undefined }, '', u); setAv(h); window.scrollTo({ top: 0 }); };
   // Sans carte : le service demandé (tuile de l'accueil, lien du site public) s'ouvre en feuille explicative
   const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
-    lireMesDemandes(sb, p.id, 'id,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id,auteur_id')
+    lireMesDemandes(sb, p.id, 'id,numero,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id,auteur_id')
       .then(setListe);
+    // L'avocate : fiche (réglage) et mes demandes ; repli silencieux si la base n'est pas à jour
+    lireAvocate(sb).then((a) => {
+      setAvocate(a);
+      if (a.moi) sb.rpc('demandes_avocate').then(({ data }) => setARepondreAvocate(((data as DemandeAvocat[]) ?? []).filter((x) => x.statut === 'demandee').length));
+    });
+    sb.rpc('mes_demandes_avocate').then(({ data, error }) => setMesAvocat(error ? [] : ((data as DemandeAvocat[]) ?? [])));
   }, [sb, p.id]);
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [vue]);
 
+  // ---- L'avocate de l'organisation (lot L2b) : accessible aussi sans carte active (prestation facturée par l'avocate)
+  if (av) {
+    const a = avocate ?? { affiche: false };
+    if (avocate === null || mesAvocat === null) return <p className="muted" aria-live="polite">…</p>;
+    if (av === 'avocate') return a.moi ? <EspaceAvocate retour={versListe} /> : <p className="muted">Cet espace est réservé à l’avocate de l’organisation.</p>;
+    if (av === 'juridique') return <PageJuridique a={a} mesDemandes={mesAvocat} retour={versListe} ouvrir={(id) => ouvrirAv(`avocat/${id}`)}
+      demander={(t) => ouvrirAv(t === 'contrat' ? 'avocat-contrat' : 'avocat-rdv')}
+      faireDemande={() => { setAv(''); setDepart({ service: 'demarches' }); ouvrir('nouvelle', 'nouvelle'); }} />;
+    if (av === 'avocat-rdv' || av === 'avocat-contrat' || av.startsWith('avocat-confirmer/')) {
+      const prop = av.startsWith('avocat-confirmer/') ? mesAvocat.find((x) => x.id === av.split('/')[1]) ?? null : null;
+      return <DemandeAvocate p={p} a={a} type={av === 'avocat-contrat' ? 'contrat' : 'rdv'} proposition={prop} fermer={versListe}
+        fini={(id) => { charger(); ouvrirAv(`avocat/${id}`, true); }} />;
+    }
+    const d = mesAvocat.find((x) => x.id === av.split('/')[1]);
+    if (!d) return <div className="es-pile"><p>Cette demande n’est plus disponible.</p><button className="btn o" onClick={versListe}>Mes demandes</button></div>;
+    return <SuiviAvocate d={d} a={a} retour={versListe} actualiser={charger} confirmer={() => ouvrirAv(`avocat-confirmer/${d.id}`)} />;
+  }
+  const entreeAvocate = (
+    <>
+      {avocate?.moi && <button type="button" className="av-entree" onClick={() => ouvrirAv('avocate')}>
+        <PhotoAvocate a={avocate} /><span><b>Mon espace avocate</b><small>Les demandes de rendez-vous et de contrats</small></span>
+        {aRepondreAvocate > 0 ? <span className="av-compte" aria-label={`${aRepondreAvocate} à répondre`}>{aRepondreAvocate}</span> : <i aria-hidden="true">›</i>}</button>}
+      {avocate && !avocate.moi && <button type="button" className="av-entree" onClick={() => ouvrirAv('juridique')}>
+        <PhotoAvocate a={avocate} /><span><b>Juridique et avocate</b><small>{avocate.affiche && avocate.prenom ? `Être défendu, divorcer, un contrat : rendez-vous avec ${avocate.prenom}, l’avocate de la famille` : 'Ce qui est inclus, et le rendez-vous avec l’avocate de l’organisation'}</small></span><i aria-hidden="true">›</i></button>}
+      {!!mesAvocat?.length && <div style={{ display: 'grid', gap: 10 }}><p className="es-lab" style={{ margin: 0 }}>Avec l’avocate</p>
+        {mesAvocat.filter((x) => avOuverte(x.statut) || Date.now() - +new Date(x.maj_le) < 30 * 86400e3).map((x) => <LigneAvocat key={x.id} d={x} ouvrir={() => ouvrirAv(`avocat/${x.id}`)} />)}</div>}
+    </>
+  );
+
   if (!valide) return (
     <div className="es-pile">
       <div className="es-titre"><h2>Demandes d’accompagnement</h2></div>
+      {entreeAvocate}
       <BandeauCarte aller={aller} />
       <Urgence compact />
       <p className="es-lab" style={{ margin: 0 }}>Touchez un service pour savoir ce qu’il fait pour vous</p>
-      <div className="es-services" aria-label="Les neuf services">{services.map((s) => (
+      <div className="es-services" aria-label="Les neuf services">{tuiles(services).map((s) => (
         <button key={s.id} type="button" className="tuile es-service verrou" aria-haspopup="dialog" onClick={() => setDecouvrir(s)}>
           <Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span>
           <span className="pastille att es-requise">Carte requise</span></button>))}</div>
@@ -59,35 +142,41 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
     </div>
   );
 
-  if (vue === 'nouvelle') return <NouvelleDemande key={`${depart.service}-${depart.motif}`} p={p} services={services} depart={depart.service} motifDepart={depart.motif} offre={depart.offre} pour={extra.pour} annuler={() => setVue('liste')}
-    fini={(id) => { charger(); setVoir(id); setVue('detail'); }} />;
+  if (vue === 'rappel') return <EtreRappele p={p} services={services} fermer={versListe} fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
+  if (vue === 'nouvelle') return <NouvelleDemande key={`${depart.service}-${depart.motif}-${depart.deces ? 'd' : ''}`} p={p} services={services} depart={depart.service} motifDepart={depart.motif} offre={depart.offre} pour={extra.pour}
+    deces={!!depart.deces} etapeDepart={depart.etape} annuler={versListe} avocate={avocate} versJuridique={() => { effacerBrouillon(); setVue('liste'); ouvrirAv('juridique', true); }}
+    fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
 
   const d = liste?.find((x) => x.id === voir);
-  if (vue === 'detail' && d) return <DetailDemande p={p} d={d} services={services} actualiser={charger}
-    retour={() => { if (location.hash.startsWith('#demandes/')) history.replaceState(null, '', '#demandes'); setVue('liste'); charger(); }} />;
+  if (vue === 'detail' && d) return <DetailDemande p={p} d={d} services={services} actualiser={charger} aller={aller} retour={versListe} />;
 
   return (
     <div className="es-pile">
       <div className="es-titre"><h2>Mes demandes</h2><p>Une question, un courrier, un projet, une épreuve : dites-le-nous, une personne de la maison vous recontacte.</p></div>
-      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => { setDepart({}); setVue('nouvelle'); }}><Picto n="plus" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 2.2 }} />Faire une demande</button>
+      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => { setDepart({}); ouvrir('nouvelle', 'nouvelle'); }}><Picto n="plus" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 2.2 }} />Faire une demande</button>
+      <div className="es-actions" style={{ marginTop: 0 }}>
+        <button type="button" className="btn o" onClick={() => ouvrir('rappel', 'rappel')}><Picto n="tel" style={{ width: 22, height: 22, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Être rappelé par la maison</button>
+      </div>
+      <BoutonDeces ouvrir={() => { setDepart({ service: 'sante', motif: 'Deuil', deces: true }); ouvrir('nouvelle', 'deces'); }} />
       <Urgence compact />
+      {entreeAvocate}
       {liste === null ? <p className="muted">…</p> : liste.length ? (
         <div style={{ display: 'grid', gap: 12 }}>
           {liste.map((x) => {
             const s = services.find((y) => y.id === x.service_id);
             return (
-              <button key={x.id} className="es-dem" onClick={() => { setVoir(x.id); setVue('detail'); }}>
-                <div className="es-dem-tete"><Picto n={pictoService(x.service_id)} /><div><b>{x.objet}</b><span>{s?.nom ?? 'Demande'}{x.pour_prenom ? ` · pour ${x.pour_prenom}` : ''} · envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}{x.urgente ? ' · urgente' : ''}</span></div></div>
+              <button key={x.id} className="es-dem" onClick={() => { setVoir(x.id); ouvrir('detail', x.id); }}>
+                <div className="es-dem-tete"><Picto n={pictoService(x.service_id)} /><div><b>{x.objet}</b><span>{x.numero ? `${x.numero} · ` : ''}{s?.nom ?? 'Demande'}{x.pour_prenom ? ` · pour ${x.pour_prenom}` : ''} · envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}{x.urgente ? ' · urgente' : ''}</span></div></div>
                 <Frise statut={x.statut} />
               </button>);
           })}
         </div>
       ) : (
         <div className="es-vide"><p>Vous n’avez pas encore fait de demande. Un courrier à comprendre, une question de retraite, un enfant qui cherche un stage ? Nous sommes là.</p>
-          <button className="btn" onClick={() => { setDepart({}); setVue('nouvelle'); }}>Faire une demande</button></div>
+          <button className="btn" onClick={() => { setDepart({}); ouvrir('nouvelle', 'nouvelle'); }}>Faire une demande</button></div>
       )}
       <button className="lien" style={{ justifySelf: 'start' }} onClick={() => aller('accompagne')}>Comment on vous accompagne →</button>
-      <CoinEmploi p={p} demander={(service, motif, offre) => { setDepart({ service, motif, offre }); setVue('nouvelle'); }} />
+      <CoinEmploi p={p} demander={(service, motif, offre) => { setDepart({ service, motif, offre }); ouvrir('nouvelle', 'nouvelle'); }} />
     </div>
   );
 }
@@ -108,37 +197,54 @@ function Frise({ statut, annulee }: { statut: string; annulee?: boolean }) {
   );
 }
 
-function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annuler, fini }: { p: R; services: R[]; depart?: string; motifDepart?: string; offre?: R; pour?: string; annuler: () => void; fini: (id: string) => void }) {
+const ACCORDS_PERSONNE = (pr: string) => [`${pr} est d’accord`, `${pr} ne peut pas répondre en ce moment`, 'Pas encore demandé'];
+const ETAPES_DEUIL: [string, string][] = [
+  ['Une personne de la maison vous rappelle.', 'La permanence décès est prévenue tout de suite, même le soir. Gardez votre téléphone près de vous.'],
+  ['Nous faisons les premières démarches avec vous.', 'Déclaration, obsèques ou rapatriement au Sénégal, papiers : vous recevez les fiches utiles, pas à pas.'],
+  ['Rien n’est annoncé sans votre accord.', 'Seul le pôle Solidarité lit votre demande. La famille Diémé Kunda n’est prévenue que si vous le voulez.'],
+];
+
+function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces, etapeDepart, annuler, fini, avocate, versJuridique }: { p: R; services: R[]; depart?: string; motifDepart?: string; offre?: R; pour?: string; deces?: boolean; etapeDepart?: number; annuler: () => void; fini: (id: string) => void; avocate?: Avocate | null; versJuridique?: () => void }) {
   const sb = createClient();
-  const [etape, setEtape] = useState(depart ? 2 : 1);
+  // Brouillon gardé dans le téléphone (un mauvais toucher, le bouton Retour, un appel : rien n'est perdu)
+  const [brouillon] = useState<R | null>(() => {
+    const b = lireBrouillon();
+    if (!b || offre || deces) return null;
+    if (depart && b.f?.service_id !== depart) return null;
+    return b;
+  });
+  const [etape, setEtape] = useState<number>(brouillon ? Math.min(4, Math.max(1, Number(etapeDepart ?? brouillon.etape ?? 2))) : deces ? 2 : depart ? 2 : 1);
   const [sens, setSens] = useState<'d' | 'g'>('d');
-  const [f, setF] = useState({ service_id: depart ?? '', objet: offre ? `Offre de la famille : ${offre.titre}`.slice(0, 200) : motifDepart ?? '', motif: motifDepart ?? '', precisions: '', urgente: false as boolean | null,
+  const [f, setF] = useState(() => brouillon?.f ?? { service_id: depart ?? '', objet: offre ? `Offre de la famille : ${offre.titre}`.slice(0, 200) : motifDepart ?? '', motif: motifDepart ?? '', precisions: '', urgente: (deces ? true : null) as boolean | null,
     mode: p.telephone ? 'appel' : 'email', tel: p.telephone ?? '', email: p.email ?? '', creneaux: [] as string[] });
   const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
-  const [envoyee, setEnvoyee] = useState<string | null>(null);
-  // Demande pour un parent dont je suis référent (ses autres référents la suivent aussi)
+  const [envoyee, setEnvoyee] = useState<{ id: string; numero?: string | null } | null>(null);
   const [proches, setProches] = useState<R[]>([]);
-  const [pourQui, setPourQui] = useState<string>(pour ?? '');
-  const [pourAutre, setPourAutre] = useState(''); // « Un autre proche (précisez) » : prénom et lien, en texte
-  const [accord, setAccord] = useState(false);    // santé : accord explicite avant les questions
-  const [pieceDepot, setPieceDepot] = useState<File | null>(null); // pièce « au dépôt » (photo du courrier, CV)
-  // Coordonnées déjà connues : l'étape « Comment vous joindre ? » ne s'ouvre que pour les changer
+  const [pourQui, setPourQui] = useState<string>(brouillon?.pourQui ?? pour ?? '');
+  const [pourAutre, setPourAutre] = useState<string>(brouillon?.pourAutre ?? '');
+  const [accord, setAccord] = useState<boolean>(!!brouillon?.accord);
+  const [accordPersonne, setAccordPersonne] = useState<string>(brouillon?.accordPersonne ?? '');
+  const [annonce, setAnnonce] = useState<string>(brouillon?.annonce ?? '');
+  const [pieceDepot, setPieceDepot] = useState<File | null>(null);
   const contactConnu = !!(p.telephone || p.email);
   const [contactOuvert, setContactOuvert] = useState(!contactConnu);
   useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setProches(((data as R[]) ?? []).filter((x) => x.referent && !x.decede))); }, [sb]);
-  // Mes enfants (même sans l'application) : stage, emploi, orientation, c'est souvent le parent qui fait la demande
   const [enfants, setEnfants] = useState<R[]>([]);
   useEffect(() => { sb.rpc('mes_enfants').then(({ data }) => setEnfants(((data as R[]) ?? []).map((x) => ({ ...x, personne_id: x.id, enfant: true })))); }, [sb]);
   const [recherche, setRecherche] = useState<Recherche>(() => rechercheVide());
   const [avert, setAvert] = useState('');
-  // « Pour qui ? » : moi, mes proches suivis, mes enfants, ou un autre proche (BACKOFFICE_CONTRAT §6.2)
+  const modeDeuil = deces || estDeuil(f.service_id, f.motif);
   const pourEnfants = ['emploi', 'jeunesse', 'demarches', 'sante', 'culture'].includes(f.service_id);
   const pourListe = [...(pourEnfants ? enfants : []), ...proches.filter((x) => !enfants.some((e) => e.personne_id === x.personne_id) || !pourEnfants)];
   const procheChoisi = pourListe.find((x) => x.personne_id === pourQui);
   const pourUnAutre = pourEnfants && pourQui === 'autre';
   const blocEmploi = estRechercheEmploi(f.service_id, f.motif);
-  // Le type suit le motif et la personne : « Trouver un stage » pour un enfant de 14 ans → stage de 3e
   const enfantChoisi = enfants.find((x) => x.personne_id === pourQui);
+  // G9 : motif scolaire → la demande est pour un enfant ; un seul enfant : choisi d'office
+  const pourUnEnfant = MOTIFS_ENFANT.test(f.motif) && enfants.length > 0;
+  useEffect(() => {
+    if (pourUnEnfant && enfants.length === 1 && !pourQui) setPourQui(enfants[0].personne_id);
+  }, [pourUnEnfant, enfants, pourQui]);
   useEffect(() => {
     if (!blocEmploi) return;
     const a = enfantChoisi?.age as number | undefined;
@@ -148,63 +254,92 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
   }, [blocEmploi, f.motif, enfantChoisi, offre]);
   const nomProche = (x: R) => (x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'mon proche');
   const objetRef = useRef<HTMLInputElement>(null);
-  // Guides d'accompagnement : motifs proposés et questions posées tout de suite à la famille (sans guide : comme avant)
   const [guides, setGuides] = useState<Guide[]>([]);
-  const [valeurs, setValeurs] = useState<Valeurs>({});
+  const [valeurs, setValeurs] = useState<Valeurs>(brouillon?.valeurs ?? {});
   useEffect(() => {
     let fini = false;
     sb.from('guides').select(COLONNES_GUIDE).eq('actif', true).order('ordre').then(({ data, error }) => { if (!fini && !error && Array.isArray(data)) setGuides(data.map(lireGuide)); });
     return () => { fini = true; };
   }, [sb]);
+  // Brouillon : écrit à chaque changement, effacé à l'envoi ou à « Recommencer »
+  useEffect(() => {
+    if (envoyee || offre) return;
+    try { sessionStorage.setItem(BROUILLON, JSON.stringify({ t: Date.now(), etape, f, pourQui, pourAutre, valeurs, accord, accordPersonne, annonce, deces: !!deces })); } catch { /* stockage plein ou privé */ }
+  }, [etape, f, pourQui, pourAutre, valeurs, accord, accordPersonne, annonce, envoyee, offre, deces]);
+  // Pendant le formulaire, la barre du bas disparaît (le bouton principal n'est jamais recouvert)
+  useEffect(() => { document.body.classList.add('dk-formulaire'); return () => document.body.classList.remove('dk-formulaire'); }, []);
   const guideBrut = guidePour(guides, f.service_id, f.motif);
-  // « Est-ce urgent ? » seulement pour les motifs qui peuvent l'être (santé, deuil, logement, présence, danger, expulsion)
-  const urgenceDemandee = demandeUrgence(guideBrut, f.service_id, f.motif);
-  // Rien n'est demandé deux fois : « Pour qui ? », l'urgence, le mode de réponse… sont déjà dans le formulaire ;
-  // le bloc « recherche » (emploi) pose déjà le type, le métier, les dates, le CV et la lettre.
+  const urgenceDemandee = !modeDeuil && demandeUrgence(guideBrut, f.service_id, f.motif);
   const guide = guideBrut ? { ...guideBrut, questions: guideBrut.questions.filter((q) => !questionEnDouble(guideBrut, q) && !(blocEmploi && questionDuBlocRecherche(q))) } : undefined;
-  // Ce que la maison sait déjà (profil, fiche du proche, enfants) : montré, pas redemandé
   const connus = valeursConnues(guide, { p, proche: procheChoisi, autre: pourUnAutre, enfants });
   const s = services.find((x) => x.id === f.service_id);
   const confidentiel = !!s?.confidentiel || f.service_id === 'sante';
-  // Santé : accord explicite (case non cochée) avant les questions ; texte de la base, sinon le même texte par défaut
-  const texteAccord = confidentiel && guide && guide.questions.length ? (guide.accord ?? ACCORD_SANTE) : null;
+  // Accord santé : texte de la base ; un guide sans accord (deuil) n'en demande pas
+  const accordDuGuide = guide ? ('accord' in guide ? guide.accord : ACCORD_SANTE) : null;
+  const texteAccord = confidentiel && !modeDeuil && guide && guide.questions.length && accordDuGuide ? accordDuGuide : null;
   const questionsOuvertes = !texteAccord || accord;
-  const reponses = questionsOuvertes ? { ...reponsesConnues(guide, valeurs, connus), ...reponsesLisibles(guide ? { ...guide, questions: guide.questions.filter((q) => questionVisible(q, valeurs)) } : undefined, valeurs) } : {};
+  // G11 : santé pour un proche : l'accord de la personne concernée
+  const prenomConcerne = procheChoisi ? nomProche(procheChoisi) : pourAutre.trim().split(/\s+/).slice(-1)[0] || 'La personne';
+  const demandeAccordPersonne = confidentiel && !modeDeuil && (!!procheChoisi && !procheChoisi.enfant || pourUnAutre);
+  const reponses: R = questionsOuvertes ? { ...reponsesConnues(guide, valeurs, connus), ...reponsesLisibles(guide ? { ...guide, questions: guide.questions.filter((q) => questionVisible(q, valeurs)) } : undefined, valeurs) } : {};
   if (pourUnAutre && pourAutre.trim()) reponses.pour_qui = `Un autre proche : ${pourAutre.trim()}`.slice(0, 200);
+  if (demandeAccordPersonne && accordPersonne) reponses.accord_personne = accordPersonne;
+  if (modeDeuil && annonce) reponses.annonce = annonce;
   const paires = pairesReponses(reponses, guide);
-  // Pièce attendue dès le dépôt (courrier à comprendre, CV) : bouton visible sous les questions
   const pieces = piecesDuMotif(guideBrut, f.service_id, f.motif);
   const natureDepot = !blocEmploi && pieces.mode === 'au_depot' ? (pieces.types[0] ?? 'autre') : null;
-  const pas = (n: number) => { setErr(''); setSens(n > etape ? 'd' : 'g'); setEtape(n); window.scrollTo({ top: 0 }); };
-  // Depuis la vérification, « Revenir » saute l'étape des coordonnées quand elle n'a pas été ouverte
+  // Étape 4 sur 3 quand les coordonnées sont connues (aînés C1)
+  const total = modeDeuil ? 1 : contactConnu && !contactOuvert ? 3 : 4;
+  const rang = modeDeuil ? 1 : etape === 4 && total === 3 ? 3 : etape;
+  const montrerErreur = (m: string) => {
+    setErr(m);
+    try { navigator.vibrate?.(30); } catch { /* rien */ }
+    requestAnimationFrame(() => document.querySelector('.es-pied .erreur')?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+    return false;
+  };
+  const pas = (n: number) => {
+    setErr(''); setSens(n > etape ? 'd' : 'g'); setEtape(n); window.scrollTo({ top: 0 });
+    // Retour du téléphone : chaque étape a son entrée d'historique
+    if (n > etape) history.pushState({ dk: 'demandes' }, '', `#demandes/nouvelle/${n}`);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>('.es-assistant .es-vue h2')?.focus());
+  };
+  const revenir = () => { if (history.state?.dk === 'demandes' && /^#demandes\/nouvelle\/\d/.test(location.hash)) history.back(); else pas(precedente); };
   const precedente = etape === 4 && contactConnu && !contactOuvert ? 2 : etape - 1;
+  const recommencer = () => { effacerBrouillon(); setF({ service_id: depart ?? '', objet: '', motif: motifDepart ?? '', precisions: '', urgente: null, mode: p.telephone ? 'appel' : 'email', tel: p.telephone ?? '', email: p.email ?? '', creneaux: [] });
+    setValeurs({}); setPourQui(pour ?? ''); setPourAutre(''); setAccord(false); setAccordPersonne(''); setAnnonce(''); setEtape(depart ? 2 : 1); setErr(''); };
 
   const suite2 = () => {
-    // « En une phrase » n'est demandé que si aucun motif n'est choisi (« Autre chose »)
-    if (!f.motif && !f.objet.trim()) { setErr('Dites-nous en quelques mots de quoi il s’agit (touchez un motif ou écrivez).'); objetRef.current?.focus(); return; }
-    if (pourUnAutre && !pourAutre.trim()) return setErr('Dites-nous pour qui est la demande (prénom et lien, par exemple « ma tante Awa »).');
-    if (texteAccord && !accord && Object.values(valeurs).some((v) => (Array.isArray(v) ? v.length : String(v ?? '').trim()))) return setErr('Cochez la case d’accord pour envoyer vos réponses, ou effacez-les.');
+    if (!f.motif && !f.objet.trim()) { objetRef.current?.focus(); return montrerErreur('Dites-nous en quelques mots de quoi il s’agit (touchez un motif ou écrivez).'); }
+    if (pourUnAutre && !pourAutre.trim()) return montrerErreur('Dites-nous pour qui est la demande (prénom et lien, par exemple « ma tante Awa »).');
+    if (pourUnEnfant && enfants.length > 1 && !pourQui) return montrerErreur('Pour quel enfant ? Touchez son prénom.');
+    if (demandeAccordPersonne && !accordPersonne) return montrerErreur(`${prenomConcerne} est-il d’accord ? Touchez une réponse.`);
+    if (texteAccord && !accord && Object.values(valeurs).some((v) => (Array.isArray(v) ? v.length : String(v ?? '').trim()))) return montrerErreur('Cochez la case d’accord pour envoyer vos réponses, ou effacez-les.');
     pas(contactConnu && !contactOuvert ? 4 : 3);
   };
   const suite3 = () => {
-    if ((f.mode === 'appel' || f.mode === 'message') && f.tel.replace(/\D/g, '').length < 9) return setErr('Indiquez un numéro de téléphone pour qu’on vous rappelle.');
-    if (f.mode === 'email' && !/^\S+@\S+\.\S+$/.test(f.email.trim())) return setErr('Indiquez une adresse e-mail valide.');
+    if ((f.mode === 'appel' || f.mode === 'message') && f.tel.replace(/\D/g, '').length < 9) return montrerErreur('Indiquez un numéro de téléphone pour qu’on vous rappelle.');
+    if (f.mode === 'email' && !/^\S+@\S+\.\S+$/.test(f.email.trim())) return montrerErreur('Indiquez une adresse e-mail valide.');
     pas(4);
   };
   const joindre = `${MODES.find((m) => m[0] === f.mode)?.[1]}${f.mode === 'email' ? ` : ${f.email.trim()}` : ` : ${f.tel.trim()}`}${f.creneaux.length ? `, de préférence ${f.creneaux.join(', ').toLowerCase()}` : ''}`;
 
   const envoyer = async () => {
+    if (modeDeuil && f.tel.replace(/\D/g, '').length < 9) return montrerErreur('Indiquez le numéro où la maison peut vous rappeler.');
     setErr(''); setEnvoi(true);
-    const description = [f.precisions.trim(), `— Pour me recontacter : ${joindre}.`].filter(Boolean).join('\n\n');
-    const ligne: R = { service_id: f.service_id, objet: (f.objet.trim() || f.motif).slice(0, 200), description, urgente: urgenceDemandee && !!f.urgente };
+    const joindreDeuil = `Par téléphone : ${f.tel.trim()}`;
+    const description = [modeDeuil ? '' : f.precisions.trim(), `— Pour me recontacter : ${modeDeuil ? joindreDeuil : joindre}.`].filter(Boolean).join('\n\n');
+    const ligne: R = { service_id: f.service_id, objet: modeDeuil ? 'Un décès dans la famille' : (f.objet.trim() || f.motif).slice(0, 200), description,
+      urgente: modeDeuil ? true : urgenceDemandee && !!f.urgente };
     if (f.motif) ligne.motif = f.motif.slice(0, 80);
-    if (procheChoisi) ligne.pour_personne_id = procheChoisi.personne_id;
+    if (procheChoisi && !modeDeuil) ligne.pour_personne_id = procheChoisi.personne_id;
     if (Object.keys(reponses).length) ligne.reponses = reponses;
-    // Date de l'accord santé : seulement quand la base a la colonne (guides.accord lu = migration passée)
     if (texteAccord && accord && guide?.accord !== undefined) ligne.accord_sante_le = new Date().toISOString();
     if (blocEmploi) { ligne.recherche = rechercheEnBase(recherche); ligne.secteurs = recherche.secteurs; }
     if (offre?.id) ligne.offre_id = offre.id;
-    const { data, error } = await sb.from('demandes').insert(ligne).select('id').single();
+    // numero : seulement si la base le donne (sinon on relit sans)
+    let r = await sb.from('demandes').insert(ligne).select('id,numero').single();
+    if (r.error && /numero/.test(r.error.message ?? '')) r = await sb.from('demandes').insert(ligne).select('id').single() as typeof r;
+    const { data, error } = r;
     if (!error && data?.id && (blocEmploi || (natureDepot && pieceDepot))) {
       const ennuis = (await Promise.all(blocEmploi
         ? [recherche.cv && deposerPiece(data.id, 'cv', recherche.cv), recherche.lettre && deposerPiece(data.id, 'lettre', recherche.lettre)]
@@ -212,73 +347,126 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
       if (ennuis.length) setAvert(`${ennuis.join(' ')} Vous pourrez l’ajouter depuis le suivi de la demande.`);
     }
     setEnvoi(false);
-    // La base donne la vraie raison d'un refus (charte, carte expirée le…, personne non suivie) : on l'affiche telle quelle
-    if (error && (error as R).hint === 'dk_demande_refusee' && error.message) return setErr(error.message);
-    if (error) return setErr(/row-level security|permission denied/i.test(error.message ?? '') || error.code === '42501'
+    if (error && (error as R).hint === 'dk_demande_refusee' && error.message) return montrerErreur(error.message);
+    if (error) return montrerErreur(/row-level security|permission denied/i.test(error.message ?? '') || error.code === '42501'
       ? 'La demande n’est pas partie : votre carte doit être active et la charte signée. Si c’est le cas, appelez-nous, nous la saisissons avec vous.'
       : 'La demande n’est pas partie. Vérifiez votre connexion et réessayez. Si cela continue, appelez-nous.');
-    setEnvoyee(data?.id ?? '');
+    effacerBrouillon();
+    setEnvoyee({ id: data?.id ?? '', numero: (data as R | null)?.numero ?? null });
+    window.scrollTo({ top: 0 });
   };
 
   if (envoyee !== null) return (
     <div className="es-pile">
       <div className="es-envoye">
         <svg viewBox="0 0 120 120" aria-hidden="true"><g className="env"><rect x="22" y="34" width="76" height="52" rx="6" /><path d="M22 40l38 26 38-26" /></g><path d="M38 100h44" /></svg>
-        <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Votre demande est bien partie</h2>
-        <p style={{ margin: 0, maxWidth: '52ch' }}>Elle est arrivée au pôle {nomPole(s?.pole_id)}. Une personne de la maison vous recontacte {f.mode === 'email' ? 'par e-mail' : f.mode === 'message' ? 'par message' : 'par téléphone'}. Vous suivez tout ici, et la cloche en haut de l’écran vous prévient quand elle avance.</p>
+        {modeDeuil ? <>
+          <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Toutes nos condoléances</h2>
+          <p style={{ margin: 0, maxWidth: '52ch' }}>La famille Diémé Kunda est avec vous. Une personne de la maison vous rappelle au {f.tel.trim()}, même ce soir. Si personne ne vous a rappelé dans l’heure, appelez le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>
+        </> : <>
+          <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Votre demande est bien partie</h2>
+          <p style={{ margin: 0, maxWidth: '52ch' }}>Elle est arrivée au pôle {nomPole(s?.pole_id)}. Une personne de la maison vous recontacte {f.mode === 'email' ? 'par e-mail' : f.mode === 'message' ? 'par message' : 'par téléphone'}. Vous suivez tout ici, et la cloche en haut de l’écran vous prévient quand elle avance.</p>
+        </>}
+        {envoyee.numero && <p style={{ margin: 0 }}>Votre numéro de dossier, à donner si vous appelez : <NumeroDossier numero={envoyee.numero} /></p>}
         {avert && <p className="erreur" style={{ margin: 0 }}>{avert}</p>}
-        {urgenceDemandee && f.urgente && <p style={{ margin: 0 }}><b>C’est urgent ?</b> Pour un décès ou une hospitalisation, appelez aussi le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>}
+        {!modeDeuil && urgenceDemandee && f.urgente && <p style={{ margin: 0 }}><b>C’est urgent ?</b> Pour un décès ou une hospitalisation, appelez aussi le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>}
       </div>
       <Frise statut="nouvelle" />
-      <div className="panneau"><p className="es-lab">Ce qui va se passer</p><ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol></div>
-      <div className="es-actions"><button className="btn xl" onClick={() => fini(envoyee)}>Suivre ma demande</button></div>
+      <div className="panneau"><p className="es-lab">Ce qui va se passer</p><ol className="es-etapes4 clair">{(modeDeuil ? ETAPES_DEUIL : ETAPES_ACCOMP).map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol></div>
+      <div className="es-actions"><button className="btn xl" onClick={() => fini(envoyee.id)}>Suivre ma demande</button></div>
+    </div>
+  );
+
+  // Un décès dans la famille : un seul écran, urgent d'office, sans « Pour qui ? » ni case santé
+  if (modeDeuil) return (
+    <div className="es-pile es-assistant">
+      <div className="es-assistant-tete">
+        <div className="haut"><button className="lien" onClick={annuler}>← Mes demandes</button><span>Un seul écran</span></div>
+      </div>
+      <div className="es-vue es-pile">
+        <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>Un décès dans la famille</span><h2 tabIndex={-1}>Toutes nos condoléances</h2>
+          <p>Répondez seulement à ce que vous pouvez. Une personne de la maison vous rappelle très vite, même le soir.</p></div>
+        <div className="es-conf"><Picto n="cadenas" />Seul le pôle Solidarité lit votre demande. Rien n’est annoncé aux membres sans votre accord.</div>
+        {guide && <QuestionsGuide guide={{ ...guide, intro: "" }} valeurs={valeurs} changer={setValeurs} connus={connus} titre="Pour préparer l’appel" />}
+        <div className="champ"><span>Peut-on prévenir les membres de la famille Diémé Kunda ?</span>
+          <div className="puces" role="radiogroup" aria-label="Prévenir les membres">
+            {['Oui', 'Pas encore'].map((x) => <button key={x} type="button" role="radio" className="puce-choix" aria-checked={annonce === x} onClick={() => setAnnonce(annonce === x ? '' : x)}>{x}</button>)}
+          </div><small>Vous pourrez changer d’avis : rien ne part sans votre « oui ».</small></div>
+        <label className="champ"><span>Le numéro où l’on vous rappelle</span>
+          <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={f.tel} onChange={(e) => setF({ ...f, tel: e.target.value })} /></label>
+      </div>
+      <div className="es-pied colle">
+        <p className="erreur" role="alert">{err}</p>
+        <button className="btn o" onClick={annuler}>Annuler</button>
+        <button className="btn" disabled={envoi} onClick={envoyer}>{envoi ? 'Envoi…' : 'Prévenir la maison'}</button>
+      </div>
     </div>
   );
 
   return (
     <div className="es-pile es-assistant">
       <div className="es-assistant-tete">
-        <div className="haut"><button className="lien" onClick={() => (etape === 1 ? annuler() : pas(precedente))}>← {etape === 1 ? 'Mes demandes' : 'Revenir'}</button><span>Étape {etape} sur 4</span></div>
-        <div className="es-progres" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={etape}><i style={{ width: `${etape * 25}%` }} /></div>
+        <div className="haut"><button className="lien" onClick={() => (etape === 1 || (etape === 2 && depart) ? annuler() : revenir())}>← {etape === 1 || (etape === 2 && depart) ? 'Mes demandes' : 'Revenir'}</button><span>Étape {rang} sur {total}</span></div>
+        <div className="es-progres" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={rang}><i style={{ width: `${(rang / total) * 100}%` }} /></div>
+        {brouillon && <p className="es-reprise" role="status">Vous reprenez la demande commencée à {new Date(brouillon.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.
+          <button type="button" className="lien" onClick={recommencer}>Recommencer</button></p>}
       </div>
 
       <div key={etape} className="es-vue es-pile" data-sens={sens}>
         {etape === 1 && (<>
           <Urgence compact />
-          <h2>Pour quoi avez-vous besoin de nous ?</h2>
+          <BoutonDeces ouvrir={() => { setValeurs({}); setF({ ...f, service_id: 'sante', motif: 'Deuil', objet: '', urgente: true }); setSens('d'); setEtape(2); window.scrollTo({ top: 0 }); }} />
+          <h2 tabIndex={-1}>Pour quoi avez-vous besoin de nous ?</h2>
           <div className="es-services" role="radiogroup" aria-label="Le service">
-            {services.map((x) => (
+            {tuiles(services).map((x) => (
               <button key={x.id} type="button" role="radio" aria-checked={f.service_id === x.id} className="tuile es-service"
-                onClick={() => { if (f.service_id !== x.id) setValeurs({}); setF({ ...f, service_id: x.id, objet: f.service_id === x.id ? f.objet : '', motif: f.service_id === x.id ? f.motif : '' }); setSens('d'); setEtape(2); window.scrollTo({ top: 0 }); }}>
+                onClick={() => { if (f.service_id !== x.id) setValeurs({}); setF({ ...f, service_id: x.id, objet: f.service_id === x.id ? f.objet : '', motif: f.service_id === x.id ? f.motif : '' }); pas(2); }}>
                 <Picto n={pictoService(x.id)} /><b>{x.nom}</b><span>{x.description}</span>
                 {(x.confidentiel || x.id === 'sante') && <span className="conf">Confidentiel</span>}</button>))}
           </div>
-          <p className="muted" style={{ margin: 0 }}>Pas sûr ? Choisissez le plus proche, nous transmettrons au bon pôle.</p>
+          <p className="muted" style={{ margin: 0 }}>Pas sûr ? Choisissez le plus proche, nous transmettrons au bon pôle. Ou touchez « Être rappelé » dans Mes demandes.</p>
         </>)}
 
         {etape === 2 && (<>
-          <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
+          <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2 tabIndex={-1}>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
+          <p className="es-reprise" style={{ margin: 0 }}><b>Un seul toucher suffit :</b> choisissez ce qui vous concerne, puis « Continuer ». Le reste est facultatif.</p>
           {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</div>}
+          {s?.pole_id === 'juridique' && (
+            <details className="panneau" style={{ display: 'grid', gap: 10 }}>
+              <summary><b>Inclus ou prestation de l’avocate ?</b> <span className="muted">Touchez pour savoir</span></summary>
+              <div style={{ display: 'grid', gap: 12, marginTop: 12 }}>
+                <InclusPrestation a={avocate} titre={false} />
+                {versJuridique && <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={versJuridique}>Pour être défendu : rendez-vous avec {nomCourt(avocate)}</button>}
+              </div>
+            </details>)}
+          <div className="champ"><span>De quoi s’agit-il ?</span>
+            <div className="puces">{motifsDuService(guides, f.service_id, MOTIFS[f.service_id] ?? []).map((m) => (
+              <button key={m} type="button" className="puce-choix" aria-pressed={m !== 'Autre chose' && f.motif === m}
+                onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: offre ? f.objet : '', motif: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: f.objet === f.motif ? '' : f.objet, motif: m, ...(estDeuil(f.service_id, m) ? { urgente: true } : {}) }); }}>{m}</button>))}</div></div>
           {(pourListe.length > 0 || pourEnfants) && (
-            <div className="champ"><span>Pour qui ?</span>
-              <div className="puces" role="radiogroup" aria-label="Pour qui">
-                <button type="button" role="radio" className="puce-choix" aria-checked={!pourQui} onClick={() => setPourQui('')}>Pour moi</button>
-                {pourListe.map((x) => <button key={x.personne_id} type="button" role="radio" className="puce-choix" aria-checked={pourQui === x.personne_id}
+            <div className="champ"><span>{pourUnEnfant ? 'Pour quel enfant ?' : 'Pour qui ?'}</span>
+              <div className="puces" role="radiogroup" aria-label={pourUnEnfant ? 'Pour quel enfant' : 'Pour qui'}>
+                {!pourUnEnfant && <button type="button" role="radio" className="puce-choix" aria-checked={!pourQui} onClick={() => setPourQui('')}>Pour moi</button>}
+                {(pourUnEnfant ? enfants : pourListe).map((x) => <button key={x.personne_id} type="button" role="radio" className="puce-choix" aria-checked={pourQui === x.personne_id}
                   onClick={() => setPourQui(x.personne_id)}>Pour {nomProche(x)}{x.enfant && x.age != null ? ` (${x.age} ans)` : ''}</button>)}
-                {pourEnfants && <button type="button" role="radio" className="puce-choix" aria-checked={pourUnAutre} onClick={() => setPourQui('autre')}>Un autre proche</button>}
+                {pourUnEnfant && <button type="button" role="radio" className="puce-choix" aria-checked={!pourQui} onClick={() => setPourQui('')}>Pour moi</button>}
+                {pourEnfants && !pourUnEnfant && <button type="button" role="radio" className="puce-choix" aria-checked={pourUnAutre} onClick={() => setPourQui('autre')}>Un autre proche</button>}
               </div>
               {pourUnAutre && <label className="champ" style={{ marginTop: 8 }}><span>Pour qui ? (prénom et lien)</span>
                 <input className="input" value={pourAutre} maxLength={120} onChange={(e) => setPourAutre(e.target.value)} placeholder="Exemple : ma tante Awa" /></label>}
               {procheChoisi?.enfant && <small>Vous suivez la demande pour {nomProche(procheChoisi)}, même s’il n’a pas l’application.</small>}
               {procheChoisi && !procheChoisi.enfant && <small>{confidentiel ? 'Demande confidentielle : vous seul la suivez.' : `Les autres référents de ${nomProche(procheChoisi)} la suivent aussi, et les rapports arrivent dans « Suivi de mes proches ».`}</small>}</div>
           )}
-          <div className="champ"><span>De quoi s’agit-il ?</span>
-            <div className="puces">{motifsDuService(guides, f.service_id, MOTIFS[f.service_id] ?? []).map((m) => (
-              <button key={m} type="button" className="puce-choix" aria-pressed={m !== 'Autre chose' && f.motif === m}
-                onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: offre ? f.objet : '', motif: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: f.objet === f.motif ? '' : f.objet, motif: m }); }}>{m}</button>))}</div></div>
-          {/* Le motif dit déjà de quoi il s'agit : « En une phrase » seulement pour « Autre chose » */}
+          {demandeAccordPersonne && (
+            <div className="es-accord-personne" role="radiogroup" aria-label={`Accord de ${prenomConcerne}`}>
+              <b>{prenomConcerne} est-il d’accord pour que vous fassiez cette demande ?</b>
+              <div className="puces">{ACCORDS_PERSONNE(prenomConcerne).map((x) => (
+                <button key={x} type="button" role="radio" className="puce-choix" aria-checked={accordPersonne === x} onClick={() => setAccordPersonne(x)}>{x}</button>))}</div>
+              <small>Le pôle Solidarité en tient compte avant d’appeler.</small>
+            </div>)}
           {!f.motif && <label className="champ"><span>En une phrase</span>
-            <input ref={objetRef} className="input" value={f.objet} maxLength={200} onChange={(e) => setF({ ...f, objet: e.target.value })}
+            <small>Vous n’aimez pas écrire ? Touchez le micro de votre clavier et parlez.</small>
+            <input ref={objetRef} className="input" value={f.objet} maxLength={200} enterKeyHint="done" onChange={(e) => setF({ ...f, objet: e.target.value })}
               placeholder={confidentiel ? 'Exemple : j’aimerais une visite pour ma mère' : 'Exemple : je n’ai pas reçu ma retraite de mars'} aria-invalid={!!err && !f.objet.trim()} /></label>}
           {offre && <div className="es-conf" style={{ borderColor: 'var(--bronze)' }}><Picto n="emploi" />Pour l’offre de la famille : <b>{offre.titre}</b>{offre.structure ? ` (${offre.structure})` : ''}. Le pôle fait le lien avec le membre qui la propose.</div>}
           {blocEmploi && <BlocRecherche r={recherche} changer={setRecherche} prenom={procheChoisi ? nomProche(procheChoisi) : undefined} />}
@@ -297,9 +485,9 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
                     onChange={(e) => { const fi = e.target.files?.[0] ?? null; e.target.value = ''; if (fi) setPieceDepot(fi); }} /></label>)}
               <small>{natureDepot === 'cv' ? 'PDF, Word ou photo, 10 Mo au plus. Seuls vous et la personne qui suit la demande le voient.' : 'Masquez les numéros (sécurité sociale, allocataire, compte) avant la photo. Photo ou PDF, 10 Mo au plus.'}</small></div>)}
           <label className="champ"><span>Précisions (facultatif)</span>
+            <small>Vous n’aimez pas écrire ? Touchez le micro de votre clavier et parlez.</small>
             <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })}
-              placeholder={confidentiel ? 'Ce dont vous avez besoin concrètement (sans détail médical)' : 'Ce qui s’est passé, les dates, ce que vous avez déjà essayé…'} />
-            <small>Sur téléphone, vous pouvez dicter avec le micro du clavier.</small></label>
+              placeholder={confidentiel ? 'Ce dont vous avez besoin concrètement (sans détail médical)' : 'Ce qui s’est passé, les dates, ce que vous avez déjà essayé…'} /></label>
           {urgenceDemandee && <div className="champ"><span>Est-ce urgent ?</span>
             <div className="tuiles petites" role="radiogroup">
               <button type="button" role="radio" className="tuile" aria-checked={f.urgente === true} onClick={() => setF({ ...f, urgente: true })}><b>Oui, c’est urgent</b><span>Ça ne peut pas attendre quelques jours</span></button>
@@ -309,7 +497,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
         </>)}
 
         {etape === 3 && (<>
-          <div className="es-titre"><h2>Comment vous joindre ?</h2><p>Nous avons repris vos coordonnées : vérifiez-les.</p></div>
+          <div className="es-titre"><h2 tabIndex={-1}>Comment vous joindre ?</h2><p>Nous avons repris vos coordonnées : vérifiez-les.</p></div>
           <div className="champ"><span>Je préfère être recontacté…</span>
             <div className="tuiles petites" role="radiogroup">{MODES.map(([k, l]) => (
               <button key={k} type="button" role="radio" className="tuile" aria-checked={f.mode === k} onClick={() => setF({ ...f, mode: k })}><b>{l}</b></button>))}</div></div>
@@ -319,56 +507,123 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
           <div className="champ"><span>Plutôt… (facultatif)</span>
             <div className="puces">{CRENEAUX.map((c) => (
               <button key={c} type="button" className="puce-choix" aria-pressed={f.creneaux.includes(c)}
-                onClick={() => setF({ ...f, creneaux: f.creneaux.includes(c) ? f.creneaux.filter((x) => x !== c) : [...f.creneaux, c] })}>{c}</button>))}</div></div>
+                onClick={() => setF({ ...f, creneaux: f.creneaux.includes(c) ? f.creneaux.filter((x: string) => x !== c) : [...f.creneaux, c] })}>{c}</button>))}</div></div>
         </>)}
 
         {etape === 4 && (<>
-          <div className="es-titre"><h2>Vérifiez et envoyez</h2></div>
+          <div className="es-titre"><h2 tabIndex={-1}>Vérifiez et envoyez</h2></div>
           <div className="es-recap">
             <div><span>Service</span>{s?.nom}{confidentiel ? ' · confidentiel' : ''}</div>
             {procheChoisi && <div><span>Pour</span>{nomProche(procheChoisi)} {procheChoisi.nom ?? ''}</div>}
             {pourUnAutre && pourAutre.trim() && <div><span>Pour</span>{pourAutre.trim()}</div>}
+            {demandeAccordPersonne && accordPersonne && <div><span>Accord de la personne</span>{accordPersonne}</div>}
             <div><span>Objet</span>{f.objet.trim() || f.motif}</div>
             {blocEmploi && <div><span>La recherche</span>{[libType(recherche.type), recherche.metier, recherche.ville].filter(Boolean).join(' · ')}{(recherche.cv || recherche.lettre) ? ` · joints : ${[recherche.cv && 'CV', recherche.lettre && 'lettre'].filter(Boolean).join(' et ')}` : ''}</div>}
             {paires.length > 0 && <div><span>Vos réponses</span><ul className="gd-recap">{paires.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
             {f.precisions.trim() && <div><span>Précisions</span><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{f.precisions.trim()}</p></div>}
             {natureDepot && pieceDepot && <div><span>Pièce jointe</span>{pieceDepot.name}</div>}
+            {natureDepot && !pieceDepot && brouillon && <div><span>Pièce jointe</span>À joindre de nouveau, ou plus tard depuis le suivi de la demande.</div>}
             {urgenceDemandee && f.urgente && <div><span>Urgent</span>Oui</div>}
             <div><span>Pour me recontacter</span>{joindre}{' '}<button type="button" className="lien" onClick={() => { setContactOuvert(true); pas(3); }}>Modifier</button></div>
           </div>
           <div className="panneau"><p className="es-lab">Ce qui va se passer</p>
             <ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
-            <p className="muted" style={{ margin: '14px 0 0' }}>Nous informons, orientons, mettons en relation et accompagnons.{/deuil/i.test(f.motif) ? '' : ' Une demande d’accompagnement est un service, pas une aide financière.'}</p></div>
+            <p className="muted" style={{ margin: '14px 0 0' }}>Nous informons, orientons, mettons en relation et accompagnons. Une demande d’accompagnement est un service, pas une aide financière.</p></div>
         </>)}
       </div>
 
-      <p className="erreur" role="alert">{err}</p>
       {etape > 1 && (
         <div className="es-pied colle">
-          <button className="btn o" onClick={() => pas(precedente)}>Revenir</button>
+          <p className="erreur" role="alert">{err}</p>
+          <button className="btn o" onClick={() => (etape === 2 && depart ? annuler() : revenir())}>Revenir</button>
           {etape === 2 && <button className="btn" onClick={suite2}>Continuer</button>}
           {etape === 3 && <button className="btn" onClick={suite3}>Continuer</button>}
           {etape === 4 && <button className="btn" disabled={envoi} onClick={envoyer}>{envoi ? 'Envoi…' : 'Envoyer ma demande'}</button>}
         </div>
       )}
+      {etape === 1 && err && <p className="erreur" role="alert">{err}</p>}
     </div>
   );
 }
 
-type Suivi = { referent_prenom: string | null; pole_nom: string | null; statut: string | null; delai_texte: string | null; en_retard: boolean | null };
+/** « Être rappelé par la maison » (aînés) : 3 touchers, aucun texte à écrire. Aussi pour l'accueil (lot L6). */
+export function EtreRappele({ p, services, fermer, fini }: { p: R; services?: R[]; fermer: () => void; fini?: (id: string) => void }) {
+  const sb = createClient();
+  const [sujet, setSujet] = useState<string>('');
+  const [creneau, setCreneau] = useState('');
+  const [tel, setTel] = useState(p.telephone ?? '');
+  const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
+  const [fait, setFait] = useState<{ id: string; numero?: string | null } | null>(null);
+  useEffect(() => { document.body.classList.add('dk-formulaire'); return () => document.body.classList.remove('dk-formulaire'); }, []);
+  const SUJETS: [string, string, string][] = [
+    ['demarches', 'Un papier, un courrier', 'demarches'], ['sante', 'Santé, présence', 'sante'],
+    ['adhesion', 'Une activité, la carte', 'adhesion'], ['rappel', 'Je ne sais pas', 'aide'],
+  ];
+  const dispo = (id: string) => id === 'rappel' || !services || services.some((x) => x.id === id);
+  const envoyer = async () => {
+    if (tel.replace(/\D/g, '').length < 9) { setErr('Indiquez le numéro où l’on vous appelle.'); return; }
+    setEnvoi(true); setErr('');
+    const ligne: R = { service_id: sujet, objet: 'Être rappelé par la maison', motif: 'Être rappelé',
+      description: `— Pour me recontacter : Par téléphone : ${tel.trim()}${creneau ? `, de préférence ${creneau.toLowerCase()}` : ''}.`, reponses: { canal: 'appel' } };
+    let r = await sb.from('demandes').insert(ligne).select('id,numero').single();
+    // Base pas encore à jour (pas de service « rappel ») : la demande part au pôle Solidarité
+    if (r.error && sujet === 'rappel' && /foreign key|services|violates/i.test(r.error.message ?? '')) r = await sb.from('demandes').insert({ ...ligne, service_id: 'famille' }).select('id,numero').single();
+    setEnvoi(false);
+    if (r.error) { setErr((r.error as R).hint === 'dk_demande_refusee' && r.error.message ? r.error.message : 'La demande n’est pas partie. Réessayez, ou appelez-nous.'); return; }
+    setFait({ id: r.data?.id, numero: (r.data as R)?.numero });
+  };
+  if (fait) return (
+    <div className="es-pile es-rappel">
+      <div className="es-envoye"><h2 style={{ fontSize: 'clamp(30px,5vw,40px)' }}>C’est noté</h2>
+        <p style={{ margin: 0 }}>Une personne de la maison vous appelle au {tel.trim()} sous 48 heures{creneau ? `, ${creneau.toLowerCase()}` : ''}.</p>
+        {fait.numero && <p style={{ margin: 0 }}><NumeroDossier numero={fait.numero} /></p>}</div>
+      <div className="es-actions">{fini && <button className="btn xl" onClick={() => fini(fait.id)}>Voir ma demande</button>}<button className="btn o" onClick={fermer}>Fermer</button></div>
+    </div>
+  );
+  return (
+    <div className="es-pile es-rappel" role="group" aria-labelledby="t-rappel">
+      <button className="lien" style={{ justifySelf: 'start' }} onClick={fermer}>← Retour</button>
+      <div className="es-titre"><h2 id="t-rappel" tabIndex={-1}>Être rappelé par la maison</h2><p>Aucun texte à écrire : une personne vous appelle et fait la demande avec vous.</p></div>
+      <p className="es-lab" style={{ margin: 0 }}>C’est à propos de…</p>
+      <div className="es-rappel-tuiles" role="radiogroup" aria-label="Le sujet">
+        {SUJETS.filter(([id]) => dispo(id)).map(([id, l, pic]) => (
+          <button key={id} type="button" role="radio" aria-checked={sujet === id} className="tuile es-service" onClick={() => setSujet(id)}>
+            <Picto n={pic} /><b>{l}</b>{id === 'sante' && <span>Confidentiel : seul le pôle Solidarité le voit</span>}</button>))}
+      </div>
+      {sujet && <>
+        <label className="champ"><span>On vous appelle au</span>
+          <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={tel} onChange={(e) => setTel(e.target.value)} style={{ fontSize: 24 }} /></label>
+        <div className="champ"><span>Plutôt (facultatif)</span>
+          <div className="puces">{['Le matin', 'L’après-midi'].map((c) => <button key={c} type="button" className="puce-choix" aria-pressed={creneau === c} onClick={() => setCreneau(creneau === c ? '' : c)}>{c}</button>)}</div></div>
+      </>}
+      <div className="es-pied colle">
+        <p className="erreur" role="alert">{err}</p>
+        <button className="btn o" onClick={fermer}>Annuler</button>
+        <button className="btn" disabled={!sujet || envoi} onClick={envoyer}>{envoi ? 'Envoi…' : 'Oui, appelez-moi'}</button>
+      </div>
+    </div>
+  );
+}
+
+type Suivi = { referent_prenom: string | null; pole_nom: string | null; statut: string | null; delai_texte: string | null; en_retard: boolean | null;
+  numero?: string | null; echeance_le?: string | null; attendu_de?: string | null };
 const OUVERTE = (statut?: string) => statut === 'nouvelle' || statut === 'prise_en_charge' || statut === 'en_cours';
 
 /** Bandeau « [Prénom] (pôle X) suit votre demande · réponse sous … » (suivi_demande). */
 function BandeauSuivi({ s, statut }: { s: Suivi; statut: string }) {
   const pole = s.pole_nom ? (/^p[ôo]le\b/i.test(s.pole_nom) ? s.pole_nom.replace(/^P/, 'p') : `pôle ${s.pole_nom}`) : 'pôle concerné';
-  const delai = (s.delai_texte ?? '').trim().replace(/^réponse\s+/i, '');
+  // Délai réel (échéance du parcours) : « avant 23 h 10 », « d'ici jeudi » ; sinon le texte de la base
+  const reel = echeanceLisible(s.echeance_le);
+  const delai = reel || (s.delai_texte ?? '').trim().replace(/^réponse\s+/i, '');
   const qui = s.referent_prenom ? <><b>{s.referent_prenom}</b> ({pole}) suit votre demande</> : <>Le <b>{pole}</b> a bien votre demande</>;
+  const attendFamille = s.attendu_de === 'famille';
   return (
-    <div className={`dm-suivi${s.en_retard ? ' retard' : ''}`} role="status">
+    <div className={`dm-suivi${s.en_retard && !attendFamille ? ' retard' : ''}`} role="status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
       <div style={{ display: 'grid', gap: 4 }}>
-        <p>{qui}{OUVERTE(statut) && delai ? <> · réponse {delai}</> : null}.</p>
-        {OUVERTE(statut) && s.en_retard && <p>La réponse tarde un peu. Vous pouvez relancer l’équipe avec le bouton « Relancer » ci-dessous.</p>}
+        <p>{qui}{OUVERTE(statut) && !attendFamille && delai && !s.en_retard ? <> · réponse {delai}</> : null}.</p>
+        {OUVERTE(statut) && attendFamille && <p>La maison attend votre réponse : regardez « Ce que vous devez faire » ci-dessous.</p>}
+        {OUVERTE(statut) && s.en_retard && !attendFamille && <p>La réponse tarde un peu. Vous pouvez relancer l’équipe avec le bouton « Relancer » ci-dessous.</p>}
       </div>
     </div>
   );
@@ -381,7 +636,7 @@ const ACTIONS_FAMILLE: Record<'reglee' | 'relancer' | 'annuler', { bouton: strin
 };
 
 /** Boutons de la famille : C'est réglé, Relancer, Annuler (famille_demande), avec une confirmation douce. */
-function ActionsFamille({ d, fait }: { d: R; fait: (message: string) => void }) {
+function ActionsFamille({ d, fait, enRetard, deuilRecent }: { d: R; fait: (message: string) => void; enRetard: boolean; deuilRecent: boolean }) {
   const sb = createClient();
   const [action, setAction] = useState<keyof typeof ACTIONS_FAMILLE | null>(null);
   const [mot, setMot] = useState('');
@@ -407,8 +662,9 @@ function ActionsFamille({ d, fait }: { d: R; fait: (message: string) => void }) 
       <p className="es-lab">Où en êtes-vous ?</p>
       {!action ? (
         <div className="es-actions" style={{ marginTop: 0 }}>
-          <button type="button" className="btn o sm" onClick={() => setAction('reglee')}>{ACTIONS_FAMILLE.reglee.bouton}</button>
-          <button type="button" className="btn o sm" onClick={() => setAction('relancer')}>{ACTIONS_FAMILLE.relancer.bouton}</button>
+          {!deuilRecent && <button type="button" className="btn o sm" onClick={() => setAction('reglee')}>{ACTIONS_FAMILLE.reglee.bouton}</button>}
+          {/* « Relancer » seulement quand l'échéance est passée (C3) */}
+          {enRetard && <button type="button" className="btn o sm" onClick={() => setAction('relancer')}>{ACTIONS_FAMILLE.relancer.bouton}</button>}
           <button type="button" className="lien" onClick={() => setAction('annuler')}>{ACTIONS_FAMILLE.annuler.bouton}</button>
         </div>
       ) : (
@@ -427,7 +683,13 @@ function ActionsFamille({ d, fait }: { d: R; fait: (message: string) => void }) 
   );
 }
 
-function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; services: R[]; retour: () => void; actualiser: () => void }) {
+const SANS_ECRIRE: [string, string][] = [
+  ['Appelez-moi plutôt', 'Appelez-moi plutôt, s’il vous plaît.'],
+  ['Je n’ai pas compris : expliquez-moi au téléphone', 'Je n’ai pas compris : pouvez-vous m’appeler pour m’expliquer ?'],
+  ['Merci, c’est noté', 'Merci, c’est noté.'],
+];
+
+function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d: R; services: R[]; retour: () => void; actualiser: () => void; aller?: Aller }) {
   const sb = createClient();
   // Qui suit la demande, le délai de réponse annoncé, le retard (suivi_demande) ; sans réponse de la base : pas de bandeau
   const [suivi, setSuivi] = useState<Suivi | null>(null);
@@ -443,6 +705,16 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
   const [texte, setTexte] = useState(''); const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [avis, setAvis] = useState(false);
   const s = services.find((x) => x.id === d.service_id);
+  const deuil = estDeuil(d.service_id, d.motif);
+  const deuilRecent = deuil && Date.now() - +new Date(d.created_at) < 7 * 86400e3;
+  // Lien avec le lot culture : le rassemblement (présences, messages) ouvert pour ce deuil, s'il existe
+  const [rassemblement, setRassemblement] = useState<string | null>(null);
+  useEffect(() => {
+    if (!deuil) return;
+    let fini = false;
+    sb.rpc('rassemblement_de_demande', { p_demande: d.id }).then(({ data, error }) => { const id = (data as R | null)?.id; if (!fini && !error && id) setRassemblement(String(id)); });
+    return () => { fini = true; };
+  }, [sb, d.id, deuil]);
   // Guide du motif : libellés des réponses et mode des pièces jointes (guides.pieces)
   const [guideD, setGuideD] = useState<Guide | undefined>();
   const aReponses = !!d.reponses && typeof d.reponses === 'object' && Object.keys(d.reponses).length > 0;
@@ -496,8 +768,10 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
       <button className="lien" style={{ justifySelf: 'start' }} onClick={retour}>← Mes demandes</button>
       <div className="es-dem-tete" style={{ display: 'flex', gap: 14 }}><Picto n={pictoService(d.service_id)} style={{ width: 44, height: 44, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.8 }} />
         <div className="es-titre" style={{ gap: 4 }}><span className="es-lab" style={{ margin: 0 }}>{s?.nom}{d.urgente ? ' · urgente' : ''}</span><h2 style={{ fontSize: 'clamp(28px,4vw,38px)' }}>{d.objet}</h2>
-          <p>Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{prenomPour ? ` · pour ${prenomPour}` : ''}{referent ? ` · Suivie par ${referent}` : ''}</p></div></div>
-      {d.sante && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</div>}
+          <p>Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{prenomPour ? ` · pour ${prenomPour}` : ''}{referent ? ` · Suivie par ${referent}` : ''}</p>
+          <NumeroDossier numero={d.numero ?? suivi?.numero} /></div></div>
+      {d.sante && <div className="es-conf"><Picto n="cadenas" />{deuil ? 'Seul le pôle Solidarité lit votre demande. Rien n’est annoncé aux membres sans votre accord.' : 'Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.'}</div>}
+      {deuil && OUVERTE(d.statut) && <p style={{ margin: 0 }}>Si personne ne vous a encore rappelé, appelez le <a href={URGENCE_TEL}>{URGENCE}</a>, même la nuit.</p>}
       {suivi && OUVERTE(d.statut) && <BandeauSuivi s={suivi} statut={d.statut} />}
       <div className="panneau" style={{ display: 'grid', gap: 18 }}>
         <Frise statut={d.statut} annulee={annulee} />
@@ -509,10 +783,16 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
           </div>))}
       </div>
       {/* Parcours de réponse : « Nous nous en occupons », « Ce que vous devez faire », fiches et services (rien si la base n'est pas à jour) */}
-      <SuiviParcours demande={d.id} ouverte={OUVERTE(d.statut)} onAgi={chargerSuivi} />
+      <SuiviParcours demande={d.id} ouverte={OUVERTE(d.statut)} onAgi={chargerSuivi} deuilRecent={deuil && Date.now() - +new Date(d.created_at) < 24 * 3600e3} />
+      {rassemblement && (
+        <div className="panneau" style={{ display: 'grid', gap: 10 }}>
+          <p className="es-lab" style={{ margin: 0 }}>Le rassemblement</p>
+          <p style={{ margin: 0 }}>Les membres qui viennent, leurs messages et les voitures sont réunis ici, pour vous seulement.</p>
+          <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => aller?.('memoire', { rassemblement })}>Voir les présences et les messages</button>
+        </div>)}
       {d.description && <div className="panneau"><p className="es-lab">Ce que vous avez écrit</p><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p></div>}
       {resultat && <p className="succes" role="status">{resultat}</p>}
-      {OUVERTE(d.statut) && <ActionsFamille d={d} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}
+      {OUVERTE(d.statut) && <ActionsFamille d={d} enRetard={!!suivi?.en_retard && suivi?.attendu_de !== 'famille'} deuilRecent={deuilRecent} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}
       {vosReponses.length > 0 && <div className="panneau"><p className="es-lab">Vos réponses{d.motif ? ` · ${d.motif}` : ''}</p><ul className="gd-recap">{vosReponses.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
       {/* Pièces : rien par défaut ; « La maison vous demande » quand le pôle a demandé un document ; lien discret si le motif le permet */}
       {(d.recherche || estRechercheEmploi(d.service_id, d.motif)) ? <SuiviEmploi d={d} prenom={prenomPour || undefined} /> : (
@@ -527,6 +807,11 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
               <p>{m.contenu}</p></div>))
             : <p className="muted" style={{ margin: 0 }}>Pas encore d’échange. La personne qui prend votre demande en charge vous écrira ici ou vous recontactera directement.</p>}
         </div>
+        {/* Répondre sans écrire (aînés) : sous le dernier message de la maison, un message type part dans le fil (aucune IA) */}
+        {d.statut !== 'close' && msgs.length > 0 && msgs[msgs.length - 1].auteur_id !== p.id && (
+          <div className="es-sans-ecrire" role="group" aria-label="Répondre sans écrire">
+            {SANS_ECRIRE.map(([l, t]) => <button key={l} type="button" className="btn o" disabled={envoi} onClick={async () => { if (await ecrire(t)) toast('Votre réponse est partie.'); }}>{l}</button>)}
+          </div>)}
         {d.statut !== 'close' && (
           <form className="es-ecrire" onSubmit={async (e) => { e.preventDefault(); if (await ecrire(texte)) setTexte(''); }}>
             <label className="sr" htmlFor="dm-texte">Votre message</label>

@@ -4,10 +4,48 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
 import { messageErreur } from '@/components/famille/commun';
-import { fmtHeure } from '@/lib/donnees';
+import { FORUM_DATE, fmtHeure, joursAvant } from '@/lib/donnees';
+import QR from '@/components/QR';
 import { type Acces, type Aller, ETAPES_ACCOMP, FONCTION_POLE, Picto, type R } from './base';
 import { Urgence } from './commun';
 import { BandeauCarte } from './Paiements';
+
+/* ================================================================ Le forum, pour L'équipe des événements (lot L1) */
+// Visible 7 jours avant le forum et jusqu'à la fin de la journée (heure de Paris). Consignes, billet d'essai, scanner en mode essai.
+const BILLET_ESSAI = 'ESSAI-00';
+const FORUM_CARTE = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(FORUM_DATE.adresse)}`;
+function ForumEquipe() {
+  const [t, setT] = useState<number | null>(null);
+  useEffect(() => { setT(Date.now()); const i = setInterval(() => setT(Date.now()), 60_000); return () => clearInterval(i); }, []);
+  if (t === null) return null;
+  const j = joursAvant(FORUM_DATE.debut, t);
+  if (j > 7 || t > new Date(FORUM_DATE.fin).getTime() + 3 * 3600e3) return null;
+  const jourJ = j <= 0;
+  return (
+    <section className="panneau es-lignee" style={{ borderColor: 'var(--bronze)' }} aria-labelledby="t-forum-equipe">
+      <span className="es-lab" style={{ margin: 0 }}>{jourJ ? 'C’est aujourd’hui' : j === 1 ? 'Demain' : `Dans ${j} jours`}</span>
+      <h3 id="t-forum-equipe" style={{ margin: 0 }}>Le forum, {FORUM_DATE.libelle.replace(' 2027', '')}</h3>
+      <p style={{ margin: 0 }}>{FORUM_DATE.heures} (heure de Paris) · {FORUM_DATE.lieu}, {FORUM_DATE.adresse} · <a className="lien" href={FORUM_CARTE} target="_blank" rel="noopener">Itinéraire</a></p>
+      <p style={{ margin: 0 }}>Votre poste et votre horaire vous sont donnés par L’équipe des événements. Merci d’être là un peu avant l’ouverture.</p>
+      <ul className="es-a-faire">
+        <li><b>Pas de réseau ?</b><span>Continuez : chaque scan est gardé sur le téléphone et envoyé tout seul. Ne rechargez pas la page.</span></li>
+        <li><b>Une famille sans billet</b><span>Touchez « + 1 entrée sans billet » (une fois par personne, ou « + 2 », « + 3 »). Si elle veut un billet : « Inscrire sur place ».</span></li>
+        <li><b>Une carte de membre</b><span>Elle fait entrer d’office. Cartes, cotisations et repas se règlent seulement à la caisse, avec la trésorerie.</span></li>
+        <li><b>Écran orange « Déjà passé »</b><span>La personne est déjà entrée : vérifiez avec elle, sans la compter une deuxième fois.</span></li>
+      </ul>
+      {!jourJ && (
+        <details>
+          <summary className="lab">Le billet d’essai, pour s’entraîner</summary>
+          <div style={{ display: 'grid', justifyItems: 'start', gap: 8, marginTop: 8 }}>
+            <div className="qr-blanc"><QR valeur={BILLET_ESSAI} taille={180} alt="Billet d’essai ESSAI-00" /></div>
+            <p className="small" style={{ margin: 0 }}>Avant le jour du forum, le scanner est en mode essai : rien n’est enregistré. Scannez ce billet depuis un autre téléphone, ou tapez {BILLET_ESSAI}.</p>
+          </div>
+        </details>
+      )}
+      <a className="btn xl" style={{ justifySelf: 'start' }} href="/admin#forum">{jourJ ? 'Ouvrir le scanner d’accueil' : 'S’entraîner au scanner (mode essai)'}</a>
+    </section>
+  );
+}
 
 /* ================================================================ Espace bénévole */
 const DISPOS_CHOIX: [string, string][] = [['soir_semaine', 'Les soirs de semaine'], ['weekend', 'Le week-end'], ['vacances', 'Pendant les vacances'], ['ponctuel', 'De temps en temps'], ['a_distance', 'À distance']];
@@ -49,9 +87,11 @@ export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | n
         </div>
       )}
 
+      {(estBenevole || poles.length > 0) && <ForumEquipe />}
+
       <div className="panneau es-lignee">
         <span className="es-lab" style={{ margin: 0 }}>Mon rôle</span>
-        {estBenevole && <p style={{ margin: 0 }}><b>Bénévole de la maison.</b> Les jours d’événement, vous accueillez la famille et scannez les cartes à l’entrée.</p>}
+        {estBenevole && <p style={{ margin: 0 }}><b>Bénévole de la maison.</b> Les jours d’événement, vous accueillez la famille à l’entrée avec L’équipe des événements.</p>}
         {acces?.intervenant && <p style={{ margin: 0 }}><b>Intervenant.</b> Vous animez un cours, un atelier ou une permanence.</p>}
         {!estBenevole && !acces?.intervenant && poles.length > 0 && <p style={{ margin: 0 }}>Vous faites partie {poles.length > 1 ? 'des pôles ci-dessous' : 'du pôle ci-dessous'}.</p>}
         {(!evtJour || !evtJour.length) && <p className="muted" style={{ margin: 0 }}>Les jours d’événement, le scanner d’accueil s’ouvre depuis le back-office.</p>}

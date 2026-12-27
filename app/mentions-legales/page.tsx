@@ -1,6 +1,18 @@
 import Link from 'next/link';
 
+// V8 (L3) : un seul texte, qui fusionne les propositions des rapports fiabilité, notifications et gouvernance.
+// Durées : décision D15 du président (27/12/2026). Fournisseur d'e-mail : Brevo (D2).
 export const metadata = { title: 'Mentions légales et données — Diémé Kunda' };
+
+const DUREES: [string, string][] = [
+  ['Votre compte et votre fiche', 'Tant que vous êtes membre. Sans connexion pendant 3 ans, le compte est rendu anonyme ; nous vous prévenons 3 mois avant.'],
+  ['Le contenu de vos demandes et les messages échangés', '2 ans après la clôture de la demande, puis effacé (il ne reste que le service et les dates).'],
+  ['Les documents envoyés pour une demande', '6 mois après la clôture de la demande.'],
+  ['Les inscriptions aux activités : téléphone et e-mail des personnes sans compte, contact d’urgence, remarque', '3 mois après l’activité.'],
+  ['Les notifications de votre espace', '90 jours après lecture, 1 an au plus.'],
+  ['Les reçus de paiement', '10 ans (obligation comptable).'],
+  ['Le journal de l’organisation (qui a fait quoi, et quand)', 'Aucun téléphone, aucune date de naissance, aucune langue : seulement le nom des informations modifiées. Journal technique 13 mois, journal du bureau 5 ans.'],
+];
 
 export default function MentionsLegales() {
   return (
@@ -11,38 +23,59 @@ export default function MentionsLegales() {
       <h2>Qui publie ce site</h2>
       <p>Diémé Kunda, association régie par la loi du 1<sup>er</sup> juillet 1901 (organisation familiale), déclarée sous le numéro RNA W952016533.
         Siège : Deuil-la-Barre (Val-d’Oise). Contact : <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a>.</p>
-      <p>Directeur de la publication : John Diémé, président.</p>
+      <p>Directeur de la publication : John Diémé, président. L’association est responsable des données de ses membres.</p>
 
-      <h2>Hébergement</h2>
-      <p>Le site est hébergé par Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis.
-        Les données des membres sont stockées par Supabase dans un centre de données situé en Irlande (Union européenne).</p>
+      <h2>Hébergement et prestataires</h2>
+      <ul>
+        <li><b>Site</b> : Vercel Inc., 440 N Barranca Avenue #4133, Covina, CA 91723, États-Unis (transfert encadré par les clauses contractuelles types de la Commission européenne).</li>
+        <li><b>Données des membres</b> : Supabase, dans un centre de données situé en Irlande (Union européenne).</li>
+        <li><b>E-mails</b> : Brevo (France), seulement pour les e-mails que vous acceptez de recevoir et les codes de connexion que vous demandez.</li>
+        <li><b>Notifications sur le téléphone</b> : le service de votre navigateur (Google, Apple ou Mozilla) les transporte chiffrées et ne peut pas les lire.</li>
+        <li><b>Paiements</b> : HelloAsso (France). Nous ne voyons jamais votre numéro de carte bancaire.</li>
+        <li><b>Adresses</b> : la recherche de votre ville utilise les services publics français geo.api.gouv.fr et data.geopf.fr (seul le nom tapé leur est envoyé).</li>
+      </ul>
+      <p>Vos données ne sont jamais vendues ni transmises à d’autres, ni utilisées pour de la publicité.</p>
 
       <h2>Les données que nous gardons, et pourquoi</h2>
       <p>Quand vous créez votre compte, nous gardons ce que vous nous confiez : votre identité, vos coordonnées, votre lien avec la famille,
         les membres de votre foyer et ce que vous souhaitez apporter. Ces informations servent uniquement à gérer votre adhésion,
-        à vous accueillir aux événements, à vous accompagner dans vos démarches et à faire vivre le registre des familles.</p>
+        à vous accueillir aux activités, à vous accompagner dans vos démarches et à faire vivre le registre des familles.</p>
       <ul>
-        <li>Elles ne sont jamais vendues ni transmises à des tiers.</li>
-        <li>Votre téléphone, votre e-mail et votre date de naissance ne sont jamais montrés aux autres membres.</li>
+        <li>Votre téléphone, votre e-mail et votre date de naissance ne sont jamais montrés aux autres membres, sauf si vous le choisissez.</li>
         <li>Ce que vous dites de vos proches reste dans votre foyer, sauf si vous choisissez de le montrer, avec leur accord.</li>
         <li>Nous ne posons aucune question sur la religion, la nationalité ou la situation administrative.</li>
-        <li>Les informations sur un enfant mineur sont saisies par son parent.</li>
+        <li>Nous ne demandons jamais de RIB ni de numéro de sécurité sociale dans les échanges.</li>
       </ul>
       <p>La base légale est votre consentement, donné en cochant la case au moment de signer la charte, et l’exécution de votre adhésion.
-        Vos données sont gardées tant que vous êtes membre, puis effacées ou rendues anonymes au plus tard trois ans après votre dernier contact,
-        sauf les reçus de paiement, que la loi nous oblige à garder dix ans.</p>
+        Vous pouvez retirer un accord à tout moment depuis votre espace (Moi › Ce que les autres voient).</p>
 
-      <h2>Paiements</h2>
-      <p>Les paiements en ligne sont traités par HelloAsso. Nous ne voyons jamais votre numéro de carte bancaire.</p>
+      <h2>Santé</h2>
+      <p>Une information de santé (une demande au pôle Solidarité, un handicap, une hospitalisation) n’est enregistrée qu’avec votre accord explicite.
+        Elle n’est vue que par le référent qui suit votre demande et la direction du pôle Solidarité. Le gouvernement de l’organisation ne lit jamais les échanges privés.</p>
 
-      <h2>Cookies</h2>
-      <p>Le site n’utilise ni publicité ni pistage. Il garde seulement ce qui est nécessaire pour que vous restiez connecté
-        et que votre carte s’ouvre même sans réseau.</p>
+      <h2>Enfants</h2>
+      <p>Les informations d’un enfant mineur sont saisies par son parent. Sa photo n’est vue que de sa famille, et ses coordonnées ne sont jamais montrées aux autres membres.</p>
+
+      <h2>Combien de temps nous gardons</h2>
+      <dl style={{ display: 'grid', gap: 10, margin: 0 }}>
+        {DUREES.map(([q, d]) => <div key={q}><dt style={{ fontWeight: 600 }}>{q}</dt><dd style={{ margin: '2px 0 0' }}>{d}</dd></div>)}
+      </dl>
+
+      <h2>Vos notifications</h2>
+      <p>Vous choisissez dans votre espace ce que vous recevez, sur le téléphone et par e-mail (Moi › Notifications et e-mails).
+        Rien ne sonne la nuit (21 h – 8 h, à l’heure de votre téléphone), sauf un deuil ou une urgence, et 6 notifications par jour au plus : le reste arrive dans le résumé de 18 h.
+        Un e-mail ne contient jamais le contenu de vos demandes ni de vos messages. Chaque e-mail a un lien pour ne plus en recevoir.</p>
 
       <h2>Vos droits</h2>
-      <p>Vous pouvez consulter et corriger votre fiche à tout moment depuis votre espace. Pour demander une copie de vos données,
-        leur suppression ou vous opposer à un usage, écrivez à <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a> :
-        nous répondons dans un délai d’un mois. Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir la CNIL (cnil.fr).</p>
+      <p>Dans votre espace, <b>Moi › Mes données</b> montre tout ce que nous gardons sur vous. Vous pouvez le télécharger, le corriger,
+        demander une copie complète (les notes de suivi écrites par l’équipe vous sont alors communiquées après relecture, pour protéger les autres personnes citées),
+        ou demander la suppression de votre compte (vous avez 30 jours pour changer d’avis). Nous répondons dans un délai d’un mois.</p>
+      <p>Vous pouvez aussi écrire à <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a>.
+        Si vous estimez que vos droits ne sont pas respectés, vous pouvez saisir la CNIL (<a href="https://www.cnil.fr" target="_blank" rel="noopener noreferrer">cnil.fr</a>).</p>
+
+      <h2>Sur votre téléphone</h2>
+      <p>Le site n’utilise ni publicité ni pistage. Il garde seulement ce qui est nécessaire pour que vous restiez connecté, la taille du texte choisie,
+        et une copie de votre carte pour qu’elle s’ouvre même sans réseau.</p>
     </main>
   );
 }
