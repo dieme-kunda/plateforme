@@ -21,13 +21,14 @@ import ChoixVillage from '@/components/ChoixVillage';
 import AgendaActivites from '@/components/activites/AgendaActivites';
 import SuiviProches from '@/components/suivi/SuiviProches';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
-import QuestionsGuide from '@/components/guides/QuestionsGuide';
+import QuestionsGuide, { reponsesConnues } from '@/components/guides/QuestionsGuide';
+import { valeursConnues } from '@/components/guides/connus';
 import BlocRecherche, { rechercheEnBase, rechercheVide, type Recherche } from '@/components/emploi/BlocRecherche';
 import SuiviEmploi from '@/components/emploi/SuiviEmploi';
 import Pieces from '@/components/demandes/Pieces';
 import CoinEmploi from '@/components/emploi/CoinEmploi';
 import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
-import { COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
+import { ACCORD_SANTE, COLONNES_GUIDE, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { FORMULES, lienAffiche, OBJETS_PAIEMENT, MOYENS, POLES, SERVICES, STATUTS_DEMANDE, REGLAGES_DEFAUT, FORUM_DATE, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
@@ -1404,7 +1405,7 @@ const MOTIFS: Record<string, string[]> = {
   sante: ['Hospitalisation', 'Maladie', 'Deuil', 'Besoin de présence', 'Visite à un parent', 'Autre chose'],
   emploi: ['Trouver un stage', 'Trouver un emploi', 'Préparer un entretien', 'Faire mon CV', 'Autre chose'],
   projet: ['Créer mon entreprise', 'Choisir un statut', 'Monter un dossier de financement', 'Autre chose'],
-  jeunesse: ['Orientation et stages', 'Programme citoyen', 'Culture et sorties', 'Voyage Sénégal 2027', 'Cours du soir', 'Autre chose'],
+  jeunesse: ['Orientation', 'Programme citoyen', 'Voyage Sénégal 2027', 'Cours du soir', 'Autre chose'],
   famille: ['Fonder un foyer', 'Naissance', 'Baptême', 'Mariage', 'Célébration', 'Autre chose'],
   culture: ['Apprendre le joola', 'Histoire de ma famille', 'Récits des anciens', 'Autre chose'],
   village: ['Séjour au pays', 'Projet au village', 'Autre chose'],
@@ -1485,13 +1486,18 @@ function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; aller: A
   );
 }
 
-function Frise({ statut }: { statut: string }) {
-  const i = statut === 'close' ? 3 : Math.max(0, FRISE.indexOf(statut));
+/** Frise des statuts (mêmes mots que le back-office). Seule une demande résolue porte la coche finale ;
+ *  une demande clôturée ou annulée l'affiche telle quelle, sans ✓. */
+function Frise({ statut, annulee }: { statut: string; annulee?: boolean }) {
+  const close = statut === 'close';
+  const i = close || statut === 'resolue' ? 3 : Math.max(0, FRISE.indexOf(statut));
+  const libFin = close ? (annulee ? 'Annulée' : STATUTS_DEMANDE.close) : STATUTS_DEMANDE.resolue;
   return (
-    <ol className="es-frise" aria-label={`Étape : ${STATUTS_DEMANDE[statut] ?? statut}`}>
+    <ol className="es-frise" aria-label={`Étape : ${close ? libFin : STATUTS_DEMANDE[statut] ?? statut}`}>
       {FRISE.map((s, j) => (
-        <li key={s} className={j < i ? 'fait' : j === i ? (i === 3 ? 'fait' : 'ici') : ''} aria-current={j === i ? 'step' : undefined}>
-          <i>{j < i || (j === 3 && i === 3) ? '✓' : ''}</i>{STATUTS_DEMANDE[s]}</li>))}
+        // Clôturée ou annulée : on ne coche pas des étapes qui n'ont peut-être pas eu lieu (seule « Nouvelle » est sûre)
+        <li key={s} className={close ? (j === 0 ? 'fait' : j === 3 ? 'clos' : '') : j < i ? 'fait' : j === i ? (statut === 'resolue' ? 'fait' : 'ici') : ''} aria-current={j === i ? 'step' : undefined}>
+          <i>{close ? (j === 0 ? '✓' : j === 3 ? '–' : '') : j < i || (j === 3 && statut === 'resolue') ? '✓' : ''}</i>{j === 3 ? libFin : STATUTS_DEMANDE[s]}</li>))}
     </ol>
   );
 }
@@ -1507,15 +1513,23 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
   // Demande pour un parent dont je suis référent (ses autres référents la suivent aussi)
   const [proches, setProches] = useState<R[]>([]);
   const [pourQui, setPourQui] = useState<string>(pour ?? '');
+  const [pourAutre, setPourAutre] = useState(''); // « Un autre proche (précisez) » : prénom et lien, en texte
+  const [accord, setAccord] = useState(false);    // santé : accord explicite avant les questions
+  const [pieceDepot, setPieceDepot] = useState<File | null>(null); // pièce « au dépôt » (photo du courrier, CV)
+  // Coordonnées déjà connues : l'étape « Comment vous joindre ? » ne s'ouvre que pour les changer
+  const contactConnu = !!(p.telephone || p.email);
+  const [contactOuvert, setContactOuvert] = useState(!contactConnu);
   useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setProches(((data as R[]) ?? []).filter((x) => x.referent && !x.decede))); }, [sb]);
   // Mes enfants (même sans l'application) : stage, emploi, orientation, c'est souvent le parent qui fait la demande
   const [enfants, setEnfants] = useState<R[]>([]);
   useEffect(() => { sb.rpc('mes_enfants').then(({ data }) => setEnfants(((data as R[]) ?? []).map((x) => ({ ...x, personne_id: x.id, enfant: true })))); }, [sb]);
   const [recherche, setRecherche] = useState<Recherche>(() => rechercheVide());
   const [avert, setAvert] = useState('');
-  const pourEnfants = f.service_id === 'emploi' || f.service_id === 'jeunesse';
+  // « Pour qui ? » : moi, mes proches suivis, mes enfants, ou un autre proche (BACKOFFICE_CONTRAT §6.2)
+  const pourEnfants = ['emploi', 'jeunesse', 'demarches', 'sante', 'culture'].includes(f.service_id);
   const pourListe = [...(pourEnfants ? enfants : []), ...proches.filter((x) => !enfants.some((e) => e.personne_id === x.personne_id) || !pourEnfants)];
   const procheChoisi = pourListe.find((x) => x.personne_id === pourQui);
+  const pourUnAutre = pourEnfants && pourQui === 'autre';
   const blocEmploi = estRechercheEmploi(f.service_id, f.motif);
   // Le type suit le motif et la personne : « Trouver un stage » pour un enfant de 14 ans → stage de 3e
   const enfantChoisi = enfants.find((x) => x.personne_id === pourQui);
@@ -1536,18 +1550,33 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
     sb.from('guides').select(COLONNES_GUIDE).eq('actif', true).order('ordre').then(({ data, error }) => { if (!fini && !error && Array.isArray(data)) setGuides(data.map(lireGuide)); });
     return () => { fini = true; };
   }, [sb]);
-  const guide = guidePour(guides, f.service_id, f.motif);
-  // Le bloc « recherche » pose déjà le métier, le CV et la lettre : le guide ne les redemande pas
-  const guideAffiche = guide && blocEmploi ? { ...guide, questions: guide.questions.filter((q) => !/domaine|m[ée]tier|\bcv\b|lettre/i.test(q.label)) } : guide;
-  const reponses = reponsesLisibles(guide, valeurs);
-  const paires = pairesReponses(reponses, guide);
+  const guideBrut = guidePour(guides, f.service_id, f.motif);
+  // Rien n'est demandé deux fois : « Pour qui ? », l'urgence, le mode de réponse… sont déjà dans le formulaire ;
+  // le bloc « recherche » (emploi) pose déjà le type, le métier, les dates, le CV et la lettre.
+  const guide = guideBrut ? { ...guideBrut, questions: guideBrut.questions.filter((q) => !questionEnDouble(guideBrut, q) && !(blocEmploi && questionDuBlocRecherche(q))) } : undefined;
+  // Ce que la maison sait déjà (profil, fiche du proche, enfants) : montré, pas redemandé
+  const connus = valeursConnues(guide, { p, proche: procheChoisi, autre: pourUnAutre, enfants });
   const s = services.find((x) => x.id === f.service_id);
   const confidentiel = !!s?.confidentiel || f.service_id === 'sante';
+  // Santé : accord explicite (case non cochée) avant les questions ; texte de la base, sinon le même texte par défaut
+  const texteAccord = confidentiel && guide && guide.questions.length ? (guide.accord ?? ACCORD_SANTE) : null;
+  const questionsOuvertes = !texteAccord || accord;
+  const reponses = questionsOuvertes ? { ...reponsesConnues(guide, valeurs, connus), ...reponsesLisibles(guide ? { ...guide, questions: guide.questions.filter((q) => questionVisible(q, valeurs)) } : undefined, valeurs) } : {};
+  if (pourUnAutre && pourAutre.trim()) reponses.pour_qui = `Un autre proche : ${pourAutre.trim()}`.slice(0, 200);
+  const paires = pairesReponses(reponses, guide);
+  // Pièce attendue dès le dépôt (courrier à comprendre, CV) : bouton visible sous les questions
+  const pieces = piecesDuMotif(guideBrut, f.service_id, f.motif);
+  const natureDepot = !blocEmploi && pieces.mode === 'au_depot' ? (pieces.types[0] ?? 'autre') : null;
   const pas = (n: number) => { setErr(''); setSens(n > etape ? 'd' : 'g'); setEtape(n); window.scrollTo({ top: 0 }); };
+  // Depuis la vérification, « Revenir » saute l'étape des coordonnées quand elle n'a pas été ouverte
+  const precedente = etape === 4 && contactConnu && !contactOuvert ? 2 : etape - 1;
 
   const suite2 = () => {
-    if (!f.objet.trim()) { setErr('Dites-nous en quelques mots de quoi il s’agit (touchez un motif ou écrivez).'); objetRef.current?.focus(); return; }
-    pas(3);
+    // « En une phrase » n'est demandé que si aucun motif n'est choisi (« Autre chose »)
+    if (!f.motif && !f.objet.trim()) { setErr('Dites-nous en quelques mots de quoi il s’agit (touchez un motif ou écrivez).'); objetRef.current?.focus(); return; }
+    if (pourUnAutre && !pourAutre.trim()) return setErr('Dites-nous pour qui est la demande (prénom et lien, par exemple « ma tante Awa »).');
+    if (texteAccord && !accord && Object.values(valeurs).some((v) => (Array.isArray(v) ? v.length : String(v ?? '').trim()))) return setErr('Cochez la case d’accord pour envoyer vos réponses, ou effacez-les.');
+    pas(contactConnu && !contactOuvert ? 4 : 3);
   };
   const suite3 = () => {
     if ((f.mode === 'appel' || f.mode === 'message') && f.tel.replace(/\D/g, '').length < 9) return setErr('Indiquez un numéro de téléphone pour qu’on vous rappelle.');
@@ -1559,18 +1588,24 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
   const envoyer = async () => {
     setErr(''); setEnvoi(true);
     const description = [f.precisions.trim(), `— Pour me recontacter : ${joindre}.`].filter(Boolean).join('\n\n');
-    const ligne: R = { service_id: f.service_id, objet: f.objet.trim().slice(0, 200), description, urgente: !!f.urgente };
+    const ligne: R = { service_id: f.service_id, objet: (f.objet.trim() || f.motif).slice(0, 200), description, urgente: !!f.urgente };
     if (f.motif) ligne.motif = f.motif.slice(0, 80);
     if (procheChoisi) ligne.pour_personne_id = procheChoisi.personne_id;
-    if (guide && Object.keys(reponses).length) ligne.reponses = reponses;
+    if (Object.keys(reponses).length) ligne.reponses = reponses;
+    // Date de l'accord santé : seulement quand la base a la colonne (guides.accord lu = migration passée)
+    if (texteAccord && accord && guide?.accord !== undefined) ligne.accord_sante_le = new Date().toISOString();
     if (blocEmploi) { ligne.recherche = rechercheEnBase(recherche); ligne.secteurs = recherche.secteurs; }
     if (offre?.id) ligne.offre_id = offre.id;
     const { data, error } = await sb.from('demandes').insert(ligne).select('id').single();
-    if (!error && data?.id && blocEmploi) {
-      const ennuis = (await Promise.all([recherche.cv && deposerPiece(data.id, 'cv', recherche.cv), recherche.lettre && deposerPiece(data.id, 'lettre', recherche.lettre)])).filter(Boolean);
+    if (!error && data?.id && (blocEmploi || (natureDepot && pieceDepot))) {
+      const ennuis = (await Promise.all(blocEmploi
+        ? [recherche.cv && deposerPiece(data.id, 'cv', recherche.cv), recherche.lettre && deposerPiece(data.id, 'lettre', recherche.lettre)]
+        : [pieceDepot && natureDepot && deposerPiece(data.id, natureDepot, pieceDepot)])).filter(Boolean);
       if (ennuis.length) setAvert(`${ennuis.join(' ')} Vous pourrez l’ajouter depuis le suivi de la demande.`);
     }
     setEnvoi(false);
+    // La base donne la vraie raison d'un refus (charte, carte expirée le…, personne non suivie) : on l'affiche telle quelle
+    if (error && (error as R).hint === 'dk_demande_refusee' && error.message) return setErr(error.message);
     if (error) return setErr(/row-level security|permission denied/i.test(error.message ?? '') || error.code === '42501'
       ? 'La demande n’est pas partie : votre carte doit être active et la charte signée. Si c’est le cas, appelez-nous, nous la saisissons avec vous.'
       : 'La demande n’est pas partie. Vérifiez votre connexion et réessayez. Si cela continue, appelez-nous.');
@@ -1595,7 +1630,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
   return (
     <div className="es-pile es-assistant">
       <div className="es-assistant-tete">
-        <div className="haut"><button className="lien" onClick={() => (etape === 1 ? annuler() : pas(etape - 1))}>← {etape === 1 ? 'Mes demandes' : 'Revenir'}</button><span>Étape {etape} sur 4</span></div>
+        <div className="haut"><button className="lien" onClick={() => (etape === 1 ? annuler() : pas(precedente))}>← {etape === 1 ? 'Mes demandes' : 'Revenir'}</button><span>Étape {etape} sur 4</span></div>
         <div className="es-progres" role="progressbar" aria-valuemin={1} aria-valuemax={4} aria-valuenow={etape}><i style={{ width: `${etape * 25}%` }} /></div>
       </div>
 
@@ -1616,27 +1651,46 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
         {etape === 2 && (<>
           <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>{s?.nom}</span><h2>Expliquez-nous</h2><p>Quelques mots suffisent. Vous pourrez en dire plus à la personne qui vous recontacte.</p></div>
           {confidentiel && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</div>}
-          {pourListe.length > 0 && (
+          {(pourListe.length > 0 || pourEnfants) && (
             <div className="champ"><span>Pour qui ?</span>
               <div className="puces" role="radiogroup" aria-label="Pour qui">
-                <button type="button" role="radio" className="puce-choix" aria-checked={!pourQui} aria-pressed={!pourQui} onClick={() => setPourQui('')}>Pour moi</button>
-                {pourListe.map((x) => <button key={x.personne_id} type="button" role="radio" className="puce-choix" aria-checked={pourQui === x.personne_id} aria-pressed={pourQui === x.personne_id}
+                <button type="button" role="radio" className="puce-choix" aria-checked={!pourQui} onClick={() => setPourQui('')}>Pour moi</button>
+                {pourListe.map((x) => <button key={x.personne_id} type="button" role="radio" className="puce-choix" aria-checked={pourQui === x.personne_id}
                   onClick={() => setPourQui(x.personne_id)}>Pour {nomProche(x)}{x.enfant && x.age != null ? ` (${x.age} ans)` : ''}</button>)}
+                {pourEnfants && <button type="button" role="radio" className="puce-choix" aria-checked={pourUnAutre} onClick={() => setPourQui('autre')}>Un autre proche</button>}
               </div>
+              {pourUnAutre && <label className="champ" style={{ marginTop: 8 }}><span>Pour qui ? (prénom et lien)</span>
+                <input className="input" value={pourAutre} maxLength={120} onChange={(e) => setPourAutre(e.target.value)} placeholder="Exemple : ma tante Awa" /></label>}
               {procheChoisi?.enfant && <small>Vous suivez la demande pour {nomProche(procheChoisi)}, même s’il n’a pas l’application.</small>}
               {procheChoisi && !procheChoisi.enfant && <small>{confidentiel ? 'Demande confidentielle : vous seul la suivez.' : `Les autres référents de ${nomProche(procheChoisi)} la suivent aussi, et les rapports arrivent dans « Suivi de mes proches ».`}</small>}</div>
           )}
           <div className="champ"><span>De quoi s’agit-il ?</span>
             <div className="puces">{motifsDuService(guides, f.service_id, MOTIFS[f.service_id] ?? []).map((m) => (
               <button key={m} type="button" className="puce-choix" aria-pressed={m !== 'Autre chose' && f.motif === m}
-                onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: '', motif: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: f.objet.trim() && f.objet !== f.motif ? f.objet : m, motif: m }); }}>{m}</button>))}</div></div>
-          <label className="champ"><span>En une phrase</span>
-            <input ref={objetRef} className="input" value={f.objet} maxLength={200} onChange={(e) => setF({ ...f, objet: e.target.value })} placeholder="Exemple : je n’ai pas reçu ma retraite de mars" aria-invalid={!!err && !f.objet.trim()} /></label>
+                onClick={() => { if (m === 'Autre chose') { setF({ ...f, objet: offre ? f.objet : '', motif: '' }); setTimeout(() => objetRef.current?.focus(), 30); } else setF({ ...f, objet: f.objet === f.motif ? '' : f.objet, motif: m }); }}>{m}</button>))}</div></div>
+          {/* Le motif dit déjà de quoi il s'agit : « En une phrase » seulement pour « Autre chose » */}
+          {!f.motif && <label className="champ"><span>En une phrase</span>
+            <input ref={objetRef} className="input" value={f.objet} maxLength={200} onChange={(e) => setF({ ...f, objet: e.target.value })}
+              placeholder={confidentiel ? 'Exemple : j’aimerais une visite pour ma mère' : 'Exemple : je n’ai pas reçu ma retraite de mars'} aria-invalid={!!err && !f.objet.trim()} /></label>}
           {offre && <div className="es-conf" style={{ borderColor: 'var(--bronze)' }}><Picto n="emploi" />Pour l’offre de la famille : <b>{offre.titre}</b>{offre.structure ? ` (${offre.structure})` : ''}. Le pôle fait le lien avec le membre qui la propose.</div>}
           {blocEmploi && <BlocRecherche r={recherche} changer={setRecherche} prenom={procheChoisi ? nomProche(procheChoisi) : undefined} />}
-          {guideAffiche && <QuestionsGuide guide={guideAffiche} valeurs={valeurs} changer={setValeurs} />}
+          {texteAccord && (
+            <label className="gd-accord"><input type="checkbox" checked={accord} onChange={(e) => setAccord(e.target.checked)} />
+              <span>{texteAccord}<small style={{ display: 'block', marginTop: 4 }}>{accord ? 'Merci. Les questions sont ci-dessous, toutes facultatives.' : 'Les quelques questions s’affichent quand vous cochez. Vous pouvez aussi ne rien cocher et tout dire à l’appel.'}</small></span></label>)}
+          {guide && questionsOuvertes && <QuestionsGuide guide={guide} valeurs={valeurs} changer={setValeurs} connus={connus} />}
+          {natureDepot && (
+            <div className="champ"><span>{natureDepot === 'cv' ? 'Votre CV (facultatif)' : 'Une photo du courrier (facultatif)'}</span>
+              {pieceDepot ? (
+                <span className="em-fichier-choisi"><b>{pieceDepot.name}</b>
+                  <button type="button" className="lien" onClick={() => setPieceDepot(null)}>Retirer</button></span>
+              ) : (
+                <label className="btn o sm" style={{ justifySelf: 'start' }}>{natureDepot === 'cv' ? 'Joindre votre CV' : 'Joindre une photo du courrier'}
+                  <input type="file" className="sr" accept={natureDepot === 'cv' ? 'image/*,application/pdf,.doc,.docx' : 'image/*,application/pdf'}
+                    onChange={(e) => { const fi = e.target.files?.[0] ?? null; e.target.value = ''; if (fi) setPieceDepot(fi); }} /></label>)}
+              <small>{natureDepot === 'cv' ? 'PDF, Word ou photo, 10 Mo au plus. Seuls vous et la personne qui suit la demande le voient.' : 'Masquez les numéros (sécurité sociale, allocataire, compte) avant la photo. Photo ou PDF, 10 Mo au plus.'}</small></div>)}
           <label className="champ"><span>Précisions (facultatif)</span>
-            <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })} placeholder="Ce qui s’est passé, les dates, ce que vous avez déjà essayé…" />
+            <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })}
+              placeholder={confidentiel ? 'Ce dont vous avez besoin concrètement (sans détail médical)' : 'Ce qui s’est passé, les dates, ce que vous avez déjà essayé…'} />
             <small>Sur téléphone, vous pouvez dicter avec le micro du clavier.</small></label>
           <div className="champ"><span>Est-ce urgent ?</span>
             <div className="tuiles petites" role="radiogroup">
@@ -1665,12 +1719,14 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
           <div className="es-recap">
             <div><span>Service</span>{s?.nom}{confidentiel ? ' · confidentiel' : ''}</div>
             {procheChoisi && <div><span>Pour</span>{nomProche(procheChoisi)} {procheChoisi.nom ?? ''}</div>}
-            <div><span>Objet</span>{f.objet}</div>
+            {pourUnAutre && pourAutre.trim() && <div><span>Pour</span>{pourAutre.trim()}</div>}
+            <div><span>Objet</span>{f.objet.trim() || f.motif}</div>
             {blocEmploi && <div><span>La recherche</span>{[libType(recherche.type), recherche.metier, recherche.ville].filter(Boolean).join(' · ')}{(recherche.cv || recherche.lettre) ? ` · joints : ${[recherche.cv && 'CV', recherche.lettre && 'lettre'].filter(Boolean).join(' et ')}` : ''}</div>}
             {paires.length > 0 && <div><span>Vos réponses</span><ul className="gd-recap">{paires.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
             {f.precisions.trim() && <div><span>Précisions</span><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{f.precisions.trim()}</p></div>}
-            <div><span>Urgent</span>{f.urgente ? 'Oui' : 'Non'}</div>
-            <div><span>Pour me recontacter</span>{joindre}</div>
+            {natureDepot && pieceDepot && <div><span>Pièce jointe</span>{pieceDepot.name}</div>}
+            {f.urgente && <div><span>Urgent</span>Oui</div>}
+            <div><span>Pour me recontacter</span>{joindre}{' '}<button type="button" className="lien" onClick={() => { setContactOuvert(true); pas(3); }}>Modifier</button></div>
           </div>
           <div className="panneau"><p className="es-lab">Ce qui va se passer</p>
             <ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
@@ -1681,7 +1737,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, annule
       <p className="erreur" role="alert">{err}</p>
       {etape > 1 && (
         <div className="es-pied colle">
-          <button className="btn o" onClick={() => pas(etape - 1)}>Revenir</button>
+          <button className="btn o" onClick={() => pas(precedente)}>Revenir</button>
           {etape === 2 && <button className="btn" onClick={suite2}>Continuer</button>}
           {etape === 3 && <button className="btn" onClick={suite3}>Continuer</button>}
           {etape === 4 && <button className="btn" disabled={envoi} onClick={envoyer}>{envoi ? 'Envoi…' : 'Envoyer ma demande'}</button>}
@@ -1779,17 +1835,18 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
   const [texte, setTexte] = useState(''); const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [avis, setAvis] = useState(false);
   const s = services.find((x) => x.id === d.service_id);
-  // Réponses aux questions du guide : libellés repris du guide quand il existe encore
+  // Guide du motif : libellés des réponses et mode des pièces jointes (guides.pieces)
   const [guideD, setGuideD] = useState<Guide | undefined>();
   const aReponses = !!d.reponses && typeof d.reponses === 'object' && Object.keys(d.reponses).length > 0;
   useEffect(() => {
-    if (!aReponses || !d.motif) return;
+    if (!d.service_id || !(d.motif || d.objet)) return;
     let fini = false;
     sb.from('guides').select(COLONNES_GUIDE).eq('service_id', d.service_id).then(({ data }) => {
-      if (!fini && Array.isArray(data)) setGuideD(data.map(lireGuide).find((g) => memeMotif(g.motif, d.motif)));
+      if (!fini && Array.isArray(data)) setGuideD(data.map(lireGuide).find((g) => memeMotif(g.motif, d.motif || d.objet)));
     });
     return () => { fini = true; };
-  }, [sb, aReponses, d.service_id, d.motif]);
+  }, [sb, d.service_id, d.motif, d.objet]);
+  const piecesD = piecesDuMotif(guideD, d.service_id, d.motif || d.objet);
   const vosReponses = aReponses ? pairesReponses(d.reponses, guideD) : [];
   const [prenomPour, setPrenomPour] = useState('');
   useEffect(() => {
@@ -1813,25 +1870,28 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
     return true;
   };
   const referent = d.referent_id ? (msgs.find((m) => m.auteur_id === d.referent_id)?.auteur_nom ?? suivi?.referent_prenom ?? null) : null;
+  // Annulée par la famille : la base passe la demande en « close » et écrit ce message dans le fil
+  const annulee = d.statut === 'close' && msgs.some((m) => typeof m.contenu === 'string' && m.contenu.startsWith('La famille a annulé la demande'));
   const aide: Record<string, string> = {
     nouvelle: `Votre demande est bien arrivée au pôle ${nomPole(d.pole_id ?? s?.pole_id)}. Une personne va la prendre en charge.`,
-    prise_en_charge: `${referent ? referent.split(' ')[0] : 'Votre référent'} s’occupe de votre demande et va vous recontacter.`,
+    prise_en_charge: `${referent ? referent.split(' ')[0] : 'Votre accompagnant'} s’occupe de votre demande et va vous recontacter.`,
     en_cours: 'Nous avançons avec vous. Les échanges apparaissent ci-dessous.',
-    resolue: 'Cette demande est terminée. Cette aide vous a-t-elle servi ? Votre réponse compte.',
-    close: 'Cette demande est terminée.',
+    resolue: 'Cette demande est résolue. Cette aide vous a-t-elle servi ? Votre réponse compte.',
+    close: annulee ? 'Vous avez annulé cette demande. Vous pouvez en faire une nouvelle à tout moment.' : 'Cette demande est clôturée. Si le besoin revient, faites une nouvelle demande.',
   };
-  const fini = d.statut === 'resolue' || d.statut === 'close';
+  // « L'aide a-t-elle servi ? » seulement pour une demande résolue (jamais après une annulation ou une clôture)
+  const fini = d.statut === 'resolue';
   const dejaAvis = avis || msgs.some((m) => m.auteur_id === p.id && m.contenu.startsWith('Mon retour :'));
   return (
     <div className="es-pile">
       <button className="lien" style={{ justifySelf: 'start' }} onClick={retour}>← Mes demandes</button>
       <div className="es-dem-tete" style={{ display: 'flex', gap: 14 }}><Picto n={pictoService(d.service_id)} style={{ width: 44, height: 44, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.8 }} />
         <div className="es-titre" style={{ gap: 4 }}><span className="es-lab" style={{ margin: 0 }}>{s?.nom}{d.urgente ? ' · urgente' : ''}</span><h2 style={{ fontSize: 'clamp(28px,4vw,38px)' }}>{d.objet}</h2>
-          <p>Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{referent ? ` · Référent : ${referent}` : ''}</p></div></div>
+          <p>Envoyée le {fmtDate(d.created_at, { dateStyle: 'long' })}{prenomPour ? ` · pour ${prenomPour}` : ''}{referent ? ` · Suivie par ${referent}` : ''}</p></div></div>
       {d.sante && <div className="es-conf"><Picto n="cadenas" />Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</div>}
       {suivi && OUVERTE(d.statut) && <BandeauSuivi s={suivi} statut={d.statut} />}
       <div className="panneau" style={{ display: 'grid', gap: 18 }}>
-        <Frise statut={d.statut} />
+        <Frise statut={d.statut} annulee={annulee} />
         <p style={{ margin: 0 }}>{aide[d.statut]}</p>
         {fini && (dejaAvis ? <span className="pastille ok" style={{ justifySelf: 'start' }}>Merci pour votre retour</span> : (
           <div className="es-actions">
@@ -1842,13 +1902,10 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
       {d.description && <div className="panneau"><p className="es-lab">Ce que vous avez écrit</p><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p></div>}
       {resultat && <p className="succes" role="status">{resultat}</p>}
       {OUVERTE(d.statut) && <ActionsFamille d={d} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}
-      {(d.recherche || estRechercheEmploi(d.service_id, d.motif)) ? <SuiviEmploi d={d} prenom={prenomPour || undefined} /> : (
-        <div className="panneau em-p" style={{ display: 'grid', gap: 14 }}>
-          <p className="es-lab" style={{ margin: 0 }}>Documents</p>
-          <Pieces demande={d.id} modifiable={d.statut !== 'close'}
-            vide="Si la maison a besoin d’un papier (courrier, justificatif…), il apparaîtra ici. Vous pouvez aussi en envoyer un : une photo ou un PDF." />
-        </div>)}
       {vosReponses.length > 0 && <div className="panneau"><p className="es-lab">Vos réponses{d.motif ? ` · ${d.motif}` : ''}</p><ul className="gd-recap">{vosReponses.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
+      {/* Pièces : rien par défaut ; « La maison vous demande » quand le pôle a demandé un document ; lien discret si le motif le permet */}
+      {(d.recherche || estRechercheEmploi(d.service_id, d.motif)) ? <SuiviEmploi d={d} prenom={prenomPour || undefined} /> : (
+        <Pieces demande={d.id} modifiable={OUVERTE(d.statut)} mode={d.sante ? 'sur_demande' : piecesD.mode} types={piecesD.types} cadre titre="Documents" />)}
 
       <section aria-labelledby="t-echanges" style={{ display: 'grid', gap: 14 }}>
         <p className="es-lab" id="t-echanges" style={{ margin: 0 }}>Échanges avec la maison</p>

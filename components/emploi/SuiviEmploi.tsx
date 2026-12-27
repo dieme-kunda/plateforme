@@ -116,7 +116,7 @@ export default function SuiviEmploi({ d, prenom }: { d: R; prenom?: string }) {
         <p className="em-resume">{[libType(r.type), r.metier, r.ville, r.debut ? `à partir du ${fmt(r.debut)}` : ''].filter(Boolean).join(' · ') || 'Précisez la recherche dans les échanges.'}</p>
         {relais && relais.sollicites > 0 && <p className="em-reseau">Réseau de la maison : {relais.sollicites} membre{relais.sollicites > 1 ? 's' : ''} sollicité{relais.sollicites > 1 ? 's' : ''}{relais.peuvent_aider ? `, ${relais.peuvent_aider} peu${relais.peuvent_aider > 1 ? 'vent' : 't'} aider` : ''}.</p>}
       </div>
-      <div className="panneau em-p"><p className="es-lab">CV, lettre et documents</p><Pieces demande={d.id} modifiable={d.statut !== 'close'} natures={NATURES_EMPLOI} vide="Pas encore de CV ni de lettre." /></div>
+      <Pieces demande={d.id} modifiable={!['resolue', 'close'].includes(d.statut)} types={NATURES_EMPLOI} mode="au_depot" cadre titre="CV et lettre" />
       <div className="panneau em-p"><p className="es-lab">Offres pour {prenom ?? 'vous'}</p><OffresPour d={d} ajouter={ajout ?? undefined} /></div>
       <div className="panneau em-p"><p className="es-lab">Candidatures</p><Candidatures demande={d.id} ajoutExterne={recevoir} /></div>
     </div>

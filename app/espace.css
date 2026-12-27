@@ -247,6 +247,9 @@
 .es-frise li.fait i { background: var(--navy); border-color: var(--navy); }
 .es-frise li.ici i { background: var(--bronze-t); border-color: var(--bronze-t); box-shadow: 0 0 0 6px rgba(148,115,82,.22); }
 .es-frise li.fait, .es-frise li.ici { color: var(--navy); }
+.es-frise li.clos { color: var(--soft); }
+.es-frise li.clos::before { background: var(--line); }
+.es-frise li.clos i { background: var(--soft); border-color: var(--soft); color: var(--card); }
 
 /* Fil d'échanges et messagerie */
 .es-fil { display: grid; gap: 12px; align-content: start; }

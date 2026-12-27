@@ -1,7 +1,14 @@
 'use client';
 // Pièces d'une demande, côté famille (espace) et côté équipe (back-office).
-// - La famille dépose un fichier (photo ou PDF), voit les pièces « demandées » par la maison et renvoie celles « à refaire ».
-// - L'équipe demande une pièce (demander_piece) et statue (statuer_piece : acceptée ou à refaire, avec un motif).
+// Côté famille, la zone de dépôt n'est JAMAIS affichée par défaut (décision du président). Le mode vient de guides.pieces
+// (BACKOFFICE_CONTRAT §6.3) :
+//   - aucune / sur_demande : rien, tant que le pôle n'a pas fait « Demander une pièce » ;
+//   - proposee / au_depot  : un lien discret « Joindre un document », replié, avec les seuls types du motif ;
+//   - dans tous les modes  : une pièce demandée par le pôle (ou à refaire) affiche « La maison vous demande : … » avec
+//     le libellé exact et la consigne « masquez les numéros » ; la zone libre disparaît alors.
+// Jamais de pièce d'identité ni d'acte d'état civil en libre-service : seulement en réponse à une demande du pôle.
+// - L'équipe demande une pièce d'abord (demander_piece, avec les documents de la fiche d'aide en suggestions), puis statue
+//   (statuer_piece : acceptée ou à refaire, avec un motif). « Ajouter une pièce » est replié derrière un lien.
 // - Chacun ne retire que ses propres dépôts : la ligne d'abord, le fichier ensuite.
 // Une pièce demandée ou à refaire est considérée comme « envoyée » dès qu'un fichier de même nature est déposé après elle.
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -17,10 +24,15 @@ export const NATURES: [string, string][] = [
   ['justificatif', 'Justificatif'], ['photo', 'Photo'], ['courrier', 'Courrier'], ['autre', 'Autre pièce'],
 ];
 export const NATURES_EMPLOI = ['cv', 'lettre', 'autre'];
-export const NATURES_FAMILLE = ['courrier', 'justificatif', 'identite', 'etat_civil', 'photo', 'autre'];
+/** Types possibles en dépôt libre (jamais identite ni etat_civil : ils ne servent qu'en réponse à une demande du pôle). */
+export const NATURES_LIBRES = ['cv', 'lettre', 'justificatif', 'photo', 'courrier', 'autre'];
+/** La maison ne demande jamais ces documents (même contrôle en base dans demander_piece). */
+export const PIECE_INTERDITE = /\b(rib|iban)\b|s[ée]curit[ée] sociale|\bnir\b|carte vitale|casier|ordonnance|certificat m[ée]dical|compte.rendu m[ée]dical|dossier m[ée]dical|document m[ée]dical|mot de passe|code (secret|confidentiel|pin)/i;
+export const MESSAGE_INTERDITE = 'La maison ne demande jamais ce document (RIB, IBAN, numéro de sécurité sociale, casier judiciaire, document médical, mot de passe).';
+export type ModePiecesFamille = 'aucune' | 'sur_demande' | 'proposee' | 'au_depot';
 const libNature = (k?: string | null) => NATURES.find(([c]) => c === k)?.[1] ?? 'Pièce';
 const ACCEPTE = 'image/*,application/pdf';
-const ACCEPTE_EMPLOI = 'image/*,application/pdf,.doc,.docx,.odt'; // un CV est souvent un fichier Word
+const ACCEPTE_EMPLOI = 'image/*,application/pdf,.doc,.docx'; // un CV est souvent un fichier Word
 const fmt = (d?: string | null) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' }) : '');
 const ETATS: Record<string, [string, string]> = { recue: ['Reçue', ''], acceptee: ['Acceptée', 'ok'], a_refaire: ['À refaire', 'err'] };
 
@@ -54,19 +66,28 @@ function Depot({ deposer, occupe, accept, libelle = 'Choisir un fichier' }: { de
   );
 }
 
-export default function Pieces({ demande, modifiable = true, equipe = false, natures = NATURES_FAMILLE, vide }: {
-  demande: string; modifiable?: boolean; equipe?: boolean; natures?: string[]; vide?: string;
+/**
+ * `mode`, `types` : côté famille, pilotés par le guide du motif (piecesDuMotif). `cadre` + `titre` : la pièce s'affiche dans
+ * un panneau titré, et rien du tout quand il n'y a ni pièce, ni demande du pôle, ni lien à proposer.
+ * `suggestions` : côté équipe, documents de la fiche d'aide proposés en puces dans « Demander une pièce ».
+ */
+export default function Pieces({ demande, modifiable = true, equipe = false, mode = 'sur_demande', types, natures, vide, cadre, titre, suggestions = [] }: {
+  demande: string; modifiable?: boolean; equipe?: boolean; mode?: ModePiecesFamille; types?: string[]; natures?: string[];
+  vide?: string; cadre?: boolean; titre?: string; suggestions?: string[];
 }) {
   const sb = createClient();
+  const libres = (types ?? natures ?? []).filter((k) => (equipe ? true : NATURES_LIBRES.includes(k)));
   const [pieces, setPieces] = useState<R[] | null>(null);
   const [moi, setMoi] = useState<string | null>(null);
-  const [nature, setNature] = useState(natures[0] ?? 'autre');
+  const [nature, setNature] = useState(libres[0] ?? 'autre');
+  const [ouvert, setOuvert] = useState(false); // zone libre (famille) ou « Ajouter une pièce » (équipe), repliée par défaut
   const [occupe, setOccupe] = useState<string | null>(null); // clé du dépôt en cours
   const [err, setErr] = useState(''); const [ok, setOk] = useState('');
   const [retrait, setRetrait] = useState<string | null>(null);
   const [refaire, setRefaire] = useState<{ id: string; motif: string } | null>(null);
   const [dem, setDem] = useState<{ nature: string; libelle: string } | null>(null);
-  const accept = natures.some((k) => k === 'cv' || k === 'lettre') ? ACCEPTE_EMPLOI : ACCEPTE;
+  const emploi = libres.some((k) => k === 'cv' || k === 'lettre');
+  const accept = emploi ? ACCEPTE_EMPLOI : ACCEPTE;
 
   useEffect(() => { sb.auth.getUser().then(({ data }) => setMoi(data.user?.id ?? null)); }, [sb]);
   const charger = useCallback(async () => {
@@ -79,12 +100,15 @@ export default function Pieces({ demande, modifiable = true, equipe = false, nat
   const rep = useMemo(() => reponsesAuxAttentes(pieces ?? []), [pieces]);
   const demandees = (pieces ?? []).filter((x) => x.etat === 'demandee');
   const fichiers = (pieces ?? []).filter((x) => x.chemin && x.etat !== 'demandee');
+  // Pièce attendue par le pôle et pas encore envoyée (demandée, ou à refaire sans remplacement) : la zone libre disparaît
+  const enAttente = (pieces ?? []).some((x) => (x.etat === 'demandee' || (x.etat === 'a_refaire' && x.chemin)) && !rep.get(x.id));
+  const lienLibre = !equipe && modifiable && !enAttente && (mode === 'proposee' || mode === 'au_depot') && libres.length > 0;
 
   const deposer = async (nat: string, f: File, cle: string) => {
     setErr(''); setOk(''); setOccupe(cle);
     const e = await deposerPiece(demande, nat, f);
     setOccupe(null);
-    if (e) setErr(e); else setOk(`« ${f.name} » est bien envoyé.`);
+    if (e) setErr(e); else { setOk(`« ${f.name} » est bien envoyé.`); if (cle === 'libre') setOuvert(false); }
     charger();
   };
   const retirer = async (x: R) => {
@@ -113,8 +137,9 @@ export default function Pieces({ demande, modifiable = true, equipe = false, nat
     if (!dem) return;
     setErr(''); setOk('');
     const libelle = dem.libelle.trim() || libNature(dem.nature);
+    if (PIECE_INTERDITE.test(libelle)) { setErr(MESSAGE_INTERDITE); return; }
     const { error } = await sb.rpc('demander_piece', { p_demande: demande, p_nature: dem.nature, p_libelle: libelle });
-    if (error) { setErr('La demande de pièce n’est pas partie. Réessayez, ou vérifiez que vous traitez bien cette demande.'); return; }
+    if (error) { setErr(error.code === 'P0001' && error.message ? error.message : 'La demande de pièce n’est pas partie. Réessayez, ou vérifiez que vous traitez bien cette demande.'); return; }
     setDem(null); setOk(`Demande envoyée : la famille est prévenue qu’il faut fournir « ${libelle} ».`);
     charger();
   };
@@ -128,9 +153,32 @@ export default function Pieces({ demande, modifiable = true, equipe = false, nat
   );
   const boutonRetrait = (x: R) => modifiable && moi !== null && x.ajoute_par === moi && retrait !== x.id
     && <button type="button" className="lien" onClick={() => setRetrait(x.id)}>Retirer</button>;
+  const consigne = <small className="muted" style={{ gridColumn: '1 / -1' }}>Masquez les numéros (sécurité sociale, allocataire, compte, carte) avant d’envoyer.</small>;
 
-  return (
+  // Famille : rien du tout tant qu'il n'y a ni pièce, ni demande du pôle, ni lien à proposer
+  if (!equipe && (pieces === null || (!pieces.length && !lienLibre && !err))) return null;
+
+  const demanderBloc = equipe && modifiable && (dem ? (
+    <form className="pc-form" onSubmit={(e) => { e.preventDefault(); demander(); }}>
+      {suggestions.length > 0 && (
+        <div className="champ"><span>Documents de la fiche d’aide</span>
+          <div className="puces">{suggestions.map((t) => (
+            <button key={t} type="button" className="puce-choix" aria-pressed={dem.libelle === t} onClick={() => setDem({ ...dem, libelle: t })}>{t}</button>))}</div></div>)}
+      <label className="champ"><span>Quelle pièce ?</span>
+        <select className="input" value={dem.nature} onChange={(e) => setDem({ ...dem, nature: e.target.value })}>
+          {NATURES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+      <label className="champ"><span>Précisez (la famille le lit)</span>
+        <input className="input" value={dem.libelle} maxLength={160} onChange={(e) => setDem({ ...dem, libelle: e.target.value })} placeholder="Exemple : le dernier avis d’imposition"
+          aria-invalid={PIECE_INTERDITE.test(dem.libelle)} /></label>
+      {PIECE_INTERDITE.test(dem.libelle) && <p className="erreur" style={{ margin: 0 }}>{MESSAGE_INTERDITE}</p>}
+      <span className="em-actions"><button className="btn sm" disabled={PIECE_INTERDITE.test(dem.libelle)}>Demander à la famille</button>
+        <button type="button" className="btn sm o" onClick={() => setDem(null)}>Annuler</button></span>
+    </form>
+  ) : <button type="button" className="btn sm" style={{ justifySelf: 'start' }} onClick={() => setDem({ nature: 'justificatif', libelle: '' })}>Demander une pièce</button>);
+
+  const contenu = (
     <div className="pc">
+      {demanderBloc}
       {pieces === null ? <p className="muted" role="status">Chargement…</p> : (<>
         {demandees.length > 0 && (<>
           <p className="pc-sous">{equipe ? 'Demandées à la famille' : 'La maison vous demande'}</p>
@@ -142,9 +190,10 @@ export default function Pieces({ demande, modifiable = true, equipe = false, nat
                 <span className="em-badge or">{libNature(x.nature)}</span>
                 <span className="em-piece-nom"><b>{libelle}</b>
                   <small>{r ? `Envoyée le ${fmt(r.created_at)}` : equipe ? `En attente de la famille depuis le ${fmt(x.created_at)}` : `Demandée le ${fmt(x.created_at)}`}</small></span>
+                {!equipe && !r && modifiable && consigne}
                 <span className="em-actions">
                   {r ? <span className="pastille ok pc-etat">Envoyée</span>
-                    : !equipe && modifiable && <Depot accept={accept} occupe={occupe === x.id} deposer={(f) => deposer(x.nature, f, x.id)} />}
+                    : !equipe && modifiable && <Depot accept={x.nature === 'cv' || x.nature === 'lettre' ? ACCEPTE_EMPLOI : ACCEPTE} occupe={occupe === x.id} deposer={(f) => deposer(x.nature, f, x.id)} />}
                   {boutonRetrait(x)}
                 </span>
                 {confirmeRetrait(x)}
@@ -152,7 +201,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, nat
           })}</ul>
         </>)}
 
-        {(fichiers.length > 0 || demandees.length > 0) && <p className="pc-sous">{equipe ? 'Pièces reçues' : 'Vos documents'}</p>}
+        {(fichiers.length > 0 || (equipe && demandees.length > 0)) && <p className="pc-sous">{equipe ? 'Pièces reçues' : 'Vos documents'}</p>}
         {fichiers.length ? (
           <ul className="em-liste">{fichiers.map((x) => {
             const [lib, ton] = ETATS[x.etat ?? 'recue'] ?? ETATS.recue;
@@ -173,9 +222,10 @@ export default function Pieces({ demande, modifiable = true, equipe = false, nat
                   {equipe && !remplacee && x.etat !== 'a_refaire' && refaire?.id !== x.id && <button type="button" className="btn sm o" onClick={() => setRefaire({ id: x.id, motif: '' })}>À refaire</button>}
                   {boutonRetrait(x)}
                 </span>
-                {aRefaire && !equipe && modifiable && (
+                {aRefaire && !equipe && modifiable && (<>
+                  {consigne}
                   <span className="em-actions" style={{ gridColumn: '1 / -1' }}>
-                    <Depot accept={accept} occupe={occupe === x.id} deposer={(f) => deposer(x.nature, f, x.id)} libelle="Envoyer un nouveau fichier" /></span>)}
+                    <Depot accept={x.nature === 'cv' || x.nature === 'lettre' ? ACCEPTE_EMPLOI : ACCEPTE} occupe={occupe === x.id} deposer={(f) => deposer(x.nature, f, x.id)} libelle="Envoyer un nouveau fichier" /></span></>)}
                 {refaire && refaire.id === x.id && (
                   <form className="pc-confirme" onSubmit={(e) => { e.preventDefault(); if (refaire.motif.trim()) statuer(x, 'a_refaire', refaire.motif); }}>
                     <label className="champ"><span>Ce qu’il faut refaire (la famille le lit)</span>
@@ -187,33 +237,43 @@ export default function Pieces({ demande, modifiable = true, equipe = false, nat
                 {confirmeRetrait(x)}
               </li>);
           })}</ul>
-        ) : !demandees.length && <p className="muted" style={{ margin: 0 }}>{vide ?? (equipe ? 'Aucune pièce pour le moment.' : 'Aucun document pour le moment.')}</p>}
+        ) : equipe && !demandees.length && <p className="muted" style={{ margin: 0 }}>{vide ?? 'Aucune pièce pour le moment.'}</p>}
       </>)}
 
-      {modifiable && (
+      {/* Famille : lien discret, zone repliée, seulement si le motif le permet et que rien n'est attendu */}
+      {lienLibre && (ouvert ? (
         <div className="pc-ajout">
-          <p className="pc-sous" style={{ margin: 0 }}>{equipe ? 'Ajouter une pièce' : 'Envoyer un document'}</p>
-          {natures.length > 1 && (
-            <div className="puces" role="radiogroup" aria-label="Type de document">{natures.map((k) => (
-              <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} aria-pressed={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>)}
+          <p className="pc-sous" style={{ margin: 0 }}>Joindre un document</p>
+          {libres.length > 1 && (
+            <div className="puces" role="radiogroup" aria-label="Type de document">{libres.map((k) => (
+              <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>)}
           <Depot accept={nature === 'photo' ? 'image/*' : accept} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
-          <small className="muted">Photo ou PDF, 10 Mo au plus.</small>
-        </div>)}
+          <small className="muted">{emploi ? 'Photo, PDF ou Word, 10 Mo au plus.' : 'Photo ou PDF, 10 Mo au plus.'} Masquez les numéros (sécurité sociale, allocataire, compte).</small>
+          <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
+        </div>
+      ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Joindre un document</button>)}
 
-      {equipe && modifiable && (dem ? (
-        <form className="pc-form" onSubmit={(e) => { e.preventDefault(); demander(); }}>
-          <label className="champ"><span>Quelle pièce ?</span>
-            <select className="input" value={dem.nature} onChange={(e) => setDem({ ...dem, nature: e.target.value })}>
-              {NATURES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          <label className="champ"><span>Précisez (la famille le lit)</span>
-            <input className="input" value={dem.libelle} maxLength={160} onChange={(e) => setDem({ ...dem, libelle: e.target.value })} placeholder="Exemple : le dernier avis d’imposition" /></label>
-          <span className="em-actions"><button className="btn sm">Demander à la famille</button>
-            <button type="button" className="btn sm o" onClick={() => setDem(null)}>Annuler</button></span>
-        </form>
-      ) : <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => setDem({ nature: 'justificatif', libelle: '' })}>Demander une pièce</button>)}
+      {/* Équipe : déposer soi-même est rare, replié derrière un lien */}
+      {equipe && modifiable && (ouvert ? (
+        <div className="pc-ajout">
+          <p className="pc-sous" style={{ margin: 0 }}>Ajouter une pièce</p>
+          <div className="puces" role="radiogroup" aria-label="Type de document">{(libres.length ? libres : NATURES.map(([k]) => k)).map((k) => (
+            <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>
+          <Depot accept={nature === 'photo' ? 'image/*' : ACCEPTE_EMPLOI} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
+          <small className="muted">Photo, PDF ou Word, 10 Mo au plus.</small>
+          <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
+        </div>
+      ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Ajouter une pièce soi-même</button>)}
 
       {ok && <p className="succes" role="status">{ok}</p>}
-      <p className="erreur" role="alert">{err}</p>
+      {err && <p className="erreur" role="alert">{err}</p>}
+    </div>
+  );
+  if (!cadre) return contenu;
+  return (
+    <div className="panneau em-p" style={{ display: 'grid', gap: 14 }}>
+      {titre && <p className="es-lab" style={{ margin: 0 }}>{titre}</p>}
+      {contenu}
     </div>
   );
 }

@@ -289,7 +289,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
         )}
         {camera === 'marche' && <p className="forum-consigne">{mode === 'carte' ? 'Présentez la carte de membre dans le cadre' : 'Présentez le billet ou la carte dans le cadre'}</p>}
 
-        {fiche && <FicheScan f={fiche} peutEncaisser={tresorerie}
+        {fiche && <FicheScan f={fiche} peutEncaisser={fiche.voir_argent ?? tresorerie}
           encaisserCarte={() => { const m = fiche.membre; setFiche(null); occupe.current = false; encaisser(m ?? null); }}
           fermer={() => { setFiche(null); occupe.current = false; }} />}
       </div>
@@ -403,7 +403,8 @@ const OBJETS: Record<string, string> = { carte: 'Carte annuelle', cotisation_men
 // Fiche d'une carte scannée : pour information, rien n'est enregistré
 function FicheScan({ f, peutEncaisser, encaisserCarte, fermer }: { f: R; peutEncaisser: boolean; encaisserCarte: () => void; fermer: () => void }) {
   const acts: R[] = f.activites ?? [];
-  const pmts: R[] | null = f.paiements;
+  // Historique des paiements : seulement si la base le donne (voir_historique = voit_finances) ; sinon null
+  const pmts: R[] | null = f.voir_historique === false ? null : f.paiements;
   const cotisant = f.formule && f.formule !== 'carte_seule';
   return (
     <div className={`forum-fiche ${f.carte_valide ? 'ok' : 'non'}`} role="dialog" aria-label={`Carte de ${f.nom}`}>

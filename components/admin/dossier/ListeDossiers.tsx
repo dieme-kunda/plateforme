@@ -3,12 +3,12 @@
 // ce que la famille a répondu, le fil des échanges et les pièces, seulement quand la base les renvoie (niveau « complet »).
 // Le traitement (statut, référent, réponse) se fait dans l'écran de la demande : bouton « Ouvrir la demande ».
 import { useEffect, useRef, useState } from 'react';
-import { STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
+import { STATUTS_DEMANDE, fmtDate, TON_STATUT } from '@/lib/donnees';
 import { pairesReponses } from '@/components/guides/guides';
 import { estOuverte, type DemandeDossier } from '@/lib/dossier';
 import { Ico, useAdmin } from '../outils';
 
-const TON: Record<string, string> = { nouvelle: 'att', prise_en_charge: '', en_cours: '', resolue: 'ok', close: 'ok' };
+const TON = TON_STATUT; // mêmes couleurs que l'espace des familles
 const ETAT_PIECE: Record<string, string> = { demandee: 'Demandée', recue: 'Reçue', acceptee: 'Acceptée', a_refaire: 'À refaire' };
 
 export function ilYA(iso: string) {

@@ -157,6 +157,9 @@ function EditeurGuide({ services, guide, serviceDepart, guides, retour }: {
       const options = q.type === 'choix' || q.type === 'multi' ? q.options.map((o) => o.trim()).filter(Boolean) : [];
       const out: Question = { id, label: q.label.trim(), type: (q.type === 'choix' || q.type === 'multi') && !options.length ? 'texte' : q.type, options };
       if (q.aide?.trim()) out.aide = q.aide.trim();
+      // Attributs posés par la base (backoffice_fiches.sql) : gardés tels quels, l'éditeur ne les montre pas
+      if (q.prerempli) out.prerempli = q.prerempli;
+      if (q.si) out.si = q.si;
       return out;
     });
   };

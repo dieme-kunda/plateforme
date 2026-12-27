@@ -34,12 +34,17 @@ import { useATraiter } from '@/components/admin/ATraiter';
 import './admin.css';
 import './finances.css';
 
-/** mes_acces() : secretariat, tresorerie, direction, finances, equipe viennent de la base (lot 0 et backoffice_dossier.sql). */
+/** mes_acces() (BACKOFFICE_CONTRAT §3.10) : role, gouvernement, admin, benevole, intervenant, consentement_poles, fonction_bureau,
+ *  tresorerie (= encaisser), secretariat, direction, finances (voit_finances : trésorier, adjoint, présidence ; PAS tout admin),
+ *  encaisser, dirige_un_pole, equipe, poles[{id, nom, fonction, dirige}]. */
 type Acces = {
   role?: string; gouvernement?: boolean; admin?: boolean; benevole?: boolean; intervenant?: boolean; consentement_poles?: boolean;
   fonction_bureau?: string | null; secretariat?: boolean; tresorerie?: boolean; direction?: boolean; finances?: boolean; equipe?: boolean;
+  encaisser?: boolean; dirige_un_pole?: boolean;
   poles?: PoleAcces[];
 };
+/** Finances des personnes (D3) : par la fonction au bureau, jamais par le seul rôle technique. Repli quand la base ne répond pas. */
+const FONCTIONS_FINANCES = ['tresorier', 'tresorier_adjoint', 'president', 'vice_president'];
 type Droits = {
   gouv: boolean; direction: boolean; secretariat: boolean; registre: boolean; tresorerie: boolean; finances: boolean;
   poles: PoleAcces[]; actifPole: boolean; culture: boolean; entrepreneur: boolean; dirige: boolean; commission: boolean;
@@ -85,7 +90,7 @@ function permis(v: Vue, d: Droits): boolean {
     case 'demandes': return d.gouv || d.registre;
     case 'pole': return !d.gouv && d.poles.length > 0;
     case 'forum': return d.peutPointer;
-    case 'finances': return d.finances;
+    case 'finances': return d.finances || d.tresorerie; // encaisser seul : la caisse et les dépôts, pas le registre
     case 'avenir': return d.gouv || d.commission;
     case 'communication': return d.gouv;
     case 'poles': return d.gouv;
@@ -155,17 +160,17 @@ export default function Admin() {
     const gouv = !!acces?.gouvernement;
     const direction = !!acces?.direction;
     const secretariat = !!acces?.secretariat;
-    // Trésorerie : mes_acces().tresorerie (trésorier et adjoint compris) ; repli : bureau ou pôle Finances (hors jeune relève)
-    const tresorerie = acces?.tresorerie ?? (gouv || poles.some((p) => p.id === 'finances' && p.fonction !== 'jeune_releve'));
+    // Encaisser : mes_acces().encaisser (= tresorerie) ; repli : bureau ou pôle Finances (hors jeune relève)
+    const tresorerie = acces?.encaisser ?? acces?.tresorerie ?? (gouv || poles.some((p) => p.id === 'finances' && p.fonction !== 'jeune_releve'));
     const actifPole = poles.some((p) => p.fonction !== 'jeune_releve');
     return {
       gouv, direction, secretariat, registre: gouv || direction || secretariat, tresorerie,
-      // Finances d'une personne et rubrique Finances : voit_finances() (trésorier, adjoint, présidence) ; repli : trésorerie
-      finances: acces?.finances ?? tresorerie,
+      // Finances d'une personne (registre, dossier, paiements) : voit_finances() ; repli : la fonction au bureau, jamais « tout admin »
+      finances: acces?.finances ?? FONCTIONS_FINANCES.includes(acces?.fonction_bureau ?? ''),
       poles, actifPole,
       culture: poles.some((p) => p.id === 'culture' && p.fonction !== 'jeune_releve'),
       entrepreneur: poles.some((p) => p.id === 'entrepreneuriat' && p.fonction !== 'jeune_releve'),
-      dirige: poles.some((p) => p.fonction === 'responsable' || p.fonction === 'adjoint'),
+      dirige: acces?.dirige_un_pole ?? poles.some((p) => p.fonction === 'responsable' || p.fonction === 'adjoint'),
       commission: tresorerie || poles.some((p) => p.id === 'juridique' && (p.fonction === 'responsable' || p.fonction === 'adjoint')),
       // Scanner : la base (peut_pointer) tranche ; on l'ouvre au bureau, aux bénévoles et aux membres des pôles
       peutPointer: gouv || direction || secretariat || !!tresorerie || !!acces?.benevole || poles.length > 0,
@@ -181,12 +186,20 @@ export default function Admin() {
   const compteAT = (k: string) => (k === 'accueil' && nbAT > 0 ? <span className="ad-compte nt-compte">{nbAT}<span className="sr"> à traiter</span></span> : null);
   const compteBas = (k: string) => (k === 'accueil' && nbAT > 0 ? <span className="nt-bas-compte">{nbAT > 99 ? '99+' : nbAT}<span className="sr"> à traiter</span></span> : null);
 
+  // Liste des membres : liste_membres_bo() (BACKOFFICE_CONTRAT §3.9), jamais le lien d'alliance ; formule et cotisation
+  // seulement pour voit_finances(). Lecture directe de profils seulement en repli : fonction absente (base pas encore à jour)
+  // ou appelant hors du bureau (encaisseur du pôle Finances : la RLS décide, comme avant).
   const rechargerMembres = useCallback(async () => {
-    const { data } = await sb.from('profils').select(COLONNES_PROFIL).order('nom');
-    if (data) setMembres(data as R[]);
+    const r = await sb.rpc('liste_membres_bo');
+    if (!r.error && Array.isArray(r.data)) {
+      setMembres(r.data as R[]);
+    } else {
+      const { data } = await sb.from('profils').select(COLONNES_PROFIL).order('nom');
+      if (data) setMembres(data as R[]);
+    }
     setMembresCharges(true);
   }, [sb]);
-  useEffect(() => { if (etat === 'ok' && (droits.registre || droits.tresorerie)) rechargerMembres(); }, [etat, droits.registre, droits.tresorerie, rechargerMembres]);
+  useEffect(() => { if (etat === 'ok' && (droits.registre || droits.tresorerie || droits.finances)) rechargerMembres(); }, [etat, droits.registre, droits.tresorerie, droits.finances, rechargerMembres]);
 
   // Navigation par l'adresse (#dossier/<personne>) : le bouton Retour du téléphone fonctionne
   useEffect(() => {

@@ -1,5 +1,5 @@
 'use client';
-/* Rapport de visite, courses ou démarche, écrit par l'intervenant ou le bénévole.
+/* Rapport de visite, courses ou démarche, écrit par l'intervenant ou l'accompagnant.
    Il part aussitôt dans l'espace des référents de la personne (« Suivi de mes proches »). */
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';

@@ -27,22 +27,26 @@ const ONGLETS: [Onglet, string, string][] = [
 ];
 
 export default function Finances({ param }: { param?: string }) {
-  const { aller, encaisser, tresorerie } = useAdmin();
+  const { aller, encaisser, tresorerie, finances } = useAdmin();
+  // D3 : registre, HelloAsso, comptabilité… = voit_finances() (trésorier, adjoint, présidence) ;
+  // qui encaisse sans voir les finances garde la caisse (Encaisser) et les dépôts de ses espèces.
+  const onglets = finances ? ONGLETS : ONGLETS.filter(([k]) => k === 'depots');
   const [o, ...reste] = (param ?? '').split('/');
-  const onglet: Onglet = ONGLETS.some(([k]) => k === o) ? (o as Onglet) : 'tableau';
+  const onglet: Onglet = onglets.some(([k]) => k === o) ? (o as Onglet) : onglets[0][0];
   const sous = reste.join('/') || undefined;
   useEffect(() => { if (o === 'encaisser') encaisser(null); }, [o]); // eslint-disable-line react-hooks/exhaustive-deps
   const vers = (k: Onglet, s?: string) => aller('finances', s ? `${k}/${s}` : k);
 
-  if (!tresorerie) return <div className="ad-page"><p className="panneau"><Ico n="cadenas" taille={22} /> Les finances sont réservées au bureau et au pôle Finances.</p></div>;
+  if (!tresorerie && !finances) return <div className="ad-page"><p className="panneau"><Ico n="cadenas" taille={22} /> Les finances sont réservées au trésorier, à son adjoint et à la présidence.</p></div>;
   return (
     <div className="ad-page fin">
       <header className="ad-titre fin-non-imprime">
         <div><p className="lab">Trésorerie</p><h1>Finances</h1></div>
-        <button className="btn xl" onClick={() => encaisser(null)}><Ico n="caisse" /> Encaisser</button>
+        {tresorerie && <button className="btn xl" onClick={() => encaisser(null)}><Ico n="caisse" /> Encaisser</button>}
       </header>
+      {!finances && <p className="muted fin-non-imprime">Vous encaissez et déposez les espèces. Le registre des paiements et les comptes sont réservés au trésorier, à son adjoint et à la présidence.</p>}
       <nav className="fin-onglets fin-non-imprime" aria-label="Rubriques des finances">
-        {ONGLETS.map(([k, l, i]) => (
+        {onglets.map(([k, l, i]) => (
           <button key={k} aria-current={onglet === k ? 'page' : undefined} onClick={() => vers(k)}><Ico n={i} taille={24} /><span>{l}</span></button>
         ))}
       </nav>

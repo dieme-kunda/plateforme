@@ -746,7 +746,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
                 <input className="input" value={f.metier} maxLength={120} onChange={(e) => maj('metier', e.target.value)} placeholder="Par exemple : ouvrier, aide-soignante, chauffeur" />
               </Champ>)}
             {voirLogement && (
-              <Champ label="Logement" facultatif aide="Sert au pôle Juridique & Patrimoine (assurances, succession, logement).">
+              <Champ label="Logement" facultatif aide="Sert au pôle Juridique & Protection des familles (assurances, succession, logement).">
                 <Tuiles petites label="Logement" valeur={f.logement} onChange={(v) => maj('logement', f.logement === v ? '' : v)}
                   options={LOGEMENTS.map(([v, t]) => ({ v, t }))} />
               </Champ>)}

@@ -59,7 +59,7 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
         <button type="button" className="tuile" onClick={() => demander('emploi', 'Trouver un stage')}><b>Trouver un stage</b><span>Pour moi ou pour mon enfant, de la 3e aux études</span></button>
         <button type="button" className="tuile" onClick={() => demander('emploi', 'Trouver un emploi')}><b>Trouver un emploi ou une alternance</b><span>Offres de la famille et offres publiques</span></button>
         <button type="button" className="tuile" onClick={() => demander('emploi', 'Faire mon CV')}><b>Faire mon CV et ma lettre</b><span>Un membre du pôle vous aide</span></button>
-        <button type="button" className="tuile" onClick={() => demander('jeunesse', 'Orientation et stages')}><b>Orientation</b><span>Choisir une filière, Parcoursup, découvrir des métiers</span></button>
+        <button type="button" className="tuile" onClick={() => demander('jeunesse', 'Orientation')}><b>Orientation</b><span>Choisir une filière, Parcoursup, découvrir des métiers</span></button>
       </div>
       <a className="btn o" style={{ justifySelf: 'start' }} href="/emploi">Voir toutes les offres d’emploi et de stage</a>
 
