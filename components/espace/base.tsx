@@ -73,6 +73,8 @@ const I: Record<string, string> = {
   moi: '<circle cx="12" cy="8.2" r="3.8"/><path d="M4.5 20c.8-3.8 3.9-6 7.5-6s6.7 2.2 7.5 6"/>',
   paiements: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 10.8h6.5M7 13.4h6.5"/>',
   adhesion: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3 10h18M7 15h4"/>',
+  // Lot L12 : organigramme (étages reliés)
+  organigramme: '<rect x="8.5" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><path d="M12 8v4M6.5 16v-4h11v4"/>',
 };
 export const Picto = ({ n, ...r }: { n: string } & React.SVGProps<SVGSVGElement>) =>
   <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: I[n] ?? I.aide }} {...r} />;
@@ -95,6 +97,7 @@ export const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'agenda', l: 'Agenda', d: 'Événements, inscriptions, billets' },
   { k: 'accompagner', l: 'Accompagner des sorties', d: 'Me positionner sur les sorties qui cherchent des adultes' },
   { k: 'messages', l: 'Messages', d: 'Mes conversations et les salons de la maison' },
+  { k: 'organigramme', l: 'Organigramme', d: 'Qui fait vivre la maison : le bureau, les pôles, les bénévoles' },
   { k: 'joola', l: 'Apprendre le joola', d: 'Mots, dialogues et phrases du diola fogny' },
   { k: 'moi', l: 'Moi', d: 'Mon profil, mes réglages' },
   { k: 'fiche', l: 'Mes informations', d: 'Ce que la maison sait de moi' },
@@ -110,6 +113,7 @@ export const GROUPES: { k: string; l: string; court: string; d: string; sous: st
   { k: 'demandes', l: 'Demandes', court: 'Demandes', d: 'Demander de l’aide, fonds d’avenir, bons plans', sous: ['demandes', 'projet', 'ressources', 'accompagne'] },
   { k: 'agenda', l: 'Agenda', court: 'Agenda', d: 'Événements, billets, sorties à accompagner', sous: ['agenda', 'accompagner'] },
   { k: 'messages', l: 'Messages', court: 'Messages', d: 'Mes conversations et les salons de la maison', sous: ['messages'] },
+  { k: 'organigramme', l: 'Organigramme', court: 'Organigramme', d: 'Qui fait vivre la maison : le bureau, les pôles, les bénévoles', sous: ['organigramme'] },
   { k: 'joola', l: 'Apprendre le joola', court: 'Joola', d: 'Mots, dialogues et phrases du diola fogny', sous: ['joola'] },
   { k: 'moi', l: 'Moi', court: 'Moi', d: 'Mon profil, mes réglages, l’aide', sous: ['moi', 'fiche', 'benevole', 'aide'] },
 ];

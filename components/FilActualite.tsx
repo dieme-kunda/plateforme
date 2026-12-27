@@ -10,8 +10,6 @@ import { lienActu, lireActualites, nomRubriqueFil, trierFil, trierUne, type Actu
 import '@/components/actualites/actualites.css';
 
 // Illustration par défaut selon le pôle (quand le contenu n'a pas de photo)
-const ILLUS: Record<string, string> = { culture: '/img/objets-culture.webp', education: '/img/cours-du-soir.webp', village: '/img/rizieres.webp', solidarite: '/img/hutte.webp' };
-const illusDe = (pole?: string | null) => (pole && ILLUS[pole]) || '/img/pirogue.webp';
 
 export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonce, ouvrirOffre, titre = 'À la une', exclure = [], liste: fournie }: {
   publicSeul: boolean; ouvrirEvenement: (e: R) => void; ouvrirAnnonce?: (a: R) => void; ouvrirOffre?: (o: R) => void;
@@ -101,7 +99,7 @@ export default function FilActualite({ publicSeul, ouvrirEvenement, ouvrirAnnonc
               style={{ ['--fc' as any]: affiche ? COULEURS[it.src.affiche.couleur % COULEURS.length] : coul }}
               aria-roledescription="diapositive" aria-label={`${k + 1} sur ${vus.length}`}>
               {affiche ? <div className="fil-affiche"><Affiche a={it.src.affiche} e={it.src as any} /></div>
-                : <img className="fil-img" src={it.image || illusDe(it.pole)} alt="" loading={k ? 'lazy' : 'eager'} decoding="async" />}
+                : it.image ? <img className="fil-img" src={it.image} alt="" loading={k ? 'lazy' : 'eager'} decoding="async" /> : null /* V9.2 (décision du 27/12) : sans photo réelle, carte typographique, jamais d'illustration de remplacement */}
               <div className="fil-voile" aria-hidden="true" />
               <div className="fil-corps">
                 <div className="fil-etiquettes">

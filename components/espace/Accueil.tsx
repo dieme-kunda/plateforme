@@ -223,6 +223,15 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
         </button>
       </section>
 
+      <section aria-labelledby="t-organigramme">
+        <p className="es-lab" id="t-organigramme">Qui fait vivre la maison</p>
+        <button type="button" className="es-prochain-l" onClick={() => aller('organigramme')}>
+          <span className="es-prochain-d" aria-hidden="true"><Picto n="organigramme" style={{ width: 30, height: 30, stroke: 'currentColor', fill: 'none', strokeWidth: 1.8 }} /></span>
+          <span><b>L’organigramme</b><small>Le bureau, les pôles, les bénévoles : leurs visages et ce qu’ils font</small></span>
+          <i aria-hidden="true">›</i>
+        </button>
+      </section>
+
       <PourVous aller={aller} ouvrirActivite={ouvrirActivite} />
 
       <PageActualite publicSeul={false} liste={actus} limite={4} filtres={false} sansUne titre="Les nouvelles de la maison"
