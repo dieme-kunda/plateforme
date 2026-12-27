@@ -3,7 +3,9 @@
 // arrive ici. Le bureau corrige l'orthographe et valide, fusionne avec une valeur existante, ou écarte.
 // Une valeur validée est proposée à tous immédiatement. Le texte écrit par la personne reste tel quel dans sa fiche.
 // RPC (saisie_listes_v2.sql, bureau : gouvernement + secrétariat) : liste_langues, valider_langue, fusionner_langues,
-// ecarter_langue, liste_valeurs, traiter_valeur, listes_a_traiter. Les villages ont leur propre écran (Villages).
+// ecarter_langue, retablir_langue, liste_valeurs, traiter_valeur, listes_a_traiter. Les villages ont leur propre écran (Villages).
+// V6-corrections : « Écarter » MASQUE (réversible, rien n'est retiré des fiches) ; une langue sensible (langue des
+// signes…) n'est jamais comptée ni montrée aux autres : seule la personne la voit.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
@@ -69,8 +71,12 @@ function Langues({ apres }: { apres: () => void }) {
   const fini = (m: string) => { setMsg(m); setAction(null); oublierLangues(); charger(); apres(); };
   const meres = useMemo(() => (l ?? []).filter((x) => x.valide && !x.parent && x.code !== 'autre'), [l]);
   const nom = (c?: string | null) => (l ?? []).find((x) => x.code === c)?.libelle ?? c ?? '';
-  const att = (l ?? []).filter((x) => !x.valide).length;
-  const vus = (l ?? []).filter((x) => (voir === 'toutes' || !x.valide) && correspond(q, x.libelle, x.code, ...(x.alias ?? [])));
+  const att = (l ?? []).filter((x) => !x.valide && !x.ecartee).length;
+  const vus = (l ?? []).filter((x) => (voir === 'toutes' || (!x.valide && !x.ecartee)) && correspond(q, x.libelle, x.code, ...(x.alias ?? [])));
+  const retablir = async (x: R) => {
+    const { error } = await sb.rpc('retablir_langue', { p_code: x.code });
+    if (error) setErr(messageErreur(error)); else fini(`« ${x.libelle} » est rétablie : elle redevient une proposition à vérifier.`);
+  };
   return (
     <section className="ad-pile" aria-label="Langues">
       <p className="erreur" role="alert">{err}</p>
@@ -86,8 +92,8 @@ function Langues({ apres }: { apres: () => void }) {
               <div className="ad-item-txt">
                 <b>{x.libelle}</b>
                 <span className="ad-lm-tags">
-                  <em className={x.valide ? 'ok' : 'att'}>{x.valide ? 'Validée' : 'À vérifier'}</em>
-                  <em>{x.membres ?? 0} membre{(x.membres ?? 0) > 1 ? 's' : ''}</em>
+                  <em className={x.valide ? 'ok' : 'att'}>{x.valide ? 'Validée' : x.ecartee ? 'Écartée (masquée)' : 'À vérifier'}</em>
+                  {x.sensible ? <em>Confidentielle : vue de la personne seule</em> : <em>{x.membres ?? 0} membre{(x.membres ?? 0) > 1 ? 's' : ''}</em>}
                   {!x.valide && <em>proposée {x.nb ?? 1} fois</em>}
                   {x.parent && <em>forme du {nom(x.parent)}</em>}
                 </span>
@@ -98,7 +104,9 @@ function Langues({ apres }: { apres: () => void }) {
                 <div className="ad-item-actions">
                   <button className={`btn sm${x.valide ? ' o' : ''}`} onClick={() => setAction({ t: 'valider', x })}>{x.valide ? 'Corriger' : 'Valider'}</button>
                   <button className="btn o sm" onClick={() => setAction({ t: 'fusionner', x })}>Fusionner avec…</button>
-                  {!x.valide && <button className="btn o sm" onClick={() => setAction({ t: 'ecarter', x })}>Écarter</button>}
+                  {!x.valide && (x.ecartee
+                    ? <button className="btn o sm" onClick={() => retablir(x)}>Rétablir</button>
+                    : <button className="btn o sm" onClick={() => setAction({ t: 'ecarter', x })}>Écarter</button>)}
                 </div>)}
             </li>))}
         </ul>)}
@@ -110,7 +118,7 @@ function Langues({ apres }: { apres: () => void }) {
           go={async (g) => { const { error } = await sb.rpc('fusionner_langues', { p_garder: g.code, p_retirer: action.x.code }); if (error) throw error; fini(`« ${action.x.libelle} » a rejoint « ${g.libelle} ».`); }} />)}
       {action?.t === 'ecarter' && (
         <FeuilleEcarter titre={`Écarter « ${action.x.libelle} »`} fermer={() => setAction(null)}
-          texte={`Ce n’est pas une langue (ou c’est une erreur) : elle est retirée de la liste et des ${action.x.membres ?? 0} fiche(s) qui l’avaient cochée.`}
+          texte={`Ce n’est pas une langue (ou c’est une erreur) : elle n’est plus proposée et personne d’autre ne la voit. Rien n’est retiré des fiches : ${action.x.sensible ? 'les personnes' : `les ${action.x.membres ?? 0} personne(s)`} qui l’avaient cochée la gardent chez elles et sont prévenues. Vous pourrez la rétablir.`}
           go={async () => { const { error } = await sb.rpc('ecarter_langue', { p_code: action.x.code }); if (error) throw error; fini(`« ${action.x.libelle} » est écartée.`); }} />)}
     </section>
   );
@@ -162,14 +170,14 @@ function Valeurs({ apres }: { apres: () => void }) {
   useEffect(() => { charger(); }, [charger]);
   const fini = (m: string) => { setMsg(m); setAction(null); charger(); apres(); };
   const presentes = [...new Set((l ?? []).map((x) => x.liste as string))];
-  const vus = (l ?? []).filter((x) => (liste === 'toutes' || x.liste === liste) && (voir === 'toutes' || !x.valide) && correspond(q, x.libelle, x.detail, ...(x.alias ?? [])));
+  const vus = (l ?? []).filter((x) => (liste === 'toutes' || x.liste === liste) && (voir === 'toutes' || (!x.valide && !x.ecartee)) && correspond(q, x.libelle, x.detail, ...(x.alias ?? [])));
   const traiter = async (id: number, a: string, extra: R = {}) => { const { error } = await sb.rpc('traiter_valeur', { p_id: id, p_action: a, ...extra }); if (error) throw error; };
   return (
     <section className="ad-pile" aria-label="Autres listes">
       <p className="erreur" role="alert">{err}</p>
       {msg && <p className="succes" role="status">{msg}</p>}
-      <Puces label="Liste" valeur={liste} changer={setListe} options={[['toutes', 'Toutes', (l ?? []).filter((x) => !x.valide).length],
-        ...presentes.map((k) => [k, LISTES[k] ?? k, (l ?? []).filter((x) => x.liste === k && !x.valide).length] as [string, string, number])]} />
+      <Puces label="Liste" valeur={liste} changer={setListe} options={[['toutes', 'Toutes', (l ?? []).filter((x) => !x.valide && !x.ecartee).length],
+        ...presentes.map((k) => [k, LISTES[k] ?? k, (l ?? []).filter((x) => x.liste === k && !x.valide && !x.ecartee).length] as [string, string, number])]} />
       <div className="sa-ligne">
         <Puces label="Afficher" valeur={voir} changer={setVoir} options={[['att', 'À vérifier'], ['toutes', 'Toutes']]} />
         <input className="input" type="search" style={{ maxWidth: 320 }} placeholder="Chercher…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Chercher dans les listes" />
@@ -181,7 +189,7 @@ function Valeurs({ apres }: { apres: () => void }) {
               <div className="ad-item-txt">
                 <b>{x.libelle}{x.detail ? <span className="muted"> · {x.detail}</span> : null}</b>
                 <span className="ad-lm-tags">
-                  <em className={x.valide ? 'ok' : 'att'}>{x.valide ? 'Validée' : 'À vérifier'}</em>
+                  <em className={x.valide ? 'ok' : 'att'}>{x.valide ? 'Validée' : x.ecartee ? 'Écartée (masquée)' : 'À vérifier'}</em>
                   <em>{LISTES[x.liste] ?? x.liste}</em>
                   <em>écrite {x.nb ?? 1} fois</em>
                 </span>
@@ -191,7 +199,9 @@ function Valeurs({ apres }: { apres: () => void }) {
               <div className="ad-item-actions">
                 <button className={`btn sm${x.valide ? ' o' : ''}`} onClick={() => setAction({ t: 'valider', x })}>{x.valide ? 'Corriger' : 'Valider'}</button>
                 <button className="btn o sm" onClick={() => setAction({ t: 'fusionner', x })}>Fusionner avec…</button>
-                {!x.valide && <button className="btn o sm" onClick={() => setAction({ t: 'ecarter', x })}>Écarter</button>}
+                {!x.valide && (x.ecartee
+                  ? <button className="btn o sm" onClick={async () => { try { await traiter(x.id, 'retablir'); fini(`« ${x.libelle} » est rétablie.`); } catch (e) { setErr(messageErreur(e)); } }}>Rétablir</button>
+                  : <button className="btn o sm" onClick={() => setAction({ t: 'ecarter', x })}>Écarter</button>)}
               </div>
             </li>))}
         </ul>)}
@@ -206,7 +216,7 @@ function Valeurs({ apres }: { apres: () => void }) {
           go={async (g) => { await traiter(action.x.id, 'fusionner', { p_garder: g.id }); fini(`« ${action.x.libelle} » a rejoint « ${g.libelle} ».`); }} />)}
       {action?.t === 'ecarter' && (
         <FeuilleEcarter titre={`Écarter « ${action.x.libelle} »`} fermer={() => setAction(null)}
-          texte="La valeur est retirée de la liste. Le texte reste tel quel dans la fiche ou la demande de la personne."
+          texte="La valeur n’est plus proposée (elle est masquée, pas supprimée : vous pourrez la rétablir). Le texte reste tel quel dans la fiche ou la demande de la personne."
           go={async () => { await traiter(action.x.id, 'ecarter'); fini(`« ${action.x.libelle} » est écartée.`); }} />)}
     </section>
   );

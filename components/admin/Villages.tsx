@@ -3,6 +3,8 @@
 // RPC (bureau et administrateurs) : liste_villages, valider_village, fusionner_villages, proposer_village.
 // Depuis saisie_listes_v2.sql : pays et région (villages hors Casamance, hors Sénégal), filtre « À vérifier ».
 // Repli : base sans ces colonnes => appels à l'ancienne (sans pays ni région).
+// V6-corrections (I2) : « Écarter » un village proposé le MASQUE (ecarter_village / retablir_village) : rien n'est
+// retiré des fiches ; la personne le voit encore chez elle et est prévenue ; personne d'autre ne le voit.
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
@@ -32,17 +34,22 @@ export default function Villages() {
   const [valider, setValider] = useState<R | null>(null);
   const [fusion, setFusion] = useState<R | null>(null);
   const [ajout, setAjout] = useState(false);
+  const [ecarter, setEcarter] = useState<R | null>(null);
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('liste_villages');
     if (error) { setErr(messageErreur(error)); setL([]); } else { setErr(''); setL((data as R[]) ?? []); }
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
-  const fini = (m: string) => { setMsg(m); setValider(null); setFusion(null); setAjout(false); charger(); };
+  const fini = (m: string) => { setMsg(m); setValider(null); setFusion(null); setAjout(false); setEcarter(null); charger(); };
+  const retablir = async (v: R) => {
+    const { error } = await sb.rpc('retablir_village', { p_id: v.id });
+    if (error) setErr(messageErreur(error)); else fini(`« ${v.nom} » est rétabli : il redevient une proposition à valider.`);
+  };
 
-  const aValider = (l ?? []).filter((v) => !v.valide).length;
+  const aValider = (l ?? []).filter((v) => !v.valide && !v.ecarte).length;
   const aVerifier = (v: R) => !!v.a_verifier || ('pays' in v && !v.pays);
   const nbVerifier = (l ?? []).filter(aVerifier).length;
-  const vus = (l ?? []).filter((v) => (filtre === 'tous' || (filtre === 'a_verifier' ? aVerifier(v) : filtre === 'a_valider' ? !v.valide : v.valide))
+  const vus = (l ?? []).filter((v) => (filtre === 'tous' || (filtre === 'a_verifier' ? aVerifier(v) : filtre === 'a_valider' ? !v.valide && !v.ecarte : v.valide))
     && correspond(q, v.nom, v.commune, v.pays, v.region, ...(v.alias ?? [])));
   return (
     <div className="ad-page">
@@ -54,7 +61,7 @@ export default function Villages() {
       <p className="erreur" role="alert">{err}</p>
       {msg && <p className="succes" role="status">{msg}</p>}
       <input className="input ad-grande-recherche" type="search" placeholder="Chercher un village, une commune…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Chercher un village" />
-      <Puces label="Filtre" valeur={filtre} changer={setFiltre} options={[['tous', 'Tous', l?.length], ['a_valider', 'À valider', aValider], ['valides', 'Validés', (l?.length ?? 0) - aValider],
+      <Puces label="Filtre" valeur={filtre} changer={setFiltre} options={[['tous', 'Tous', l?.length], ['a_valider', 'À valider', aValider], ['valides', 'Validés', (l ?? []).filter((v) => v.valide).length],
         ...(l?.some((v) => 'pays' in v) ? [['a_verifier', 'Pays à préciser', nbVerifier] as ['a_verifier', string, number]] : [])]} />
       {!l ? <Chargement /> : !vus.length ? <Vide titre="Aucun village ici." /> : (
         <ul className="ad-liste">
@@ -63,7 +70,7 @@ export default function Villages() {
               <div className="ad-item-txt">
                 <b>{v.nom}{v.commune ? <span className="muted"> · {v.commune}</span> : null}</b>
                 <span className="ad-lm-tags">
-                  <em className={v.valide ? 'ok' : 'att'}>{v.valide ? 'Validé' : 'À valider'}</em>
+                  <em className={v.valide ? 'ok' : 'att'}>{v.valide ? 'Validé' : v.ecarte ? 'Écarté (masqué)' : 'À valider'}</em>
                   {'pays' in v && <em className={v.pays ? '' : 'att'}>{v.pays ? lieuDe(v as any) : 'Pays à préciser'}</em>}
                   <em>{v.familles ?? 0} famille{(v.familles ?? 0) > 1 ? 's' : ''}</em>
                   <em>{v.personnes ?? 0} personne{(v.personnes ?? 0) > 1 ? 's' : ''} au registre</em>
@@ -74,6 +81,9 @@ export default function Villages() {
               <div className="ad-item-actions">
                 <button className={`btn sm${v.valide ? ' o' : ''}`} onClick={() => setValider(v)}>{v.valide ? 'Corriger' : 'Valider'}</button>
                 {l.length > 1 && <button className="btn o sm" onClick={() => setFusion(v)}>Fusionner avec…</button>}
+                {!v.valide && 'ecarte' in v && (v.ecarte
+                  ? <button className="btn o sm" onClick={() => retablir(v)}>Rétablir</button>
+                  : <button className="btn o sm" onClick={() => setEcarter(v)}>Écarter</button>)}
               </div>
             </li>
           ))}
@@ -82,7 +92,27 @@ export default function Villages() {
       {valider && <FeuilleValider v={valider} fermer={() => setValider(null)} fini={fini} />}
       {fusion && <FeuilleFusion v={fusion} tous={l ?? []} fermer={() => setFusion(null)} fini={fini} />}
       {ajout && <FeuilleAjout fermer={() => setAjout(false)} fini={fini} />}
+      {ecarter && <FeuilleEcarterVillage v={ecarter} fermer={() => setEcarter(null)} fini={fini} />}
     </div>
+  );
+}
+
+function FeuilleEcarterVillage({ v, fermer, fini }: { v: R; fermer: () => void; fini: (m: string) => void }) {
+  const sb = createClient();
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async () => {
+    setEnvoi(true); setErr('');
+    const { error } = await sb.rpc('ecarter_village', { p_id: v.id });
+    setEnvoi(false);
+    if (error) setErr(messageErreur(error)); else fini(`« ${v.nom} » est écarté (masqué). Vous pouvez le rétablir.`);
+  };
+  return (
+    <Feuille titre={`Écarter « ${v.nom} »`} ouverte fermer={fermer}
+      pied={<><p className="erreur" role="alert">{err}</p><button className="btn xl plein" disabled={envoi} onClick={go}>{envoi ? 'Enregistrement…' : 'Écarter'}</button></>}>
+      <p style={{ margin: 0 }}>Ce n’est pas un village (ou c’est une erreur) : il n’est plus proposé et personne d’autre ne le voit. Rien n’est retiré des fiches :
+        les {v.familles ?? 0} famille(s) qui l’ont écrit le gardent chez elles et sont prévenues. Vous pourrez le rétablir.</p>
+    </Feuille>
   );
 }
 

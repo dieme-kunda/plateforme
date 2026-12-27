@@ -1,5 +1,8 @@
 // Pièces que la maison ne demande jamais (V5, I6) : RIB / IBAN / relevé bancaire, sécurité sociale / NIR / carte Vitale /
-// CPAM, tout document médical, casier judiciaire, mot de passe / code d'accès.
+// CPAM, tout document médical, casier judiciaire, mot de passe / code d'accès ; V6-corrections (I4) : tout ce qui touche
+// au statut administratif d'étranger (titre / carte de séjour, récépissé, préfecture, asile, OQTF, régularisation,
+// naturalisation…), la nationalité et la religion (MÊME règle qu'en base : _statut_etranger(), parcours_reponse_v2.sql).
+// Une pièce d'identité ne se demande que dans une démarche de papiers : contrôle fait par la base (elle seule connaît le motif).
 // MÊME règle qu'en base : _piece_interdite() (backoffice_fiches.sql, section 11). Le libellé est normalisé avant le test :
 // minuscules, sans accents, points retirés (« R.I.B. » -> « rib »), autre ponctuation -> espace, lettres isolées recollées
 // (« r i b »), puis une version sans aucun espace pour les expressions (« relevé d'identité bancaire » -> « identitebancaire »).
@@ -9,6 +12,11 @@ const COLLE = new RegExp('(identitebancaire|relevesbancaires?|relevesdecompte|re
   + '|securitesociale|numerodesecu|vitale|carnetdesante'
   + '|medic|medecin|ordonnance|hospitalis|resultatsdanalyse|resultatdanalyse|analysesdesang|analysedesang|bilansanguin'
   + '|arretdetravail|arretmaladie|avisdarret|casier|motdepasse|codedacces|codeacces|codepin|codesecret|codeconfidentiel)');
+const STATUT_MOTS = /\b(oqtf|ofpra|cnda|ofii|asile|apatrides?|religions?|religieux|religieuses?|confessions?|nationalites?|naturalisations?|regularisations?)\b/;
+const STATUT_COLLE = new RegExp('(cartedesejour|cartesdesejour|titredesejour|titresdesejour|droitdesejour|autorisationdesejour|autorisationprovisoiredesejour'
+  + '|visadelongsejour|cartederesident|cartesderesident|recepisse|prefecture|statutadministratif|situationadministrative'
+  + '|statutdetranger|titredetranger|regularis|sanspapier|naturalis|demandedasile|demandeurdasile|droitdasile'
+  + '|obligationdequitter|nationalit|religio)');
 const DIAG_PERMIS = /(diagnosticsimmobiliers?|diagnosticimmobilier|diagnosticdeperformance|diagnosticsdeperformance|performanceenergetique|diagnostictechnique)/;
 
 export function normaliserLibelle(libelle: string): { mots: string; colle: string } {
@@ -18,8 +26,12 @@ export function normaliserLibelle(libelle: string): { mots: string; colle: strin
 }
 
 /** Vrai si la maison ne doit jamais demander ce document. */
+/** Message commun (écrans « Demander une pièce », « Prochaine étape »). */
+export const MESSAGE_PIECE_INTERDITE = 'La maison ne demande jamais ce document ni cette information (RIB, IBAN, numéro de sécurité sociale, casier judiciaire, document médical, mot de passe, titre de séjour, statut administratif, nationalité, religion).';
+
 export function pieceInterdite(libelle?: string | null): boolean {
   if (!libelle) return false;
   const { mots, colle } = normaliserLibelle(libelle);
-  return MOTS.test(mots) || COLLE.test(colle) || (/diagnostic/.test(colle) && !DIAG_PERMIS.test(colle));
+  return MOTS.test(mots) || COLLE.test(colle) || (/diagnostic/.test(colle) && !DIAG_PERMIS.test(colle))
+    || STATUT_MOTS.test(mots) || STATUT_COLLE.test(colle);
 }

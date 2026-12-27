@@ -17,7 +17,7 @@ import { deposerPiece, ouvrirPiece, tailleFichier } from '@/components/emploi/co
 import '@/components/emploi/emploi.css';
 import './demandes.css';
 
-import { pieceInterdite } from '@/lib/piecesInterdites';
+import { MESSAGE_PIECE_INTERDITE, pieceInterdite } from '@/lib/piecesInterdites';
 type R = Record<string, any>;
 
 export const NATURES: [string, string][] = [
@@ -30,7 +30,7 @@ export const NATURES_LIBRES = ['cv', 'lettre', 'justificatif', 'photo', 'courrie
 /** La maison ne demande jamais ces documents (même contrôle en base dans demander_piece -> _piece_interdite).
  *  V5 (I6) : libellé normalisé (lib/piecesInterdites.ts) ; garde la forme { test } des usages existants. */
 export const PIECE_INTERDITE = { test: (libelle: string) => pieceInterdite(libelle) };
-export const MESSAGE_INTERDITE = 'La maison ne demande jamais ce document (RIB, IBAN, numéro de sécurité sociale, casier judiciaire, document médical, mot de passe).';
+export const MESSAGE_INTERDITE = MESSAGE_PIECE_INTERDITE;
 export type ModePiecesFamille = 'aucune' | 'sur_demande' | 'proposee' | 'au_depot';
 const libNature = (k?: string | null) => NATURES.find(([c]) => c === k)?.[1] ?? 'Pièce';
 const ACCEPTE = 'image/*,application/pdf';

@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
-import { pieceInterdite } from '@/lib/piecesInterdites';
+import { MESSAGE_PIECE_INTERDITE, pieceInterdite } from '@/lib/piecesInterdites';
 import {
   ATTENDU, GENRES_INTERNES, GROUPES, RESULTATS, dansHeures, finDeJour, fonctionManquante, libGenre, libResultat, messageBase,
   type ActionParcours, type ProchaineEtape as PE, type ServiceDispo, type TacheInterne,
@@ -95,7 +95,7 @@ export default function ProchaineEtape({ demande, onEnvoye }: { demande: string;
 
   const ajouter = (libelle: string, lien = '') => {
     const l = libelle.trim(); if (l.length < 3) return false;
-    if (pieceInterdite(l)) { setErr('La maison ne demande jamais ce document (RIB, IBAN, numéro de sécurité sociale, casier judiciaire, document médical, mot de passe).'); return false; }
+    if (pieceInterdite(l)) { setErr(MESSAGE_PIECE_INTERDITE); return false; }
     setErr(''); setAjouts((x) => [...x, { libelle: l.slice(0, 300), lien }]); return true;
   };
   const ajouterQuestion = () => {
