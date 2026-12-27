@@ -36,6 +36,8 @@ import Notifications from '@/components/Notifications';
 import { useATraiter } from '@/components/admin/ATraiter';
 import EcrireAuxMembres from '@/components/admin/EcrireAuxMembres';
 import DecesSignales from '@/components/admin/DecesSignales';
+import OrganiserAccueil from '@/components/actualites/OrganiserAccueil';
+import DonneesPersonnelles from '@/components/admin/DonneesPersonnelles';
 import './admin.css';
 import './finances.css';
 import '@/components/admin/bureau.css';
@@ -64,9 +66,9 @@ const RUBRIQUES: { k: string; l: string; i: string; sous: Vue[] }[] = [
   { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole'] },
   { k: 'activites', l: 'Activités et forum', i: 'scan', sous: ['forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'avenir'] },
-  { k: 'communication', l: 'Communication', i: 'annonce', sous: ['ecrire', 'communication'] },
+  { k: 'communication', l: 'Communication', i: 'annonce', sous: ['ecrire', 'communication', 'une'] },
   { k: 'organisation', l: 'Organisation', i: 'pole', sous: ['poles', 'equipe', 'guides', 'documents', 'administratif', 'offres', 'mots'] },
-  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['a-revoir', 'listes', 'journal'] },
+  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['a-revoir', 'listes', 'journal', 'donnees'] },
 ];
 const rubriqueDe = (v: Vue) => RUBRIQUES.find((r) => r.sous.includes(v)) ?? RUBRIQUES[0];
 
@@ -77,14 +79,14 @@ function libelle(v: Vue, d: Droits): string {
     finances: 'Finances', avenir: 'Fonds d’avenir', communication: 'Annonces et événements',
     poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
     administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
-    'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés',
+    'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés', une: 'Organiser l’accueil', donnees: 'Données personnelles',
   };
   return L[v] ?? v;
 }
 const ICONE: Partial<Record<Vue, string>> = {
   accueil: 'tableau', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
-  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', ecrire: 'message', deces: 'dossier',
+  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal',
 };
 
 /** Ce que chaque écran demande (la base refuse de toute façon ce qui n'est pas permis). */
@@ -113,6 +115,8 @@ function permis(v: Vue, d: Droits): boolean {
     // Parcours de réponse : fiches démarches, services, réponses types à revoir et à modifier (direction des pôles, gouvernement)
     case 'a-revoir': return d.gouv || d.dirige;
     case 'journal': return d.gouv || d.secretariat;      // L4 (A7) : r_journal ouverte au secrétariat (sans les paiements)
+    case 'une': return bureau || d.actifPole;            // intégration L6 : chaque pôle met en avant le sien ; l'ordre est à la Communication et au bureau
+    case 'donnees': return d.gouv || d.secretariat;      // intégration L3 : demandes sur les données, comptes inactifs ; ménage (gouvernement)
     default: return false;
   }
 }
@@ -124,7 +128,7 @@ const RESERVE: Partial<Record<Vue, string>> = {
   avenir: 'à la commission du Fonds d’avenir', communication: 'au bureau et au gouvernement', ecrire: 'au bureau (présidence, secrétariat) et au gouvernement',
   poles: 'au gouvernement', equipe: 'au bureau et aux responsables de pôle', guides: 'aux membres des pôles', documents: 'aux pôles et au secrétariat',
   administratif: 'au secrétariat et au gouvernement', offres: 'au pôle Entrepreneuriat', mots: 'au pôle Culture', 'a-revoir': 'aux directions de pôle',
-  journal: 'au secrétariat et au gouvernement', personnes: 'à l’équipe', dossier: 'à l’équipe', pole: 'aux membres d’un pôle', forum: 'aux personnes qui accueillent',
+  journal: 'au secrétariat et au gouvernement', une: 'aux pôles, à la Communication et au bureau', donnees: 'au secrétariat et au gouvernement', personnes: 'à l’équipe', dossier: 'à l’équipe', pole: 'aux membres d’un pôle', forum: 'aux personnes qui accueillent',
 };
 
 // #vue/paramètre (le paramètre peut contenir « / » : #poles/education/<demande>, #dossier/m/<profil>/<demande>)
@@ -323,6 +327,8 @@ export default function Admin() {
           {vue === 'communication' && ok('communication') && <Communication param={param} />}
           {vue === 'ecrire' && ok('ecrire') && <EcrireAuxMembres param={param} />}
           {vue === 'deces' && ok('deces') && <DecesSignales />}
+          {vue === 'une' && ok('une') && <div className="ad-page"><header className="ad-titre"><div><p className="lab">Communication</p><h1>Organiser l’accueil</h1></div></header><OrganiserAccueil /></div>}
+          {vue === 'donnees' && ok('donnees') && <DonneesPersonnelles />}
           {vue === 'villages' && ok('villages') && <Villages />}
           {vue === 'journal' && ok('journal') && <Journal />}
           {vue === 'listes' && ok('listes') && <Listes />}

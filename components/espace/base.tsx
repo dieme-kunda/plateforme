@@ -114,8 +114,9 @@ export const GROUPES: { k: string; l: string; court: string; d: string; sous: st
   { k: 'moi', l: 'Moi', court: 'Moi', d: 'Mon profil, mes réglages, l’aide', sous: ['moi', 'fiche', 'benevole', 'aide'] },
 ];
 export const groupeDe = (k: string) => GROUPES.find((g) => g.sous.includes(k)) ?? GROUPES[0];
-/** Barre du bas (téléphone) : Messages y entre (grande appli G3) ; Demandes reste dans le menu et sur l'accueil (services, « À faire »). */
-export const BAS = ['accueil', 'famille', 'carte', 'messages', 'moi'];
+/** Barre du bas (téléphone), arbitrage du président (27/12, maquettes V9 validées) : Accueil · Famille · Ma carte · Demandes · Moi.
+ *  Messages s'ouvre depuis l'en-tête (bulle avec les non-lus, à côté de la cloche), comme une messagerie. */
+export const BAS = ['accueil', 'famille', 'carte', 'demandes', 'moi'];
 export const lib = (k: string) => RUB.find((r) => r.k === k)!;
 /** mes_acces() : niveau d'accès de la personne connectée (bénévole, pôles, gouvernement). */
 export type Acces = { role?: string; gouvernement?: boolean; admin?: boolean; benevole?: boolean; intervenant?: boolean; consentement_poles?: boolean;

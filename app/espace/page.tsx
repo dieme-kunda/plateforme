@@ -187,7 +187,8 @@ export default function Espace() {
 
   return (
     <>
-      <EnTete prenom={p.prenom} gouvernement={backOffice} ici="espace" onMenu={ouvrirMenu} notifications />
+      <EnTete prenom={p.prenom} gouvernement={backOffice} ici="espace" onMenu={ouvrirMenu} notifications
+        messages={{ nonLus, ouvrir: () => aller('messages'), actif: groupe.k === 'messages' }} />
       <main className="w app-corps">
         <div className="es">
           <nav className="es-cote" aria-label="Mon espace">

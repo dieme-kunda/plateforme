@@ -24,7 +24,7 @@ export const LIEN_REGLAGES_NOTIF = '/espace#moi/notifications';
 /** Libellés courts des catégories (la base les calcule : _categorie_notif). */
 export const CATEGORIES_NOTIF: Record<string, string> = {
   demandes: 'Mes demandes', famille: 'Famille', messages: 'Messages', activites: 'Activités', engagement: 'Engagement',
-  annonces: 'Annonces', equipe: 'Pôle et bureau', resume: 'Résumé',
+  annonces: 'Annonces', equipe: 'Pôle et bureau', ressources: 'Pour vous', resume: 'Résumé',
 };
 
 /** Événement envoyé quand une nouvelle notification arrive (le bloc « À traiter » se recharge). */

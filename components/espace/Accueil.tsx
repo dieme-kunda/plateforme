@@ -13,6 +13,7 @@ import { SERVICES, STATUTS_DEMANDE, fmtDate, fmtHeure, carteValable, finCarte } 
 import { type Aller, auj, initialesDe, lireMesDemandes, Picto, pictoService, type R } from './base';
 import { FeuilleService, Urgence } from './commun';
 import { BandeauCarte } from './Paiements';
+import { BoutonDeces } from './Demandes';
 
 /** Activer les notifications sur ce téléphone (nouvelles activités, sorties, réponses de la maison). */
 export function Notifications({ toujours }: { toujours?: boolean }) {
@@ -233,13 +234,23 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
         <p className="es-lab" id="t-services">La maison peut vous aider pour…</p>
         {!valide && <BandeauCarte aller={aller} />}
         <div className="es-defile es-services-c">
-          {SERVICES.map((s) => (
+          {SERVICES.filter((s) => s.id !== 'rappel').map((s) => (
             <button key={s.id} type="button" className={`tuile es-service${valide ? '' : ' verrou'}`} aria-haspopup={valide ? undefined : 'dialog'}
               onClick={() => (valide ? aller('demandes', { service: s.id }) : setDecouvrir(s))}>
               <Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span>
               {!valide && <span className="pastille att es-requise">Carte requise</span>}</button>))}
         </div>
         {decouvrir && <FeuilleService s={decouvrir} aller={aller} fermer={() => setDecouvrir(null)} />}
+      </section>
+
+      {/* Raccords L2 / L2b (intégration) : décès en un écran, être rappelé, page Juridique et avocate */}
+      <section className="es-pile" aria-labelledby="t-joindre">
+        <p className="es-lab" id="t-joindre">Joindre la maison</p>
+        <BoutonDeces ouvrir={() => aller('demandes', { deces: true })} />
+        <div className="em-actions">
+          <button type="button" className="btn o" onClick={() => aller('demandes', { rappel: true })}>Être rappelé par la maison</button>
+          <button type="button" className="btn o" onClick={() => aller('demandes', { juridique: true })}>Juridique et avocate</button>
+        </div>
       </section>
 
       <MotDuJour connecte />

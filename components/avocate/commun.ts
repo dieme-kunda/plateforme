@@ -24,9 +24,10 @@ export async function lireAvocate(sb: ReturnType<typeof createClient>): Promise<
 export const nomCourt = (a?: Avocate | null) => (a?.affiche && a.prenom ? a.prenom : 'l’avocate de l’organisation');
 export const instagramUrl = (h?: string | null) => (h ? `https://www.instagram.com/${h.replace(/^@/, '')}/` : null);
 
+/** Domaines du formulaire (président, 27/12 12 h 11). Jamais de « pénal » : la personne choisit « Autre » et en parle directement avec l'avocate. */
 export const DOMAINES: [string, string][] = [
-  ['famille', 'Famille et divorce'], ['travail', 'Travail'], ['logement', 'Logement'], ['contrat', 'Un contrat'],
-  ['droits', 'Défendre mes droits (administration, assurance, achat…)'], ['autre', 'Autre domaine'],
+  ['entreprise', 'Création d’entreprise et affaires'], ['travail', 'Travail'], ['etrangers', 'Étrangers et nationalité'],
+  ['famille', 'Famille (mariage, divorce, filiation)'], ['contrat', 'Contrat'], ['autre', 'Autre'],
 ];
 export const CONTRATS: [string, string][] = [
   ['bail', 'Bail (location)'], ['travail', 'Contrat de travail'], ['achat', 'Achat ou vente'], ['pret', 'Prêt'], ['autre', 'Autre contrat'],
@@ -37,7 +38,7 @@ export const CONTACTS: [string, string][] = [['appel', 'Par téléphone'], ['mes
 
 export const STATUTS_AVOCAT: Record<string, { l: string; ton: string; d: string }> = {
   proposee: { l: 'À confirmer', ton: 'att', d: 'Le pôle Juridique vous propose ce rendez-vous : indiquez vos disponibilités pour l’envoyer.' },
-  demandee: { l: 'Envoyée', ton: 'att', d: 'L’avocate a reçu votre demande. Elle vous répond très vite.' },
+  demandee: { l: 'Envoyée', ton: 'att', d: 'L’avocate a reçu votre demande. Elle vous répondra directement.' },
   creneau_propose: { l: 'Créneau proposé', ton: 'att', d: 'L’avocate vous propose un rendez-vous : dites-lui s’il vous convient.' },
   acceptee: { l: 'Acceptée', ton: 'ok', d: 'L’avocate a accepté. Elle vous contacte comme vous l’avez choisi.' },
   orientee: { l: 'Orientée', ton: '', d: 'L’avocate vous a orienté vers un autre interlocuteur.' },

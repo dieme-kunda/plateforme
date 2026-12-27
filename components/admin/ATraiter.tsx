@@ -335,6 +335,7 @@ function Destinations({ l, fini }: { l: ATrierLigne[]; fini: () => void }) {
   const [apercu, setApercu] = useState<Record<string, number> | null>(null);
   const [fin, setFin] = useState(() => new Date(Date.now() + 14 * 86400e3).toISOString().slice(0, 10));
   const [envoi, setEnvoi] = useState(false);
+  const [pourVisiteurs, setPourVisiteurs] = useState(false);
   const criteres = () => ({ ...(cibles.length ? { cibles } : {}), ...(deps.trim() ? { departements: deps.split(/[\s,;]+/).filter(Boolean) } : {}) });
   const voir = async () => {
     setEnvoi(true);
@@ -356,7 +357,13 @@ function Destinations({ l, fini }: { l: ATrierLigne[]; fini: () => void }) {
   const avant = async () => {
     setEnvoi(true);
     let n = 0;
-    for (const x of l) { const { error } = await sb.rpc('mettre_en_avant', { p_objet: x.objet, p_id: x.id, p_oui: true, p_jusqu_au: fin }); if (error) toast(messageBase(error), { type: 'err' }); else n++; }
+    // Intégration L6 : mettre_sur_accueil applique la règle de L2 (mettre_en_avant) ET range le contenu dans l'ordre de l'accueil
+    // (Communication) ; « aussi pour les visiteurs » ne vaut que pour une ressource (jamais une offre, jamais la carte de l'avocate).
+    for (const x of l) {
+      let { error } = await sb.rpc('mettre_sur_accueil', { p_objet: x.objet, p_id: x.id, p_jusqu_au: fin, p_public: x.objet === 'ressource' && pourVisiteurs });
+      if (error && fonctionManquante(error)) ({ error } = await sb.rpc('mettre_en_avant', { p_objet: x.objet, p_id: x.id, p_oui: true, p_jusqu_au: fin }));
+      if (error) toast(messageBase(error), { type: 'err' }); else n++;
+    }
     setEnvoi(false); toast(`${n} élément(s) mis en avant sur l’accueil jusqu’au ${fmtDate(fin, { day: 'numeric', month: 'long' })}.`);
   };
   return (
@@ -376,6 +383,7 @@ function Destinations({ l, fini }: { l: ATrierLigne[]; fini: () => void }) {
         </fieldset>)}
       <fieldset className="pe-groupe"><legend>Mettre en avant sur l’accueil</legend>
         <label className="champ"><span>Jusqu’au</span><input className="input" type="date" value={fin} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setFin(e.target.value)} /></label>
+        {ressources.length > 0 && <label className="pe-case"><input type="checkbox" checked={pourVisiteurs} onChange={(e) => setPourVisiteurs(e.target.checked)} /><span>Aussi pour les visiteurs du site (ressources seulement)</span></label>}
         <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={avant}>Mettre en avant</button>
       </fieldset>
       <button type="button" className="btn" style={{ justifySelf: 'start' }} onClick={fini}>Terminé</button>

@@ -121,6 +121,11 @@ export function lienActu(x: Actu): { href: string; externe?: boolean; libelle: s
     if (x.lien) return { href: x.lien, externe: /^https:/i.test(x.lien), libelle: x.lienLibelle || 'En savoir plus' };
     return null;
   }
-  if (x.genre === 'ressource') return x.lien ? { href: x.lien, externe: true, libelle: 'Voir le site' } : null;
+  if (x.genre === 'ressource') {
+    if (!x.lien) return null;
+    // Lien interne (ex. carte de l'avocate → /espace#demandes/juridique, lot L2b) : même onglet, libellé « Voir »
+    const externe = /^https:/i.test(x.lien);
+    return { href: x.lien, externe, libelle: externe ? 'Voir le site' : 'Voir' };
+  }
   return null; // offre : dans l'espace (Demandes > Coin emploi)
 }

@@ -18,6 +18,7 @@ import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, 
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 import Emargement from './Emargement';
 import AccompagnementSortie from './AccompagnementSortie';
+import MettreEnAvant from '@/components/actualites/MettreEnAvant';
 import { FeuilleRembourser } from './finances/Registre';
 import { pctEconomie, prixCotisantDe, useRemise } from '@/lib/remise';
 
@@ -346,7 +347,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
           <div className="act-photo">
             <span className="lab">Une photo</span>
             <div className="act-photo-apercu">
-              {f.photo_url ? <img src={f.photo_url} alt="Aperçu de la photo de l’activité" /> : <div><Picto n="photo" taille={48} /><p className="small">Un lieu, un objet, un paysage. Pas de visage.</p></div>}
+              {f.photo_url ? <img src={f.photo_url} alt="Aperçu de la photo de l’activité" /> : <div><Picto n="photo" taille={48} /><p className="small">Une vraie photo de l’activité, jamais une image créée ou d’illustration. Pas d’enfant reconnaissable. Sans photo, la carte reste sobre.</p></div>}
             </div>
             <div className="act-photo-actions">
               <label className="btn o">
@@ -357,8 +358,10 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
             </div>
             <small className="aide">JPEG, PNG ou WebP. Une grande photo est réduite automatiquement.</small>
           </div>
-          <button type="button" className="tuile" aria-pressed={!!f.a_la_une} onClick={() => ch('a_la_une', !f.a_la_une)}>
-            <b>Mettre à la une</b><span>L’activité passe en premier dans la bannière « À la une » du site et de l’espace des membres.</span></button>
+          {/* Intégration L6 : la mise en avant se fait avec une date de fin (mettre_sur_accueil), plus par un interrupteur sans fin */}
+          {dejaPublie && f.id
+            ? <div className="champ"><span className="lab">Sur l’accueil</span><MettreEnAvant objet="evenement" id={f.id} titre={f.titre} /></div>
+            : <p className="small">Une fois l’activité publiée, vous pourrez la mettre en avant sur l’accueil, avec une date de fin.</p>}
         </section>
       )}
 
@@ -652,6 +655,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
         <BoutonCopier texte={lienInvitation(e)} libelle="Copier le lien d’invitation" />
         <a className="btn o" href={lienWhatsApp(wa)} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" /> Partager sur WhatsApp</a>
         {gere && <button className="btn o" onClick={dupliquer}><Ico n="ajout" /> Dupliquer</button>}
+        {gere && e.statut === 'publie' && <MettreEnAvant objet="evenement" id={e.id} titre={e.titre} />}
         {gere && e.statut === 'publie' && <button className="btn o" onClick={() => majEv({ inscriptions_ouvertes: !e.inscriptions_ouvertes }, e.inscriptions_ouvertes ? 'Inscriptions fermées.' : 'Inscriptions ouvertes.')}>{e.inscriptions_ouvertes ? 'Fermer les inscriptions' : 'Rouvrir les inscriptions'}</button>}
         {gere && e.statut !== 'annule' && <button className="btn o ad-danger-o" onClick={() => setAnnuler(true)}>Annuler l’activité</button>}
         {gere && e.statut === 'annule' && publie && <button className="btn o" onClick={() => majEv({ statut: 'publie', inscriptions_ouvertes: true }, 'Activité rétablie.')}>Rétablir l’activité</button>}

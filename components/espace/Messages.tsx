@@ -222,7 +222,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
   const bloquer = async (autre: string | null | undefined, nom: string) => {
     setAction(null);
     if (!autre) return;
-    if (!(await confirmer({ question: `Bloquer ${nom} ?`, detail: 'Cette personne ne pourra plus vous écrire ni vous envoyer de notification. Vous pourrez la débloquer dans Moi, Réglages.', oui: 'Bloquer', danger: true }))) return;
+    if (!(await confirmer({ question: `Bloquer ${nom} ?`, detail: 'Cette personne ne pourra plus vous écrire ni vous envoyer de notification. Vous pourrez la débloquer dans Moi, Sécurité.', oui: 'Bloquer', danger: true }))) return;
     const { error } = await sb.rpc('bloquer_membre', { p_autre: autre });
     if (error) { toast(fonctionAbsente(error) ? 'Le blocage arrive avec la prochaine mise à jour. En attendant, écrivez à la maison.' : messageErreur(error), { type: 'err' }); return; }
     toast(`${nom} est bloqué.`); recharger(); if (conv.section === 'prive') fermer();
@@ -292,7 +292,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
       </div>
 
       <div className="msg-pied-fil">
-        {conv.bloque ? <p className="msg-info">Vous avez bloqué ce membre. Débloquez-le dans Moi, Réglages, pour lui écrire.</p>
+        {conv.bloque ? <p className="msg-info">Vous avez bloqué ce membre. Débloquez-le dans Moi, Sécurité, pour lui écrire.</p>
           : !conv.lecture_seule && !valide && conv.section === 'salon' ? (
             <div className="msg-info"><p>Pour écrire dans ce salon, votre carte doit être active.</p><button className="btn sm" onClick={() => aller('paiements')}>Activer ma carte</button></div>
           ) : ecrire ? (

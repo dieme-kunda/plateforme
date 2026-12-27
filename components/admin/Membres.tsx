@@ -382,7 +382,7 @@ function DemandesMembre({ id }: { id: string }) {
 function JournalMembre({ id }: { id: string }) {
   const sb = createClient();
   const [l, setL] = useState<R[] | null>(null);
-  useEffect(() => { sb.from('journal').select('*').or(`objet_id.eq.${id},acteur_id.eq.${id}`).order('le', { ascending: false }).limit(100).then(({ data }) => setL(data ?? [])); }, [sb, id]);
+  useEffect(() => { sb.from('journal').select('*').or(`personne_id.eq.${id},objet_id.eq.${id},acteur_id.eq.${id}`)  /* intégration L3 : personne_id (journal classé) */.order('le', { ascending: false }).limit(100).then(({ data }) => setL(data ?? [])); }, [sb, id]);
   const noms = useNomsJournal(l ?? []);
   if (!l) return <Chargement />;
   if (!l.length) return <Vide titre="Rien au journal pour cette personne." />;

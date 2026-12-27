@@ -6,6 +6,9 @@
 
 /* En-tête de l'espace : bouton rond */
 .app-haut .nt-cloche.nt-espace { width: 48px; padding: 0; justify-content: center; }
+/* Bulle « Messages » de l'en-tête (V9) : pastille verte, comme les non-lus d'une messagerie */
+.app-haut .nt-cloche.nt-messages .nt-pastille { background: var(--ok); }
+.app-haut .nt-cloche.nt-messages[aria-current=page] { background: rgba(226,199,166,.18); }
 
 /* Barre latérale du back-office : une ligne comme la navigation */
 .nt-cloche.nt-admin { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 52px; padding: 10px 14px; border: 1.5px solid rgba(226,199,166,.35); border-radius: 12px; background: transparent; color: var(--creme); font: 600 19px var(--cond); letter-spacing: .03em; text-align: left; }
