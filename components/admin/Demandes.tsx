@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { SERVICES, STATUTS_DEMANDE, TON_STATUT, AIDE_STATUTS, fmtDate } from '@/lib/donnees';
 import FicheAide from './FicheAide';
+import ProchaineEtape from './ProchaineEtape';
 import { COLONNES_GUIDE, lireFiche, lireGuide, memeMotif, pairesReponses, piecesDuMotif, type Connu, type FicheEquipe, type Guide } from '@/components/guides/guides';
 import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { paramDossier } from '@/lib/dossier';
@@ -410,6 +411,9 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
               <EcrireRapport personneDepart={d.pour_personne_id} demande={d.id} />
             </section>
           )}
+
+          {/* Parcours de réponse : prochaine étape, actions en un clic, réponse type, « Confirmer et envoyer » (absent si la base n'est pas à jour) */}
+          {peutTraiter && !['resolue', 'close'].includes(d.statut) && <div className="ad-o5 pe-pleine"><ProchaineEtape demande={d.id} onEnvoye={() => { chargerMsgs(); recharger(); }} /></div>}
 
           <section className="panneau ad-pile ad-fil-zone ad-o5">
             <h2 className="ad-h2">Échanges</h2>
