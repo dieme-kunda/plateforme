@@ -33,7 +33,7 @@ export function Organigramme({ aller, personne }: { aller: AllerFn; personne?: s
   return <Vue aller={aller} />;
 }
 
-function Vue(_: { aller: AllerFn }) {
+function Vue({ aller }: { aller: AllerFn }) {
   const sb = useMemo(() => createClient(), []);
   const [o, setO] = useState<Org | null>(null);
   const [err, setErr] = useState('');
@@ -105,7 +105,7 @@ function Vue(_: { aller: AllerFn }) {
         <button type="button" className="o-lien" onClick={() => { location.hash = '#organigramme/moi'; }}>Ma présentation</button>.
       </p>
 
-      {aide && <FeuilleAide aide={aide} fermer={() => setAide(null)} />}
+      {aide && <FeuilleAide aide={aide} fermer={() => setAide(null)} aller={aller} />}
     </div>
   );
 }
@@ -263,7 +263,20 @@ function Liste({ tous, q, effacer }: { tous: (Personne & { ou: string[] })[]; q:
 }
 
 /* ================================================================ Feuille « Vous voulez aider ? » */
-function FeuilleAide({ aide, fermer }: { aide: Aide; fermer: () => void }) {
+/** Intégration : « Vous voulez aider ? » mène à l'engagement bénévole existant (« Accompagner des sorties » :
+ *  profil d'accompagnateur, bénévole ou en mission, engagement avant toute mission). Quand L7 sera en ligne,
+ *  « Rejoindre les volontaires » (rejoindre_volontaires) viendra s'ajouter ici. */
+function VersEngagement({ aller, fermer, principal }: { aller: AllerFn; fermer: () => void; principal?: boolean }) {
+  return (
+    <div className="org-engage">
+      <p><b>Être bénévole dès maintenant</b></p>
+      <p className="muted">Accompagnez les sorties et les activités de la maison : vous dites qui vous pouvez accompagner et vous vous positionnez sur les sorties. Les conditions sont précisées dans votre engagement.</p>
+      <button type="button" className={principal ? 'o-btn' : 'o-btn contour'} onClick={() => { fermer(); aller('accompagner'); }}><Ico n="main" />Mon engagement bénévole</button>
+    </div>
+  );
+}
+
+function FeuilleAide({ aide, fermer, aller }: { aide: Aide; fermer: () => void; aller: AllerFn }) {
   const sb = useMemo(() => createClient(), []);
   const [mot, setMot] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -300,10 +313,12 @@ function FeuilleAide({ aide, fermer }: { aide: Aide; fermer: () => void }) {
               <button type="button" className="o-btn" onClick={() => { fermer(); location.hash = '#organigramme/moi'; }}>Écrire ma présentation</button>
               <button type="button" className="o-btn contour" onClick={fermer}>Fermer</button>
             </div>
+            <VersEngagement aller={aller} fermer={fermer} />
           </>
         ) : (
           <>
             <p><b>{aide.titre}</b></p>
+            {aide.poste === 'benevole' || !aide.poste ? <VersEngagement aller={aller} fermer={fermer} principal={aide.poste === 'benevole'} /> : null}
             <p className="muted">Dites en quelques mots ce que vous aimeriez faire et quand vous êtes disponible. Le secrétariat vous recontacte : rien n’est engagé tant que vous n’avez pas dit oui.</p>
             <div className="org-champ">
               <label htmlFor="org-aide-mot">Votre message (facultatif)</label>

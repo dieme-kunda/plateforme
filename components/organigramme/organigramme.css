@@ -264,3 +264,8 @@
 .org-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .org small { font-size: var(--t-meta); }
 .org h1[tabindex="-1"]:focus, .org h2[tabindex="-1"]:focus { outline: none; }
+
+/* Intégration : passerelle vers l'engagement bénévole existant (« Accompagner des sorties ») */
+.org .org-engage { display: grid; gap: 8px; padding: 14px 16px; margin: 4px 0 12px; border-radius: 16px; background: var(--banco); border: 1px solid var(--trait); }
+.org .org-engage p { margin: 0; }
+.org .org-engage .o-btn { justify-self: start; }

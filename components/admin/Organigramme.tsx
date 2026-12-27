@@ -213,6 +213,10 @@ function EditerFiche({ f, bo, fermer, fini }: { f: R; bo: Bo; fermer: () => void
     setTrouves(((data as R[]) ?? []).filter((x) => x.profil_id));
   };
   const relier = async (profil: string) => {
+    // Intégration 2 : les places de la fiche (bureau, pôle) passent dans la base à la liaison (administrateur seulement)
+    const places = [v.poste_bureau && POSTES.find(([k]) => k === v.poste_bureau)?.[1],
+      v.pole_id && `${FONCTIONS.find(([k]) => k === (v.pole_fonction ?? 'charge_mission'))?.[1] ?? ''} · ${bo.poles.find((x) => x.id === v.pole_id)?.nom ?? v.pole_id}`].filter(Boolean) as string[];
+    if (places.length && !(await confirmer({ question: 'Relier la fiche à ce compte ?', detail: `Ses places lui seront données dans « Équipe et rôles » : ${places.join(' ; ')}. Ensuite, l’organigramme suit la base.`, oui: 'Relier et donner ses places' }))) return;
     const { data, error } = await sb.rpc('org_relier_compte', { p_fiche: v.fiche_id, p_profil: profil });
     if (error) { toast(erreurOrg(error), { type: 'err' }); return; }
     toast((data as R)?.conseil || 'Fiche reliée au compte.'); fini();
@@ -256,7 +260,7 @@ function EditerFiche({ f, bo, fermer, fini }: { f: R; bo: Bo; fermer: () => void
           <small className="muted">Une vraie photo de la personne, avec son accord. Jamais une image créée ou générée.</small>
         </div>
       </div>
-      <div className="org-champ"><label htmlFor="ef-na">Nom affiché (facultatif)</label><small>Par exemple « Mariama « Mamy » Diémé » ou « Maître Jessica Afula ».</small><input id="ef-na" type="text" maxLength={120} value={v.nom_affiche ?? ''} onChange={(e) => maj('nom_affiche', e.target.value)} /></div>
+      <div className="org-champ"><label htmlFor="ef-na">Nom affiché (facultatif)</label><small>Par exemple un surnom entre guillemets (« Aïssatou « Aïssa » Diatta ») ou un titre (« Maître … »).</small><input id="ef-na" type="text" maxLength={120} value={v.nom_affiche ?? ''} onChange={(e) => maj('nom_affiche', e.target.value)} /></div>
       <div className="org-champ"><label htmlFor="ef-mi">Phrase de mission</label><input id="ef-mi" type="text" maxLength={200} value={v.mission ?? ''} onChange={(e) => maj('mission', e.target.value)} /></div>
       <div className="org-champ"><label htmlFor="ef-tx">Ce qu’elle ou il fait</label><textarea id="ef-tx" maxLength={900} value={v.ce_que_je_fais ?? ''} onChange={(e) => maj('ce_que_je_fais', e.target.value)} /><span className="org-compteur">{(v.ce_que_je_fais ?? '').length}/900</span></div>
       <div className="org-champ"><label htmlFor="ef-q">Qualités et compétences</label><small>Séparées par des virgules, huit au plus.</small><input id="ef-q" type="text" value={v.qualitesTexte ?? ''} onChange={(e) => maj('qualitesTexte', e.target.value)} /></div>
@@ -270,7 +274,7 @@ function EditerFiche({ f, bo, fermer, fini }: { f: R; bo: Bo; fermer: () => void
       {sansCompte && v.fiche_id && (
         <div className="org-bloc" style={{ background: 'var(--kapok)' }}>
           <h3>Relier à son compte</h3>
-          <p className="muted">Quand la personne a créé son compte, cherchez-la et reliez la fiche : sa présentation la suit.</p>
+          <p className="muted">Quand la personne a créé son compte, cherchez-la et reliez la fiche : sa présentation la suit, et ses places (bureau, pôle) lui sont données. Réservé à un administrateur quand la fiche porte des places.</p>
           <div className="org-ajout"><label className="org-recherche" style={{ flex: 1 }}><Ico n="loupe" /><span className="org-sr">Chercher un compte</span>
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') chercher(); }} placeholder="Nom, prénom, numéro DK…" /></label>
             <button type="button" className="o-btn doux petit" onClick={chercher}>Chercher</button></div>
