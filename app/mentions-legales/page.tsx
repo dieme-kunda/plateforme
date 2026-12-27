@@ -1,4 +1,5 @@
-import Link from 'next/link';
+import CadreSite from '@/components/site/CadreSite';
+import '../site.css';
 
 // V8 (L3) : un seul texte, qui fusionne les propositions des rapports fiabilité, notifications et gouvernance.
 // Durées : décision D15 du président (27/12/2026). Fournisseur d'e-mail : Brevo (D2).
@@ -16,8 +17,7 @@ const DUREES: [string, string][] = [
 
 export default function MentionsLegales() {
   return (
-    <main className="w legal" style={{ maxWidth: 760, padding: '48px 20px 80px', display: 'grid', gap: 18 }}>
-      <p><Link className="lien" href="/">← Retour au site</Link></p>
+    <CadreSite etroit><div className="legal">
       <h1>Mentions légales et données personnelles</h1>
 
       <h2>Qui publie ce site</h2>
@@ -76,6 +76,6 @@ export default function MentionsLegales() {
       <h2>Sur votre téléphone</h2>
       <p>Le site n’utilise ni publicité ni pistage. Il garde seulement ce qui est nécessaire pour que vous restiez connecté, la taille du texte choisie,
         et une copie de votre carte pour qu’elle s’ouvre même sans réseau.</p>
-    </main>
+    </div></CadreSite>
   );
 }
