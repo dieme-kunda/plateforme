@@ -356,19 +356,23 @@ function problemesContenu(objet: Objet, d: R, ligne: R): ALaVerifier[] {
 function LienModifiable({ lien, modifiable, enregistrer }: { lien: string | null; modifiable: boolean; enregistrer: (v: string) => Promise<boolean> }) {
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(lien ?? '');
+  const bascule = useRef<HTMLButtonElement>(null);
   useEffect(() => { setV(lien ?? ''); }, [lien]);
+  // (vérif V9) le formulaire disparaît après « Enregistrer » ou « Annuler » : le focus revient sur « Corriger le lien »
+  // au lieu de tomber hors de la feuille.
+  const fermerEdition = () => { setEdit(false); setTimeout(() => bascule.current?.focus({ preventScroll: true }), 0); };
   const ok = !v.trim() || !!lienValide(v);
   return (
     <div className="tc-lien">
       <LienVerifiable lien={lien} />
       {modifiable && (edit ? (
-        <form className="tc-lien-form" onSubmit={async (e) => { e.preventDefault(); if (ok && await enregistrer(v.trim())) setEdit(false); }}>
+        <form className="tc-lien-form" onSubmit={async (e) => { e.preventDefault(); if (ok && await enregistrer(v.trim())) fermerEdition(); }}>
           <label className="champ"><span>Adresse exacte de la page (https://…)</span>
             <input className="input" type="url" inputMode="url" value={v} onChange={(e) => setV(e.target.value)} aria-invalid={!ok} placeholder="https://www.exemple.fr/la-page-precise" /></label>
           {!ok && <p className="erreur" style={{ margin: 0 }}>L’adresse doit commencer par https:// (ou http://).</p>}
-          <span className="em-actions"><button className="btn sm" disabled={!ok}>Enregistrer le lien</button><button type="button" className="btn sm o" onClick={() => { setEdit(false); setV(lien ?? ''); }}>Annuler</button></span>
+          <span className="em-actions"><button className="btn sm" disabled={!ok}>Enregistrer le lien</button><button type="button" className="btn sm o" onClick={() => { fermerEdition(); setV(lien ?? ''); }}>Annuler</button></span>
         </form>
-      ) : <button type="button" className="lien" onClick={() => setEdit(true)}><Ico n="crayon" taille={18} />{lien ? 'Corriger le lien' : 'Ajouter le lien'}</button>)}
+      ) : <button ref={bascule} type="button" className="lien" onClick={() => setEdit(true)}><Ico n="crayon" taille={18} />{lien ? 'Corriger le lien' : 'Ajouter le lien'}</button>)}
     </div>);
 }
 
