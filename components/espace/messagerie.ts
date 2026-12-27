@@ -150,8 +150,12 @@ export function presenceLisible(p: Presence | null, court = false): string {
 
 /* ---------------------------------------------------------------- Accusés (coches) d'un salon
    Aucune coche : parti, pas encore arrivé · une coche : reçu · deux coches rizière : lu. Groupe : quand TOUS. */
-export type Accuse = { profil_id: string; nom: string; recu_jusquau: string | null; lu_jusquau: string | null; lu_masque: boolean };
-export type EtatCoche = 'envoi' | 'parti' | 'recu' | 'lu' | 'aucun';
+export type Accuse = { profil_id: string; nom: string; recu_jusquau: string | null; lu_jusquau: string | null; lu_masque: boolean;
+  /** Mineur protégé (v9_integ2_correctifs.sql) : destinataire mineur, moi adulte hors de sa famille. La base ne renvoie ni
+   *  « reçu » ni « lu » ni heure : l'écran montre « Envoyé ». Absent (base d'avant) : comme faux. */
+  protege?: boolean };
+/** envoye : parti, et la maison ne dit pas plus (mineur protégé : ni reçu, ni lu, ni heure). */
+export type EtatCoche = 'envoi' | 'parti' | 'recu' | 'lu' | 'envoye' | 'aucun';
 export function useAccuses(canal: string, actif: boolean) {
   const sb = useMemo(() => createClient(), []);
   const [liste, setListe] = useState<Accuse[] | null>(null);
@@ -170,16 +174,21 @@ export function useAccuses(canal: string, actif: boolean) {
   }, [actif, relire]);
   const etat = useCallback((creeLe: string): EtatCoche => {
     if (!liste || !liste.length) return 'aucun';
+    // Les mineurs protégés ne comptent pas : rien n'est dit d'eux. S'il n'y a qu'eux, « Envoyé ».
+    const vus = liste.filter((a) => !a.protege);
+    if (!vus.length) return 'envoye';
     const t = +new Date(creeLe);
-    const lu = liste.every((a) => a.lu_jusquau && +new Date(a.lu_jusquau) >= t);
+    const lu = vus.every((a) => a.lu_jusquau && +new Date(a.lu_jusquau) >= t);
     if (lu) return 'lu';
-    const recu = liste.every((a) => a.recu_jusquau && +new Date(a.recu_jusquau) >= t);
+    const recu = vus.every((a) => a.recu_jusquau && +new Date(a.recu_jusquau) >= t);
     return recu ? 'recu' : 'parti';
   }, [liste]);
   const detail = useCallback((creeLe: string) => {
     const t = +new Date(creeLe);
-    const l = liste ?? [];
+    const tous = liste ?? [];
+    const l = tous.filter((a) => !a.protege);
     return {
+      protege: tous.filter((a) => a.protege),
       lu: l.filter((a) => a.lu_jusquau && +new Date(a.lu_jusquau) >= t),
       recu: l.filter((a) => !(a.lu_jusquau && +new Date(a.lu_jusquau) >= t) && a.recu_jusquau && +new Date(a.recu_jusquau) >= t),
       attente: l.filter((a) => !(a.recu_jusquau && +new Date(a.recu_jusquau) >= t)),

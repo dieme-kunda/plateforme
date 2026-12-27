@@ -26,6 +26,8 @@
 .msg-accuse.envoi svg { width: 15px; height: 15px; }
 .msg-bulle.moi .msg-accuse.lu { color: var(--riziere-sur-nuit); }
 .msg-accuse.lu svg { stroke-width: 2.2; }
+/* Mineur protégé (intégration V9 2) : ni coche ni heure, seulement « Envoyé » */
+.msg-accuse.envoye { font: 400 var(--t-meta)/1.2 var(--f-texte); white-space: nowrap; }
 .msg-bulle.envoi { opacity: 1; }
 
 /* --- Saisie : « + », champ, micro --- */

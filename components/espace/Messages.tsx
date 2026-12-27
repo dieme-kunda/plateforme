@@ -212,6 +212,8 @@ function Coches({ e }: { e: EtatCoche }) {
   if (e === 'parti') return <span className="sr">, parti, pas encore arrivé</span>;
   if (e === 'recu') return <span className="msg-accuse"><Picto n="coche" /><span className="sr">, reçu</span></span>;
   if (e === 'lu') return <span className="msg-accuse lu"><Picto n="coche2" /><span className="sr">, lu</span></span>;
+  // Mineur protégé : ni reçu ni lu, ni heure ; seulement « Envoyé »
+  if (e === 'envoye') return <span className="msg-accuse envoye"><span className="sr">, </span>Envoyé</span>;
   return <span className="sr">, envoyé</span>;
 }
 
@@ -512,11 +514,17 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
   );
 }
 
+const NOTE_MINEUR = 'Pour protéger les jeunes, la maison ne montre pas quand un mineur hors de votre famille reçoit ou lit un message.';
+
 /** « Lu par », « Reçu par », « Pas encore arrivé » (appui long sur un de mes messages). */
 function LuPar({ m, acc, prive, jeMontre }: { m: Msg; acc: ReturnType<typeof useAccuses>; prive: boolean; jeMontre: boolean }) {
   if (!acc.liste?.length) return <p className="msg-lu-par vide">Envoyé à {fmtHeure(m.created_at)}.</p>;
   const d = acc.detail(m.created_at);
   const noms = (l: { nom: string }[]) => l.map((a) => a.nom).join(', ');
+  if (prive && acc.etat(m.created_at) === 'envoye') return (
+    <div className="msg-lu-par">
+      <p><span className="msg-accuse" aria-hidden="true" /><b>Envoyé</b><small>{NOTE_MINEUR}</small></p>
+    </div>);
   if (prive) {
     const e = acc.etat(m.created_at);
     return (
@@ -533,6 +541,7 @@ function LuPar({ m, acc, prive, jeMontre }: { m: Msg; acc: ReturnType<typeof use
       {d.lu.length > 0 && <p><span className="msg-accuse lu"><Picto n="coche2" /></span><b>Lu par</b><small>{noms(d.lu)}</small></p>}
       {d.recu.length > 0 && <p><span className="msg-accuse"><Picto n="coche" /></span><b>Reçu par</b><small>{noms(d.recu)}</small></p>}
       {d.attente.length > 0 && <p><span className="msg-accuse"><Picto n="horloge" /></span><b>Pas encore arrivé</b><small>{noms(d.attente)}</small></p>}
+      {d.protege.length > 0 && <p><span className="msg-accuse" aria-hidden="true" /><b>Envoyé</b><small>{noms(d.protege)}. {NOTE_MINEUR}</small></p>}
       {!jeMontre ? <small className="msg-lu-note">Vous ne montrez pas quand vous lisez : vous ne voyez pas non plus les lectures des autres.</small>
         : d.masque ? <small className="msg-lu-note">Certaines personnes ne montrent pas quand elles lisent.</small> : null}
     </div>);
