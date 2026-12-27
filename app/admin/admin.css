@@ -508,7 +508,8 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .doc-dossier:focus-visible { outline: 3px solid var(--bronze); outline-offset: 3px; }
 .doc-dossier b { font: 700 19px/1.25 var(--f-titre); color: var(--navy); }
 .doc-dossier > span:not(.doc-dossier-ico) { color: var(--soft); font-size: 15px; }
-.doc-dossier.vide { opacity: .72; }
+/* V9 correctifs : l'opacité faisait tomber le contraste du texte sous 4,5:1 ; un dossier vide se signale par un trait pointillé */
+.doc-dossier.vide { border-style: dashed; border-top-style: solid; }
 .doc-dossier.admin { background: var(--navy); border-color: var(--navy); border-top-color: var(--bronze); }
 .doc-dossier.admin b { color: #FFFDFA; }
 .doc-dossier.admin > span:not(.doc-dossier-ico) { color: var(--sable); }
@@ -520,7 +521,8 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 
 /* ---------------------------------------------------------------- V5 : navigation par rubriques, recherche, dossier de la personne */
 .ad-haut { margin: 0 0 18px; }
-.ad-sous { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 0 16px; scrollbar-width: thin; }
+/* V9 correctifs : « ad-sous » sert aussi au sous-titre <p> des écrans ; seule la barre <nav> devient une rangée qui défile */
+nav.ad-sous { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 0 16px; scrollbar-width: thin; }
 .ad-sous .puce-choix, .ad-do-onglets .puce-choix { flex: none; }
 /* Recherche globale */
 .ad-rp { position: relative; max-width: 720px; }
@@ -603,7 +605,7 @@ html .ad .puce-choix[aria-pressed=true], html .ad .puce-choix[aria-checked=true]
 .ad .puces { display: flex; flex-wrap: wrap; gap: 8px; }
 html .ad .panneau { background: var(--blanc); border: 0; border-radius: var(--r-carte); box-shadow: var(--ombre-1); padding: 18px; }
 .ad .panneau.fonce { background: var(--nuit); color: var(--encre-sur-nuit); }
-html .ad .pastille { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: var(--r-rond); font: 700 15px/1.45 var(--f-texte); letter-spacing: 0; background: var(--banco); color: var(--encre); white-space: nowrap; }
+html .ad .pastille { display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: var(--r-rond); font: 700 15px/1.45 var(--f-texte); letter-spacing: 0; background: var(--banco); color: var(--encre); white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .ad .pastille .ico { width: 16px; height: 16px; }
 .ad .pastille.ok { background: var(--riziere-fond); color: var(--riziere); }
 .ad .pastille.att { background: var(--mil-fond); color: var(--mil); }
@@ -972,7 +974,7 @@ html .ad textarea.pe-texte { background: #F7F2EB; border-color: var(--trait); bo
 .rep-table .c { font-size: var(--t-meta); color: var(--encre-2); }
 .ecrire-rond { width: 46px; height: 46px; border-radius: var(--r-rond); border: 0; background: var(--banco); color: var(--nuit); display: grid; place-items: center; cursor: pointer; flex: none; }
 .ecrire-rond:hover { background: var(--banco-2); }
-.etiquette { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-etiquette); background: var(--banco); color: var(--encre); font: 600 15px/1.4 var(--f-texte); white-space: nowrap; }
+.etiquette { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-etiquette); background: var(--banco); color: var(--encre); font: 600 15px/1.4 var(--f-texte); white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .etiquette .ico { color: var(--bronze-texte); }
 @media (min-width: 900px) {
   .rep-ligne { grid-template-columns: minmax(0, 2.3fr) 1.2fr 1.1fr 1.1fr 150px; padding: 0 18px; gap: 14px; }

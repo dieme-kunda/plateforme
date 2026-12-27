@@ -418,7 +418,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
     <div className="es-pile es-assistant">
       <div className="es-assistant-tete">
         <div className="haut"><button className="lien" onClick={() => (etape === 1 || (etape === 2 && depart) ? annuler() : revenir())}>← {etape === 1 || (etape === 2 && depart) ? 'Mes demandes' : 'Revenir'}</button><span>Étape {rang} sur {total}</span></div>
-        <div className="es-progres" role="progressbar" aria-valuemin={1} aria-valuemax={total} aria-valuenow={rang}><i style={{ width: `${(rang / total) * 100}%` }} /></div>
+        <div className="es-progres" role="progressbar" aria-label="Avancement de la demande" aria-valuemin={1} aria-valuemax={total} aria-valuenow={rang}><i style={{ width: `${(rang / total) * 100}%` }} /></div>
         {brouillon && <p className="es-reprise" role="status">Vous reprenez la demande commencée à {new Date(brouillon.t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}.
           <button type="button" className="lien" onClick={recommencer}>Recommencer</button></p>}
       </div>

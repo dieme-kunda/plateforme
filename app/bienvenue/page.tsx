@@ -410,8 +410,8 @@ export default function Bienvenue() {
             <p className="bv-lead">Tout sur un seul écran. Nous avons déjà rempli ce que nous savions : vérifiez et complétez.</p>
             <h2 className="bv-sous">Mon nom</h2>
             <div className="grille2">
-              <Champ id="prenom" label="Prénom" erreur={errs.prenom}><input className="input" autoComplete="given-name" value={p.prenom ?? ''} aria-invalid={!!errs.prenom || undefined} onChange={(e) => maj('prenom', e.target.value)} /></Champ>
-              <Champ id="nom" label={sexe === 'F' ? 'Nom de naissance (jeune fille)' : 'Nom'} erreur={errs.nom}><input className="input" autoComplete="family-name" value={p.nom ?? ''} aria-invalid={!!errs.nom || undefined} onChange={(e) => maj('nom', e.target.value)} /></Champ>
+              <Champ id="prenom" label="Prénom" erreur={errs.prenom}><input className="input" aria-labelledby="prenom-l" autoComplete="given-name" value={p.prenom ?? ''} aria-invalid={!!errs.prenom || undefined} onChange={(e) => maj('prenom', e.target.value)} /></Champ>
+              <Champ id="nom" label={sexe === 'F' ? 'Nom de naissance (jeune fille)' : 'Nom'} erreur={errs.nom}><input className="input" aria-labelledby="nom-l" autoComplete="family-name" value={p.nom ?? ''} aria-invalid={!!errs.nom || undefined} onChange={(e) => maj('nom', e.target.value)} /></Champ>
             </div>
             <Champ label="Je suis" facultatif aide="Pour le fromager de la famille : « père » ou « mère », « fils » ou « fille ».">
               <Tuiles petites label="Je suis" valeur={sexe || 'nr'} onChange={(v) => { setSexe(v === 'nr' ? '' : v); setEnregistre(false); }}

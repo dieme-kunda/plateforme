@@ -30,7 +30,7 @@ export default function MonProjet() {
   if (edit) return <Formulaire initial={edit} fini={(m) => { setEdit(null); setInfo(m); charger(); }} annuler={() => setEdit(null)} />;
   const enCours = (l ?? []).filter((d) => !['clos', 'abandonne', 'solde', 'refuse'].includes(d.statut));
   return (
-    <div className="es-pile av">
+    <div className="es-pile av-projet">
       <header className="es-titre">
         <h2>Mon projet</h2>
         <p>Permis, études, logement, outil de travail, activité, projet au village : la maison peut vous aider à financer ce qui compte pour votre avenir. Une part est donnée, une part est prêtée sans intérêt, et vous défendez votre projet devant la commission, en famille.</p>
@@ -122,7 +122,7 @@ function Formulaire({ initial, fini, annuler }: { initial: Dossier; fini: (m: st
   };
 
   return (
-    <div className="es-pile av">
+    <div className="es-pile av-projet">
       <header className="es-titre"><h2>{f.id ? 'Mon dossier' : 'Préparer mon dossier'}</h2>
         <p>Prenez votre temps : tout est gardé en brouillon jusqu’à ce que vous le déposiez.</p></header>
       <div className="panneau av-form">

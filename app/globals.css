@@ -139,7 +139,7 @@ textarea.input { min-height: 120px; resize: vertical; }
 .pastille.ok { background: var(--riziere-fond); color: var(--riziere); }
 .pastille.att { background: var(--mil-fond); color: var(--mil); }
 .pastille.err { background: var(--laterite-fond); color: var(--laterite); }
-.etiquette { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-etiquette); background: var(--banco); color: var(--encre); font: 600 var(--t-meta)/1.4 var(--f-texte); white-space: nowrap; }
+.etiquette { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: var(--r-etiquette); background: var(--banco); color: var(--encre); font: 600 var(--t-meta)/1.4 var(--f-texte); white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 .etiquette svg { width: 16px; height: 16px; color: var(--bronze-texte); fill: none; stroke: currentColor; stroke-width: var(--icone-trait); stroke-linecap: round; stroke-linejoin: round; }
 .etiquette.pole { background: transparent; padding: 0; color: var(--bronze-texte); }
 .etiquette.mil { background: var(--mil-fond); color: var(--mil); }
@@ -318,7 +318,7 @@ textarea.input { min-height: 120px; resize: vertical; }
 .fil-carte.illus .fil-quand { color: var(--bronze-t, #7A5D40); }
 .fil-carte.illus .fil-texte { color: var(--encre, #1F1F1F); opacity: 1; }
 .fil-carte.illus .fil-etiquettes span { background: var(--nuit); color: var(--kapok); backdrop-filter: none; }
-.fil-carte.illus .fil-etiquettes .fil-une { background: var(--bronze, #947352); color: var(--kapok); }
+.fil-carte.illus .fil-etiquettes .fil-une { background: var(--bronze-texte, #6E5233); color: var(--kapok); } /* V9 correctifs : contraste ≥ 4,5:1 */
 .fil-carte.illus .fil-pole { background: var(--fc) !important; }
 .fil-carte.illus .btn.cr { background: var(--nuit); color: var(--kapok); border-color: var(--nuit); }
 /* Fil d'actualité : rubriques */
@@ -378,3 +378,6 @@ textarea.input { min-height: 120px; resize: vertical; }
 }
 .fil-carte.avec-marque .fil-voile { display: none; }
 .fil-etiquettes .fil-demo { background: var(--mil, #C98A1B) !important; color: #1B1405 !important; font-weight: 800; text-transform: uppercase; } /* !important : passe devant les teintes .illus / .avec-image (étiquette Démo toujours lisible) */
+/* V9 correctifs : un mot très long (adresse e-mail, lien, numéro DOS-…) passe à la ligne au lieu de sortir de son cadre */
+body { overflow-wrap: break-word; }
+.res-carte, .res-carte p, .em-piece-nom, .ad-item-txt, .rangee-txt, .at-titre, .at-meta, .champ small, .lien-bo { overflow-wrap: anywhere; min-width: 0; }

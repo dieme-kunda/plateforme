@@ -1,6 +1,6 @@
 /* Journal (V8, lot L3) : onglets, résumé, filtres repliables, groupes. S'appuie sur admin.css et globals.css. */
 .jr-onglets { display: flex; gap: 6px; border-bottom: 2px solid var(--line); overflow-x: auto; }
-.jr-onglets button { min-height: 48px; padding: 10px 16px; border: 0; background: none; font: 600 18px var(--f-texte); color: var(--soft); border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer; white-space: nowrap; }
+.jr-onglets button { flex: none; min-height: 48px; padding: 10px 16px; border: 0; background: none; font: 600 18px var(--f-texte); color: var(--soft); border-bottom: 3px solid transparent; margin-bottom: -2px; cursor: pointer; white-space: nowrap; }
 .jr-onglets button[aria-selected=true] { color: var(--navy); border-bottom-color: var(--bronze); }
 .jr-onglets button:focus-visible { outline: 3px solid var(--bronze); outline-offset: 2px; }
 .jr-aide { margin: 0; }
