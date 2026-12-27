@@ -210,7 +210,7 @@ function Famille({ d, recharger }: { d: R; recharger: () => void }) {
             {a.a_mineurs && <Bascule coche={!!opts.montrer_mineurs} changer={(v) => setOpts({ ...opts, montrer_mineurs: v })} aide="Leur prénom seulement.">Les prénoms des enfants mineurs</Bascule>}
           </>}
           <Bascule coche={!!opts.site_public} changer={(v) => setOpts({ ...opts, site_public: v })} aide="Ceux qui ne sont pas inscrits pourront l’apprendre et venir vous rendre visite. Jamais de numéro de téléphone.">Publier aussi sur le site public</Bascule>
-          {opts.site_public && <Bascule coche={!!opts.site_sans_adresse} changer={(v) => setOpts({ ...opts, site_sans_adresse: v })}>Sur le site, ne montrer que la ville (pas l’adresse)</Bascule>}
+          {opts.site_public && <p className="small">Sur le site public, seule la ville du recueillement apparaît, jamais l’adresse. Les membres reçoivent l’adresse complète.</p>}
           <div className="dl-apercus">
             <div><p className="lab">Ce que liront les membres</p><TexteAvis titre={apercu.titre} texte={apercu.membres} /></div>
             {opts.site_public && <div><p className="lab">Ce que lira le site public</p><TexteAvis titre={apercu.titre} texte={apercu.site} /></div>}

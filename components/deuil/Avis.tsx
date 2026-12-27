@@ -58,7 +58,7 @@ export default function Avis({ dossier, recharger }: { dossier: R; recharger: ()
             <Bascule coche={!!d.montrer_mineurs} changer={(v) => option({ montrer_mineurs: v })} aide="Prénom seulement, et seulement si la famille le veut.">Les prénoms des enfants mineurs</Bascule>
           </>}
           <Bascule coche={!!d.site_public} changer={(v) => option({ site_public: v })} aide="Coché par défaut : ceux qui ne sont pas inscrits peuvent l’apprendre et rendre visite. Jamais de téléphone.">Publier aussi sur le site public</Bascule>
-          {d.site_public && <Bascule coche={!!d.site_sans_adresse} changer={(v) => option({ site_sans_adresse: v })} aide="Sur le site, seule la ville du recueillement apparaît.">Ne pas montrer l’adresse sur le site public</Bascule>}
+          {d.site_public && <p className="small">Sur le site public, seule la ville du recueillement apparaît, jamais l’adresse (le domicile reste souvent vide pendant le voyage). Les membres reçoivent l’adresse complète.</p>}
           <Bascule coche={d.accord_membres === true} changer={(v) => option({ accord_membres: v })}>La famille accepte l’envoi aux membres</Bascule>
           <MotFamille valeur={d.avis_mot ?? ''} enregistrer={(t) => option({ avis_mot: t })} />
         </fieldset>}
