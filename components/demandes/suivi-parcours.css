@@ -1,0 +1,23 @@
+/* Espace des familles : suivi du parcours d'une demande (téléphone d'abord, gros caractères) */
+.sp { display: grid; gap: 18px; }
+.sp-bloc { display: grid; gap: 10px; }
+.sp-bloc h3 { margin: 0; font: 600 var(--t-h3)/1.2 var(--titre); }
+.sp-bloc h3 small { font: 500 var(--t-mini) var(--cond, inherit); color: var(--soft); margin-left: 8px; }
+.sp-nous, .sp-taches { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.sp-nous li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: var(--r); background: var(--ivoire); }
+.sp-nous li.fait { background: var(--ok-bg); }
+.sp-nous small, .sp-case small { color: var(--soft); font-size: var(--t-mini); }
+.sp-taches > li { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.sp-taches > li.fait { opacity: .8; }
+.sp-taches > li.fait b { text-decoration: line-through; text-decoration-color: var(--bronze); }
+.sp-case { display: flex; gap: 12px; align-items: flex-start; min-height: 48px; cursor: pointer; }
+.sp-case > span { display: grid; gap: 4px; }
+.sp-case input[type=checkbox] { width: 30px; height: 30px; flex: 0 0 30px; accent-color: var(--bronze); margin-top: 2px; }
+.sp-coche { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border: 2px dashed var(--line); border-radius: 8px; color: var(--ok); font-weight: 700; }
+.sp-taches .lien { justify-self: start; }
+.sp-pre { white-space: pre-wrap; }
+.sp-fiche { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--creme); }
+.sp-fiche p, .sp-fiche ol, .sp-fiche ul { margin: 0; }
+.sp-fiche ol, .sp-fiche ul { padding-left: 22px; display: grid; gap: 6px; }
+.sp-fiche .btn { justify-self: start; }
+.sp-garder { padding: 8px 10px; border-left: 4px solid var(--bronze); background: var(--ivoire); }

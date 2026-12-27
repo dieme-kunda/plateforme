@@ -26,6 +26,7 @@ import { valeursConnues } from '@/components/guides/connus';
 import BlocRecherche, { rechercheEnBase, rechercheVide, type Recherche } from '@/components/emploi/BlocRecherche';
 import SuiviEmploi from '@/components/emploi/SuiviEmploi';
 import Pieces from '@/components/demandes/Pieces';
+import SuiviParcours from '@/components/demandes/SuiviParcours';
 import CoinEmploi from '@/components/emploi/CoinEmploi';
 import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
 import { ACCORD_SANTE, COLONNES_GUIDE, demandeUrgence, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
@@ -1901,6 +1902,8 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
               <button key={r} className="btn o sm" disabled={envoi} onClick={async () => { if (await ecrire(`Mon retour : ${r}.`)) setAvis(true); }}>{r}</button>))}
           </div>))}
       </div>
+      {/* Parcours de réponse : « Nous nous en occupons », « Ce que vous devez faire », fiches et services (rien si la base n'est pas à jour) */}
+      <SuiviParcours demande={d.id} ouverte={OUVERTE(d.statut)} onAgi={chargerSuivi} />
       {d.description && <div className="panneau"><p className="es-lab">Ce que vous avez écrit</p><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p></div>}
       {resultat && <p className="succes" role="status">{resultat}</p>}
       {OUVERTE(d.statut) && <ActionsFamille d={d} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}
