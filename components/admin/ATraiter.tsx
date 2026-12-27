@@ -293,6 +293,9 @@ function ATrier({ pole, propositions }: { pole?: string; propositions: LigneATra
 }
 
 const CIBLES: [string, string][] = [
+  // L2b : besoins déclarés dans le profil (« Sur quoi aimeriez-vous être aidé ? ») ; santé : seulement le pôle Solidarité
+  ['aide_caf', 'A demandé de l’aide : CAF et allocations'], ['aide_logement', 'A demandé de l’aide : logement'], ['aide_emploi', 'A demandé de l’aide : emploi et formation'],
+  ['aide_papiers', 'A demandé de l’aide : papiers et démarches'], ['aide_scolarite', 'A demandé de l’aide : scolarité des enfants'], ['aide_juridique', 'A demandé de l’aide : questions juridiques'],
   ['jeune', '16-25 ans'], ['etudiant', 'Étudiants'], ['recherche_emploi', 'En recherche d’emploi'], ['senior', 'Aînés (63 ans et plus)'],
   ['retraite', 'Retraités'], ['locataire', 'Locataires'], ['heberge', 'Hébergés'], ['parent', 'Parents d’enfants mineurs'],
   ['soutien_scolaire', 'Besoin de soutien scolaire'], ['orientation', 'Orientation'], ['stage_alternance', 'Stage ou alternance'], ['activites', 'Activités et sorties'], ['garde', 'Garde d’enfant'],

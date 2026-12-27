@@ -20,7 +20,7 @@ export type Pole = { id: string; nom: string; mission: string | null; ordre: num
 export type Service = { id: string; nom: string; description: string | null; pole_id: string | null; ordre: number };
 
 export const POLES: Pole[] = [
-  { id: 'juridique', nom: 'Juridique & Protection des familles', mission: "Aller au-devant des familles : assurances, banque, rapatriement, droits. Informer, orienter, puis mettre en relation avec l'avocate de l'organisation.", ordre: 1 },
+  { id: 'juridique', nom: 'Juridique & Protection des familles', mission: "Aller au-devant des familles : assurances, banque, rapatriement, droits. Informer, conseiller et orienter gratuitement ; pour être défendu, divorcer, faire valoir ses droits ou faire relire un contrat, rendez-vous avec l'avocate de l'organisation.", ordre: 1 },
   { id: 'finances', nom: 'Finances & Développement', mission: "Bâtir le budget, chercher les ressources : subventions, sponsors, partenariats et avantages de la carte d'adhérent.", ordre: 2 },
   { id: 'solidarite', nom: 'Solidarité', mission: "D'abord l'accompagnement humain : accompagnants qui rendent visite, appels aux parents isolés, présence dans les épreuves.", ordre: 3 },
   { id: 'culture', nom: 'Culture & Patrimoine', mission: 'Cours de joola, mémoire des anciens, chants, danses, villages, registre des familles.', ordre: 4 },

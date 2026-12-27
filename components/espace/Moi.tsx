@@ -8,6 +8,7 @@ import { fmtDate, carteValable } from '@/lib/donnees';
 import { type Aller, initialesDe, type Lignee, Picto, type R, texteLignee, URGENCE, URGENCE_TEL } from './base';
 import { Installer, Notifications } from './Accueil';
 import { CompleterFiche } from './Famille';
+import MesBesoins from '@/components/besoins/MesBesoins';
 
 /** Une ligne de réglage, comme dans les paramètres d'un téléphone. */
 function Ligne({ n, t, d, f, href }: { n: string; t: string; d?: string; f?: () => void; href?: string }) {
@@ -90,6 +91,10 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <Ligne n="carte" t="Ma carte" d={valide ? 'Prête à présenter' : 'À activer'} f={() => aller('carte')} />
           <Ligne n="paiements" t="Mes paiements et mes reçus" f={() => aller('paiements')} />
         </ul>
+      </section>
+
+      <section aria-labelledby="moi-besoins"><p className="es-lab" id="moi-besoins">Être aidé</p>
+        <div className="panneau"><MesBesoins /></div>
       </section>
 
       <section aria-labelledby="moi-voient"><p className="es-lab" id="moi-voient">Ce que les autres voient</p>
