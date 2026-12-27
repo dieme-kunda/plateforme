@@ -1,0 +1,224 @@
+'use client';
+/** Accueil de l'espace : à faire, prochain rendez-vous, Pensé pour vous, services ; blocs Notifications et Installer (repris par Moi et Aide). */
+import { activerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
+import { useEffect, useMemo, useState } from 'react';
+import FilActualite from '@/components/FilActualite';
+import MotDuJour from '@/components/joola/MotDuJour';
+import { createClient } from '@/lib/supabase/client';
+import { SERVICES, STATUTS_DEMANDE, fmtDate, fmtHeure, carteValable, finCarte } from '@/lib/donnees';
+import { type Aller, auj, initialesDe, lireMesDemandes, Picto, pictoService, type R } from './base';
+import { FeuilleService, Urgence } from './commun';
+import { BandeauCarte } from './Paiements';
+
+/** Activer les notifications sur ce téléphone (nouvelles activités, sorties, réponses de la maison). */
+export function Notifications({ toujours }: { toujours?: boolean }) {
+  const sb = useMemo(() => createClient(), []);
+  const [etat, setEtat] = useState<EtatNotif | null>(null);
+  const [err, setErr] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  useEffect(() => { etatNotifications().then(setEtat); }, []);
+  if (!etat || etat === 'indisponible') return null;
+  if (etat === 'actives') return toujours ? <div className="es-installer"><b>Notifications activées</b><p style={{ margin: 0 }}>Ce téléphone reçoit les notifications de la maison : une réponse à votre demande, une activité qui vous concerne ou qui change. Elles restent aussi dans la cloche, en haut de l’écran.</p></div> : null;
+  if (etat === 'installer_iphone') return <div className="es-installer"><b>Être prévenu sur votre iPhone</b><p style={{ margin: 0 }}>Sur iPhone, les notifications marchent une fois Diémé Kunda ajouté à l’écran d’accueil (voir juste à côté). Ouvrez ensuite l’application depuis son icône et revenez ici.</p></div>;
+  if (etat === 'refusees') return toujours ? <div className="es-installer"><b>Notifications bloquées</b><p style={{ margin: 0 }}>Vous les avez refusées sur ce téléphone. Pour les recevoir, autorisez-les dans les réglages du téléphone (Notifications, Diémé Kunda).</p></div> : null;
+  const activer = async () => {
+    setEnvoi(true); setErr('');
+    try { await activerNotifications(sb); setEtat('actives'); } catch (e: any) { setErr(e?.message || 'Activation impossible pour l’instant.'); etatNotifications().then(setEtat); }
+    setEnvoi(false);
+  };
+  return (
+    <div className="es-installer">
+      <b>Être prévenu sur mon téléphone</b>
+      <p style={{ margin: 0 }}>Une réponse de la maison, une demande qui avance, une activité annulée : une notification arrive sur ce téléphone, en général en quelques minutes. Sans cela, tout reste visible dans la cloche, en haut de l’écran.</p>
+      {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
+      <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi} onClick={activer}>{envoi ? 'Activation…' : 'Activer les notifications'}</button>
+    </div>
+  );
+}
+
+export function Installer({ evt, toujours }: { evt: any; toujours?: boolean }) {
+  const [etat, setEtat] = useState<{ installe: boolean; ios: boolean; autreNav: boolean; masque: boolean } | null>(null);
+  const [fait, setFait] = useState(false);
+  useEffect(() => {
+    const installe = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    // Sur iPhone, Chrome, Firefox ou Edge passent aussi par « Partager » (iOS 16.4 et plus), mais le bouton est en haut
+    const autreNav = ios && /crios|fxios|edgios/i.test(navigator.userAgent);
+    let masque = false; try { masque = localStorage.getItem('dk-install-masque') === '1'; } catch { /* rien */ }
+    setEtat({ installe, ios, autreNav, masque });
+  }, []);
+  if (!etat) return null;
+  if (etat.installe || fait) return toujours ? <div className="es-installer"><b>L’application est installée</b><p style={{ margin: 0 }}>Retrouvez Diémé Kunda sur l’écran d’accueil de votre téléphone. Un appui long sur l’icône ouvre directement « Ma carte ».</p></div> : null;
+  if (etat.masque && !toujours) return null;
+  const masquer = () => { try { localStorage.setItem('dk-install-masque', '1'); } catch { /* rien */ } setEtat({ ...etat, masque: true }); };
+  const installer = async () => { try { evt.prompt(); const r = await evt.userChoice; if (r?.outcome === 'accepted') setFait(true); } catch { /* rien */ } };
+  return (
+    <div className="es-installer">
+      <b>Ajouter Diémé Kunda à l’écran d’accueil</b>
+      <p style={{ margin: 0 }}>Votre carte et votre espace en un geste, comme une application. La carte s’ouvre même sans réseau.</p>
+      {evt ? <button className="btn" style={{ justifySelf: 'start' }} onClick={installer}>Installer l’application</button>
+        : etat.ios ? (
+          <ol>
+            {etat.autreNav
+              ? <li>Touchez le bouton <b>Partager</b> <Picto n="partager" /> en haut, à côté de l’adresse du site.</li>
+              : <li>Dans Safari, touchez le bouton <b>Partager</b> <Picto n="partager" /> en bas de l’écran. Sur les iPhone récents, il est dans le menu <b>« ··· »</b>.</li>}
+            <li>Faites défiler et touchez <b>« Sur l’écran d’accueil »</b> (ou « Ajouter à l’écran d’accueil »).</li>
+            <li>Touchez <b>« Ajouter »</b> en haut à droite. L’icône Diémé Kunda apparaît sur votre écran.</li>
+          </ol>
+        ) : <p style={{ margin: 0 }}>Ouvrez le menu de votre navigateur (les trois points), puis choisissez <b>« Installer l’application »</b> ou <b>« Ajouter à l’écran d’accueil »</b>.</p>}
+      {!toujours && <button className="lien" style={{ justifySelf: 'start' }} onClick={masquer}>Plus tard</button>}
+    </div>
+  );
+}
+
+/* ================================================================ Accueil */
+/** Activités publiées qui concernent ce membre : l'âge d'un enfant du foyer, ou un besoin d'accompagnateurs. */
+function PourVous({ aller }: { aller: Aller }) {
+  const sb = useMemo(() => createClient(), []);
+  const [l, setL] = useState<R[]>([]);
+  useEffect(() => {
+    sb.rpc('mes_sollicitations').then(({ data }) => {
+      const x = (data ?? []) as R[]; setL(x);
+      if (x.some((s) => s.nouvelle)) setTimeout(() => sb.rpc('marquer_sollicitations_vues'), 1500);
+    });
+  }, [sb]);
+  if (!l.length) return null;
+  const age = (s: R) => s.age_min != null && s.age_max != null ? `${s.age_min} à ${s.age_max} ans` : s.age_min != null ? `dès ${s.age_min} ans` : s.age_max != null ? `jusqu’à ${s.age_max} ans` : '';
+  return (
+    <section className="es-pourvous" aria-labelledby="t-pourvous">
+      <p className="es-lab" id="t-pourvous">Pensé pour vous</p>
+      <ul>{l.map((s) => (
+        <li key={s.id} className={s.nouvelle ? 'nouv' : ''}>
+          <div>
+            {s.nouvelle && <span className="pastille att">Nouveau</span>}
+            <b>{s.titre}</b>
+            <span>{fmtDate(s.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(s.debut)}{s.lieu ? ` · ${s.lieu}` : ''}</span>
+            <span className="pv-pour">{s.raison === 'accompagner'
+              ? 'La maison cherche des accompagnateurs pour cette sortie.'
+              : `Pour ${(s.pour ?? []).join(', ').replace(/, ([^,]*)$/, ' et $1')}${age(s) ? ` (${age(s)})` : ''}.`}</span>
+          </div>
+          {s.raison === 'accompagner'
+            ? <button className="btn sm" onClick={() => aller('accompagner')}>Je peux accompagner</button>
+            : <a className="btn sm" href={`/activites/${encodeURIComponent(s.slug)}`}>Voir et inscrire</a>}
+        </li>))}</ul>
+    </section>
+  );
+}
+
+export function Accueil({ p, aller, installEvt }: { p: R; aller: Aller; installEvt: any }) {
+  const sb = createClient();
+  const [prochain, setProchain] = useState<R | null | undefined>(undefined);
+  const [inscrit, setInscrit] = useState<Set<string>>(new Set());
+  const [enCours, setEnCours] = useState<R[]>([]);
+  const [decouvrir, setDecouvrir] = useState<R | null>(null);
+  useEffect(() => {
+    sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(1)
+      .then(({ data }) => setProchain((data ?? [])[0] ?? null));
+    sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).is('annulee_le', null).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
+    lireMesDemandes(sb, p.id, 'id,objet,statut,service_id,updated_at', ['nouvelle', 'prise_en_charge', 'en_cours'])
+      .then((l) => setEnCours(l.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))));
+  }, [sb, p.id]);
+  const [nouveauxRapports, setNouveauxRapports] = useState<R[]>([]);
+  useEffect(() => { sb.rpc('mes_proches_suivis').then(({ data }) => setNouveauxRapports(((data as R[]) ?? []).filter((x) => x.nouveaux > 0))); }, [sb]);
+  const [aAccompagner, setAAccompagner] = useState<{ n: number; profil: boolean }>({ n: 0, profil: true });
+  useEffect(() => {
+    Promise.all([sb.rpc('mon_profil_accompagnateur'), sb.rpc('sorties_a_accompagner')]).then(([a, b]) =>
+      setAAccompagner({ profil: !!a.data, n: ((b.data as R[]) ?? []).filter((s) => !s.mon_statut && s.requis > s.retenus).length }));
+  }, [sb]);
+  const [recos, setRecos] = useState(0);
+  useEffect(() => { sb.from('recommandations').select('id', { count: 'exact', head: true }).eq('destinataire', p.id).is('vu_le', null).then(({ count }) => setRecos(count ?? 0)); }, [sb, p.id]);
+  const [rappel, setRappel] = useState<R | null>(null);
+  useEffect(() => { sb.rpc('mon_rappel_carte').then(({ data }) => setRappel((data as R) ?? null)); }, [sb]);
+
+  const valide = carteValable(p);
+  const cotisant = ['cotisant', 'senior'].includes(p.formule);
+  const cotisationAJour = cotisant && p.cotisation_a_jour_jusquau && p.cotisation_a_jour_jusquau >= auj();
+  const estInscrit = prochain && inscrit.has(prochain.id);
+
+  const actions: { t: string; d: string; b: string; f: () => void }[] = [];
+  if (!p.mot_de_passe_le) actions.push({ t: 'Créer mon mot de passe', d: 'Pour entrer depuis n’importe quel téléphone ou ordinateur sans attendre de code. Vous restez connecté sur cet appareil.', b: 'Créer', f: () => { location.href = '/mot-de-passe'; } });
+  if (!p.formule_souhaitee) actions.push({ t: 'Choisir ma participation', d: 'Carte seule, cotisation ou senior : choisissez ce qui vous convient, en deux touchers.', b: 'Choisir', f: () => { location.href = '/bienvenue?etape=participation'; } });
+  if (!p.fiche_complete) actions.push({ t: 'Terminer ma fiche', d: 'Il reste quelques questions. Tout ce que vous avez déjà rempli est gardé.', b: 'Reprendre', f: () => { location.href = '/bienvenue'; } });
+  if (aAccompagner.n > 0) actions.push({ t: aAccompagner.n > 1 ? `${aAccompagner.n} sorties cherchent des accompagnateurs` : 'Une sortie cherche un accompagnateur', d: 'Regardez la date et positionnez-vous si vous êtes disponible.', b: 'Voir', f: () => aller('accompagner') });
+  if (!aAccompagner.profil && (p.apport_codes ?? []).includes('accompagner')) actions.push({ t: 'Mon profil d’accompagnateur', d: 'Vous avez dit pouvoir accompagner des sorties : indiquez votre permis, votre voiture et comment vous êtes payé.', b: 'Compléter', f: () => aller('accompagner') });
+  if (recos > 0) actions.push({ t: recos > 1 ? `${recos} idées recommandées pour votre famille` : 'Une idée recommandée pour votre famille', d: 'Un pôle de la maison a repéré quelque chose d’utile pour vous : une aide, une sortie, une formation.', b: 'Voir', f: () => aller('ressources') });
+  if (valide && rappel) actions.push({ t: 'Renouveler ma carte', d: `Votre carte expire le 31 décembre. Renouvelée maintenant, elle est valable jusqu’au ${fmtDate(rappel.nouvelle_fin, { dateStyle: 'long' })}.`, b: 'Renouveler', f: () => aller('paiements') });
+  if (!valide) actions.push({ t: 'Activer ma carte', d: `Votre carte s’active dès que vos 30 € sont réglés, et vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}. Au forum, payez en espèces à l’accueil et repartez avec un reçu.`, b: 'Voir comment', f: () => aller('paiements') });
+  if (valide && cotisant && !cotisationAJour) actions.push({ t: 'Régler ma cotisation', d: 'Votre cotisation n’est pas à jour : vos prix réduits sont en pause. Réglez-la au forum ou auprès de la trésorerie.', b: 'Régler', f: () => aller('paiements') });
+  if (prochain && !estInscrit && prochain.inscriptions_ouvertes) actions.push({ t: `M’inscrire : ${prochain.titre}`, d: 'Un toucher, et votre billet QR arrive dans votre espace.', b: 'M’inscrire', f: () => aller('agenda') });
+  nouveauxRapports.forEach((x) => actions.unshift({ t: `Nouveau rapport : ${x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'un proche'}`, d: `${x.nouveaux} rapport${x.nouveaux > 1 ? 's' : ''} de la maison sur votre proche.`, b: 'Lire', f: () => aller('suivi') }));
+  enCours.slice(0, 2).forEach((d) => actions.push({ t: d.pour_prenom ? `Suivre la demande « ${d.objet} » pour ${d.pour_prenom}` : `Suivre ma demande « ${d.objet} »`, d: STATUTS_DEMANDE[d.statut] ? `Étape actuelle : ${STATUTS_DEMANDE[d.statut]}.` : '', b: 'Voir le suivi', f: () => aller('demandes', { voir: d.id }) }));
+  actions.push({ t: 'Présenter ma famille', d: 'Ajoutez votre foyer et vos racines : votre fromager se dessine à partir de là.', b: 'Ma famille', f: () => aller('famille') });
+
+  const [toutVoir, setToutVoir] = useState(false);
+  const urgentes = toutVoir ? actions : actions.slice(0, 1);
+  return (
+    <div className="es-pile es-accueil">
+      <section className="es-bonjour" aria-label="Bienvenue">
+        <h1>Kasuumay, <em>{p.prenom}.</em><small lang="fr">Bonjour, bienvenue chez vous.</small></h1>
+        <div className="es-mini">
+          <div className="es-mini-haut"><span className="es-mini-av" aria-hidden="true">{initialesDe(p.prenom, p.nom)}</span>
+            <div><b>{p.prenom} {p.nom}</b><span>{p.numero_membre} · {valide ? 'carte active' : 'carte à activer'}</span></div></div>
+          <a className="btn plein" href="/carte"><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
+        </div>
+      </section>
+
+      {actions.length > 0 && (
+        <section className="es-afaire" aria-labelledby="t-afaire">
+          <p className="es-lab" id="t-afaire">À faire{actions.length > 1 ? ` · ${actions.length}` : ''}</p>
+          <ul className="es-liste-act">
+            {urgentes.map((a) => (
+              <li key={a.t}><span><b>{a.t}</b>{toutVoir && a.d && <small>{a.d}</small>}</span><button className="btn sm" onClick={a.f}>{a.b}</button></li>))}
+          </ul>
+          {actions.length > 1 && <button type="button" className="lien" onClick={() => setToutVoir(!toutVoir)}>{toutVoir ? 'Réduire' : `Voir les ${actions.length - 1} autres`}</button>}
+        </section>)}
+
+      <section className="es-prochain" aria-labelledby="t-prochain">
+        <p className="es-lab" id="t-prochain">Prochain rendez-vous</p>
+        {prochain === undefined ? <p className="muted">…</p> : prochain ? (
+          <button type="button" className="es-prochain-l" onClick={() => aller('agenda')}>
+            <span className="es-prochain-d"><b>{fmtDate(prochain.debut, { day: 'numeric' })}</b>{fmtDate(prochain.debut, { month: 'short' })}</span>
+            <span><b>{prochain.titre}</b><small>{fmtDate(prochain.debut, { weekday: 'long' })}, {fmtHeure(prochain.debut)}{prochain.lieu ? ` · ${prochain.lieu}` : ''}{estInscrit ? ' · vous êtes inscrit' : ''}</small></span>
+            <i aria-hidden="true">›</i>
+          </button>
+        ) : <p className="muted" style={{ margin: 0 }}>Rien de prévu pour l’instant.</p>}
+      </section>
+
+      <section aria-labelledby="t-repertoire">
+        <p className="es-lab" id="t-repertoire">Retrouver la famille</p>
+        <button type="button" className="es-prochain-l" onClick={() => aller('repertoire')}>
+          <span className="es-prochain-d" aria-hidden="true"><Picto n="repertoire" style={{ width: 30, height: 30, stroke: 'currentColor', fill: 'none', strokeWidth: 1.8 }} /></span>
+          <span><b>Le répertoire</b><small>Un membre de la famille, son fromager, lui écrire</small></span>
+          <i aria-hidden="true">›</i>
+        </button>
+      </section>
+
+      <PourVous aller={aller} />
+
+      <FilActualite publicSeul={false} titre="À la une"
+        ouvrirEvenement={(e) => { location.href = `/activites/${encodeURIComponent(e.slug)}`; }}
+        ouvrirAnnonce={() => { location.href = '/actualites'; }} />
+
+      <section aria-labelledby="t-services">
+        <p className="es-lab" id="t-services">La maison peut vous aider pour…</p>
+        {!valide && <BandeauCarte aller={aller} />}
+        <div className="es-defile es-services-c">
+          {SERVICES.map((s) => (
+            <button key={s.id} type="button" className={`tuile es-service${valide ? '' : ' verrou'}`} aria-haspopup={valide ? undefined : 'dialog'}
+              onClick={() => (valide ? aller('demandes', { service: s.id }) : setDecouvrir(s))}>
+              <Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span>
+              {!valide && <span className="pastille att es-requise">Carte requise</span>}</button>))}
+        </div>
+        {decouvrir && <FeuilleService s={decouvrir} aller={aller} fermer={() => setDecouvrir(null)} />}
+      </section>
+
+      <MotDuJour connecte />
+      <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('joola')}>Apprendre le joola</button>
+
+      <Notifications />
+      <Installer evt={installEvt} />
+
+      <Urgence />
+    </div>
+  );
+}

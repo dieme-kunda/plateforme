@@ -1,0 +1,120 @@
+'use client';
+/** Espace bénévole (rôle, disponibilités, pôles, rapports) et « Comment ça marche » (accompagnement). */
+import { useEffect, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
+import EcrireRapport from '@/components/suivi/EcrireRapport';
+import { messageErreur } from '@/components/famille/commun';
+import { fmtHeure } from '@/lib/donnees';
+import { type Acces, type Aller, ETAPES_ACCOMP, FONCTION_POLE, Picto, type R } from './base';
+import { Urgence } from './commun';
+import { BandeauCarte } from './Paiements';
+
+/* ================================================================ Espace bénévole */
+const DISPOS_CHOIX: [string, string][] = [['soir_semaine', 'Les soirs de semaine'], ['weekend', 'Le week-end'], ['vacances', 'Pendant les vacances'], ['ponctuel', 'De temps en temps'], ['a_distance', 'À distance']];
+export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | null; recharger: () => Promise<void> }) {
+  const sb = createClient();
+  const [dispos, setDispos] = useState<string[]>(p.disponibilites_codes ?? []);
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  const [evtJour, setEvtJour] = useState<R[] | null>(null);
+  useEffect(() => { setDispos(p.disponibilites_codes ?? []); }, [p.disponibilites_codes]);
+  useEffect(() => {
+    // Événements du jour : le scanner d'accueil est mis en avant
+    const debut = new Date(); debut.setHours(0, 0, 0, 0);
+    const fin = new Date(debut); fin.setDate(fin.getDate() + 1);
+    sb.from('evenements').select('id,titre,debut,lieu').eq('statut', 'publie').gte('debut', debut.toISOString()).lt('debut', fin.toISOString()).order('debut')
+      .then(({ data }) => setEvtJour((data as R[]) ?? []));
+  }, [sb]);
+  const poles = acces?.poles ?? [];
+  const estBenevole = !!(acces?.benevole ?? p.benevole);
+  const basculer = (k: string) => { setOk(''); setDispos((d) => (d.includes(k) ? d.filter((x) => x !== k) : [...d, k])); };
+  const enregistrer = async () => {
+    setEnvoi(true); setErr(''); setOk('');
+    const { error } = await sb.from('profils').update({ disponibilites_codes: dispos }).eq('id', p.id);
+    setEnvoi(false);
+    if (error) return setErr(messageErreur(error));
+    setOk('Vos disponibilités sont enregistrées. Merci.');
+    await recharger();
+  };
+  const modifie = [...dispos].sort().join() !== [...(p.disponibilites_codes ?? [])].sort().join();
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Espace bénévole</h2><p>Merci de donner de votre temps à la maison. Ici, vous retrouvez votre rôle, vos disponibilités et vos pôles.</p></div>
+
+      {evtJour && evtJour.length > 0 && (
+        <div className="panneau es-lignee" style={{ borderColor: 'var(--bronze)' }}>
+          <span className="es-lab" style={{ margin: 0 }}>Aujourd’hui</span>
+          {evtJour.map((e) => <p key={e.id} style={{ margin: 0 }}><b>{e.titre}</b> · {fmtHeure(e.debut)}{e.lieu ? ` · ${e.lieu}` : ''}</p>)}
+          <a className="btn xl" style={{ justifySelf: 'start' }} href="/admin#forum"><Picto n="qr" style={{ width: 26, height: 26, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Ouvrir le scanner d’accueil</a>
+        </div>
+      )}
+
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Mon rôle</span>
+        {estBenevole && <p style={{ margin: 0 }}><b>Bénévole de la maison.</b> Les jours d’événement, vous accueillez la famille et scannez les cartes à l’entrée.</p>}
+        {acces?.intervenant && <p style={{ margin: 0 }}><b>Intervenant.</b> Vous animez un cours, un atelier ou une permanence.</p>}
+        {!estBenevole && !acces?.intervenant && poles.length > 0 && <p style={{ margin: 0 }}>Vous faites partie {poles.length > 1 ? 'des pôles ci-dessous' : 'du pôle ci-dessous'}.</p>}
+        {(!evtJour || !evtJour.length) && <p className="muted" style={{ margin: 0 }}>Les jours d’événement, le scanner d’accueil s’ouvre depuis le back-office.</p>}
+        {(!evtJour || !evtJour.length) && <a className="btn o" style={{ justifySelf: 'start' }} href="/admin#forum">Scanner d’accueil</a>}
+      </div>
+
+      <RapportBenevole />
+
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Mes disponibilités</span>
+        <p style={{ margin: 0 }}>Dites-nous quand vous êtes plutôt disponible. Personne ne vous appellera en dehors.</p>
+        <div className="puces" role="group" aria-label="Mes disponibilités">
+          {DISPOS_CHOIX.map(([k, l]) => (
+            <button key={k} type="button" className="puce-choix" aria-pressed={dispos.includes(k)} onClick={() => basculer(k)}>{l}</button>))}
+        </div>
+        <button className="btn" style={{ justifySelf: 'start' }} disabled={envoi || !modifie} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer mes disponibilités'}</button>
+        {ok && <p className="succes" role="status" style={{ margin: 0 }}>{ok}</p>}
+        {err && <p className="erreur" role="alert">{err}</p>}
+      </div>
+
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Mes pôles</span>
+        {!poles.length ? <p className="muted" style={{ margin: 0 }}>Vous n’êtes rattaché à aucun pôle pour le moment. Le gouvernement peut vous y inscrire.</p> : (
+          <ul className="es-a-faire">
+            {poles.map((x) => (
+              <li key={x.id}><b>{x.nom}</b><span className="muted">{FONCTION_POLE[x.fonction] ?? x.fonction}</span>
+                <a className="btn o sm" style={{ justifySelf: 'start' }} href={`/admin#pole/${x.id}`}>Ouvrir le tableau du pôle</a></li>))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function RapportBenevole() {
+  const [ouvert, setOuvert] = useState(false);
+  const [n, setN] = useState(0);
+  return (
+    <div className="panneau es-lignee">
+      <span className="es-lab" style={{ margin: 0 }}>Rapport de visite</span>
+      <p style={{ margin: 0 }}>Après une visite, des courses ou une démarche chez un parent, écrivez ce qui a été fait. Le rapport apparaît aussitôt dans l’espace de ses enfants référents.</p>
+      {!ouvert ? <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Écrire un rapport</button>
+        : <><EcrireRapport key={n} fini={() => setN((x) => x + 1)} /><button className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button></>}
+    </div>
+  );
+}
+
+/* ================================================================ Comment on vous accompagne */
+export function Accompagne({ aller, valide }: { aller: Aller; valide: boolean }) {
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>Comment on vous accompagne</h2>
+        <p className="es-lead">Une retraite qui tarde, un courrier qu’on ne comprend pas, un enfant qui cherche un stage, un deuil… Voici comment la maison avance avec vous.</p></div>
+      <div className="es-accomp-img" style={{ backgroundImage: 'url(/img/solidarite.webp)', borderRadius: 'var(--r-l)', minHeight: 240 }} role="img" aria-label="Silhouettes de dos, réunies" />
+      <ol className="es-etapes4 clair">{ETAPES_ACCOMP.map(([t, d]) => <li key={t}><div><b>{t}</b><span>{d}</span></div></li>)}</ol>
+      <div className="es-infos">
+        <div className="es-info"><span>Ce que vous pouvez attendre de nous</span><b>Écoute, discrétion, sérieux</b><p>Les demandes de santé : seules les personnes du pôle Solidarité qui suivent votre demande la lisent.</p></div>
+        <div className="es-info"><span>Et l’argent ?</span><b>Un service, pas une aide financière</b><p>Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, selon des critères écrits et dans la limite des fonds disponibles. Cotiser donne des prix réduits, pas un droit à une aide.</p></div>
+        <div className="es-info"><span>Ce que nous ne sommes pas</span><b>Ni avocat, ni notaire</b><p>Nous ne remplaçons ni l’avocat, ni le notaire, ni l’assistante sociale. Nous informons, expliquons, orientons, mettons en relation et accompagnons.</p></div>
+      </div>
+      <Urgence />
+      {!valide && <BandeauCarte aller={aller} />}
+      <button className="btn xl" style={{ justifySelf: 'start' }} onClick={() => aller('demandes', { nouvelle: true })}>{valide ? 'Faire une demande' : 'Découvrir les neuf services'}</button>
+    </div>
+  );
+}
