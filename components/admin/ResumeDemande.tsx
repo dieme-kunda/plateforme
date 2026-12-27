@@ -5,8 +5,9 @@
 //  - « Dossier de [prénom] » (dossier_personne) ;
 //  - « Réorienter vers un autre service » : reorienter_demande (gouvernement, présidence, secrétariat, direction du pôle actuel) ;
 //    elle remplace la mise à jour directe du pôle, que le gouvernement ne peut plus faire ;
-//  - « Attribuer un référent » / « Je m'en occupe » : attribuer_referent (gouvernement) ; se nommer soi-même hors de son pôle
-//    est inscrit au journal (reprise_demande), et c'est le seul chemin du bureau vers l'échange.
+//  - « Attribuer un référent » : attribuer_referent, réservé à la DIRECTION DU PÔLE de la demande (V5, I1) ; le référent est
+//    un membre du pôle. Le gouvernement, la présidence et le secrétariat ne nomment pas : ils réorientent. Plus de
+//    « Je m'en occupe » pour le bureau (aucun chemin du bureau vers l'échange, D1).
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { SERVICES, STATUTS_DEMANDE, TON_STATUT, fmtDate } from '@/lib/donnees';
@@ -17,15 +18,15 @@ export default function ResumeDemande({ l, retour, recharger, ouvrir, libelleRet
   l: R; retour: () => void; recharger: () => void | Promise<void>; ouvrir?: () => void; libelleRetour?: string;
 }) {
   const sb = createClient();
-  const { aller, gouv, direction, secretariat, poles, moi, membres } = useAdmin();
+  const { aller, gouv, direction, secretariat, poles, membres } = useAdmin();
   const conf = l.niveau === 'confidentiel';
   const terminee = ['resolue', 'close'].includes(l.statut);
   const dirige = poles.some((p) => p.id === l.pole_id && p.dirige);
   const peutReorienter = !conf && !terminee && (gouv || !!direction || !!secretariat || dirige);
-  const peutAttribuer = !terminee && gouv;
+  const peutAttribuer = !terminee && dirige;   // V5 (I1) : direction du pôle seulement
   const [services, setServices] = useState<R[]>([]);
   const [equipe, setEquipe] = useState<R[]>([]);
-  const [action, setAction] = useState<'' | 'reorienter' | 'attribuer' | 'moi'>('');
+  const [action, setAction] = useState<'' | 'reorienter' | 'attribuer'>('');
   const [choix, setChoix] = useState('');
   const [err, setErr] = useState(''); const [ok, setOk] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -42,6 +43,11 @@ export default function ResumeDemande({ l, retour, recharger, ouvrir, libelleRet
     sb.from('pole_membres').select('profil_id,fonction').eq('pole_id', l.pole_id).then(({ data }) => {
       const ids = ((data as R[]) ?? []).filter((x) => x.fonction !== 'jeune_releve').map((x) => x.profil_id as string);
       setEquipe(ids.map((id) => membres.find((m) => m.id === id) ?? { id, prenom: 'Membre du pôle', nom: '' }));
+      const inconnus = ids.filter((id) => !membres.some((m) => m.id === id));
+      if (inconnus.length) sb.rpc('noms_profils', { p_ids: inconnus }).then(({ data: n }) => {
+        const noms = (n as R[] | null) ?? [];
+        if (noms.length) setEquipe(ids.map((id) => membres.find((m) => m.id === id) ?? noms.find((x) => x.id === id) ?? { id, prenom: 'Membre du pôle', nom: '' }));
+      });
     });
   }, [sb, peutAttribuer, l.pole_id, membres]);
 
@@ -97,7 +103,6 @@ export default function ResumeDemande({ l, retour, recharger, ouvrir, libelleRet
             <div className="ad-item-actions">
               {peutReorienter && <button className="btn o sm" onClick={() => setAction('reorienter')}>Réorienter vers un autre service</button>}
               {peutAttribuer && <button className="btn o sm" onClick={() => setAction('attribuer')}>Attribuer un référent</button>}
-              {peutAttribuer && l.referent == null && <button className="lien" onClick={() => setAction('moi')}>Je m’en occupe moi-même</button>}
             </div>)}
           {action === 'reorienter' && (
             <form className="pc-form" onSubmit={(e) => { e.preventDefault(); if (choix) faire(() => sb.rpc('reorienter_demande', { p_demande: l.id, p_service: choix }), `Demande confiée au service « ${nomService(choix)} ». Le pôle est prévenu.`); }}>
@@ -115,16 +120,10 @@ export default function ResumeDemande({ l, retour, recharger, ouvrir, libelleRet
                 <select className="input" value={choix} onChange={(e) => setChoix(e.target.value)} required>
                   <option value="">Choisir…</option>
                   {equipe.map((m) => <option key={m.id} value={m.id}>{nomDe(m)}</option>)}</select></label>
-              {!equipe.length && <p className="small" style={{ margin: 0 }}>Ce pôle n’a encore personne : nommez d’abord une équipe (Organisation › Équipe et rôles), ou prenez la demande vous-même.</p>}
+              {!equipe.length && <p className="small" style={{ margin: 0 }}>Ce pôle n’a encore personne : nommez d’abord une équipe (Organisation › Équipe et rôles).</p>}
               <span className="em-actions"><button className="btn sm" disabled={!choix || envoi}>Attribuer</button>
                 <button type="button" className="btn sm o" onClick={() => setAction('')}>Annuler</button></span>
             </form>)}
-          {action === 'moi' && (
-            <div className="pc-confirme">
-              <p>Vous devenez référent de cette demande : vous lirez l’échange avec la famille et lui répondrez. C’est inscrit au journal.</p>
-              <span className="em-actions"><button className="btn sm" disabled={envoi} onClick={() => faire(() => sb.rpc('attribuer_referent', { p_demande: l.id, p_referent: moi.id }), 'Vous êtes référent de cette demande.')}>Oui, je m’en occupe</button>
-                <button type="button" className="btn sm o" onClick={() => setAction('')}>Annuler</button></span>
-            </div>)}
           {ok && <p className="succes" role="status">{ok}</p>}
           {err && <p className="erreur" role="alert">{err}</p>}
         </section>)}

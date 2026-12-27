@@ -1,7 +1,8 @@
 'use client';
 // File des demandes par liste_demandes_bo() : numéro DOS-, personne, objet, statut, référent, et « Dossier » d'un appui.
 // Sert à qui n'a pas l'écran de traitement (secrétariat : résumé pour réorienter ; présidence sans rôle technique).
-// La base donne le niveau de lecture de chaque ligne ; une ligne de santé reste « Accompagnement confidentiel », sans nom.
+// La base donne le niveau de lecture de chaque ligne. V5 (B2) : une demande de santé n'arrive ici qu'au référent et à la
+// direction du pôle Solidarité ; le cas « confidentiel » ci-dessous ne sert plus qu'avec une base antérieure.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { STATUTS_DEMANDE, TON_STATUT, fmtDate } from '@/lib/donnees';

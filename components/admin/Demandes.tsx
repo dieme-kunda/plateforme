@@ -1,4 +1,5 @@
 'use client';
+import { pieceInterdite } from '@/lib/piecesInterdites';
 import ReseauMaison from '@/components/emploi/ReseauMaison';
 import { estRechercheEmploi } from '@/components/emploi/commun';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
@@ -58,7 +59,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
       setResumes(null); // base pas encore à jour : ancien chemin ci-dessous
     }
     if (gouv) {
-      // Bureau : suivi_demandes (santé : catégorie et statut seulement) + détail lisible
+      // Bureau : suivi_demandes (V5 : jamais de demande santé) + détail lisible
       const [s, d] = await Promise.all([sb.rpc('suivi_demandes'), q]);
       if (s.error) setErr(messageErreur(s.error)); else setErr('');
       setSuivi(((s.data as R[]) ?? []).filter((x) => !dans || x.pole === dans.nom));
@@ -96,8 +97,8 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
   return (
     <div className={dans ? 'ad-pile' : 'ad-page'}>
       {dans ? <h2 className="ad-h2">Demandes du pôle</h2> : <header className="ad-titre"><div><p className="lab">Accompagnement</p><h1>Demandes</h1></div></header>}
-      {resumeSeulement && resumes && <p className="muted">Vous voyez le résumé des demandes : le contenu, les réponses de la famille et l’échange restent au pôle. Touchez une demande pour ouvrir le dossier de la personne, la réorienter ou lui attribuer un référent.</p>}
-      {gouv && !resumes && <p className="muted">Confidentiel : pour les demandes de santé, vous voyez la catégorie et le statut. Seuls le référent et la direction du pôle Solidarité lisent le contenu.</p>}
+      {resumeSeulement && resumes && <p className="muted">Vous voyez le résumé des demandes : le contenu, les réponses de la famille et l’échange restent au pôle. Touchez une demande pour ouvrir le dossier de la personne ou la réorienter. Le référent est nommé par la direction du pôle.</p>}
+      {gouv && !resumes && <p className="muted">Les demandes de santé ne sont visibles que du référent et de la direction du pôle Solidarité.</p>}
       <p className="erreur" role="alert">{err}</p>
       {!dans && <Puces label="Pôle" valeur={pole} changer={setPole} options={[['tous', 'Tous les pôles', suivi.length], ...poles.map((p) => [p, p, suivi.filter((x) => x.pole === p).length] as [string, string, number])]} />}
       <Puces label="État" valeur={vue} changer={setVue} options={[['ouvertes', 'À traiter', ouvertes.length], ['terminees', 'Terminées', terminees.length]]} />
@@ -139,10 +140,12 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
 function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: () => void; recharger: () => Promise<void>; dans?: DansPole }) {
   const sb = createClient();
   const { moi, membres, aller, gouv, poles } = useAdmin();
-  // Qui peut agir : le bureau ; dans le pôle, responsable, adjoint et chargé de mission (pas les jeunes de la relève)
+  // Qui peut agir (V5, I1, comme traite_demande en base) : dans le pôle, responsable, adjoint et chargé de mission (pas les
+  // jeunes de la relève), et le référent. Le gouvernement en tant que tel n'agit plus : il réoriente.
+  // Nommer un autre référent : la direction du pôle seulement, parmi les membres du pôle.
   const maFonction = d ? poles.find((x) => x.id === d.pole_id)?.fonction : undefined;
-  const peutTraiter = gouv || maFonction === 'responsable' || maFonction === 'adjoint' || maFonction === 'charge_mission';
-  const peutAttribuer = gouv || maFonction === 'responsable' || maFonction === 'adjoint';
+  const peutTraiter = maFonction === 'responsable' || maFonction === 'adjoint' || maFonction === 'charge_mission' || (!!d && d.referent_id === moi.id);
+  const peutAttribuer = maFonction === 'responsable' || maFonction === 'adjoint';
   const dirigePole = maFonction === 'responsable' || maFonction === 'adjoint';
   // Pièces (CV, lettres…) : la base ne les montre qu'au référent et à la direction du pôle (voit_pieces) ; aux autres, une phrase
   const voitPieces = !!d && (d.referent_id === moi.id || dirigePole);
@@ -255,11 +258,10 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   useEffect(() => { chargerMsgs(); }, [chargerMsgs]);
   useEffect(() => {
     if (!d) return;
-    // Référents possibles : membres du pôle ; pour une demande non confidentielle, aussi le gouvernement
+    // Référents possibles (V5, I1) : les membres du pôle seulement, hors jeune relève (la base refuse tout autre choix)
     sb.from('pole_membres').select('profil_id,fonction').eq('pole_id', d.pole_id).then(({ data }) => {
-      const ids = new Set(((data as R[]) ?? []).map((x) => x.profil_id));
-      if (gouv) setEquipe(membres.filter((m) => ids.has(m.id) || (!d.sante && (m.role === 'gouvernement' || m.role === 'admin'))));
-      else setEquipe([...ids].map((id) => (id === moi.id ? moi : membreHors(id))).filter(Boolean) as R[]);
+      const ids = new Set(((data as R[]) ?? []).filter((x) => x.fonction !== 'jeune_releve').map((x) => x.profil_id));
+      setEquipe([...ids].map((id) => (id === moi.id ? moi : membres.find((m) => m.id === id) ?? membreHors(id))).filter(Boolean) as R[]);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sb, d, membres, gouv, nomsHors, moi]);
@@ -395,7 +397,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
               <h2 id="t-pieces" className="ad-h2">Pièces</h2>
               {voitPieces ? (
                 <Pieces demande={d.id} equipe modifiable={!['resolue', 'close'].includes(d.statut)} natures={NATURES.map(([k]) => k)}
-                  suggestions={piecesDuMotif(guide ?? undefined, d.service_id, d.motif || d.objet).mode === 'aucune' ? [] : (ficheAide?.documents ?? []).filter((x) => !/garder pour soi|pas [àa] nous|ne jamais nous/i.test(x)).slice(0, 8)}
+                  suggestions={piecesDuMotif(guide ?? undefined, d.service_id, d.motif || d.objet).mode === 'aucune' ? [] : (ficheAide?.documents ?? []).filter((x) => !/garder pour soi|pas [àa] nous|ne jamais nous/i.test(x) && !pieceInterdite(x)).slice(0, 8)}
                   vide="Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue." />
               ) : <p className="muted" style={{ margin: 0 }}>Les pièces (CV, courriers…) sont visibles par la personne qui suit la demande et par la direction du pôle.</p>}
             </section>

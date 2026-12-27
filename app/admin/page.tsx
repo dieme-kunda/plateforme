@@ -99,7 +99,7 @@ function permis(v: Vue, d: Droits): boolean {
     case 'administratif': return d.gouv || d.secretariat;
     case 'offres': return d.gouv || d.entrepreneur;
     case 'mots': return d.gouv || d.culture;
-    case 'journal': return d.gouv || d.secretariat;
+    case 'journal': return d.gouv;   // V5 (M6) : r_journal est réservée au gouvernement ; le secrétariat a le journal de la fiche dans le dossier
     default: return false;
   }
 }
@@ -187,13 +187,14 @@ export default function Admin() {
   const compteBas = (k: string) => (k === 'accueil' && nbAT > 0 ? <span className="nt-bas-compte">{nbAT > 99 ? '99+' : nbAT}<span className="sr"> à traiter</span></span> : null);
 
   // Liste des membres : liste_membres_bo() (BACKOFFICE_CONTRAT §3.9), jamais le lien d'alliance ; formule et cotisation
-  // seulement pour voit_finances(). Lecture directe de profils seulement en repli : fonction absente (base pas encore à jour)
-  // ou appelant hors du bureau (encaisseur du pôle Finances : la RLS décide, comme avant).
+  // seulement pour voit_finances(). V5 (I5) : repli sur la table profils SEULEMENT si la fonction n'existe pas encore
+  // (PGRST202 / 42883), avec COLONNES_PROFIL (sans lien, pere, mere, conjoint, jeton ni finances). Tout autre refus
+  // (« Réservé au bureau ») laisse la liste vide : la base décide.
   const rechargerMembres = useCallback(async () => {
     const r = await sb.rpc('liste_membres_bo');
     if (!r.error && Array.isArray(r.data)) {
       setMembres(r.data as R[]);
-    } else {
+    } else if (r.error && (r.error.code === 'PGRST202' || r.error.code === '42883')) {
       const { data } = await sb.from('profils').select(COLONNES_PROFIL).order('nom');
       if (data) setMembres(data as R[]);
     }

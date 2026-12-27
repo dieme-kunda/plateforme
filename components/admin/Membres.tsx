@@ -229,14 +229,16 @@ function FamilleMembre({ m }: { m: R }) {
   const [etat, setEtat] = useState<{ arbre?: R; err?: string; personne?: string | null } | null>(null);
   useEffect(() => {
     (async () => {
-      const { data: p } = await sb.from('personnes').select('id').eq('profil_id', m.id).maybeSingle();
+      // V5 (I5) : la fiche personne vient de liste_membres_bo (personne_id) ; plus de lecture directe de personnes
+      const p = m.personne_id ? { id: m.personne_id as string } : null;
       if (!p) { setEtat({ personne: null }); return; }
       const { data, error } = await sb.rpc('arbre', { p_personne: p.id, p_generations: 1, p_collateraux: false });
       setEtat(error ? { err: messageErreur(error), personne: p.id } : { arbre: data as R, personne: p.id });
     })();
   }, [sb, m.id]);
   if (!etat) return <Chargement />;
-  const anciens: [string, any][] = [['Père', m.pere], ['Mère', m.mere], ['Conjoint', m.conjoint], ['Enfants', m.enfants], ['Frères et sœurs', m.fratrie], ['Arrivée des parents', m.annee_arrivee_parents]];
+  // V5 (I5) : ni Père, ni Mère, ni Conjoint (champs de l'ancien formulaire, jamais renvoyés par liste_membres_bo)
+  const anciens: [string, any][] = [['Enfants', m.enfants], ['Frères et sœurs', m.fratrie], ['Arrivée des parents', m.annee_arrivee_parents]];
   const aAnciens = anciens.some(([, v]) => v && String(v).trim());
   const noeuds: R[] = (etat.arbre?.noeuds ?? []).filter((n: R) => n.id !== etat.personne && n.niveau !== 'masque');
   const liens: R[] = etat.arbre?.liens ?? [];
@@ -334,7 +336,7 @@ function DemandesMembre({ id }: { id: string }) {
           })}
         </ul>
       )}
-      <p className="small">Une demande de santé reste « Accompagnement confidentiel » : son contenu est réservé au pôle Solidarité.</p>
+      <p className="small">Les demandes de santé n’apparaissent qu’au référent et à la direction du pôle Solidarité.</p>
     </div>
   );
 }

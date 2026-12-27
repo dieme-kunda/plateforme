@@ -546,11 +546,13 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
   const peutRembourser = tresorerie || mesPoles.some((p) => p.id === e.pole_id && p.dirige);
   const ouvrirRemboursement = async (i: R) => {
     setErr('');
-    const { data } = await sb.from('paiements').select('*').eq('inscription_id', i.id).eq('sens', 'encaissement').order('created_at', { ascending: false }).limit(1);
+    // V5 (I4) : le billet et le déjà-remboursé viennent de paiements_inscription() (trésorerie, direction du pôle qui
+    // organise) ; la table paiements n'est plus lisible pour les billets des autres.
+    const { data, error } = await sb.rpc('paiements_inscription', { p_inscription: i.id });
+    if (error) { setErr(messageErreur(error)); return; }
     const pmt = (data as R[] | null)?.[0];
-    if (!pmt) { setErr(`Le reçu ${i.paye_note ?? ''} n’est visible que par la trésorerie : demandez au pôle Finances de faire le remboursement.`.replace('  ', ' ')); return; }
-    const { data: r } = await sb.from('paiements').select('montant').eq('origine_id', pmt.id).eq('sens', 'remboursement');
-    const deja = ((r as R[]) ?? []).reduce((s, x) => s + Number(x.montant), 0);
+    if (!pmt) { setErr(`Aucun reçu trouvé pour ce billet${i.paye_note ? ` (${i.paye_note})` : ''} : voyez avec le pôle Finances.`); return; }
+    const deja = Number(pmt.deja_rembourse ?? 0);
     setARembourser({ p: pmt, reste: Math.round((Number(pmt.montant) - deja) * 100) / 100 });
   };
   const basculerPresent = (i: R) => majInscription(i, i.pointe_le ? { pointe_le: null, pointe_par: null } : { pointe_le: new Date().toISOString(), pointe_par: moi.id },

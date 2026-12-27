@@ -62,7 +62,12 @@ export function phraseJournal(j: R, n: Noms): string {
       if (j.action === 'suppression') return `${qui} a supprimé un compte`;
       if ('statut' in d && !('carte_valide_jusquau' in d)) return `${qui} a passé la carte de ${cible} à « ${STATUTS_CARTE[d.statut] ?? d.statut} »${d.motif ? `. Motif : « ${d.motif} »` : ''}`;
       if ('carte_valide_jusquau' in d) return `La carte de ${cible} est active jusqu’au ${fmtDate(d.carte_valide_jusquau, { dateStyle: 'long' })}`;
-      if ('cotisation_a_jour_jusquau' in d) return `La cotisation de ${cible} est à jour jusqu’au ${fmtDate(d.cotisation_a_jour_jusquau, { dateStyle: 'long' })}`;
+      // V5 (B1) : le journal ne garde plus les valeurs financières ni le lien d'alliance (noms des champs seulement, et
+      // 'finances_modifiees' n'arrive qu'au trésorier, à son adjoint et à la présidence)
+      if (Array.isArray(d.finances_modifiees)) return (d.finances_modifiees as string[]).includes('cotisation_a_jour_jusquau')
+        ? `La cotisation de ${cible} a été mise à jour` : `${qui} a modifié la formule ou le paiement de ${cible}`;
+      if (d.famille_modifiee) return soi ? `${qui} a mis à jour sa famille` : `${qui} a mis à jour la famille de ${cible}`;
+      if (d.nouveau_qr) return `La carte de ${cible} a un nouveau QR code`;
       if ('role' in d) return `${qui} a donné à ${cible} l’accès « ${d.role === 'admin' ? 'Administrateur' : d.role === 'gouvernement' ? 'Gouvernement' : 'Membre'} »`;
       if ('benevole' in d || 'intervenant' in d) {
         const oui = [] as string[], non = [] as string[];
@@ -81,6 +86,8 @@ export function phraseJournal(j: R, n: Noms): string {
       const num = d.numero ? ` ${d.numero}` : '';
       const pole = (id?: string) => (id ? POLES.find((o) => o.id === id)?.nom ?? id : '?');
       // backoffice_dossier.sql §8 : reprise par le gouvernement (tracée) et réorientation vers un autre pôle
+      if (j.action === 'attribution_referent') return d.soi_meme ? `${qui} (direction du pôle ${pole(d.pole_id)}) s’est nommé référent de la demande${num}`
+        : `${qui} (direction du pôle ${pole(d.pole_id)}) a nommé le référent de la demande${num}`;
       if (j.action === 'reprise_demande') return `${qui} s’est nommé référent de la demande${num} (pôle ${pole(d.pole_id)}) : il lit désormais l’échange comme référent`;
       if (j.action === 'reorientation') return `${qui} a réorienté la demande${num} du pôle ${pole(d.de)} vers le pôle ${pole(d.vers)}`;
       if (j.action === 'création') return `${qui} a déposé une demande${sv}`;
