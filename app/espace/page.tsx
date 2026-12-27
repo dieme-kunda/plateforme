@@ -1,6 +1,6 @@
 'use client';
 import MonProjet from '@/components/avenir/MonProjet';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { desactiverNotifications } from '@/lib/push';
 import { createClient } from '@/lib/supabase/client';
@@ -24,6 +24,8 @@ import { Fiche, OngletFamille, OngletOncles, OngletRepertoire } from '@/componen
 import { Accompagne, EspaceBenevole } from '@/components/espace/Benevole';
 import { Aide } from '@/components/espace/Aide';
 import { Agenda } from '@/components/espace/Agenda';
+import { Actualites } from '@/components/espace/Actualites';
+import { SqueletteEspace, useMessagesNonLus } from '@/components/espace/coquille';
 
 /* ================================================================ Page */
 export default function Espace() {
@@ -41,6 +43,9 @@ export default function Espace() {
   const [installEvt, setInstallEvt] = useState<any>(null);
   const [lignee, setLignee] = useState<Lignee | null>(null);
   const [acces, setAcces] = useState<Acces | null>(null);
+  const naviguee = useRef(false);          // un geste de la personne (et non le premier affichage) : le focus suit
+  const ouvreurMenu = useRef<HTMLElement | null>(null);
+  const nonLus = useMessagesNonLus(!!p);
   const chargerLignee = useCallback(async () => {
     const { data, error } = await sb.rpc('ma_lignee');
     if (error || !data) return;
@@ -81,7 +86,7 @@ export default function Espace() {
     const depart = lireHash();
     if (depart?.voir || depart?.canal) setExtra(depart);
     // Changement d'ancre ensuite (lien #demandes, bouton retour, notification) : rubrique remontée à neuf, sans reliquat d'un autre service
-    const surHash = () => { const x = lireHash(); if (x) { setExtra(x); setNav((n) => n + 1); } };
+    const surHash = () => { const x = lireHash(); if (x) { naviguee.current = true; setExtra(x); setNav((n) => n + 1); } };
     // Lien d'invitation d'une activité : /espace?activite=<slug> ouvre l'Agenda sur cette activité
     if (new URLSearchParams(location.search).get('activite')) setOnglet('agenda');
     // Lien « Faire une demande » du site public : /espace?service=xxx#demandes ouvre le formulaire sur le bon service
@@ -112,17 +117,39 @@ export default function Espace() {
       setSens(i < j ? 'g' : 'd');
       return k;
     });
-    setExtra(x); setNav((n) => n + 1); setMenu(false);
-    if (location.hash !== `#${k}`) history.pushState(null, '', `#${k}`);
+    setExtra(x); setNav((n) => n + 1); setMenu(false); naviguee.current = true;
+    // Une activité s'ouvre dans l'Agenda de l'espace (on reste dans l'appli) : AgendaActivites lit ?activite=
+    if (k === 'agenda' && x.activite) history.pushState(null, '', `/espace?activite=${encodeURIComponent(x.activite)}#agenda`);
+    else if (location.hash !== `#${k}`) history.pushState(null, '', `${location.search.includes('activite=') ? '/espace' : ''}#${k}`);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
+  const ouvrirActivite = useCallback((slug: string) => aller('agenda', { activite: slug }), [aller]);
+
+  // Titre de l'onglet et focus sur le titre de la rubrique après chaque geste (lecteurs d'écran, historique du navigateur)
+  useEffect(() => {
+    const l = RUB.find((r) => r.k === onglet)?.l;
+    const n = onglet === 'messages' && nonLus ? `(${nonLus}) ` : '';
+    document.title = l ? `${n}${l} — Diémé Kunda` : 'Mon espace — Diémé Kunda';
+  }, [onglet, nonLus]);
+  useEffect(() => {
+    if (!naviguee.current) return;
+    const t = window.setTimeout(() => {
+      const h = document.querySelector<HTMLElement>('.es-vue h1, .es-vue h2');
+      if (!h) return;
+      if (!h.hasAttribute('tabindex')) h.setAttribute('tabindex', '-1');
+      h.focus({ preventScroll: true });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [onglet, nav]);
+  const ouvrirMenu = () => { ouvreurMenu.current = document.activeElement as HTMLElement | null; setMenu(true); };
+  const fermerMenu = useCallback(() => { setMenu(false); window.setTimeout(() => ouvreurMenu.current?.focus?.(), 0); }, []);
 
   const sortir = async () => { effacerCarte(); await desactiverNotifications(sb); await sb.auth.signOut(); router.replace('/'); };
 
   if (!p) return (
     <>
       <EnTete />
-      <main className="w app-corps">
+      <main className="w app-corps" aria-busy={!horsLigne && !bloque}>
         {horsLigne ? (
           <div className="es-vide" style={{ maxWidth: 620 }}>
             <h2 style={{ fontSize: 32 }}>Pas de réseau pour le moment</h2>
@@ -138,8 +165,13 @@ export default function Espace() {
               <button className="btn o" onClick={async () => { await sb.auth.signOut(); location.href = '/connexion'; }}>Me reconnecter</button>
             </div>
           </div>
-        ) : <p className="muted" aria-live="polite">Ouverture de votre espace…</p>}
+        ) : <SqueletteEspace />}
       </main>
+      {!horsLigne && !bloque && (
+        <nav className="es-bas" aria-hidden="true">
+          {BAS.map((k) => <button key={k} type="button" tabIndex={-1} disabled className={k === 'carte' ? 'es-bas-carte' : undefined}>
+            {k === 'carte' ? <i><Picto n="carte" /></i> : <Picto n={k === 'moi' ? 'moi' : k} />}<span>{GROUPES.find((g) => g.k === k)?.court ?? lib(k).l}</span></button>)}
+        </nav>)}
     </>
   );
 
@@ -155,13 +187,13 @@ export default function Espace() {
 
   return (
     <>
-      <EnTete prenom={p.prenom} gouvernement={backOffice} ici="espace" onMenu={() => setMenu(true)} notifications />
+      <EnTete prenom={p.prenom} gouvernement={backOffice} ici="espace" onMenu={ouvrirMenu} notifications />
       <main className="w app-corps">
         <div className="es">
           <nav className="es-cote" aria-label="Mon espace">
             {GROUPES.map((g) => (
               <button key={g.k} aria-current={groupe.k === g.k ? 'page' : undefined} onClick={() => aller(g.k)}>
-                <Picto n={g.k} />{g.l}</button>))}
+                <Picto n={g.k} />{g.l}{g.k === 'messages' && nonLus > 0 && <span className="es-pastille-cote"><span aria-hidden="true">{nonLus > 99 ? '99+' : nonLus}</span><span className="sr">, {nonLus} non lu{nonLus > 1 ? 's' : ''}</span></span>}</button>))}
             <a className="btn es-cote-carte" href="/carte" style={{ marginTop: 10 }}><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
             <hr />
             <a className="es-urgence compact es-urg" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit' }}>
@@ -178,7 +210,8 @@ export default function Espace() {
             {groupe.k === 'moi' && onglet !== 'moi' && <button type="button" className="lien es-retour" onClick={() => aller('moi')}>← Moi</button>}
             {onglet === 'joola' && <ApprendreJoola membre={p.id} />}
             {onglet === 'moi' && <Moi p={p} lignee={lignee} aller={aller} benevole={benevole} installEvt={installEvt} sortir={sortir} recharger={async () => { await charger(); }} />}
-            {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} />}
+            {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} ouvrirActivite={ouvrirActivite} />}
+            {onglet === 'actualites' && <Actualites aller={aller} acces={acces} gouv={gouv} ouvrirActivite={ouvrirActivite} />}
             {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} aller={aller} />}
             {onglet === 'oncles' && <OngletOncles valide={valide} aller={aller} />}
             {onglet === 'carte' && <MaCarte p={p} aller={aller} lignee={texteLignee(lignee)} />}
@@ -207,11 +240,13 @@ export default function Espace() {
           <button key={k} className="es-bas-moi" aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}>
             <i aria-hidden="true">{initialesDe(p.prenom, p.nom)}</i>Moi</button>
         ) : (
-          <button key={k} aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}>
-            <Picto n={k} />{GROUPES.find((g) => g.k === k)?.court ?? lib(k).l}</button>))}
+          <button key={k} aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}
+            aria-label={k === 'messages' && nonLus > 0 ? `Messages, ${nonLus} non lu${nonLus > 1 ? 's' : ''}` : undefined}>
+            <span className="es-bas-ico"><Picto n={k} />{k === 'messages' && nonLus > 0 && <span className="es-bas-pastille" aria-hidden="true">{nonLus > 99 ? '99+' : nonLus}</span>}</span>
+            {GROUPES.find((g) => g.k === k)?.court ?? lib(k).l}</button>))}
       </nav>
 
-      {menu && <Feuille onglet={groupe.k} aller={aller} fermer={() => setMenu(false)} gouv={gouv} backOffice={backOffice} sortir={sortir} />}
+      {menu && <Feuille onglet={groupe.k} aller={aller} fermer={fermerMenu} gouv={gouv} backOffice={backOffice} sortir={sortir} />}
     </>
   );
 }

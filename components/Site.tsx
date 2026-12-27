@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ActivitesPubliques, { FILTRES_AGENDA } from '@/components/activites/ActivitesPubliques';
-import FilActualite from '@/components/FilActualite';
+import ActualitesSite from '@/components/actualites/ActualitesSite';
 import MotsJoolaPublic from '@/components/MotsJoolaPublic';
 import MotDuJour from '@/components/joola/MotDuJour';
 import CarteMembre from './CarteMembre';
@@ -220,9 +220,8 @@ export default function Site() {
       </header>
 
       <section className="fil-sec" id="actualites"><div className="w">
-        <FilActualite publicSeul={!connecte} titre="Actualités de la maison" exclure={forumAVenir ? ['forum-2027'] : []}
-          ouvrirEvenement={(e) => { if (e.slug === 'forum-2027') { ouvrir(); return; } location.href = `/activites/${encodeURIComponent(e.slug)}`; }}
-          ouvrirAnnonce={() => { location.href = connecte ? '/espace' : '/connexion'; }} />
+        {/* Page d'actualité (lot L6) : À la une + dernières nouvelles, dans components/actualites/ActualitesSite.tsx */}
+        <ActualitesSite connecte={connecte} exclure={forumAVenir ? ['forum-2027'] : []} ouvrirForum={ouvrir} />
       </div></section>
 
       <section className="forum" id="forum"><div className="w">
