@@ -116,7 +116,13 @@ textarea.input { min-height: 120px; resize: vertical; }
 .puce-choix, .filtre { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px 16px; border-radius: var(--r-rond); border: 1.5px solid var(--trait-fort); background: var(--blanc); font: 600 var(--t-meta)/1.2 var(--f-texte); letter-spacing: 0; cursor: pointer; color: var(--encre); white-space: nowrap; }
 .puce-choix:hover, .filtre:hover { border-color: var(--bronze); }
 .puce-choix[aria-pressed=true], .filtre[aria-pressed=true], .puce-choix[aria-current=page], .filtre[aria-current=page] { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); }
-.filtre svg, .puce-choix svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+/* V9 correctifs (27/12) : un choix « role=radio » (aria-checked) prend le même état choisi qu'un bouton à bascule ;
+   sans cela, toucher « Oui » changeait l'état sans rien montrer. Une puce trop longue passe à la ligne au lieu de
+   sortir de son cadre et d'élargir la page (dans une rangée qui défile, flex: none lui garde sa largeur naturelle). */
+.puce-choix[aria-checked=true], .filtre[aria-checked=true] { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); }
+.puce-choix, .filtre { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+.tuile { min-width: 0; overflow-wrap: anywhere; }
+.filtre svg, .puce-choix svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .filtre .compte { background: var(--riziere); color: #fff; border-radius: var(--r-rond); padding: 2px 7px; font: 700 14px/1.2 var(--f-texte); }
 .puces { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Une seule rangée qui défile, fondu à droite */

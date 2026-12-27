@@ -11,25 +11,30 @@ import { toast } from '@/components/Toast';
 import { Chargement, Feuille, Ico, Puces, Vide, correspond, useAdmin, type R } from './outils';
 import './parcours.css';
 
-type Objet = 'fiche' | 'service' | 'modele';
+export type Objet = 'fiche' | 'service' | 'modele';
 type Onglet = 'a_revoir' | Objet | 'parcours' | 'reglages';
-const TABLE: Record<Objet, { t: string; cle: string; titre: string }> = {
+export const TABLE: Record<Objet, { t: string; cle: string; titre: string }> = {
   fiche: { t: 'fiches_demarches', cle: 'cle', titre: 'titre' },
   service: { t: 'services_exterieurs', cle: 'code', titre: 'nom' },
   modele: { t: 'modeles_reponse', cle: 'cle', titre: 'titre' },
 };
-const NOM_OBJET: Record<Objet, string> = { fiche: 'Fiche démarche', service: 'Service extérieur', modele: 'Réponse type' };
-const STATUT: Record<string, [string, string]> = {
+export const NOM_OBJET: Record<Objet, string> = { fiche: 'Fiche démarche', service: 'Service extérieur', modele: 'Réponse type' };
+export const STATUT: Record<string, [string, string]> = {
   a_valider: ['À faire valider', 'att'], source_verifiee: ['Source vérifiée', 'ok'], valide: ['Validé par le pôle', 'ok'],
   a_reverifier: ['À revérifier', 'err'], propose: ['Proposé', 'att'], archive: ['Archivé', ''],
 };
 const nomPole = (id?: string | null) => (id ? POLES.find((p) => p.id === id)?.nom ?? id : 'Commun (gouvernement)');
 
-export default function ARevoir() {
+/**
+ * Réglages des réponses (V9 correctifs, demande du président 27/12) : les contenus À REVOIR se vérifient désormais dans
+ * « À traiter » (onglet « À vérifier ») ; ici ne restent que les réglages : parcours et délais, réponses types, fiches,
+ * services extérieurs, permanence décès. `mode="verifier"` garde l'ancien écran complet (lien direct #a-revoir).
+ */
+export default function ARevoir({ mode = 'verifier' }: { mode?: 'verifier' | 'reglages' }) {
   const sb = createClient();
   const { gouv, poles } = useAdmin();
   const dirige = useMemo(() => poles.filter((p) => p.fonction === 'responsable' || p.fonction === 'adjoint').map((p) => p.id), [poles]);
-  const [onglet, setOnglet] = useState<Onglet>('a_revoir');
+  const [onglet, setOnglet] = useState<Onglet>(mode === 'reglages' ? 'parcours' : 'a_revoir');
   const [revoir, setRevoir] = useState<R[] | null>(null);
   const [lignes, setLignes] = useState<R[] | null>(null);
   const [absent, setAbsent] = useState(false);
@@ -94,10 +99,11 @@ export default function ARevoir() {
   const filtre = (l: R[], champs: (x: R) => any[]) => (q.trim() ? l.filter((x) => correspond(q, ...champs(x))) : l);
   return (
     <div className="ad-page">
-      <header className="ad-titre"><div><p className="lab">Réglages des réponses</p><h1>Contenus à revoir</h1></div></header>
+      <header className="ad-titre"><div><p className="lab">{mode === 'reglages' ? 'Réglages' : 'Réglages des réponses'}</p><h1>{mode === 'reglages' ? 'Contenus des réponses' : 'Contenus à revoir'}</h1></div></header>
+      {mode === 'reglages' && <p className="muted">Ce qui est à vérifier ou à valider se trouve dans « À traiter », onglet « À vérifier ». Ici, vous réglez les contenus eux-mêmes.</p>}
       <p className="muted">Chaque fiche, service et réponse type a une source, une date de vérification et une date de prochaine revue. Toute modification garde l’ancienne version.</p>
       <Puces label="Contenus" valeur={onglet} changer={(v) => { setOnglet(v); setQ(''); }} options={[
-        ['a_revoir', 'À revoir', revoir?.length], ['parcours', 'Parcours et délais'], ['modele', 'Réponses types'], ['fiche', 'Fiches démarches'], ['service', 'Services extérieurs'],
+        ...(mode === 'reglages' ? [] : [['a_revoir', 'À revoir', revoir?.length]] as [Onglet, string, number?][]), ['parcours', 'Parcours et délais'], ['modele', 'Réponses types'], ['fiche', 'Fiches démarches'], ['service', 'Services extérieurs'],
         ...(gouv ? [['reglages', 'Permanence décès']] as [Onglet, string][] : [])]} />
       {onglet !== 'reglages' && <label className="champ"><span>Rechercher</span><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Titre, pôle, organisme…" /></label>}
       {ok && <p className="succes" role="status">{ok}</p>}
@@ -187,7 +193,7 @@ const CHAMPS: Record<Objet, Champ[]> = {
   ],
 };
 
-function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; fermer: (msg?: string) => void }) {
+export function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; fermer: (msg?: string) => void }) {
   const sb = createClient();
   const versTexte = (c: Champ) => (c.type === 'lignes' ? ((ligne[c.k] as string[] | null) ?? []).join('\n') : c.type === 'case' ? !!ligne[c.k] : (ligne[c.k] ?? ''));
   const [v, setV] = useState<Record<string, any>>(() => Object.fromEntries(CHAMPS[objet].map((c) => [c.k, versTexte(c)])));
@@ -226,7 +232,7 @@ function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; fermer: (ms
 }
 
 /** « Lire » : le contenu tel que la famille ou l'équipe le verra, avant de valider. */
-function Lecture({ objet, l }: { objet: Objet; l: R }) {
+export function Lecture({ objet, l }: { objet: Objet; l: R }) {
   if (objet === 'modele') {
     // Aperçu avec un exemple fictif : les blocs vides disparaissent, comme dans la base
     const ex: Record<string, string> = { prenom: 'Awa', motif: 'CAF', accompagnant: 'Rokia', numero: 'DOS-2027-0001', fiche: 'Faire une réclamation à la CAF', service: 'France Services',

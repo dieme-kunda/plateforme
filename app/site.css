@@ -63,9 +63,9 @@
 .site .coche { font-size: var(--t-texte); }
 .site .erreur { color: var(--laterite); font-size: var(--t-texte); }
 .site .succes { color: var(--riziere); font-size: var(--t-texte); }
-.site .puce-choix, .site .filtre { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border-radius: var(--r-rond); border: 1.5px solid var(--trait-fort);
-  background: var(--blanc); font: 600 var(--t-meta)/1.2 var(--f-texte); letter-spacing: 0; color: var(--encre); white-space: nowrap; cursor: pointer; }
-.site .puce-choix[aria-pressed=true], .site .filtre[aria-pressed=true] { background: var(--nuit); border-color: var(--nuit); color: var(--encre-sur-nuit); }
+.site .puce-choix, .site .filtre { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 16px; border-radius: var(--r-rond); border: 1.5px solid var(--trait-fort);
+  background: var(--blanc); font: 600 var(--t-meta)/1.2 var(--f-texte); letter-spacing: 0; color: var(--encre); white-space: normal; max-width: 100%; overflow-wrap: anywhere; text-align: start; cursor: pointer; }
+.site .puce-choix[aria-pressed=true], .site .filtre[aria-pressed=true], .site .puce-choix[aria-checked=true], .site .filtre[aria-checked=true] { background: var(--nuit); border-color: var(--nuit); color: var(--encre-sur-nuit); }
 .site .tuile { border: 0; box-shadow: var(--ombre-1); border-radius: var(--r-carte); background: var(--blanc); }
 .site .tuile b { font: 650 var(--t-fort)/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
 .site .tuile span { font-size: var(--t-meta); color: var(--encre-2); }

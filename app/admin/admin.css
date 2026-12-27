@@ -597,9 +597,9 @@ html .ad textarea.input { min-height: 120px; }
 .ad .muted { color: var(--encre-2); }
 html .ad .coche { font-size: var(--t-texte); }
 .ad .coche input, .ad .pe-case input[type=checkbox], .ad .ad-coche input { accent-color: var(--nuit); }
-html .ad .puce-choix { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: var(--r-rond); border: 1.5px solid var(--trait-fort); background: var(--blanc); color: var(--encre); font: 600 var(--t-meta)/1.2 var(--f-texte); letter-spacing: 0; cursor: pointer; white-space: nowrap; }
+html .ad .puce-choix { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px; border-radius: var(--r-rond); border: 1.5px solid var(--trait-fort); background: var(--blanc); color: var(--encre); font: 600 var(--t-meta)/1.2 var(--f-texte); letter-spacing: 0; cursor: pointer; white-space: normal; max-width: 100%; overflow-wrap: anywhere; text-align: start; }
 .ad .puce-choix:hover { border-color: var(--nuit); }
-html .ad .puce-choix[aria-pressed=true] { background: var(--nuit); border-color: var(--nuit); color: var(--encre-sur-nuit); }
+html .ad .puce-choix[aria-pressed=true], html .ad .puce-choix[aria-checked=true] { background: var(--nuit); border-color: var(--nuit); color: var(--encre-sur-nuit); }
 .ad .puces { display: flex; flex-wrap: wrap; gap: 8px; }
 html .ad .panneau { background: var(--blanc); border: 0; border-radius: var(--r-carte); box-shadow: var(--ombre-1); padding: 18px; }
 .ad .panneau.fonce { background: var(--nuit); color: var(--encre-sur-nuit); }
