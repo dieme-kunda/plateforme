@@ -170,7 +170,7 @@ export default function Site() {
               <span className="date" aria-hidden="true"><b>{FORUM_DATE.jour}</b><span>{FORUM_DATE.moisCourt}</span></span>
               <div>
                 <h2>Le forum des familles</h2>
-                <p>{FORUM_DATE.libelleMaj}, {FORUM_HEURES}, {FORUM_VILLE}. Gratuit, entrée libre.</p>
+                <p>{FORUM_DATE.libelleMaj}, {FORUM_HEURES}, {FORUM_VILLE}. Gratuit, entrée libre, restauration offerte.</p>
                 <p className="compte-a-rebours"><Icone n="horloge" />{quandForum}{inscrits ? `, ${inscrits} personnes inscrites` : ''}</p>
                 <div className="act">
                   <button type="button" className="btn petit" onClick={ouvrir}>Je m’inscris</button>
@@ -198,7 +198,7 @@ export default function Site() {
           <div className="forum-texte">
             <p className="sur-titre">{FORUM_DATE.libelleMaj}, {FORUM_HEURES} (heure de Paris)</p>
             <h2 id="forum-titre">Le forum des familles</h2>
-            <p>Toutes les familles se retrouvent pour découvrir les pôles, poser leurs questions et prendre leur carte de membre. Gratuit, entrée libre : venez avec les enfants et les anciens.</p>
+            <p>Toutes les familles se retrouvent pour découvrir les pôles, poser leurs questions et prendre leur carte de membre. Gratuit, entrée libre, restauration offerte : venez avec les enfants et les anciens.</p>
             <p className="forum-lieu"><Icone n="lieu" /><span><b>{FORUM_ADRESSE}</b> <a className="lien-site" href={FORUM_CARTE} target="_blank" rel="noopener">Itinéraire<span className="sr"> (s’ouvre dans un nouvel onglet)</span></a></span></p>
             <div className="ctas">
               <button type="button" className="btn" onClick={ouvrir}>Je m’inscris au forum</button>
@@ -452,7 +452,7 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
       {!code ? (
         <form className="corps" onSubmit={valider} noValidate>
           <h3 id="fenT">Je m’inscris au forum</h3>
-          <p className="small" style={{ margin: 0 }}>{FORUM_DATE.libelleMaj}, de 12 h à 17 h (heure de Paris), à Paris 19e. Gratuit, entrée libre. Votre billet s’affiche tout de suite{connecte ? ' et reste dans votre espace' : ''}.</p>
+          <p className="small" style={{ margin: 0 }}>{FORUM_DATE.libelleMaj}, de 12 h à 17 h (heure de Paris), à Paris 19e. Gratuit, entrée libre, restauration offerte. Votre billet s’affiche tout de suite{connecte ? ' et reste dans votre espace' : ''}.</p>
           {connu && !modifier ? (
             <div className="panneau" role="status" style={{ display: 'grid', gap: 4 }}>
               <span>Inscription au nom de <b>{v.nom}</b></span>
