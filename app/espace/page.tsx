@@ -26,6 +26,7 @@ import { Aide } from '@/components/espace/Aide';
 import { Agenda } from '@/components/espace/Agenda';
 import { Actualites } from '@/components/espace/Actualites';
 import { SqueletteEspace, useMessagesNonLus } from '@/components/espace/coquille';
+import { Organigramme } from '@/components/organigramme/Organigramme';
 
 /* ================================================================ Page */
 export default function Espace() {
@@ -81,10 +82,11 @@ export default function Espace() {
       if (!RUB.some((r) => r.k === h)) return null;
       setOnglet(h);
       if (h === 'messages' && reste.join('/')) return { canal: reste.join('/') }; // « Écrire » depuis le back-office
+      if (h === 'organigramme') return reste.join('/') ? { personne: reste.join('/') } : {}; // L12 : fiche d'une personne, « moi »
       return h === 'demandes' && reste.join('/') ? { voir: reste.join('/') } : {};
     };
     const depart = lireHash();
-    if (depart?.voir || depart?.canal) setExtra(depart);
+    if (depart?.voir || depart?.canal || depart?.personne) setExtra(depart);
     // Changement d'ancre ensuite (lien #demandes, bouton retour, notification) : rubrique remontée à neuf, sans reliquat d'un autre service
     const surHash = () => { const x = lireHash(); if (x) { naviguee.current = true; setExtra(x); setNav((n) => n + 1); } };
     // Lien d'invitation d'une activité : /espace?activite=<slug> ouvre l'Agenda sur cette activité
@@ -120,6 +122,7 @@ export default function Espace() {
     setExtra(x); setNav((n) => n + 1); setMenu(false); naviguee.current = true;
     // Une activité s'ouvre dans l'Agenda de l'espace (on reste dans l'appli) : AgendaActivites lit ?activite=
     if (k === 'agenda' && x.activite) history.pushState(null, '', `/espace?activite=${encodeURIComponent(x.activite)}#agenda`);
+    else if (k === 'organigramme' && x.personne) history.pushState(null, '', `#organigramme/${encodeURIComponent(x.personne)}`);
     else if (location.hash !== `#${k}`) history.pushState(null, '', `${location.search.includes('activite=') ? '/espace' : ''}#${k}`);
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
@@ -224,6 +227,7 @@ export default function Espace() {
             {onglet === 'projet' && <MonProjet />}
             {onglet === 'accompagner' && <Accompagner />}
             {onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
+            {onglet === 'organigramme' && <Organigramme aller={aller} personne={extra.personne} />}
             {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} personne={extra.personne} />}
             {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
             {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles et aux membres des pôles.</p>)}

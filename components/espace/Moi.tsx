@@ -116,6 +116,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
         <ul className="moi-liste">
           <Ligne n="fiche" t="Mes informations" d="Coordonnées, situation, villages, ce que j’apporte" f={() => aller('fiche')} />
           <Ligne n="famille" t="Ma famille et mon fromager" f={() => aller('famille')} />
+          <Ligne n="organigramme" t="Ma présentation dans l’organigramme" d="Ce que je fais, mes qualités, ma photo" f={() => aller('organigramme', { personne: 'moi' })} />
           <Ligne n="carte" t="Ma carte" d={valide ? 'Prête à présenter' : 'À activer'} f={() => aller('carte')} />
           <Ligne n="paiements" t="Mes paiements et mes reçus" f={() => aller('paiements')} />
           <Ligne n="accompagne" t="Une personne m’aide" d="Un proche qui fait les démarches avec vous" f={() => ouvrir('aidant')} />
