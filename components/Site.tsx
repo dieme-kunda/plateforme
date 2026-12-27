@@ -12,7 +12,8 @@ import { createClient } from '@/lib/supabase/client';
 import { messageErreur } from '@/components/famille/commun';
 import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from '@/components/actualites/Accompagnants';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
-import { FORUM_DATE } from '@/lib/donnees';
+import { FORUM_DATE, FORUM_LIGNE, joursAvant } from '@/lib/donnees';
+import { telechargerIcs } from '@/app/carte/cache';
 
 const URGENCE = '06 52 35 89 60';
 const URGENCE_TEL = '+33652358960';
@@ -102,8 +103,8 @@ function useRevele() {
 // Forum des familles (date : FORUM_DATE dans lib/donnees.ts) : plan des espaces (7 pôles présents) et affiches des salles
 const FORUM_DEBUT = new Date(FORUM_DATE.debut);
 const FORUM_FIN = new Date(FORUM_DATE.fin);
-const FORUM_ADRESSE = 'École Plaisir d’Enfance, 56 rue du Pré-Saint-Gervais, 75019 Paris';
-const FORUM_CARTE = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('56 rue du Pré-Saint-Gervais 75019 Paris')}`;
+const FORUM_ADRESSE = `${FORUM_DATE.lieu}, ${FORUM_DATE.adresse}`;
+const FORUM_CARTE = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(FORUM_DATE.adresse)}`;
 // Heure courante, rafraîchie chaque minute (le bloc du forum disparaît seul après la journée)
 function useMaintenant() {
   const [t, setT] = useState(() => Date.now());
@@ -165,13 +166,14 @@ export default function Site() {
   }, [menu]);
   const maintenant = useMaintenant();
   const forumAVenir = maintenant < FORUM_FIN.getTime();
-  const jours = Math.max(0, Math.ceil((FORUM_DEBUT.getTime() - maintenant) / 864e5));
+  // Jours de calendrier, heure de Paris (le 16 à 10 h : « Demain », plus « Dans 2 jours »)
+  const jours = Math.max(0, joursAvant(FORUM_DEBUT, maintenant));
   const NAV = [['#maison', 'La maison'], ['#forum', 'Le forum'], ['/actualites', 'Actualités'], ['/emploi', 'Emploi & stages'], ['#poles', 'Les pôles'], ['#sorties', 'Agenda'], ['#adherer', 'Adhérer'], ['#accompagne', 'Accompagnement'], ['#questions', 'Questions']];
 
   return (
     <>
       <nav className="nav"><div className="w">
-        <a className="marque" href="#haut"><img src="/img/monogramme-96.webp" alt="" /><b>Diémé Kunda</b></a>
+        <a className="marque" href="#haut" aria-label="Diémé Kunda, haut de page"><img src="/img/monogramme-96.webp" alt="" /><b>Diémé Kunda</b></a>
         <ul>{NAV.slice(0, 7).map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
         <Link className="btn sm nav-entrer" href={entrer}>{connecte ? 'Mon espace' : 'Se connecter'}</Link>
         <button className={`burger ${menu ? 'ouvert' : ''}`} aria-expanded={menu} aria-controls="menu-mobile" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} onClick={() => setMenu(!menu)}><span /><span /><span /></button>
@@ -193,10 +195,10 @@ export default function Site() {
           </div>
           {forumAVenir ? (
             <a className="hero-forum" href="#forum">
-              <span className="hero-forum-date"><b>{FORUM_DATE.iso.slice(8, 10)}</b><span>janv.</span></span>
+              <span className="hero-forum-date"><b>{FORUM_DATE.jour}</b><span>{FORUM_DATE.moisCourt}</span></span>
               <span className="hero-forum-txt">
                 <b>Le forum des familles</b>
-                <span>Dimanche, de 12 h à 17 h · Paris 19e · Entrée libre</span>
+                <span>Dimanche, {FORUM_DATE.heures} · Paris 19e · Gratuit, entrée libre</span>
                 <span className="hero-forum-plus">{jours > 1 ? `Dans ${jours} jours` : jours === 1 ? 'Demain' : 'Aujourd’hui'}{inscrits ? ` · ${inscrits} inscrits` : ''} · Voir le programme</span>
               </span>
             </a>
@@ -225,10 +227,11 @@ export default function Site() {
 
       <section className="forum" id="forum"><div className="w">
         <div className="forum-haut">
+          {forumAVenir ? (
           <div className="forum-texte">
-            <p className="lab revele">{FORUM_DATE.libelleMaj} · 12 h – 17 h</p>
+            <p className="lab revele">{FORUM_DATE.libelleMaj} · {FORUM_DATE.heures} (heure de Paris)</p>
             <h2 className="revele">Le forum des familles</h2>
-            <p className="revele">Toutes les familles se retrouvent pour découvrir les pôles, poser leurs questions et prendre leur carte de membre. Entrée libre, venez avec les enfants et les anciens.</p>
+            <p className="revele">Toutes les familles se retrouvent pour découvrir les pôles, poser leurs questions et prendre leur carte de membre. Gratuit, entrée libre : venez avec les enfants et les anciens.</p>
             <p className="forum-lieu revele"><b>{FORUM_ADRESSE}</b> <a className="lien" href={FORUM_CARTE} target="_blank" rel="noopener">Itinéraire</a></p>
             <div className="ctas2 revele">
               <button className="btn" onClick={ouvrir}>Je m’inscris au forum</button>
@@ -237,6 +240,18 @@ export default function Site() {
             </div>
             {inscrits !== null && inscrits > 0 && <p className="small revele">{inscrits} personnes déjà inscrites.</p>}
           </div>
+          ) : (
+          <div className="forum-texte">
+            <p className="lab revele">{FORUM_DATE.libelleMaj}</p>
+            <h2 className="revele">Merci d’être venus !</h2>
+            <p className="revele">Le forum des familles a réuni la maison. Merci à chaque famille, aux anciens, aux enfants et à L’équipe des événements. Les photos et les nouvelles arrivent dans les actualités.</p>
+            <div className="ctas2 revele">
+              <Link className="btn" href="/actualites">Voir les actualités</Link>
+              <Link className="btn o" href={connecte ? '/espace' : creer}>{connecte ? 'Mon espace' : 'Entrer dans la maison'}</Link>
+              <a className="btn o" href="/forum/depliant-dieme-kunda.pdf" target="_blank" rel="noopener" download>Le dépliant de la maison</a>
+            </div>
+          </div>
+          )}
           <img className="forum-dessin revele" src="/forum/forum-accueil.webp" alt="Une famille accueillie au forum" loading="lazy" />
         </div>
 
@@ -472,7 +487,7 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
       {!code ? (
         <form className="corps" onSubmit={valider} noValidate>
           <h3 id="fenT">Je m’inscris au forum</h3>
-          <p className="small" style={{ margin: 0 }}>{FORUM_DATE.libelleMaj}, de 12 h à 17 h, à Paris 19e. Entrée libre. Votre billet s’affiche tout de suite{connecte ? ' et reste dans votre espace' : ''}.</p>
+          <p className="small" style={{ margin: 0 }}>{FORUM_DATE.libelleMaj}, de 12 h à 17 h (heure de Paris), à Paris 19e. Gratuit, entrée libre. Votre billet s’affiche tout de suite{connecte ? ' et reste dans votre espace' : ''}.</p>
           {connu && !modifier ? (
             <div className="panneau" role="status" style={{ display: 'grid', gap: 4 }}>
               <span>Inscription au nom de <b>{v.nom}</b></span>
@@ -495,9 +510,16 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
       ) : (
         <div className="corps">
           <h3>Votre billet</h3>
-          <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>Forum des familles · {FORUM_DATE.courtAnnee}</span><QR valeur={code} taille={200} /><div className="code">{code}</div><span>{v.nom}{pourLaBase(avec).length ? ` · ${1 + pourLaBase(avec).length} personnes` : ''}</span></div>
+          <div className="billet"><span className="lab" style={{ color: 'var(--sable)' }}>Forum des familles · {FORUM_DATE.courtAnnee}</span><QR valeur={code} taille={200} /><div className="code">{code}</div><span>{v.nom}{pourLaBase(avec).length ? ` · ${1 + pourLaBase(avec).length} personnes` : ''}</span>
+            <small className="billet-quand">{FORUM_DATE.libelleMaj} · {FORUM_DATE.heures}<br />{FORUM_DATE.lieu}, {FORUM_DATE.adresse}</small></div>
           <p className="small" style={{ margin: 0 }}>Montrez ce billet à l’entrée.{pourLaBase(avec).length ? ' Chaque personne a aussi son billet : ouvrez-les tous pour les imprimer ou les envoyer.' : ''} Faites une capture d’écran pour le garder.</p>
-          <div className="boutons"><a className="btn" href={`/activites/forum-2027?billet=${code}`}>{pourLaBase(avec).length ? 'Voir et imprimer tous les billets' : 'Imprimer mon billet'}</a><Link className="btn o" href="/connexion?creer=1">Créer mon compte</Link><button className="btn o" onClick={() => { setCode(''); refFen.current?.close(); }}>Terminé</button></div>
+          <div className="boutons">
+            <a className="btn" href={`/activites/forum-2027?billet=${code}`}>{pourLaBase(avec).length ? 'Voir et imprimer tous les billets' : 'Imprimer mon billet'}</a>
+            <button type="button" className="btn o" onClick={() => telechargerIcs({ slug: FORUM_DATE.slug, titre: 'Forum des familles Diémé Kunda', debut: FORUM_DATE.debut, fin: FORUM_DATE.fin, lieu: FORUM_DATE.lieu, adresse: FORUM_DATE.adresse, description: `Billet ${code}` })}>Ajouter à mon calendrier</button>
+            <a className="btn o" href={`https://wa.me/?text=${encodeURIComponent(`Mon billet pour le forum des familles Diémé Kunda : ${FORUM_LIGNE}. https://diemekunda.com/activites/forum-2027?billet=${code}`)}`} target="_blank" rel="noopener">Envoyer sur WhatsApp</a>
+            {!connecte && <Link className="btn o" href="/connexion?creer=1">Créer mon compte</Link>}
+            <button className="btn o" onClick={() => { setCode(''); refFen.current?.close(); }}>Terminé</button>
+          </div>
         </div>
       )}
     </dialog>

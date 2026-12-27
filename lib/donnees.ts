@@ -14,7 +14,21 @@ export const FORUM_DATE = {
   libelleMaj: 'Dimanche 17 janvier 2027',
   court: '17 janvier',
   courtAnnee: '17 janvier 2027',
+  jour: '17',
+  moisCourt: 'janv.',
+  heures: '12 h – 17 h',
+  lieu: 'École Plaisir d’Enfance',
+  adresse: '56 rue du Pré-Saint-Gervais, 75019 Paris',
+  slug: 'forum-2027',
 } as const;
+/** Anciennes adresses d'actualités partagées sur WhatsApp → nouvelle adresse. L'annonce du forum « le-10-janvier-… »
+ *  est renommée au 17 par la correction de données C6 : la page renvoie vers la nouvelle adresse seulement si l'ancienne
+ *  n'existe plus, ce qui marche que C6 soit appliquée avant ou après la mise en ligne du site. */
+export const ANCIENNES_ADRESSES: Record<string, string> = {
+  'le-10-janvier-toutes-les-familles-se-retrouvent-4f79b': 'le-17-janvier-toutes-les-familles-se-retrouvent-4f79b',
+};
+/** Ligne complète du forum, pour les billets et les messages : « Dimanche 17 janvier 2027 · 12 h – 17 h (heure de Paris) · École… ». */
+export const FORUM_LIGNE = `${FORUM_DATE.libelleMaj} · ${FORUM_DATE.heures} (heure de Paris) · ${FORUM_DATE.lieu}, ${FORUM_DATE.adresse}`;
 
 export type Pole = { id: string; nom: string; mission: string | null; ordre: number };
 export type Service = { id: string; nom: string; description: string | null; pole_id: string | null; ordre: number };
@@ -58,8 +72,8 @@ export const FORUM_APERCU = {
   id: 'apercu', slug: 'forum-2027', titre: 'Forum des familles Diémé Kunda',
   accroche: "Venez découvrir l'organisation familiale, ses pôles et ses projets.",
   description: "Un après-midi pour se retrouver, découvrir les pôles et adhérer. Accueil et restauration, salle Communication, salle Solidarité, salle Juridique & Finances, puis un parcours en trois univers : Culture & Patrimoine, Éducation & Jeunesse, Entrepreneuriat. Ouvert à toutes les familles.",
-  lieu: "École Plaisir d'Enfance", adresse: '56 rue du Pré-Saint-Gervais, 75019 Paris',
-  debut: FORUM_DATE.debut, fin: FORUM_DATE.fin, capacite: 150, tarif: 'Entrée libre',
+  lieu: FORUM_DATE.lieu, adresse: FORUM_DATE.adresse,
+  debut: FORUM_DATE.debut, fin: FORUM_DATE.fin, capacite: 150, tarif: 'Gratuit · entrée libre',
   public: true, inscriptions_ouvertes: true,
 };
 
@@ -96,6 +110,23 @@ export const fmtDate = (d: string | Date, opts: Intl.DateTimeFormatOptions = { d
   new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...opts }).format(new Date(d));
 export const fmtHeure = (d: string | Date) =>
   new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(d));
+
+/** « 20 h » ou « 20 h 30 » dans un fuseau donné (Paris par défaut). */
+export const heureCourte = (d: string | Date, tz = 'Europe/Paris') =>
+  new Intl.DateTimeFormat('fr-FR', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(d)).replace(/\s/g, '').replace(':', ' h ').replace(/ h 00$/, ' h');
+/** Fuseau du téléphone (Paris si inconnu). */
+export const fuseauAppareil = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris'; } catch { return 'Europe/Paris'; } };
+/** Heure pour les membres : « 20 h (heure de Paris) », et « · 19 h chez vous » si le téléphone n'est pas à l'heure de Paris. */
+export function heureLisible(d: string | Date, chezVous = true): string {
+  const paris = heureCourte(d);
+  const local = heureCourte(d, fuseauAppareil());
+  return chezVous && local !== paris ? `${paris} (heure de Paris · ${local} chez vous)` : `${paris} (heure de Paris)`;
+}
+/** Nombre de jours de calendrier (heure de Paris) entre aujourd'hui et une date : 0 = aujourd'hui, 1 = demain. */
+export function joursAvant(d: string | Date, maintenant: number = Date.now()): number {
+  const jour = (t: number | Date | string) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date(t));
+  return Math.round((Date.parse(jour(d)) - Date.parse(jour(maintenant))) / 864e5);
+}
 
 /** Carte valable aujourd'hui : même règle que la base (carte_valide) — statut « active » et 31 décembre non dépassé (pas de délai de grâce). */
 export function carteValable(p?: { statut?: string | null; carte_valide_jusquau?: string | null } | null): boolean {
