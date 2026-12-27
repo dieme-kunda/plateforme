@@ -26,6 +26,7 @@ import { Aide } from '@/components/espace/Aide';
 import { Agenda } from '@/components/espace/Agenda';
 import { Actualites } from '@/components/espace/Actualites';
 import { SqueletteEspace, useMessagesNonLus } from '@/components/espace/coquille';
+import { usePresenceMoi } from '@/components/espace/messagerie';
 import { Organigramme } from '@/components/organigramme/Organigramme';
 
 /* ================================================================ Page */
@@ -47,6 +48,7 @@ export default function Espace() {
   const naviguee = useRef(false);          // un geste de la personne (et non le premier affichage) : le focus suit
   const ouvreurMenu = useRef<HTMLElement | null>(null);
   const nonLus = useMessagesNonLus(!!p);
+  usePresenceMoi(p?.id);   // L14 : « En ligne », « Vu à… » et accusés « reçu »
   const chargerLignee = useCallback(async () => {
     const { data, error } = await sb.rpc('ma_lignee');
     if (error || !data) return;

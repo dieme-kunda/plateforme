@@ -17,6 +17,7 @@ import { Installer } from './Accueil';
 import { CompleterFiche } from './Famille';
 import { EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
 import MesBesoins from '@/components/besoins/MesBesoins';
+import { ReglagesMessagerie } from './ReglagesMessagerie';
 
 /** Une ligne de réglage, comme dans les paramètres d'un téléphone. */
 function Ligne({ n, t, d, f, href }: { n: string; t: string; d?: string; f?: () => void; href?: string }) {
@@ -135,6 +136,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           {lignee?.cote_mere && <Inter choix={choix} basculer={basculer} champ="afficher_cote_mere" t={`Afficher mon côté mère (Assempoul ${lignee.cote_mere})`} d="Sur ma carte et dans le répertoire" />}
           <Inter choix={choix} basculer={basculer} champ="consentement_poles_le" t="Partager ma fiche avec les pôles" d="Pour que la maison aide mieux votre famille ; les noms ne sont vus que du responsable et de l’adjoint" />
           <Inter choix={choix} basculer={basculer} champ="consentement_image" t="Photos et vidéos de la maison" d="J’accepte d’apparaître sur les photos des événements" />
+          <ReglagesMessagerie />
         </ul>
       </section>
 
