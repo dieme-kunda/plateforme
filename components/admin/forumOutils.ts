@@ -35,7 +35,7 @@ export const fonctionAbsente = (e: any) => e?.code === 'PGRST202' || e?.code ===
 export type Tarifs = { carte: number; cotisation: number; senior: number };
 export type Article = { libelle: string; prix: number };
 const TARIFS_DEFAUT: Tarifs = { carte: 30, cotisation: 30, senior: 10 };
-const MENU_DEFAUT: Article[] = [{ libelle: 'Boisson', prix: 1.5 }, { libelle: 'Dessert', prix: 2 }]; // Les plats sont offerts (décision du président, 27/12) : rien à encaisser.
+const MENU_DEFAUT: Article[] = []; // Restauration du forum entièrement offerte (décision du président, 27/12) : rien à encaisser.
 const CLE_REGLAGES = 'dk-admin-reglages-caisse';
 
 export function lireMenu(v?: string | null): Article[] {
@@ -44,7 +44,7 @@ export function lireMenu(v?: string | null): Article[] {
     if (!Array.isArray(l)) return MENU_DEFAUT;
     const ok = l.map((a: any) => ({ libelle: String(a?.libelle ?? '').trim().slice(0, 40), prix: Math.round(Number(a?.prix) * 100) / 100 }))
       .filter((a) => a.libelle && a.prix > 0 && a.prix <= 200).slice(0, 12);
-    return ok.length ? ok : MENU_DEFAUT;
+    return ok;
   } catch { return MENU_DEFAUT; }
 }
 

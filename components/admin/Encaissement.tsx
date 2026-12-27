@@ -81,7 +81,7 @@ function preRemplir(m: R | null): Set<Ligne['objet']> {
 export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte: boolean; membreDepart: R | null; fermer: () => void }) {
   const sb = createClient();
   const { rechargerMembres, tresorerie, moi, enLigne } = useAdmin();
-  const { tarifs } = useReglagesCaisse();
+  const { tarifs, menu: menuCaisse } = useReglagesCaisse();
   const [vue, setVue] = useState<'encaisser' | 'vente' | 'bilan'>('encaisser');
   const [horsLigne, setHorsLigne] = useState(false);
   const [carnet, setCarnet] = useState('');
@@ -207,7 +207,7 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
       {!membre && !sansCompte ? (
         <div className="ad-pile">
           <div className="tuiles petites">
-            <button type="button" className="tuile" onClick={() => setVue('vente')}><b>Restauration</b><span>Repas, boissons : reçu rattaché au forum.</span></button>
+            {menuCaisse.length > 0 && <button type="button" className="tuile" onClick={() => setVue('vente')}><b>Restauration</b><span>Repas, boissons : reçu rattaché au forum.</span></button>}
             <button type="button" className="tuile" onClick={() => setVue('bilan')}><b>Caisse du jour</b><span>Cartes, cotisations, dons, ventes, espèces à déposer.</span></button>
           </div>
           <RechercheMembre choisir={choisirMembre} />
