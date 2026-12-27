@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { COLS_EV, datesDe, dateLongue, euros, libType, prixDe, publicDe, textePlaces, usePolesCouleurs, type R } from '@/components/activites/commun';
+import { COLS_EV, datesDe, dateLongue, dateLongueParis, euros, libType, prixDe, publicDe, textePlaces, useChezVous, usePolesCouleurs, type R } from '@/components/activites/commun';
+import { heureCourte } from '@/lib/donnees';
 import QR from '@/components/QR';
 import { nomFormat } from '@/lib/rubriques';
 import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from './Accompagnants';
@@ -16,6 +17,7 @@ const REGLE = 'Une fois payée, la participation n’est pas remboursée en cas 
 export default function FicheActivite({ slug }: { slug: string }) {
   const sb = createClient();
   const poles = usePolesCouleurs();
+  const chezVous = useChezVous();
   const [e, setE] = useState<R | null | undefined>(undefined);
   const [moi, setMoi] = useState<R | null>(null);
   const [cotisant, setCotisant] = useState(false);
@@ -118,6 +120,9 @@ export default function FicheActivite({ slug }: { slug: string }) {
   };
 
   const lienBillets = billets ? `https://diemekunda.com/activites/${e.slug}?billet=${billets.code}` : '';
+  // Sur chaque billet imprimé : la date, l'heure de fin, le lieu et l'adresse (la famille n'a rien d'autre en main)
+  const quandBillet = dates[0] ? `${dateLongue(dates[0])}${e.fin && dates.length === 1 ? ` – ${heureCourte(e.fin)}` : ''} (heure de Paris), ${new Date(dates[0]).getFullYear()}` : '';
+  const ouBillet = [e.lieu, e.adresse].filter(Boolean).join(', ');
   const aVenirDates = dates.filter((d) => +new Date(d) > Date.now() - 3 * 3600e3);
   return (
     <article className="fa">
@@ -129,7 +134,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
       {e.photo_url && <img className="fa-image no-print" src={e.photo_url} alt="" />}
 
       <dl className="act-infos no-print">
-        <div><dt>Quand</dt><dd>{dates.length > 1 ? <>{dates.length} séances<ul>{dates.map((d) => <li key={d}>{dateLongue(d)}</li>)}</ul></> : dates[0] ? dateLongue(dates[0]) : '—'}</dd></div>
+        <div><dt>Quand</dt><dd>{dates.length > 1 ? <>{dates.length} séances<ul>{dates.map((d) => <li key={d}>{dateLongueParis(d, chezVous)}</li>)}</ul></> : dates[0] ? <>{dateLongueParis(dates[0], chezVous)}{e.fin ? `, jusqu’à ${heureCourte(e.fin)}` : ''}</> : '—'}</dd></div>
         <div><dt>Comment</dt><dd>{nomFormat(e.format)}{e.format !== 'sur_place' ? ' · le lien de la visio est donné aux inscrits' : ''}</dd></div>
         {(e.lieu || e.adresse) && <div><dt>Où</dt><dd>{[e.lieu, e.adresse].filter(Boolean).join(', ')}{e.adresse && <> · <a className="lien" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.lieu, e.adresse].filter(Boolean).join(' '))}`} target="_blank" rel="noopener">Itinéraire</a></>}</dd></div>}
         {publicDe(e) && <div><dt>Pour qui</dt><dd>{publicDe(e)}</dd></div>}
@@ -145,13 +150,16 @@ export default function FicheActivite({ slug }: { slug: string }) {
         <h2 id="t-inscr" className="no-print">{billets ? 'Vous êtes inscrit' : 'Je m’inscris'}</h2>
         {billets ? (<>
           <div className="billets-imprimables">
-            <p className="imprime-seul"><b>{e.titre}</b> · {dates[0] ? dateLongue(dates[0]) : ''}{e.lieu ? ` · ${e.lieu}` : ''}</p>
+            <p className="imprime-seul"><b>{e.titre}</b> · {quandBillet}{ouBillet ? ` · ${ouBillet}` : ''}</p>
             <div className="billets">{(billets.billets as R[]).map((b) => (
-              <div className="billet" key={b.code}><span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={b.code} taille={170} /><div className="code">{b.code}</div><span>{b.nom}</span></div>))}
+              <div className="billet" key={b.code}><span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={b.code} taille={170} /><div className="code">{b.code}</div><span>{b.nom}</span>
+                <small className="billet-quand">{quandBillet}{ouBillet ? <><br />{ouBillet}</> : null}</small></div>))}
             </div>
           </div>
           {billets.prix ? <p style={{ margin: 0 }}>À régler : <b>{euros(Number(billets.prix) * Number(billets.nb || 1))}</b>{Number(billets.nb) > 1 ? ` (${billets.nb} personnes × ${euros(Number(billets.prix))})` : ''}{billets.paye ? ' · déjà payé ✓' : ', sur place ou auprès de la trésorerie. Le paiement en ligne arrive bientôt.'}</p> : null}
-          <p className="small muted no-print" style={{ margin: 0 }}>Un billet par personne{e.format === 'visio' ? ' (pas besoin de le montrer pour la visio : le prof fait l’appel)' : ' : montrez-le à l’entrée, imprimé ou sur un téléphone'}. Les enfants n’ont pas besoin de billet : le prof fait l’appel avec leur nom.</p>
+          <p className="small muted no-print" style={{ margin: 0 }}>{e.type === 'cours'
+            ? <>Un billet par personne{e.format === 'visio' ? ' (pas besoin de le montrer pour la visio : le prof fait l’appel)' : ' : montrez-le à l’entrée, imprimé ou sur un téléphone'}. Les enfants n’ont pas besoin de billet : le prof fait l’appel avec leur nom.</>
+            : <>Chaque personne a son billet : montrez-les à l’entrée, imprimés ou sur le téléphone. Le billet du parent fait aussi entrer toute la famille inscrite.</>}</p>
           <div className="cg-partage no-print">
             <button type="button" className="btn" onClick={() => window.print()}>Imprimer les billets</button>
             <a className="btn o" href={`https://wa.me/?text=${encodeURIComponent(`Mes billets pour « ${e.titre} » : ${lienBillets}`)}`} target="_blank" rel="noopener">Envoyer les billets sur WhatsApp</a>

@@ -8,6 +8,10 @@ const ENTETES = [
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(), payment=()' },
+  // Fiabilité C8 (lot L1) : HTTPS imposé aussi aux sous-domaines (www) ; fenêtre isolée des autres sites,
+  // les liens ouverts dans un nouvel onglet (WhatsApp, HelloAsso, itinéraire) continuent de marcher.
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
 ];
 const nextConfig = {
   serverExternalPackages: ['qrcode'], experimental: { serverActions: { bodySizeLimit: '2mb' } }, env: { NEXT_PUBLIC_VERSION: VERSION },

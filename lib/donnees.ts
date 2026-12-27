@@ -21,6 +21,12 @@ export const FORUM_DATE = {
   adresse: '56 rue du Pré-Saint-Gervais, 75019 Paris',
   slug: 'forum-2027',
 } as const;
+/** Anciennes adresses d'actualités partagées sur WhatsApp → nouvelle adresse. L'annonce du forum « le-10-janvier-… »
+ *  est renommée au 17 par la correction de données C6 : la page renvoie vers la nouvelle adresse seulement si l'ancienne
+ *  n'existe plus, ce qui marche que C6 soit appliquée avant ou après la mise en ligne du site. */
+export const ANCIENNES_ADRESSES: Record<string, string> = {
+  'le-10-janvier-toutes-les-familles-se-retrouvent-4f79b': 'le-17-janvier-toutes-les-familles-se-retrouvent-4f79b',
+};
 /** Ligne complète du forum, pour les billets et les messages : « Dimanche 17 janvier 2027 · 12 h – 17 h (heure de Paris) · École… ». */
 export const FORUM_LIGNE = `${FORUM_DATE.libelleMaj} · ${FORUM_DATE.heures} (heure de Paris) · ${FORUM_DATE.lieu}, ${FORUM_DATE.adresse}`;
 
