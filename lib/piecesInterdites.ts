@@ -2,7 +2,9 @@
 // CPAM, tout document médical, casier judiciaire, mot de passe / code d'accès ; V6-corrections (I4) : tout ce qui touche
 // au statut administratif d'étranger (titre / carte de séjour, récépissé, préfecture, asile, OQTF, régularisation,
 // naturalisation…), la nationalité et la religion (MÊME règle qu'en base : _statut_etranger(), parcours_reponse_v2.sql).
-// Une pièce d'identité ne se demande que dans une démarche de papiers : contrôle fait par la base (elle seule connaît le motif).
+// Une pièce d'identité se demande pour toute démarche faite pour la famille (v9_piece_identite_demarches.sql, 27/12) :
+// démarches administratives, mariage, naissance, baptême, fonder un foyer, deuil, hospitalisation, emploi et stage,
+// entreprise et financement, séjour et projet au village. Contrôle fait par la base (_demande_papiers : elle seule connaît le motif).
 // MÊME règle qu'en base : _piece_interdite() (backoffice_fiches.sql, section 11). Le libellé est normalisé avant le test :
 // minuscules, sans accents, points retirés (« R.I.B. » -> « rib »), autre ponctuation -> espace, lettres isolées recollées
 // (« r i b »), puis une version sans aucun espace pour les expressions (« relevé d'identité bancaire » -> « identitebancaire »).
@@ -34,4 +36,13 @@ export function pieceInterdite(libelle?: string | null): boolean {
   const { mots, colle } = normaliserLibelle(libelle);
   return MOTS.test(mots) || COLLE.test(colle) || (/diagnostic/.test(colle) && !DIAG_PERMIS.test(colle))
     || STATUT_MOTS.test(mots) || STATUT_COLLE.test(colle);
+}
+
+/** Démarches pour lesquelles la base accepte une pièce d'identité (même liste que _demande_papiers). */
+export const DEMARCHES_PIECE_IDENTITE = 'les démarches administratives, le mariage, la naissance, le baptême, fonder un foyer, le deuil, l’hospitalisation, l’emploi et le stage, l’entreprise et le financement, le séjour et le projet au village';
+
+/** Message clair quand la base refuse une pièce d'identité (son ancien texte parle encore de « démarche de papiers »). */
+export function clarifierRefusPiece(message: string): string {
+  if (!/pi[eè]ce d.identit/i.test(message) || !/ne se demande que/i.test(message)) return message;
+  return `La pièce d’identité n’a pas été demandée : pour ce type de demande, la base ne l’accepte pas. Elle est possible pour ${DEMARCHES_PIECE_IDENTITE}. Si la demande en relève, vérifiez son motif (ou son parcours), puis réessayez.`;
 }
