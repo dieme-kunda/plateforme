@@ -1,10 +1,26 @@
 'use client';
 // Villages : valider les villages proposés, corriger leur nom, fusionner les doublons, en ajouter.
 // RPC (bureau et administrateurs) : liste_villages, valider_village, fusionner_villages, proposer_village.
+// Depuis saisie_listes_v2.sql : pays et région (villages hors Casamance, hors Sénégal), filtre « À vérifier ».
+// Repli : base sans ces colonnes => appels à l'ancienne (sans pays ni région).
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
 import { Chargement, Feuille, Ico, Puces, Vide, correspond, messageErreur, type R } from './outils';
+import ChoixPays from '@/components/saisie/ChoixPays';
+import { fonctionAbsente, lieuDe } from '@/components/saisie/Recherche';
+
+/** valider_village / proposer_village avec pays et région ; repli sur l'ancien appel si la base ne les a pas encore. */
+async function appelVillage(sb: ReturnType<typeof createClient>, fn: 'valider_village' | 'proposer_village', args: R, pays: string, region: string) {
+  const r = await sb.rpc(fn, { ...args, p_pays: pays.trim() || null, p_region: region.trim() || null });
+  return r.error && fonctionAbsente(r.error) ? sb.rpc(fn, args) : r;
+}
+function ChampsLieu({ pays, region, setPays, setRegion }: { pays: string; region: string; setPays: (v: string) => void; setRegion: (v: string) => void }) {
+  return (<>
+    <div className="champ"><span>Pays</span><ChoixPays label="Pays du village" valeur={pays} onChange={setPays} enTete={['Sénégal', 'Guinée-Bissau', 'Gambie', 'Mali']} /></div>
+    <label className="champ"><span>Région (facultatif)</span><input className="input" value={region} onChange={(e) => setRegion(e.target.value)} maxLength={60} placeholder={pays === 'Sénégal' ? 'Casamance, Thiès, Dakar…' : 'Région, province'} /></label>
+  </>);
+}
 
 export default function Villages() {
   const sb = createClient();
@@ -12,7 +28,7 @@ export default function Villages() {
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [q, setQ] = useState('');
-  const [filtre, setFiltre] = useState<'tous' | 'a_valider' | 'valides'>('tous');
+  const [filtre, setFiltre] = useState<'tous' | 'a_valider' | 'valides' | 'a_verifier'>('tous');
   const [valider, setValider] = useState<R | null>(null);
   const [fusion, setFusion] = useState<R | null>(null);
   const [ajout, setAjout] = useState(false);
@@ -24,7 +40,10 @@ export default function Villages() {
   const fini = (m: string) => { setMsg(m); setValider(null); setFusion(null); setAjout(false); charger(); };
 
   const aValider = (l ?? []).filter((v) => !v.valide).length;
-  const vus = (l ?? []).filter((v) => (filtre === 'tous' || (filtre === 'a_valider' ? !v.valide : v.valide)) && correspond(q, v.nom, v.commune, ...(v.alias ?? [])));
+  const aVerifier = (v: R) => !!v.a_verifier || ('pays' in v && !v.pays);
+  const nbVerifier = (l ?? []).filter(aVerifier).length;
+  const vus = (l ?? []).filter((v) => (filtre === 'tous' || (filtre === 'a_verifier' ? aVerifier(v) : filtre === 'a_valider' ? !v.valide : v.valide))
+    && correspond(q, v.nom, v.commune, v.pays, v.region, ...(v.alias ?? [])));
   return (
     <div className="ad-page">
       <header className="ad-titre">
@@ -35,7 +54,8 @@ export default function Villages() {
       <p className="erreur" role="alert">{err}</p>
       {msg && <p className="succes" role="status">{msg}</p>}
       <input className="input ad-grande-recherche" type="search" placeholder="Chercher un village, une commune…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Chercher un village" />
-      <Puces label="Filtre" valeur={filtre} changer={setFiltre} options={[['tous', 'Tous', l?.length], ['a_valider', 'À valider', aValider], ['valides', 'Validés', (l?.length ?? 0) - aValider]]} />
+      <Puces label="Filtre" valeur={filtre} changer={setFiltre} options={[['tous', 'Tous', l?.length], ['a_valider', 'À valider', aValider], ['valides', 'Validés', (l?.length ?? 0) - aValider],
+        ...(l?.some((v) => 'pays' in v) ? [['a_verifier', 'Pays à préciser', nbVerifier] as ['a_verifier', string, number]] : [])]} />
       {!l ? <Chargement /> : !vus.length ? <Vide titre="Aucun village ici." /> : (
         <ul className="ad-liste">
           {vus.map((v) => (
@@ -44,11 +64,12 @@ export default function Villages() {
                 <b>{v.nom}{v.commune ? <span className="muted"> · {v.commune}</span> : null}</b>
                 <span className="ad-lm-tags">
                   <em className={v.valide ? 'ok' : 'att'}>{v.valide ? 'Validé' : 'À valider'}</em>
+                  {'pays' in v && <em className={v.pays ? '' : 'att'}>{v.pays ? lieuDe(v as any) : 'Pays à préciser'}</em>}
                   <em>{v.familles ?? 0} famille{(v.familles ?? 0) > 1 ? 's' : ''}</em>
                   <em>{v.personnes ?? 0} personne{(v.personnes ?? 0) > 1 ? 's' : ''} au registre</em>
                 </span>
                 {v.alias?.length > 0 && <span>Aussi écrit : {v.alias.join(', ')}</span>}
-                {v.cree_le && <span>Ajouté le {fmtDate(v.cree_le, { dateStyle: 'medium' })}</span>}
+                {v.cree_le && <span>Ajouté le {fmtDate(v.cree_le, { dateStyle: 'medium' })}{v.propose_par_nom ? ` · proposé par ${v.propose_par_nom}` : ''}</span>}
               </div>
               <div className="ad-item-actions">
                 <button className={`btn sm${v.valide ? ' o' : ''}`} onClick={() => setValider(v)}>{v.valide ? 'Corriger' : 'Valider'}</button>
@@ -69,11 +90,13 @@ function FeuilleValider({ v, fermer, fini }: { v: R; fermer: () => void; fini: (
   const sb = createClient();
   const [nom, setNom] = useState(v.nom ?? '');
   const [commune, setCommune] = useState(v.commune ?? '');
+  const [pays, setPays] = useState(v.pays ?? '');
+  const [region, setRegion] = useState(v.region ?? '');
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const go = async () => {
     setEnvoi(true); setErr('');
-    const { error } = await sb.rpc('valider_village', { p_id: v.id, p_nom: nom.trim() !== v.nom ? nom.trim() : null, p_commune: commune.trim() || null });
+    const { error } = await appelVillage(sb, 'valider_village', { p_id: v.id, p_nom: nom.trim() !== v.nom ? nom.trim() : null, p_commune: commune.trim() || null }, pays, region);
     setEnvoi(false);
     if (error) setErr(messageErreur(error)); else fini(`« ${nom.trim()} » est validé.`);
   };
@@ -84,6 +107,7 @@ function FeuilleValider({ v, fermer, fini }: { v: R; fermer: () => void; fini: (
         <label className="champ"><span>Nom du village</span><input className="input" value={nom} onChange={(e) => setNom(e.target.value)} maxLength={80} />
           <small>Si vous corrigez l’orthographe, l’ancien nom reste connu comme autre écriture.</small></label>
         <label className="champ"><span>Commune (facultatif)</span><input className="input" value={commune} onChange={(e) => setCommune(e.target.value)} maxLength={80} /></label>
+        {'pays' in v && <ChampsLieu pays={pays} region={region} setPays={setPays} setRegion={setRegion} />}
       </div>
     </Feuille>
   );
@@ -130,11 +154,13 @@ function FeuilleAjout({ fermer, fini }: { fermer: () => void; fini: (m: string) 
   const sb = createClient();
   const [nom, setNom] = useState('');
   const [commune, setCommune] = useState('');
+  const [pays, setPays] = useState('Sénégal');
+  const [region, setRegion] = useState('Casamance');
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const go = async () => {
     setEnvoi(true); setErr('');
-    const { error } = await sb.rpc('proposer_village', { p_nom: nom.trim(), p_commune: commune.trim() || null });
+    const { error } = await appelVillage(sb, 'proposer_village', { p_nom: nom.trim(), p_commune: commune.trim() || null }, pays, region);
     setEnvoi(false);
     if (error) setErr(messageErreur(error)); else fini(`« ${nom.trim()} » est ajouté et validé.`);
   };
@@ -144,7 +170,8 @@ function FeuilleAjout({ fermer, fini }: { fermer: () => void; fini: (m: string) 
       <div className="ad-pile">
         <label className="champ"><span>Nom du village</span><input className="input" value={nom} onChange={(e) => setNom(e.target.value)} maxLength={80} /></label>
         <label className="champ"><span>Commune (facultatif)</span><input className="input" value={commune} onChange={(e) => setCommune(e.target.value)} maxLength={80} /></label>
-        <p className="small">Ajouté par le gouvernement, le village est validé d’office.</p>
+        <ChampsLieu pays={pays} region={region} setPays={setPays} setRegion={setRegion} />
+        <p className="small">Ajouté par le bureau, le village est validé d’office.</p>
       </div>
     </Feuille>
   );

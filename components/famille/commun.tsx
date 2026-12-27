@@ -121,7 +121,10 @@ export const RELATIONS_DEMANDE: Record<string, string> = { parent: 'Mon père ou
 
 /* ---------- Départements (Île-de-France en tête, puis tous, puis hors de France) ---------- */
 export { DEPARTEMENTS_IDF, DEPARTEMENTS_AUTRES, DEPT_HORS_FRANCE, nomDepartement } from '@/lib/departements';
-import { ChampSuggestions, chercherEcoles, chercherVilles } from '@/components/saisie/Suggestions';
+import { ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
+import Recherche, { noterSiHorsListe, proposerVillage, type Lieu } from '@/components/saisie/Recherche';
+import ChoixClasse from '@/components/saisie/ChoixClasse';
+import ChoixPays from '@/components/saisie/ChoixPays';
 
 export const DISPONIBILITES: [string, string][] = [
   ['soir_semaine', 'Soirs de semaine'], ['weekend', 'Week-ends'], ['vacances', 'Vacances'], ['ponctuel', 'Ponctuellement'], ['a_distance', 'À distance'],
@@ -139,7 +142,8 @@ export const APPORTS: [string, string, string][] = [
 export const PAYS_PROCHES = ['Sénégal', 'Gambie', 'France', 'Guinée-Bissau'];
 
 /* ---------- Listes de référence (ref_langues, ref_competences, villages) ---------- */
-export type RefLangue = { code: string; libelle: string; ordre: number };
+/** parent, valide : colonnes ajoutées par saisie_listes_v2.sql (absentes avant : undefined). */
+export type RefLangue = { code: string; libelle: string; ordre: number; parent?: string | null; valide?: boolean };
 export type RefCompetence = { code: string; libelle: string; categorie: string; ordre: number };
 
 let cacheRefs: Promise<{ langues: RefLangue[]; competences: RefCompetence[] }> | null = null;
@@ -147,7 +151,7 @@ export function chargerRefs() {
   if (!cacheRefs) {
     const sb = sbClient();
     cacheRefs = Promise.all([
-      sb.from('ref_langues').select('code, libelle, ordre').order('ordre'),
+      sb.from('ref_langues').select('*').order('ordre'),
       sb.from('ref_competences').select('code, libelle, categorie, ordre').order('ordre'),
     ]).then(([l, c]) => {
       if (l.error || c.error) { cacheRefs = null; }
@@ -275,12 +279,24 @@ export function ChoixAnnee({ valeur, onChange, min = 1900, max = anneeCourante()
 
 /* ---------- Village d'une personne : saisie via components/ChoixVillage (villages qui apprennent),
    puis résolution en village_id avec proposer_village(p_nom) au moment d'enregistrer ---------- */
-export async function resoudreVillage(nom: string, id: number | null): Promise<{ id: number | null; error?: any }> {
+export async function resoudreVillage(nom: string, id: number | null, lieu?: Lieu | null): Promise<{ id: number | null; error?: any }> {
   if (id) return { id };
-  const n = nom.trim();
-  if (!n) return { id: null };
-  const { data, error } = await sbClient().rpc('proposer_village', { p_nom: n });
-  return error ? { id: null, error } : { id: data as number };
+  // Village nouveau : proposé avec son pays / sa région (repli sur l'ancien appel si la base ne les connaît pas encore)
+  return proposerVillage(nom, lieu ?? null);
+}
+
+/** Ce que je sais de moi, pour préremplir la fiche d'un proche (village du père, « vit avec moi », département des écoles). */
+type Moi = { village: string | null; village_id: number | null; ville: string | null; departement: string | null };
+let cacheMoi: Promise<Moi | null> | null = null;
+function chargerMoi(): Promise<Moi | null> {
+  if (!cacheMoi) cacheMoi = (async () => {
+    const sb = sbClient();
+    const u = await sb.auth.getUser();
+    if (!u.data.user) return null;
+    const { data } = await sb.from('profils').select('village, village_id, ville, departement').eq('id', u.data.user.id).maybeSingle();
+    return (data as Moi) ?? null;
+  })().catch(() => { cacheMoi = null; return null; });
+  return cacheMoi;
 }
 
 /* ---------- Retrouver un proche déjà membre par son nom (chercher_proche) ---------- */
@@ -439,6 +455,15 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [errG, setErrG] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  // Saisie assistée : lieu d'un village nouveau ; ce que je sais de moi (préremplissage)
+  const [lieux, setLieux] = useState<{ v1?: Lieu | null; v2?: Lieu | null }>({});
+  const [moi, setMoi] = useState<Moi | null>(null);
+  useEffect(() => { let vif = true; chargerMoi().then((m) => vif && setMoi(m)); return () => { vif = false; }; }, []);
+  // Père, ou frère / sœur du même père : même village que moi (le village d'origine est celui du père). Modifiable.
+  const villageDuPere = creation && !!moi?.village && (role === 'pere' || (role === 'fratrie' && f.memePere));
+  useEffect(() => {
+    if (villageDuPere && moi?.village) setF((x) => (x.villageNom.trim() ? x : { ...x, villageNom: moi.village ?? '', village: moi.village_id ?? null }));
+  }, [villageDuPere, moi]);
   // fiches presque pareilles : undefined = pas encore cherché ; null = « quelqu'un d'autre » ; id = même personne
   const [doublons, setDoublons] = useState<Doublon[]>([]);
   const [memeQue, setMemeQue] = useState<string | null | undefined>(undefined);
@@ -506,17 +531,17 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     else if (initial?.nom_usage) d.nom_usage = '';
     if (estParent || role === 'fratrie') d.annee_naissance = f.anneeN;
     if (role === 'enfant' || role === 'conjoint') d.date_naissance = f.dateN || '';
-    const v = await resoudreVillage(f.villageNom, f.village);
+    const v = await resoudreVillage(f.villageNom, f.village, lieux.v1);
     if (v.error) return setErrG(messageErreur(v.error));
     d.village_id = v.id;
-    const v2 = await resoudreVillage(f.village2Nom, f.village2);
+    const v2 = await resoudreVillage(f.village2Nom, f.village2, lieux.v2);
     if (v2.error) return setErrG(messageErreur(v2.error));
     d.village2_id = v2.id;
     d.village2_type = v2.id ? (f.village2Type || 'autre') : '';
     if (estParent) { d.annee_arrivee_france = f.jamaisVenu ? null : f.arrivee; d.pays_residence = f.decede ? null : (f.pays.trim() || null); }
     if (voirSituation) {
       d.activite = f.activite;
-      if (voirMetier) d.metier = f.metier.trim();
+      if (voirMetier) { d.metier = f.metier.trim(); if (d.metier && d.metier !== (initial?.metier ?? '')) noterSiHorsListe('metier', d.metier); }
       if (voirLogement) d.logement = f.logement;
     }
     if (voirCoordonnees) { d.telephone = f.telephone.trim(); d.email = f.email.trim(); d.ville = f.ville.trim(); }
@@ -713,16 +738,20 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       <p className="fa-note">{PICTOS.maison}<span>Tout le reste est facultatif : remplissez ce que vous savez. Si cette personne s’inscrit un jour, sa fiche sera déjà remplie : elle n’aura qu’à vérifier.</span></p>
 
       {/* ---------- Villages ---------- */}
-      <details className="fa-bloc" open={ouvert(initial?.village_id, initial?.village2_id) || undefined}>
+      <details className="fa-bloc" open={ouvert(initial?.village_id, initial?.village2_id, villageDuPere) || undefined}>
         <summary><b>Villages</b><span>Le registre joola se construit par villages : il sert au pôle Culture & Patrimoine et au pôle Village & Développement.</span></summary>
         <div className="fa-bloc-corps">
           <div className="fa-village-perso">
-            <ChoixVillage valeur={f.villageNom} label={role === 'pere' ? 'Son village' : 'Son village (celui de son père)'} aide="Tapez les premières lettres, puis touchez le bon village. Un village nouveau est ajouté à la liste."
-              onChange={(nom, id) => { setF((x) => ({ ...x, villageNom: nom, village: id })); }} />
+            <ChoixVillage valeur={f.villageNom} label={role === 'pere' ? 'Son village' : 'Son village (celui de son père)'} aide="Tapez les premières lettres, puis touchez le bon village. Un village nouveau est vérifié par le bureau."
+              onChange={(nom, id, lieu) => { setF((x) => ({ ...x, villageNom: nom, village: id })); setLieux((l) => ({ ...l, v1: lieu })); }} />
+            {moi?.village && f.villageNom.trim() !== moi.village && (
+              <div className="sa-raccourci"><button type="button" className="puce-choix" onClick={() => { setF((x) => ({ ...x, villageNom: moi.village ?? '', village: moi.village_id ?? null })); setLieux((l) => ({ ...l, v1: null })); }}>
+                Même village que moi : {moi.village}</button></div>)}
+            {villageDuPere && f.villageNom.trim() === moi?.village && <small>Nous avons mis votre village : c’est celui {role === 'pere' ? 'de votre père' : 'de votre père, donc le sien'}. Changez-le si besoin.</small>}
           </div>
           <div className="fa-village-perso">
             <ChoixVillage valeur={f.village2Nom} label="Village complémentaire (facultatif)" aide={femme || role === 'conjoint' ? 'Par exemple le village de sa mère, ou son village d’origine.' : 'Par exemple le village de sa mère.'}
-              onChange={(nom, id) => { setF((x) => ({ ...x, village2Nom: nom, village2: id })); }} />
+              onChange={(nom, id, lieu) => { setF((x) => ({ ...x, village2Nom: nom, village2: id })); setLieux((l) => ({ ...l, v2: lieu })); }} />
           </div>
           {f.village2Nom.trim() && (
             <Champ label="Ce village est">
@@ -743,7 +772,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             {voirMetier && (
               <Champ id={`${uid}-met`} label={f.activite === 'retraite' ? (femme ? 'Retraitée de quel métier ?' : role === 'pere' ? 'Retraité de quel métier ?' : 'Retraité(e) de quel métier ?') : 'Son métier'} facultatif
                 aide={f.activite === 'retraite' ? 'Il aide à préparer les dossiers de retraite.' : undefined}>
-                <input className="input" value={f.metier} maxLength={120} onChange={(e) => maj('metier', e.target.value)} placeholder="Par exemple : ouvrier, aide-soignante, chauffeur" />
+                <Recherche type="metier" id={`${uid}-met-i`} label="Son métier" valeur={f.metier} maxLength={120} onChange={(v) => maj('metier', v)} placeholder="Par exemple : ouvrier, aide-soignante, chauffeur" />
               </Champ>)}
             {voirLogement && (
               <Champ label="Logement" facultatif aide="Sert au pôle Juridique & Protection des familles (assurances, succession, logement).">
@@ -759,9 +788,10 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
           <summary><b>Scolarité</b><span>Pour le soutien scolaire, l’orientation et les stages : c’est le travail du pôle Éducation & Jeunesse.</span></summary>
           <div className="fa-bloc-corps">
             <div className="grille2">
-              <Champ label="Classe" facultatif><input className="input" value={f.classe} maxLength={60} onChange={(e) => maj('classe', e.target.value)} placeholder="CM2, 3e, BTS…" /></Champ>
-              <Champ label="Établissement" facultatif aide="Tapez quelques lettres du nom : la liste des écoles, collèges et lycées de France s’affiche."><ChampSuggestions valeur={f.etablissement} maxLength={120} onChange={(v) => maj('etablissement', v)} chercher={chercherEcoles()} min={3} placeholder="Par exemple : collège Jean Jaurès" /></Champ>
+              <Champ label="Classe" facultatif><ChoixClasse valeur={f.classe} onChange={(v) => maj('classe', v)} label="Classe" /></Champ>
             </div>
+            <Champ label="Établissement" facultatif aide={`Tapez quelques lettres du nom : la liste des écoles, collèges et lycées de France s’affiche${moi?.departement && /^\d[\dAB]$/.test(moi.departement) ? ` (d’abord dans le ${moi.departement})` : ''}.`}>
+              <Recherche type="ecole" label="Établissement" valeur={f.etablissement} maxLength={120} onChange={(v) => maj('etablissement', v)} departement={moi?.departement} indice={false} /></Champ>
             <Champ label="Ce qui l’aiderait" facultatif aide="Touchez tout ce qui compte. La maison propose selon ses moyens.">
               <Puces label="Besoins" valeur={f.besoins} onChange={(v) => maj('besoins', v)} options={BESOINS} />
             </Champ>
@@ -779,13 +809,13 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
               <Champ label="Téléphone" facultatif><input className="input" type="tel" inputMode="tel" maxLength={30} value={f.telephone} onChange={(e) => maj('telephone', e.target.value)} placeholder="06 12 34 56 78" /></Champ>
               <Champ id={`${uid}-em`} label="E-mail" facultatif erreur={errs.email}><input className="input" type="email" inputMode="email" maxLength={120} value={f.email} onChange={(e) => maj('email', e.target.value)} aria-invalid={!!errs.email || undefined} /></Champ>
             </div>
-            <Champ label="Ville" facultatif><ChampSuggestions valeur={f.ville} maxLength={80} onChange={(v) => maj('ville', v)} chercher={chercherVilles} placeholder="Par exemple : Montreuil, Ziguinchor" /></Champ>
+            <Champ label="Ville" facultatif><ChampSuggestions valeur={f.ville} maxLength={80} onChange={(v) => maj('ville', v)} chercher={chercherVilles} placeholder="Par exemple : Montreuil, Ziguinchor" label="Ville" />
+              {moi?.ville && !f.ville.trim() && (role === 'enfant' || role === 'conjoint' || role === 'fratrie') && (
+                <div className="sa-raccourci"><button type="button" className="puce-choix" onClick={() => maj('ville', moi.ville)}>Vit avec moi : {moi.ville}</button></div>)}
+            </Champ>
             {estParent && (
               <Champ label={`Pays où ${pron} vit`} facultatif>
-                <div className="puces" role="group" aria-label="Pays de résidence">
-                  {PAYS_PROCHES.map((p) => <button key={p} type="button" className="puce-choix" aria-pressed={f.pays === p} onClick={() => maj('pays', f.pays === p ? '' : p)}>{p}</button>)}
-                </div>
-                <input className="input" value={PAYS_PROCHES.includes(f.pays) ? '' : f.pays} onChange={(e) => maj('pays', e.target.value)} placeholder="Autre pays" aria-label="Autre pays" />
+                <ChoixPays label="Pays de résidence" valeur={f.pays} onChange={(v) => maj('pays', v)} enTete={PAYS_PROCHES} />
               </Champ>)}
           </div>
         </details>)}

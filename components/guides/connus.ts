@@ -81,7 +81,8 @@ function valeur(q: Question, c: ContexteConnu): string {
       if (!moi) return '';
       const codes: string[] = Array.isArray(p.langues_codes) ? p.langues_codes : [];
       if (!codes.length) return '';
-      const libs = codes.map((k) => LANGUES[k] ?? 'Autre');
+      // Parlers rattachés (joola_fogny, creole_bissau… : saisie_listes_v2.sql) comptés comme leur langue mère
+      const libs = [...new Set(codes.map((k) => LANGUES[k] ?? LANGUES[k.split('_')[0]] ?? 'Autre'))];
       if (q.type === 'multi' || q.type === 'choix') {
         const ok = [...new Set(libs.map((l) => optionsDe(q).find((o) => sansAccent(o) === sansAccent(l)) ?? optionsDe(q).find((o) => /^autre/.test(sansAccent(o))) ?? ''))].filter(Boolean);
         return q.type === 'choix' ? ok[0] ?? '' : ok.join(', ');

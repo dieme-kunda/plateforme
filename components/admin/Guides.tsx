@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { POLES, SERVICES } from '@/lib/donnees';
 import QuestionsGuide from '@/components/guides/QuestionsGuide';
 import {
-  COLONNES_GUIDE, TYPES_QUESTION, dateLongue, ficheVide, lireFiche, lireGuide, memeMotif, pairesReponses, reponsesLisibles, slug,
+  COLONNES_GUIDE, SOURCES_QUESTION, TYPES_QUESTION, dateLongue, ficheVide, lireFiche, lireGuide, memeMotif, pairesReponses, reponsesLisibles, slug,
   type FicheEquipe, type Guide, type Question, type TypeQuestion, type Valeurs,
 } from '@/components/guides/guides';
 import FicheAide from './FicheAide';
@@ -160,6 +160,7 @@ function EditeurGuide({ services, guide, serviceDepart, guides, retour }: {
       // Attributs posés par la base (backoffice_fiches.sql) : gardés tels quels, l'éditeur ne les montre pas
       if (q.prerempli) out.prerempli = q.prerempli;
       if (q.si) out.si = q.si;
+      if (q.source && out.type === 'texte') out.source = q.source;
       return out;
     });
   };
@@ -297,6 +298,12 @@ function EditeurGuide({ services, guide, serviceDepart, guides, retour }: {
                   )}
                   <label className="champ"><span>Aide sous la question (facultatif)</span>
                     <input className="input" value={q.aide ?? ''} maxLength={200} onChange={(e) => majQ(q.k, { aide: e.target.value })} placeholder="Exemple : le nom figure sur votre quittance de loyer" /></label>
+                  {q.type === 'texte' && (
+                    <label className="champ"><span>Suggestions pendant la saisie (facultatif)</span>
+                      <select className="input" value={q.source ?? ''} onChange={(e) => majQ(q.k, { source: e.target.value || undefined })}>
+                        {SOURCES_QUESTION.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                      </select>
+                      <small>La famille voit une liste pendant qu’elle écrit ; elle peut toujours garder ses mots.</small></label>)}
                   {q.id && <p className="small gd-id">Repère : {q.id}</p>}
                 </li>
               ))}

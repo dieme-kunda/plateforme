@@ -4,7 +4,15 @@
 
 export type TypeQuestion = 'choix' | 'multi' | 'oui_non' | 'texte' | 'nombre';
 /** `prerempli` : clé d'une valeur déjà connue (profil, fiche du proche, foyer) ; `si` : question posée seulement si la réponse à `si.id` contient un des textes. */
-export type Question = { id: string; label: string; type: TypeQuestion; options: string[]; aide?: string; prerempli?: string; si?: { id: string; contient: string[] } };
+/** `source` (questions texte) : liste de suggestions pendant la saisie (ville, village, metier, bailleur, classe, date_future…), voir saisie/Recherche.tsx. */
+export type Question = { id: string; label: string; type: TypeQuestion; options: string[]; aide?: string; prerempli?: string; source?: string; si?: { id: string; contient: string[] } };
+/** Choix de l'éditeur de guides pour l'attribut `source` (saisie_listes_v2.sql §5). */
+export const SOURCES_QUESTION: [string, string][] = [
+  ['', 'Aucune (texte libre)'], ['ville', 'Villes de France'], ['village', 'Villages'], ['pays_ou_village', 'Villages, pays (Sénégal…)'],
+  ['metier', 'Métiers et domaines'], ['ecole', 'Écoles, collèges, lycées'], ['classe', 'Classes et niveaux'], ['bailleur', 'Bailleurs sociaux'],
+  ['structure', 'Entreprises et organismes'], ['hopital', 'Hôpitaux'], ['membre_famille', 'Mes proches déjà membres'],
+  ['variante_joola', 'Parlers joola'], ['date_future', 'Date à venir'], ['date_passee', 'Date passée'],
+];
 /** Mode des pièces jointes côté famille (guides.pieces, BACKOFFICE_CONTRAT §6.3). */
 export type ModePieces = 'aucune' | 'sur_demande' | 'proposee' | 'au_depot';
 /** `pieces`, `pieces_types`, `accord` : colonnes ajoutées par backoffice_fiches.sql. Absentes avant la migration (undefined) : repli `piecesDuMotif`. */
@@ -48,10 +56,11 @@ export function lireQuestions(v: unknown): Question[] {
     // Un « choix » sans options devient un champ texte plutôt qu'une question vide
     const t: TypeQuestion = (type === 'choix' || type === 'multi') && !options.length ? 'texte' : type;
     const prerempli = txt(q.prerempli).trim() || undefined;
+    const source = t === 'texte' ? txt(q.source).trim() || undefined : undefined;
     const si = q.si && typeof q.si === 'object' && txt(q.si.id).trim()
       ? { id: txt(q.si.id).trim(), contient: (Array.isArray(q.si.contient) ? q.si.contient : [q.si.contient]).map((x: unknown) => txt(x).trim()).filter(Boolean) }
       : undefined;
-    return [{ id, label, type: t, options, aide: txt(q.aide).trim() || undefined, ...(prerempli ? { prerempli } : {}), ...(si && si.contient.length ? { si } : {}) }];
+    return [{ id, label, type: t, options, aide: txt(q.aide).trim() || undefined, ...(prerempli ? { prerempli } : {}), ...(source ? { source } : {}), ...(si && si.contient.length ? { si } : {}) }];
   });
 }
 

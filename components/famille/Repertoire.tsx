@@ -139,7 +139,8 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
         </div>
         {ouvert === 'ville' && (
           <div className="fa-filtre panneau"><span>Ville</span>
-            <ChampSuggestions valeur={villeSaisie} onChange={(v) => { setVilleSaisie(v); }} chercher={chercherVilles} placeholder="Par exemple : Montreuil" />
+            <ChampSuggestions valeur={villeSaisie} onChange={(v) => { setVilleSaisie(v); }} chercher={chercherVilles} placeholder="Par exemple : Montreuil" label="Ville"
+              onChoisir={(x) => { setVille(x.valeur); setVilleSaisie(''); setOuvert(''); }} />
             <div className="es-actions"><button className="btn sm" disabled={!villeSaisie.trim()} onClick={() => { setVille(villeSaisie.trim()); setVilleSaisie(''); setOuvert(''); }}>Filtrer</button></div>
           </div>)}
         {ouvert === 'dept' && (
@@ -161,7 +162,8 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
           </div>)}
         {ouvert === 'langue' && (
           <div className="fa-filtre panneau"><span>Parle</span>
-            <Puces multiple={false} label="Langue" valeur={langue} onChange={(v: string) => { setLangue(v); if (v) setOuvert(''); }} options={refs.langues.filter((l) => l.code !== 'autre').map((l) => [l.code, l.libelle])} />
+            <Puces multiple={false} label="Langue" valeur={langue} onChange={(v: string) => { setLangue(v); if (v) setOuvert(''); }} options={refs.langues.filter((l) => l.code !== 'autre' && !l.parent && l.valide !== false).map((l) => [l.code, l.libelle])} />
+            <small>Les parlers (fogny, kasa…) comptent avec leur langue.</small>
           </div>)}
       </div>
 
