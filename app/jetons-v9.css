@@ -1,0 +1,123 @@
+/* =====================================================================
+   Diémé Kunda : jetons de design V9 (« la maison »)
+   À charger AVANT globals.css. Les anciennes variables (--navy, --bronze,
+   --creme…) sont redirigées en bas de fichier pour une migration douce.
+   Polices libres (SIL OFL), auto-hébergées : dossier /public/polices/
+     - Fraunces variable (axes wght, opsz, SOFT, WONK) : noms, titres
+     - Atkinson Hyperlegible Next 400/600/700 : tout le reste (texte, boutons, champs)
+   Contrastes vérifiés (WCAG 2.2 AA) : voir DIRECTION.md, § Palette.
+   ===================================================================== */
+
+@font-face {
+  font-family: "Fraunces";
+  src: url("/polices/fraunces-latin-variable.woff2") format("woff2-variations"),
+       url("/polices/fraunces-latin-variable.woff2") format("woff2");
+  font-weight: 300 900; font-style: normal; font-display: swap;
+}
+@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
+
+:root {
+  /* ---------- Palette nommée ---------- */
+  --nuit: #1B283B;          /* Nuit de Casamance : marque, bouton principal, mes bulles, « À la une » */
+  --nuit-2: #26364F;        /* survol / appui sur Nuit */
+  --bronze: #947352;        /* décor, filets, « le fil » ; texte seulement ≥ 24 px gras (4,3:1) */
+  --bronze-texte: #7A5D40;  /* bronze pour le texte courant (5,7:1 sur kapok) */
+  --sable: #D8C3A5;         /* texte secondaire et coches « lu » SUR Nuit (8,7:1) */
+  --banco: #EDE4D8;         /* mur de banco : surfaces secondaires, bulles d'info, puces */
+  --banco-2: #E3D7C6;       /* bordure sur banco, séparateurs appuyés */
+  --kapok: #FAF7F2;         /* fibre du fromager : fond des écrans */
+  --blanc: #FFFFFF;         /* cartes, bulles reçues, champs */
+  --riziere: #2E6A4F;       /* rizière : non-lus, « c'est fait », positif (6,4:1 sur blanc) */
+  --riziere-fond: #DDEBE2;
+  --laterite: #A6432A;      /* latérite : urgence, alerte, compteur de notifications (6,1:1) */
+  --laterite-fond: #F6E1D9;
+  --mil: #6B4A0E;           /* mil : « à vous de jouer » (7,2:1 sur mil-fond) */
+  --mil-fond: #FBF1DC;
+
+  /* ---------- Texte ---------- */
+  --encre: #1E2633;         /* texte principal (14,2:1 sur kapok) */
+  --encre-2: #5A606B;       /* texte secondaire (5,9:1 sur kapok, 5,0:1 sur banco) */
+  --encre-sur-nuit: #F3EADF;/* texte sur Nuit (12,5:1) */
+  --trait: #E2D9CC;         /* bordures fines */
+  --trait-fort: #CDBFAC;    /* bordure des champs (composant ≥ 3:1 avec le focus bronze) */
+
+  /* ---------- Avatars : 6 teintes de Casamance (fond / initiales, ≥ 6:1) ---------- */
+  --av-riziere-f: #D6E6DC;  --av-riziere-t: #1F4D38;
+  --av-laterite-f: #F2D9CF; --av-laterite-t: #7A2F1C;
+  --av-indigo-f: #D9DEEF;   --av-indigo-t: #2B3768;
+  --av-mangrove-f: #D5E3E2; --av-mangrove-t: #1F4A4A;
+  --av-mil-f: #F1E3C2;      --av-mil-t: #6A4E12;
+  --av-karite-f: #E8DCCF;   --av-karite-t: #5C4330;
+
+  /* ---------- Unions du fromager (reprend Arbre.tsx COULEURS) ---------- */
+  --union-1: #1B283B; --union-2: #55663A; --union-3: #A0573C; --union-4: #6B4C7A;
+  --union-5: #2F6F7A; --union-6: #8A6A2E; --union-centre: #947352;
+  /* V9.1 : fils du mini-fromager, une couleur ET un style par type de lien */
+  --fil-parent: var(--nuit);      /* parent → enfant : trait plein 2,5 px (15:1 sur blanc) */
+  --fil-fratrie: var(--riziere);  /* frères et sœurs : barre commune 4,5 px ; demi-fratrie : points 3 px (6,4:1) */
+  --fil-couple: var(--laterite);  /* couple : double trait 2 × 2 px ; union passée : double trait coupé 4/4 (6,1:1) */
+
+  /* ---------- Typographie ---------- */
+  --f-titre: "Fraunces", "Iowan Old Style", Georgia, serif;
+  --f-texte: "Atkinson Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --echelle: 1;             /* « Texte grand » : 1.18 (voir plus bas) */
+  /* Échelle tierce mineure (×1,2) à partir de 17 px */
+  --t-meta: calc(15px * var(--echelle));   /* heures, compteurs, mentions : jamais en dessous */
+  --t-texte: calc(17px * var(--echelle));  /* corps, listes, bulles */
+  --t-fort: calc(20px * var(--echelle));   /* titre de section, nom dans une liste longue */
+  --t-h3: calc(24px * var(--echelle));
+  --t-h2: calc(29px * var(--echelle));     /* titre d'écran */
+  --t-h1: calc(35px * var(--echelle));     /* nom sur la fiche */
+  --t-affiche: calc(44px * var(--echelle));/* mot joola du jour */
+  --i-serre: 1.2;  --i-texte: 1.5;  --i-long: 1.6;
+  --titre-axes: "SOFT" 60, "WONK" 0;       /* Fraunces adouci : chaleur, pas de « vieux document » */
+
+  /* ---------- Espacements (base 4) ---------- */
+  --e-1: 4px; --e-2: 8px; --e-3: 12px; --e-4: 16px; --e-5: 20px; --e-6: 24px; --e-8: 32px; --e-10: 40px;
+  --marge: 20px;            /* marge latérale des écrans mobiles */
+  --cible: 48px;            /* cible tactile minimale (44 px seulement dans les rangées denses) */
+
+  /* ---------- Rayons : la hiérarchie se lit dans l'arrondi ---------- */
+  --r-etiquette: 6px;       /* étiquettes village, pôle */
+  --r-champ: 12px;          /* champs, groupes de lignes */
+  --r-carte: 20px;          /* cartes, feuilles, bulles */
+  --r-bulle-queue: 6px;     /* coin « queue » de la bulle */
+  --r-rond: 999px;          /* avatars, boutons pilule, pastilles */
+
+  /* ---------- Ombres teintées Nuit (2 niveaux seulement) ---------- */
+  --ombre-1: 0 1px 2px rgba(27,40,59,.07), 0 1px 0 rgba(27,40,59,.03);
+  --ombre-2: 0 16px 36px -14px rgba(27,40,59,.30), 0 2px 6px rgba(27,40,59,.06);
+
+  /* ---------- Mouvement ---------- */
+  --m-court: 140ms; --m-moyen: 240ms;
+  --m-sortie: cubic-bezier(.2,.8,.2,1);
+  --m-ressort: cubic-bezier(.3,1.4,.5,1);
+
+  /* ---------- Icônes ---------- */
+  --icone: 24px; --icone-trait: 1.75;
+}
+
+[data-texte="grand"] { --echelle: 1.18; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --m-court: 0ms; --m-moyen: 0ms; }
+}
+
+/* ---------- Pont de migration : anciens noms → nouveaux jetons ---------- */
+:root {
+  --navy: var(--nuit); --navy2: var(--nuit-2);
+  --bronze-t: var(--bronze-texte);
+  --creme: var(--kapok); --creme2: var(--banco); --card: var(--blanc);
+  --ink: var(--encre); --soft: var(--encre-2); --line: var(--trait);
+  --ok: var(--riziere); --ok-bg: var(--riziere-fond);
+  --att: var(--mil); --att-bg: var(--mil-fond);
+  --err: var(--laterite); --err-bg: var(--laterite-fond);
+  --serif: var(--f-texte);   /* EB Garamond quitte l'appli (reste pour les documents imprimés) */
+  --cond: var(--f-texte);    /* Barlow Condensed quitte l'appli (reste pour les kakémonos) */
+  --titre: var(--f-titre);
+  --r: var(--r-champ); --r-l: var(--r-carte);
+  --ombre: var(--ombre-2);
+}
