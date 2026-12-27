@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from '@/components/Toast';
 import { confirmer } from '@/components/Confirmer';
-import { Chargement, Feuille, Ico, Puces, telNet, useAdmin, Vide } from '@/components/admin/outils';
-import { libRole, ROLES_ANNUAIRE, STATUTS_AVIS } from '@/lib/deuil';
+import { Chargement, Feuille, Ico, Puces, telNet, useAdmin, Vide, whatsapp } from '@/components/admin/outils';
+import { ETATS_APPEL, libRole, ROLES_ANNUAIRE, STATUTS_AVIS } from '@/lib/deuil';
 import { msg, useLecture, type R } from './commun';
 import './deuil.css';
 
@@ -19,6 +19,7 @@ export default function ListeDeuils({ annuaire }: { annuaire?: boolean }) {
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Pôle Solidarité</p><h1>Deuils</h1><p>Un dossier par deuil signalé : le parcours, les personnes à appeler, le calendrier, l’argent, l’avis et sa trace.</p></div>
         <button type="button" className="btn o" onClick={() => aller('deuil' as never, 'annuaire')}><Ico n="carnet" /> Annuaire des référents</button></header>
+      <MesAppels />
       <Puces label="Dossiers" valeur={vue} changer={setVue} options={[['cours', 'En cours'], ['clos', 'Clos et archivés']]} />
       {indispo ? <Vide titre="Les dossiers de deuil arrivent avec la mise à jour de la base." /> : data === undefined ? <Chargement /> : err ? <p className="erreur" role="alert">{err}</p>
         : !data?.length ? <Vide titre={vue === 'cours' ? 'Aucun deuil en cours.' : 'Aucun dossier clos.'} texte="Quand une famille signale un décès, le dossier s’ouvre ici avec la demande. Vous voyez les dossiers que vous accompagnez, ceux de la direction du pôle, et les caisses si vous êtes à la trésorerie." icone="dossier">
@@ -40,6 +41,58 @@ export default function ListeDeuils({ annuaire }: { annuaire?: boolean }) {
           </ul>
         )}
     </div>
+  );
+}
+
+/** Intégration V9 (2), R3 : les lignes d'appel qui me sont confiées, avec le numéro (mes_appels_deuil, v9_integ2_correctifs.sql).
+ *  Rien d'autre du dossier. Rubrique masquée si je n'ai aucune ligne ou si la base n'a pas encore la fonction. */
+function MesAppels() {
+  const sb = createClient();
+  const { data, charger } = useLecture<R[]>('mes_appels_deuil', {});
+  const lignes = (data ?? []) as R[];
+  if (!lignes.length) return null;
+  const maj = async (a: R, p: R, ok: string) => {
+    const { error } = await sb.rpc('deuil_appel_maj', { p_appel: a.id, p });
+    if (error) { toast(msg(error), { type: 'err' }); return; }
+    toast(ok); charger();
+  };
+  const reste = lignes.filter((a) => a.etat !== 'joint').length;
+  return (
+    <section className="panneau ad-pile" aria-labelledby="dl-mes-appels-t">
+      <h2 id="dl-mes-appels-t" className="ad-h2"><Ico n="tel" /> Mes appels à passer <span className="ad-compte">{reste ? `${reste} à joindre` : 'tous joints'}</span></h2>
+      <p className="small">L’accompagnant vous a confié ces personnes. Dites ce qui a été fait : il le voit dans le dossier.</p>
+      <ul className="dl-appels">
+        {lignes.map((a) => (
+          <li key={a.id} className={`dl-appel e-${a.etat}`}>
+            <div className="dl-appel-qui">
+              <b>{a.nom}</b>
+              <span>{libRole(a.role)}{a.village_zone ? ` · ${a.village_zone}` : ''}</span>
+              <span className="small">{a.defunt_nom ? `Deuil de ${a.defunt_nom}` : 'Deuil en cours'}{a.defunt_village ? `, ${a.defunt_village}` : ''}</span>
+              {a.note && <span className="dl-appel-note">{a.note}</span>}
+            </div>
+            <div className="dl-appel-actions">
+              {a.telephone ? <a className="btn o sm" href={`tel:${telNet(a.telephone)}`} aria-label={`Appeler ${a.nom} (${a.telephone})`}><Ico n="tel" taille={20} /> {a.telephone}</a>
+                : <span className="small">Pas de numéro : demandez-le à l’accompagnant.</span>}
+              {a.telephone && whatsapp(a.telephone) && <a className="btn o sm" href={whatsapp(a.telephone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp avec ${a.nom}`}><Ico n="whatsapp" taille={20} /></a>}
+              <div className="puces" role="group" aria-label={`État de l’appel à ${a.nom}`}>
+                {ETATS_APPEL.map(([k, l]) => <button key={k} type="button" className="puce-choix" aria-pressed={a.etat === k} onClick={() => a.etat !== k && maj(a, { etat: k }, `${a.nom} : ${l.toLowerCase()}.`)}>{l}</button>)}
+              </div>
+              <NoteMonAppel a={a} maj={maj} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function NoteMonAppel({ a, maj }: { a: R; maj: (a: R, p: R, ok: string) => void }) {
+  const [t, setT] = useState(a.note ?? '');
+  return (
+    <form className="dl-note-appel" onSubmit={(e) => { e.preventDefault(); maj(a, { note: t }, 'Note enregistrée.'); }}>
+      <label className="champ"><span>Ce qui a été dit</span><input className="input" value={t} maxLength={300} onChange={(e) => setT(e.target.value)} /></label>
+      <button className="btn o sm" disabled={t === (a.note ?? '')}>Enregistrer</button>
+    </form>
   );
 }
 
