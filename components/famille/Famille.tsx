@@ -241,7 +241,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
                     onChange={(e) => action(() => sb.rpc('modifier_lien', { p_lien: c.lien_id, p_qualite: e.target.value }), 'Situation du couple mise à jour.')}>
                     {Object.entries(QUALITES_COUPLE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
                   </select></label>)}
-              {!mineur && auFoyer.has(c.id) && !quitter && (
+              {!mineur && auFoyer.has(c.id) && !c.decede && !quitter && (
                 <button className="lien fa-lien-discret" onClick={() => setQuitter({ enfants: fiche.enfants.filter((e) => parentDe(e.id) && auFoyer.has(e.id) && !e.decede).map((e) => e.id), qualite: 'separes' })}>Je quitte ce foyer</button>)}
             </> }))}
           {quitter && (

@@ -232,7 +232,7 @@ export default function Admin() {
   // Navigation par l'adresse (#dossier/<personne>) : le bouton Retour du téléphone fonctionne
   useEffect(() => {
     if (etat !== 'ok') return;
-    const lire = () => { const [v, p, r] = lireHash(ok, 'accueil'); setVue(v); setParam(p); setRefus(r); };
+    const lire = () => { const [v, p, r] = lireHash(ok, 'accueil'); setVue(v); setParam(p); setRefus(r); setPlus(false); };
     lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire);
   }, [etat, ok]);
   const aller = useCallback((v: Vue, p?: string) => {
