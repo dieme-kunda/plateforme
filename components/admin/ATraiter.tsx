@@ -134,7 +134,7 @@ export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siE
   const jour0 = fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
   const jour = jour0.charAt(0).toUpperCase() + jour0.slice(1);
   const phrase = lignes === null ? '' : [
-    `${dossiers.length} dossier${dossiers.length > 1 ? 's' : ''} d’adhérents`,
+    dossiers.length ? `${dossiers.length} dossier${dossiers.length > 1 ? 's' : ''} d’adhérent${dossiers.length > 1 ? 's' : ''}` : 'Aucun dossier d’adhérent en attente',
     aTrier ? `${aTrier} proposition${aTrier > 1 ? 's' : ''} à trier` : '',
     inscrits.length ? `${inscrits.length} ${inscrits.length > 1 ? 'nouveaux inscrits' : 'nouvel inscrit'}` : '',
   ].filter(Boolean).join(', ');

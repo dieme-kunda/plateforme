@@ -112,7 +112,7 @@ function ListePoles() {
             <li key={p.id}>
               <button className="ad-pole-carte" onClick={() => aller('poles', p.id)}>
                 <span className="ad-pole-nom"><Ico n="pole" /> <b>{p.nom}</b></span>
-                {v === undefined ? <span className="small">Chargement…</span> : v === null ? <span className="small">Chiffres indisponibles.</span> : (
+                {v === undefined ? <span className="sq-l1" role="status" aria-label="Chargement des chiffres" style={{ width: 120 }} /> : v === null ? <span className="small">Chiffres indisponibles.</span> : (
                   <span className="ad-pole-mini">
                     <span><b>{v.demandes?.nouvelles ?? 0}</b> nouvelle{(v.demandes?.nouvelles ?? 0) > 1 ? 's' : ''}</span>
                     <span><b>{v.demandes?.en_cours ?? 0}</b> en cours</span>

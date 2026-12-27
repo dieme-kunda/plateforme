@@ -245,7 +245,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
         <div className="pe-tete">
           <p className="small" style={{ margin: 0 }}>{pe.parcours?.libelle}{pe.numero ? ` · ${pe.numero}` : ''}
             {pe.parcours?.statut === 'propose' && <span className="pastille att">Parcours proposé, pas encore relu par le pôle</span>}</p>
-          <ol className="pe-frise" aria-label="Étapes du parcours">
+          <ol className="pe-frise" aria-label="Étapes du parcours" tabIndex={0}>
             {pe.etapes.map((e) => (
               <li key={e.ordre} className={e.ordre < pe.etape_courante ? 'fait' : e.ordre === pe.etape_courante ? 'courante' : ''} aria-current={e.ordre === pe.etape_courante ? 'step' : undefined}>
                 <span className="pe-pt" aria-hidden="true">{e.ordre < pe.etape_courante ? '✓' : e.ordre}</span><span>{e.titre.split(/[,:(]/)[0]}</span>

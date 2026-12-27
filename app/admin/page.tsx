@@ -351,7 +351,7 @@ export default function Admin() {
           {vue === 'communication' && ok('communication') && <Communication param={param} />}
           {vue === 'ecrire' && ok('ecrire') && <EcrireAuxMembres param={param} />}
           {vue === 'deces' && ok('deces') && <DecesSignales />}
-          {vue === 'une' && ok('une') && <div className="ad-page"><OrganiserAccueil /></div>}
+          {vue === 'une' && ok('une') && <div className="ad-page"><h1 className="sr">Organiser l’accueil</h1><OrganiserAccueil /></div>}
           {vue === 'donnees' && ok('donnees') && <DonneesPersonnelles />}
           {vue === 'villages' && ok('villages') && <Villages />}
           {vue === 'journal' && ok('journal') && <Journal />}
@@ -367,8 +367,8 @@ export default function Admin() {
           {vue === 'offres' && ok('offres') && <OffresFamille />}
           {vue === 'a-revoir' && ok('a-revoir') && <ARevoir />}
           {vue === 'organigramme' && ok('organigramme') && <OrganigrammeBo param={param} />}
-          {vue === 'courrier' && ok('courrier') && <CourrierATrier param={param} />}
-          {vue === 'courrier-service' && ok('courrier-service') && <MiseEnService />}
+          {vue === 'courrier' && ok('courrier') && <><h1 className="sr">Courrier à trier</h1><CourrierATrier param={param} /></>}
+          {vue === 'courrier-service' && ok('courrier-service') && <><h1 className="sr">Mise en service du courrier</h1><MiseEnService /></>}
         </main>
         </div>
 
