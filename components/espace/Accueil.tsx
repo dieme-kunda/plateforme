@@ -14,6 +14,7 @@ import { FeuilleService, Urgence } from './commun';
 import { BandeauCarte } from './Paiements';
 import { BoutonDeces } from './Demandes';
 import { UneEspace } from './ui';
+import DeuilAccueil from '@/components/deuil/DeuilAccueil';
 
 /** Activer les notifications sur ce téléphone (nouvelles activités, sorties, réponses de la maison). */
 export function Notifications({ toujours }: { toujours?: boolean }) {
@@ -180,6 +181,9 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
         <h1>Kasuumay, {p.prenom}</h1>
         <p lang="fr">Bonjour, bienvenue chez vous.</p>
       </section>
+
+      {/* L5 : un deuil qui me concerne, ou un avis de décès de la semaine */}
+      <DeuilAccueil aller={aller} />
 
       {premiere && (
         <section className="es-afaire" aria-labelledby="t-afaire">

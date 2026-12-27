@@ -269,12 +269,13 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   // « Répondre sans écrire » (aînés) : la famille a demandé à être appelée
   const prefereOral = msgs.some((m) => d && m.auteur_id === d.auteur_id && !m.interne && /^(Appelez-moi plutôt|Je n’ai pas compris)/.test(String(m.contenu ?? '')));
   const deuil = !!d && d.service_id === 'sante' && /^deuil$/i.test(String(d.motif ?? '').trim());
-  const [rassemblement, setRassemblement] = useState<{ disponible: boolean; id?: string | null } | null>(null);
+  // L5 : le dossier de deuil relié à la demande (parcours, capitaine, appels, calendrier, caisses, avis) ; null si la base ne l'a pas
+  const [dossierDeuil, setDossierDeuil] = useState<{ id?: string | null } | null>(null);
   useEffect(() => {
-    setRassemblement(null);
+    setDossierDeuil(null);
     if (!deuil || !d) return;
     let fini = false;
-    sb.rpc('rassemblement_de_demande', { p_demande: d.id }).then(({ data, error }) => { if (!fini && !error && data) setRassemblement(data as { disponible: boolean; id?: string | null }); });
+    sb.rpc('deuil_de_demande', { p_demande: d.id }).then(({ data, error }) => { if (!fini && !error && data) setDossierDeuil(data as { id?: string | null }); });
     return () => { fini = true; };
   }, [sb, deuil, d]);
   const referent = d?.referent_id ? (gouv ? membres.find((m) => m.id === d.referent_id) : (d.referent_id === moi.id ? moi : membreHors(d.referent_id))) : null;
@@ -454,12 +455,11 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             </section>
           )}
 
-          {deuil && rassemblement?.disponible && (
+          {deuil && dossierDeuil && (
             <section className="panneau ad-pile ad-o4">
-              <h2 className="ad-h2">Le rassemblement</h2>
-              <p className="small" style={{ margin: 0 }}>Veillée, présences, messages et voitures : seulement avec l’accord de la famille pour l’annonce.</p>
-              <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => aller('communication', rassemblement.id ? `rassemblements/${rassemblement.id}` : `rassemblements/nouveau/${d.id}`)}>
-                {rassemblement.id ? 'Ouvrir le rassemblement' : 'Préparer le rassemblement'}</button>
+              <h2 className="ad-h2">Le dossier de deuil</h2>
+              <p className="small" style={{ margin: 0 }}>Le parcours par étapes, le capitaine, les personnes à appeler, le calendrier, les caisses et l’avis à faire valider par la famille.</p>
+              <button className="btn sm" style={{ justifySelf: 'start' }} onClick={() => aller('deuil', d.id)}>{dossierDeuil.id ? 'Ouvrir le dossier de deuil' : 'Ouvrir le dossier de deuil (première fois)'}</button>
             </section>)}
 
           {d.pour_personne_id && !mineur && (

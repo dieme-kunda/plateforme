@@ -42,6 +42,7 @@ import EcrireAuxMembres from '@/components/admin/EcrireAuxMembres';
 import DecesSignales from '@/components/admin/DecesSignales';
 import OrganiserAccueil from '@/components/actualites/OrganiserAccueil';
 import DonneesPersonnelles from '@/components/admin/DonneesPersonnelles';
+import DossierDeuil from '@/components/deuil/DossierDeuil';
 import Avatar from '@/components/admin/Avatar';
 import './admin.css';
 import './finances.css';
@@ -68,7 +69,7 @@ type Droits = {
 const RUBRIQUES: { k: string; l: string; i: string; sous: Vue[] }[] = [
   { k: 'accueil', l: 'À traiter', i: 'tableau', sous: ['accueil'] },
   { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'deces', 'dossier'] },
-  { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole', 'courrier'] },
+  { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole', 'deuil', 'courrier'] },
   { k: 'activites', l: 'Activités et forum', i: 'scan', sous: ['forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'avenir'] },
   { k: 'communication', l: 'Communication', i: 'annonce', sous: ['ecrire', 'communication', 'une'] },
@@ -87,14 +88,14 @@ function libelle(v: Vue, d: Droits): string {
     poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
     administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
     'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés', une: 'Organiser l’accueil', donnees: 'Données personnelles', organigramme: 'Organigramme',
-    courrier: 'Courrier à trier', 'courrier-service': 'Mise en service du courrier',
+    courrier: 'Courrier à trier', 'courrier-service': 'Mise en service du courrier', deuil: 'Deuils',
   };
   return L[v] ?? v;
 }
 const ICONE: Partial<Record<Vue, string>> = {
   accueil: 'tableau', tableau: 'cible', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
-  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal', organigramme: 'equipe', courrier: 'mail', 'courrier-service': 'mail',
+  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal', organigramme: 'equipe', courrier: 'mail', 'courrier-service': 'mail', deuil: 'dossier',
 };
 
 /** Ce que chaque écran demande (la base refuse de toute façon ce qui n'est pas permis). */
@@ -130,6 +131,8 @@ function permis(v: Vue, d: Droits): boolean {
     // L13 : courrier à trier pour la direction des pôles ; mise en service pour la présidence (et le bureau, qui ne voit que des nombres)
     case 'courrier': return d.dirige;
     case 'courrier-service': return d.direction || d.gouv;
+    // L5 : dossiers de deuil (accompagnant et direction Solidarité ; trésorerie pour les caisses) ; la base tranche
+    case 'deuil': return d.poles.some((p) => p.id === 'solidarite' && p.fonction !== 'jeune_releve') || d.finances;
     default: return false;
   }
 }
@@ -141,7 +144,7 @@ const RESERVE: Partial<Record<Vue, string>> = {
   avenir: 'à la commission du Fonds d’avenir', communication: 'au bureau et au gouvernement', ecrire: 'au bureau (présidence, secrétariat) et au gouvernement',
   poles: 'au gouvernement', equipe: 'au bureau et aux responsables de pôle', guides: 'aux membres des pôles', documents: 'aux pôles et au secrétariat',
   administratif: 'au secrétariat et au gouvernement', offres: 'au pôle Entrepreneuriat', mots: 'au pôle Culture', 'a-revoir': 'aux directions de pôle',
-  tableau: 'au gouvernement', journal: 'au secrétariat et au gouvernement', une: 'aux pôles, à la Communication et au bureau', donnees: 'au secrétariat et au gouvernement', personnes: 'à l’équipe', dossier: 'à l’équipe', pole: 'aux membres d’un pôle', forum: 'aux personnes qui accueillent',
+  tableau: 'au gouvernement', journal: 'au secrétariat et au gouvernement', une: 'aux pôles, à la Communication et au bureau', donnees: 'au secrétariat et au gouvernement', personnes: 'à l’équipe', dossier: 'à l’équipe', pole: 'aux membres d’un pôle', forum: 'aux personnes qui accueillent', deuil: 'au pôle Solidarité et à la trésorerie',
 };
 
 // #vue/paramètre (le paramètre peut contenir « / » : #poles/education/<demande>, #dossier/m/<profil>/<demande>)
@@ -367,6 +370,7 @@ export default function Admin() {
           {vue === 'offres' && ok('offres') && <OffresFamille />}
           {vue === 'a-revoir' && ok('a-revoir') && <ARevoir />}
           {vue === 'organigramme' && ok('organigramme') && <OrganigrammeBo param={param} />}
+          {vue === 'deuil' && ok('deuil') && <DossierDeuil param={param} />}
           {vue === 'courrier' && ok('courrier') && <><h1 className="sr">Courrier à trier</h1><CourrierATrier param={param} /></>}
           {vue === 'courrier-service' && ok('courrier-service') && <><h1 className="sr">Mise en service du courrier</h1><MiseEnService /></>}
         </main>

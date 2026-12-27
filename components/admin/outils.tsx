@@ -5,7 +5,7 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'accueil' | 'personnes' | 'dossier' | 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif' | 'offres' | 'a-revoir' | 'listes' | 'ecrire' | 'deces' | 'une' | 'donnees' | 'organigramme' | 'courrier' | 'courrier-service'; // L4 : écrire aux membres, décès signalés ; intégration : organiser l'accueil (L6), données personnelles (L3) ; organigramme (L12) ; courrier (L13)
+export type Vue = 'accueil' | 'personnes' | 'dossier' | 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif' | 'offres' | 'a-revoir' | 'listes' | 'ecrire' | 'deces' | 'une' | 'donnees' | 'organigramme' | 'courrier' | 'courrier-service' | 'deuil'; // L4 : écrire aux membres, décès signalés ; intégration : organiser l'accueil (L6), données personnelles (L3) ; organigramme (L12) ; courrier (L13) ; deuil (L5)
 
 /** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
 export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };
