@@ -171,7 +171,7 @@ export default function Site() {
   return (
     <>
       <nav className="nav"><div className="w">
-        <a className="marque" href="#haut"><img src="/img/monogramme.png" alt="" /><b>Diémé Kunda</b></a>
+        <a className="marque" href="#haut"><img src="/img/monogramme-96.webp" alt="" /><b>Diémé Kunda</b></a>
         <ul>{NAV.slice(0, 7).map(([h, l]) => <li key={h}><a href={h}>{l}</a></li>)}</ul>
         <Link className="btn sm nav-entrer" href={entrer}>{connecte ? 'Mon espace' : 'Se connecter'}</Link>
         <button className={`burger ${menu ? 'ouvert' : ''}`} aria-expanded={menu} aria-controls="menu-mobile" aria-label={menu ? 'Fermer le menu' : 'Ouvrir le menu'} onClick={() => setMenu(!menu)}><span /><span /><span /></button>

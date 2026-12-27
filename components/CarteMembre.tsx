@@ -28,7 +28,7 @@ export default function CarteMembre({ c, onPresenter }: { c: CarteInfos; onPrese
   return (
     <div className="carte-3d" onPointerMove={bouge} onPointerLeave={repos} style={{ width: '100%' }}>
       <div className={`cm ${active ? '' : 'inactive'}`} ref={ref} style={{ containerType: 'inline-size' }}>
-        <div className="cm-haut"><img src="/img/monogramme.png" alt="" /><div><b>Diémé Kunda</b><span>{c.lignee ? c.lignee.replace(/^.*·\s*/, '') : 'Kunda · la maison'}</span></div>
+        <div className="cm-haut"><img src="/img/monogramme-192.webp" alt="" /><div><b>Diémé Kunda</b><span>{c.lignee ? c.lignee.replace(/^.*·\s*/, '') : 'Kunda · la maison'}</span></div>
           <em>{active ? LIB[c.formule || 'carte_seule'] : 'En attente de paiement'}</em></div>
         <div className="cm-bas">
           <div className="cm-nom"><b>{[c.prenom, c.nom].filter(Boolean).join(' ') || 'Votre nom'}</b>

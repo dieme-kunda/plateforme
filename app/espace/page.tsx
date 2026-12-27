@@ -2,6 +2,7 @@
 import MonProjet from '@/components/avenir/MonProjet';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { desactiverNotifications } from '@/lib/push';
 import { createClient } from '@/lib/supabase/client';
 import EnTete from '@/components/EnTete';
 import MesRessources from '@/components/ressources/MesRessources';
@@ -116,7 +117,7 @@ export default function Espace() {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, []);
 
-  const sortir = async () => { effacerCarte(); await sb.auth.signOut(); router.replace('/'); };
+  const sortir = async () => { effacerCarte(); await desactiverNotifications(sb); await sb.auth.signOut(); router.replace('/'); };
 
   if (!p) return (
     <>

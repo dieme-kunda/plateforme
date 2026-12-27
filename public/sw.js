@@ -4,8 +4,8 @@
    - fichiers /_next/static : cache d'abord (ils ne changent jamais de contenu) ;
    - toute autre page demandée sans réseau : renvoi vers /carte.
    Ne touche jamais aux requêtes vers Supabase ni aux requêtes non GET. */
-const VERSION = 'dk-carte-v2';
-const ESSENTIELS = ['/carte', '/img/monogramme.png', '/manifest.webmanifest', '/img/icon-192.png'];
+const VERSION = 'dk-carte-v3';
+const ESSENTIELS = ['/carte', '/img/monogramme-96.webp', '/img/monogramme-192.webp', '/manifest.webmanifest', '/img/icon-192.png'];
 
 async function precharger() {
   const cache = await caches.open(VERSION);

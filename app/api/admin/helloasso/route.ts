@@ -1,7 +1,7 @@
 // Back-office : vue HelloAsso (paiements reçus, versements, campagnes). Réservé à la trésorerie.
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { helloassoActif, lireCampagnes, lirePaiements, modeTest } from '@/lib/helloasso';
+import { helloassoActif, helloassoEnPause, lireCampagnes, lirePaiements, modeTest } from '@/lib/helloasso';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,7 +11,7 @@ export async function GET() {
   if (!u.user) return NextResponse.json({ erreur: 'Connectez-vous.' }, { status: 401 });
   const { data: ok } = await sb.rpc('est_tresorerie');
   if (!ok) return NextResponse.json({ erreur: 'Réservé au bureau et au pôle Finances.' }, { status: 403 });
-  if (!helloassoActif()) return NextResponse.json({ actif: false });
+  if (!helloassoActif()) return NextResponse.json({ actif: false, pause: helloassoEnPause() });
 
   const [p, c] = await Promise.allSettled([lirePaiements(), lireCampagnes()]);
   const err = (r: PromiseSettledResult<unknown>) => (r.status === 'rejected' ? String((r.reason as Error)?.message ?? r.reason) : null);

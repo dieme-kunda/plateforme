@@ -1,12 +1,13 @@
 // Paiement en ligne : ouvre un paiement HelloAsso pour le membre connecté (le montant est fixé par la base)
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { creerCheckout, helloassoActif, jetonRapprochement, modeTest } from '@/lib/helloasso';
+import { creerCheckout, helloassoActif, helloassoEnPause, jetonRapprochement, modeTest } from '@/lib/helloasso';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  return NextResponse.json({ actif: helloassoActif(), test: helloassoActif() && modeTest() });
+  // En pause (HELLOASSO_PAUSE) : actif=false, les écrans gardent « paiement en ligne bientôt ouvert, payez au forum »
+  return NextResponse.json({ actif: helloassoActif(), pause: helloassoEnPause(), test: helloassoActif() && modeTest() });
 }
 
 const OBJETS = ['carte', 'cotisation_mensuelle', 'cotisation_senior', 'don', 'cotisation_par_carte', 'pour_proche', 'cagnotte'];

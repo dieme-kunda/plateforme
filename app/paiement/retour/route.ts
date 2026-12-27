@@ -1,7 +1,7 @@
 // Retour de HelloAsso : on vérifie le paiement auprès de HelloAsso avant d'écrire le reçu
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { confirmerTout, helloassoActif, jetonRapprochement, lireCheckout, paiementAutorise } from '@/lib/helloasso';
+import { confirmerTout, helloassoConfigure, jetonRapprochement, lireCheckout, paiementAutorise } from '@/lib/helloasso';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
     if (!cagnotte) d.hash = 'paiements';
     return NextResponse.redirect(d);
   };
-  if (!helloassoActif()) return vers(echec ? 'echec' : 'attente');
+  if (!helloassoConfigure()) return vers(echec ? 'echec' : 'attente');
   try {
     const sb = anonyme();
     let intent = Number(url.searchParams.get('checkoutIntentId')) || null;

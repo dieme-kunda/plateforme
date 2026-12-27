@@ -84,6 +84,10 @@ export function messageErreur(e: any): string {
   if (/metier_chk/.test(m)) return 'Le métier doit tenir en 80 caractères.';
   if (/check constraint|invalid input syntax/i.test(m)) return 'Une information n’a pas le bon format. Vérifiez les champs.';
   if (/JWT|not authenticated|Non connecté/i.test(m)) return 'Votre session a expiré. Reconnectez-vous, vos réponses déjà enregistrées sont gardées.';
+  // Refus de droits renvoyé brut par la base (« permission denied for … », « row-level security », code 42501 sans texte) :
+  // jamais de jargon à l'écran. Les refus déjà rédigés en français par nos fonctions (même code 42501) restent affichés tels quels.
+  if (/permission denied|row-level security|insufficient privilege/i.test(m) || (e?.code === '42501' && !/[àâçéèêëîïôûùüœ’]/i.test(m)))
+    return 'Cet enregistrement n’a pas pu se faire. Réessayez ; si cela continue, écrivez à la maison (contactdiemekunda@gmail.com).';
   return m;
 }
 
