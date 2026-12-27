@@ -13,7 +13,7 @@ import { estMineurDate } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, type BilletCache } from '@/app/carte/cache';
 import { SERVICES, carteValable } from '@/lib/donnees';
 import '../espace.css';
-import { type Acces, type Aller, BAS, groupeDe, GROUPES, initialesDe, lib, type Lignee, Picto, type R, RUB, texteLignee, URGENCE, URGENCE_TEL } from '@/components/espace/base';
+import { type Acces, type Aller, BAS, groupeDe, GROUPES, lib, type Lignee, Picto, type R, RUB, texteLignee, URGENCE, URGENCE_TEL } from '@/components/espace/base';
 import { Feuille } from '@/components/espace/commun';
 import { Accueil } from '@/components/espace/Accueil';
 import { Moi } from '@/components/espace/Moi';
@@ -173,7 +173,7 @@ export default function Espace() {
       {!horsLigne && !bloque && (
         <nav className="es-bas" aria-hidden="true">
           {BAS.map((k) => <button key={k} type="button" tabIndex={-1} disabled className={k === 'carte' ? 'es-bas-carte' : undefined}>
-            {k === 'carte' ? <i><Picto n="carte" /></i> : <Picto n={k === 'moi' ? 'moi' : k} />}<span>{GROUPES.find((g) => g.k === k)?.court ?? lib(k).l}</span></button>)}
+            <span className="porte"><Picto n={k} /></span>{k === 'carte' ? 'Ma carte' : GROUPES.find((g) => g.k === k)?.court ?? lib(k).l}</button>)}
         </nav>)}
     </>
   );
@@ -197,8 +197,8 @@ export default function Espace() {
           <nav className="es-cote" aria-label="Mon espace">
             {GROUPES.map((g) => (
               <button key={g.k} aria-current={groupe.k === g.k ? 'page' : undefined} onClick={() => aller(g.k)}>
-                <Picto n={g.k} />{g.l}{g.k === 'messages' && nonLus > 0 && <span className="es-pastille-cote"><span aria-hidden="true">{nonLus > 99 ? '99+' : nonLus}</span><span className="sr">, {nonLus} non lu{nonLus > 1 ? 's' : ''}</span></span>}</button>))}
-            <a className="btn es-cote-carte" href="/carte" style={{ marginTop: 10 }}><Picto n="qr" style={{ width: 24, height: 24, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Présenter ma carte</a>
+                <Picto n={g.k} />{g.l}{g.k === 'messages' && nonLus > 0 && <span className="es-pastille-cote pastille-n"><span aria-hidden="true">{nonLus > 99 ? '99+' : nonLus}</span><span className="sr">, {nonLus} non lu{nonLus > 1 ? 's' : ''}</span></span>}</button>))}
+            <a className="btn es-cote-carte" href="/carte"><Picto n="qr" />Présenter ma carte</a>
             <hr />
             <a className="es-urgence compact es-urg" href={URGENCE_TEL} style={{ textDecoration: 'none', color: 'inherit' }}>
               <span><b>Décès, hospitalisation</b>{URGENCE}</span></a>
@@ -211,7 +211,7 @@ export default function Espace() {
               <nav className="es-sous" aria-label={groupe.l}>
                 {sousVisibles.map((k) => <button key={k} type="button" aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>{lib(k).l}</button>)}
               </nav>)}
-            {groupe.k === 'moi' && onglet !== 'moi' && <button type="button" className="lien es-retour" onClick={() => aller('moi')}>← Moi</button>}
+            {groupe.k === 'moi' && onglet !== 'moi' && <button type="button" className="es-retour" onClick={() => aller('moi')}><Picto n="retour" />Moi</button>}
             {onglet === 'joola' && <ApprendreJoola membre={p.id} />}
             {onglet === 'moi' && <Moi p={p} lignee={lignee} aller={aller} benevole={benevole} installEvt={installEvt} sortir={sortir} recharger={async () => { await charger(); }} />}
             {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} ouvrirActivite={ouvrirActivite} />}
@@ -238,17 +238,9 @@ export default function Espace() {
       </main>
 
       <nav className="es-bas" aria-label="Navigation principale">
-        {BAS.map((k) => k === 'carte' ? (
-          <button key={k} className="es-bas-carte" aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}>
-            <i><Picto n="carte" /></i><span>Ma carte</span></button>
-        ) : k === 'moi' ? (
-          <button key={k} className="es-bas-moi" aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}>
-            <i aria-hidden="true">{initialesDe(p.prenom, p.nom)}</i>Moi</button>
-        ) : (
-          <button key={k} aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}
-            aria-label={k === 'messages' && nonLus > 0 ? `Messages, ${nonLus} non lu${nonLus > 1 ? 's' : ''}` : undefined}>
-            <span className="es-bas-ico"><Picto n={k} />{k === 'messages' && nonLus > 0 && <span className="es-bas-pastille" aria-hidden="true">{nonLus > 99 ? '99+' : nonLus}</span>}</span>
-            {GROUPES.find((g) => g.k === k)?.court ?? lib(k).l}</button>))}
+        {BAS.map((k) => (
+          <button key={k} type="button" className={k === 'carte' ? 'es-bas-carte' : undefined} aria-current={groupe.k === k ? 'page' : undefined} onClick={() => aller(k)}>
+            <span className="porte"><Picto n={k} /></span>{k === 'carte' ? 'Ma carte' : GROUPES.find((g) => g.k === k)?.court ?? lib(k).l}</button>))}
       </nav>
 
       {menu && <Feuille onglet={groupe.k} aller={aller} fermer={fermerMenu} gouv={gouv} backOffice={backOffice} sortir={sortir} />}

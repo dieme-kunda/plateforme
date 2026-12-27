@@ -1,36 +1,36 @@
 /* Sous-écrans de Moi (V8, lot L3). S'appuie sur globals.css (variables, .puces, .puce-choix, .btn, .champ) et
    espace.css (.moi-liste, .moi-inter, .es-lab, .panneau). Téléphone d'abord : cibles de 48 px. */
 .moi-ecran-tete { display: grid; gap: 6px; }
-.moi-ecran-tete h2 { font-size: 28px; line-height: 1.15; margin: 0; }
-.moi-ecran-tete p { margin: 0; font-size: 18px; line-height: 1.45; color: var(--soft); }
+.moi-ecran-tete h2 { font-size: var(--t-h2); line-height: 1.15; margin: 0; }
+.moi-ecran-tete p { margin: 0; font-size: var(--t-texte); line-height: 1.45; color: var(--encre-2); }
 .moi-essai { justify-self: start; margin-top: 12px; min-height: 48px; }
 .moi-cats { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.moi-cat { display: grid; gap: 10px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.moi-cat { display: grid; gap: 10px; padding: 14px 16px; background: var(--blanc); border: 1px solid var(--trait); border-radius: var(--r-champ); }
 .moi-cat > div:first-child { display: grid; gap: 2px; }
-.moi-cat b { font: 600 19px/1.25 var(--serif); }
-.moi-cat small { font-size: 16px; line-height: 1.3; color: var(--soft); }
+.moi-cat b { font: 600 var(--t-texte)/1.25 var(--f-texte); }
+.moi-cat small { font-size: var(--t-meta); line-height: 1.3; color: var(--encre-2); }
 .moi-cat .puces { gap: 8px; }
-.moi-cat .puce-choix { min-height: 48px; font-size: 17px; padding: 8px 14px; }
-.moi-cat .moi-inter { padding: 4px 0 0; min-height: 48px; border-top: 1px solid var(--line); }
+.moi-cat .puce-choix { min-height: 48px; font-size: var(--t-meta); padding: 8px 14px; }
+.moi-cat .moi-inter { padding: 4px 0 0; min-height: 48px; border-top: 1px solid var(--trait); }
 .moi-heures { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; padding: 10px 16px 14px; }
 .moi-heures .champ { flex: 0 1 140px; }
 .moi-heures .champ:only-child, .moi-heures .champ:first-child:nth-last-child(2) { flex-basis: 220px; }
-.moi-heures small { flex: 1 1 200px; font-size: 16px; }
-.moi-urgences { margin: 0; padding: 12px 16px; border-radius: var(--r); background: #fff3ee; border: 1px solid #f0c9bb; font: 600 18px/1.4 var(--serif); color: var(--ink); }
+.moi-heures small { flex: 1 1 200px; font-size: var(--t-meta); }
+.moi-urgences { margin: 0; padding: 12px 16px; border-radius: var(--r-champ); background: #fff3ee; border: 1px solid #f0c9bb; font: 600 var(--t-texte)/1.4 var(--f-texte); color: var(--encre); }
 .moi-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .moi-actions .btn { min-height: 48px; }
 .moi-donnees-liste { display: grid; gap: 10px; }
-.moi-donnee { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+.moi-donnee { background: var(--blanc); border: 1px solid var(--trait); border-radius: var(--r-champ); }
 .moi-donnee > summary { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 16px; cursor: pointer; list-style: none; }
 .moi-donnee > summary::-webkit-details-marker { display: none; }
-.moi-donnee > summary::after { content: '›'; margin-left: auto; font: 400 26px/1 var(--serif); color: var(--bronze); transition: transform .2s; }
+.moi-donnee > summary::after { content: '›'; margin-left: auto; font: 400 var(--t-h3)/1 var(--f-texte); color: var(--bronze); transition: transform .2s; }
 .moi-donnee[open] > summary::after { transform: rotate(90deg); }
-.moi-donnee > summary b { font: 600 19px/1.25 var(--serif); }
+.moi-donnee > summary b { font: 600 var(--t-texte)/1.25 var(--f-texte); }
 .moi-donnee > div { padding: 0 16px 14px; display: grid; gap: 10px; }
 .moi-donnee p { margin: 0; }
 .moi-dl { margin: 0; display: grid; gap: 6px; }
-.moi-dl > div { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
-.moi-dl dt { color: var(--soft); font-size: 16px; }
+.moi-dl > div { display: grid; grid-template-columns: minmax(120px, 40%) 1fr; gap: 10px; padding: 4px 0; border-bottom: 1px dashed var(--trait); }
+.moi-dl dt { color: var(--encre-2); font-size: var(--t-meta); }
 .moi-dl dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 420px) { .moi-dl > div { grid-template-columns: 1fr; gap: 0; } }
 .moi-ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
@@ -38,7 +38,7 @@
 .moi-texte p { margin: 0; line-height: 1.5; }
 .moi-form { display: grid; gap: 12px; }
 .moi-form .btn { justify-self: start; min-height: 48px; }
-.moi-danger { color: var(--err); border-color: var(--err); }
+.moi-danger { color: var(--laterite); border-color: var(--laterite); }
 .moi-ligne-action { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 10px 16px; }
 .moi-ligne-action > span { display: grid; gap: 1px; }
 .moi-ligne-action .btn { min-height: 44px; flex: none; }
@@ -47,5 +47,5 @@
   .moi-donnee { break-inside: avoid; border: 0; }
 }
 .moi-ecran .moi-inter > span { display: grid; gap: 1px; }
-.moi-ecran .moi-inter b { font: 600 18px/1.25 var(--serif); }
-.moi-ecran .moi-inter small { font-size: 16px; line-height: 1.3; color: var(--soft); }
+.moi-ecran .moi-inter b { font: 600 var(--t-texte)/1.25 var(--f-texte); }
+.moi-ecran .moi-inter small { font-size: var(--t-meta); line-height: 1.3; color: var(--encre-2); }

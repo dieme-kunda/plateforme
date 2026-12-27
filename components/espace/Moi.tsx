@@ -82,7 +82,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
   const lig = texteLignee(lignee) ?? (lignee?.kunda || 'Diémé Kunda');
   if (ecran) return (
     <>
-      <button type="button" className="lien es-retour" onClick={() => ouvrir(null)}>← Moi</button>
+      <button type="button" className="es-retour" onClick={() => ouvrir(null)}><Picto n="retour" />Moi</button>
       {ecran === 'notifications' && <EcranNotifications p={p} recharger={recharger} />}
       {ecran === 'donnees' && <EcranDonnees p={p} aller={aller} ouvrir={ouvrir} />}
       {ecran === 'supprimer' && <EcranSupprimer p={p} />}
