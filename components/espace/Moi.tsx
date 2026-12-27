@@ -7,7 +7,8 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { Avatar, ChoixPhoto, PHOTOS_ACTIVES } from '@/components/famille/Photo';
+import { ChoixPhoto, PHOTOS_ACTIVES } from '@/components/famille/Photo';
+import { AvatarV9 } from './ui';
 import { messageErreur, type Fiche as FicheFamille } from '@/components/famille/commun';
 import { toast } from '@/components/Toast';
 import { fmtDate, carteValable } from '@/lib/donnees';
@@ -19,7 +20,7 @@ import MesBesoins from '@/components/besoins/MesBesoins';
 
 /** Une ligne de réglage, comme dans les paramètres d'un téléphone. */
 function Ligne({ n, t, d, f, href }: { n: string; t: string; d?: string; f?: () => void; href?: string }) {
-  const corps = <><Picto n={n} /><span><b>{t}</b>{d && <small>{d}</small>}</span><i aria-hidden="true">›</i></>;
+  const corps = <><Picto n={n} /><span><b>{t}</b>{d && <small>{d}</small>}</span><Picto n="chevron" className="chev" /></>;
   return <li>{href ? <a href={href}>{corps}</a> : <button type="button" onClick={f}>{corps}</button>}</li>;
 }
 function Inter({ choix, basculer, champ, t, d, off }: { choix: R; basculer: (c: string) => void; champ: string; t: string; d?: string; off?: boolean }) {
@@ -82,7 +83,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
   const lig = texteLignee(lignee) ?? (lignee?.kunda || 'Diémé Kunda');
   if (ecran) return (
     <>
-      <button type="button" className="lien es-retour" onClick={() => ouvrir(null)}>← Moi</button>
+      <button type="button" className="es-retour" onClick={() => ouvrir(null)}><Picto n="retour" />Moi</button>
       {ecran === 'notifications' && <EcranNotifications p={p} recharger={recharger} />}
       {ecran === 'donnees' && <EcranDonnees p={p} aller={aller} ouvrir={ouvrir} />}
       {ecran === 'supprimer' && <EcranSupprimer p={p} />}
@@ -94,11 +95,11 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
     <div className="es-pile moi">
       <section className="moi-tete" aria-label="Mon profil">
         <button type="button" className="moi-avatar-b" disabled={!PHOTOS_ACTIVES} onClick={() => setPhotoOuverte(!photoOuverte)} aria-expanded={photoOuverte} aria-label={moiP?.photo ? 'Changer ma photo' : 'Ajouter ma photo'}>
-          <Avatar className="moi-avatar" photo={moiP?.photo} initiales={initialesDe(p.prenom, p.nom)} />
-          {PHOTOS_ACTIVES && <i aria-hidden="true">✎</i>}
+          <AvatarV9 id={moiP?.id ?? p.id} prenom={p.prenom} nom={p.nom} photo={moiP?.photo} taille="xl" />
+          {PHOTOS_ACTIVES && <i aria-hidden="true"><Picto n="crayon" /></i>}
         </button>
         <div>
-          <h2>{p.prenom} {(p.nom ?? '').toUpperCase()}</h2>
+          <h2>{p.prenom} {p.nom}</h2>
           <p>N° {p.numero_membre} · {lig}</p>
           <span className={`pastille ${valide ? 'ok' : 'att'}`}>{valide && p.carte_valide_jusquau ? `Carte active jusqu’au ${fmtDate(p.carte_valide_jusquau, { day: 'numeric', month: 'long', year: 'numeric' })}` : 'Carte à activer'}</span>
         </div>
@@ -142,7 +143,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <li><div className="moi-taille"><span><b>Taille du texte</b><small>« Grand » écrit tout plus gros ; gardé sur votre compte, d’un téléphone à l’autre</small></span>
             <div className="puces" role="group" aria-label="Taille du texte">
               <button type="button" className="puce-choix" aria-pressed={taille === 'normal'} onClick={() => choisirTaille('normal')}>Normal</button>
-              <button type="button" className="puce-choix" aria-pressed={taille === 'grand'} onClick={() => choisirTaille('grand')} style={{ fontSize: 21 }}>Grand</button>
+              <button type="button" className="puce-choix" aria-pressed={taille === 'grand'} onClick={() => choisirTaille('grand')} style={{ fontSize: 20 }}>Grand</button>
             </div></div></li>
           <Ligne n="messages" t="Notifications et e-mails" d="Ce qui sonne, le calme la nuit, les e-mails" f={() => ouvrir('notifications')} />
           <Ligne n="fiche" t="Mes données" d="Tout ce que la maison garde sur vous ; télécharger, corriger" f={() => ouvrir('donnees')} />
@@ -160,7 +161,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
         <ul className="moi-liste">
           <Ligne n="aide" t="Questions fréquentes" f={() => aller('aide')} />
           <Ligne n="accompagne" t="Comment la maison accompagne" f={() => aller('accompagne')} />
-          <li><a href={URGENCE_TEL} className="moi-urgence"><Picto n="aide" /><span><b>Décès, hospitalisation</b><small>Appeler la maison : {URGENCE}</small></span><i aria-hidden="true">›</i></a></li>
+          <li><a href={URGENCE_TEL} className="moi-urgence"><Picto n="tel" /><span><b>Décès, hospitalisation</b><small>Appeler la maison : {URGENCE}</small></span><Picto n="chevron" className="chev" /></a></li>
         </ul>
         <p className="muted small" style={{ margin: '12px 0 0' }}><a className="lien" href="/mentions-legales">Vos données et vos droits</a> · <button type="button" className="lien" onClick={() => ouvrir('supprimer')}>Supprimer mon compte</button></p>
       </section>

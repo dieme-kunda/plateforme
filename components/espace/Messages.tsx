@@ -14,7 +14,7 @@ import { fmtDate, fmtHeure } from '@/lib/donnees';
 import { toast } from '@/components/Toast';
 import { confirmer } from '@/components/Confirmer';
 import { messageErreur } from '@/components/famille/commun';
-import { type Aller, initialesDe, Picto, type R } from './base';
+import { type Aller, initialesDe, Picto, type R, teinteDe } from './base';
 import { BandeauCarte } from './Paiements';
 import './messages.css';
 
@@ -31,6 +31,15 @@ const fonctionAbsente = (e: any) => /does not exist|PGRST202|Could not find the 
 
 const ini = (nom: string) => { const m = nom.trim().split(/\s+/); return initialesDe(m[0], m.length > 1 ? m[m.length - 1] : ''); };
 
+/** Avatar d'une conversation (V9) : personnes en rond teinté, maison, pôles et salons en carré arrondi. */
+function AvConv({ c, taille = 'l' }: { c: Conv; taille?: 's' | 'l' }) {
+  if (c.section === 'prive') return <span className={`av ${taille}`} data-t={teinteDe(c.autre_id ?? c.nom)} aria-hidden="true">{ini(c.nom)}</span>;
+  if (c.section === 'salon') return <span className={`av ${taille} salon`} data-t="3" aria-hidden="true"><Picto n="groupe" /></span>;
+  return <span className={`av ${taille} pole`} aria-hidden="true"><Picto n={c.section === 'annonces' ? 'accueil' : c.pole_id === 'juridique' ? 'balance' : 'pole'} /></span>;
+}
+type FiltreConv = 'tout' | 'non_lus' | 'prive' | 'pole' | 'salon';
+const FILTRES_CONV: [FiltreConv, string][] = [['tout', 'Tout'], ['non_lus', 'Non lus'], ['prive', 'Personnes'], ['pole', 'Pôles'], ['salon', 'Salons']];
+
 // Dernier état connu de la liste : réaffiché tout de suite au retour sur Messages, puis actualisé
 let cacheListe: Conv[] | null = null;
 
@@ -41,9 +50,18 @@ function quandCourt(d?: string | null) {
   const jour = (x: Date) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(x);
   const ecart = (+new Date(jour(maintenant)) - +new Date(jour(t))) / 864e5;
   if (ecart <= 0) return fmtHeure(d);
-  if (ecart === 1) return 'hier';
-  if (ecart < 7) return fmtDate(d, { weekday: 'long' });
+  if (ecart === 1) return 'Hier';
+  if (ecart < 7) { const j = fmtDate(d, { weekday: 'short' }); return j.charAt(0).toUpperCase() + j.slice(1); }
   return fmtDate(d, { day: 'numeric', month: 'short' });
+}
+
+/** Séparateur de jour : « Aujourd'hui », « Hier », sinon « lundi 22 décembre ». */
+function jourLisible(d: string) {
+  const jour = (x: Date) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(x);
+  const ecart = (+new Date(jour(new Date())) - +new Date(jour(new Date(d)))) / 864e5;
+  if (ecart <= 0) return 'Aujourd’hui';
+  if (ecart === 1) return 'Hier';
+  return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 function depuisCanaux(l: R[], moi: string): Conv[] {
@@ -60,6 +78,7 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
   const [liste, setListe] = useState<Conv[] | null>(cacheListe);
   const [ouvert, setOuvert] = useState<string | null>(canalInitial ?? null);
   const [recherche, setRecherche] = useState('');
+  const [filtre, setFiltre] = useState<FiltreConv>('tout');
   const pousse = useRef(false); // l'entrée d'historique du fil vient de cet écran (Retour = history.back())
 
   const charger = useCallback(async () => {
@@ -96,49 +115,66 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
   }
 
   const q = recherche.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const filtres = (liste ?? []).filter((c) => !q || c.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
-  const sections: [string, string, Conv[]][] = [
-    ['prive', 'Conversations', filtres.filter((c) => c.section === 'prive')],
-    ['salon', 'Salons de la maison', filtres.filter((c) => c.section === 'salon' || c.section === 'annonces').sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99))],
-    ['pole', 'Pôles', filtres.filter((c) => c.section === 'pole').sort((a, b) => (a.ordre ?? 99) - (b.ordre ?? 99))],
-  ];
-  const total = (liste ?? []).filter((c) => !c.bloque).reduce((n, c) => n + (c.non_lus || 0), 0);
+  const tous = liste ?? [];
+  const cherches = tous.filter((c) => !q || c.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
+  // Annonces épinglées en tête, puis les conversations par dernier message (ordre de la base)
+  const ranges = [...cherches.filter((c) => c.section === 'annonces'), ...cherches.filter((c) => c.section !== 'annonces')];
+  const visibles = ranges.filter((c) => filtre === 'tout' ? true : filtre === 'non_lus' ? c.non_lus > 0 && !c.bloque
+    : filtre === 'salon' ? c.section === 'salon' || c.section === 'annonces' : c.section === filtre);
+  const total = tous.filter((c) => !c.bloque).reduce((n, c) => n + (c.non_lus || 0), 0);
+  const nbNonLues = tous.filter((c) => c.non_lus > 0 && !c.bloque).length;
+  const libFiltre = FILTRES_CONV.find(([k]) => k === filtre)?.[1] ?? '';
 
   return (
     <div className="msg-liste-ecran">
       <div className="msg-tete">
         <h1 tabIndex={-1}>Messages{total ? <span className="sr">, {total} non lu{total > 1 ? 's' : ''}</span> : null}</h1>
-        {valide && <button type="button" className="btn sm msg-ecrire" onClick={() => aller('repertoire')}><Picto n="plus" />Écrire à quelqu’un</button>}
+        {valide && <button type="button" className="btn-icone doux msg-ecrire" onClick={() => aller('repertoire')} aria-label="Nouveau message : choisir quelqu’un dans le répertoire" title="Nouveau message"><Picto n="crayon" /></button>}
       </div>
       {!valide && <BandeauCarte aller={aller} texte="Votre carte est en attente : vous lisez déjà les annonces officielles. Les salons de la maison, pour écrire à la famille, s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau)." />}
-      {(liste?.length ?? 0) > 6 && (
-        <label className="msg-recherche"><span className="sr">Chercher une conversation</span>
-          <input className="input" type="search" placeholder="Chercher un nom, un salon…" value={recherche} onChange={(e) => setRecherche(e.target.value)} /></label>)}
+      <label className="recherche msg-recherche"><Picto n="loupe" /><span className="sr">Chercher une personne, un salon</span>
+        <input className="input" type="search" placeholder="Chercher une personne, un salon" value={recherche} onChange={(e) => setRecherche(e.target.value)} /></label>
+      <div className="filtres" role="group" aria-label="Trier les conversations">
+        {FILTRES_CONV.map(([k, l]) => (
+          <button key={k} type="button" className="filtre" aria-pressed={filtre === k} onClick={() => setFiltre(k)}>
+            {l}{k === 'non_lus' && nbNonLues > 0 && <span className="compte" aria-hidden="true">{nbNonLues}</span>}
+            {k === 'non_lus' && nbNonLues > 0 && <span className="sr"> ({nbNonLues})</span>}</button>))}
+      </div>
       {liste === null ? (
-        <ul className="msg-liste" aria-busy="true" aria-label="Chargement des conversations">{[0, 1, 2, 3].map((k) => <li key={k} className="msg-squel" aria-hidden="true"><span /><span /></li>)}</ul>
-      ) : sections.map(([k, titre, l]) => (l.length || (k === 'prive' && valide && !q)) ? (
-        <section key={k} className="msg-section" aria-labelledby={`msg-s-${k}`}>
-          <h2 id={`msg-s-${k}`} className="msg-section-t">{titre}</h2>
-          {l.length === 0 ? <p className="msg-vide">Pas encore de conversation. Retrouvez quelqu’un dans le <button type="button" className="lien" onClick={() => aller('repertoire')}>répertoire</button> et touchez « Écrire ».</p> : (
-            <ul className="msg-liste">
-              {l.map((c) => (
-                <li key={c.id}>
-                  <button type="button" className={`msg-ligne${c.non_lus ? ' non-lu' : ''}${c.bloque ? ' bloque' : ''}`} onClick={() => ouvrir(c.id)}>
-                    <span className={`msg-av msg-av-${c.section}`} aria-hidden="true">
-                      {c.section === 'annonces' ? <Picto n="partager" /> : c.section === 'pole' ? <Picto n="famille-s" /> : c.section === 'salon' ? 'DK' : ini(c.nom)}
-                    </span>
-                    <span className="msg-corps">
-                      <span className="msg-ligne1"><b className="msg-nom">{c.nom}</b><time className="msg-heure" dateTime={c.dernier_le ?? undefined}>{quandCourt(c.dernier_le)}</time></span>
-                      <span className="msg-ligne2">
-                        <span className="msg-apercu">{c.bloque ? 'Membre bloqué' : c.dernier_contenu ? `${c.dernier_moi ? 'Vous' : c.section === 'prive' ? '' : c.dernier_auteur ?? ''}${(c.dernier_moi || c.section !== 'prive') && c.dernier_auteur ? ' : ' : ''}${c.dernier_contenu}` : c.section === 'annonces' ? 'Les informations officielles de la maison' : 'Aucun message pour l’instant'}</span>
-                        {c.non_lus > 0 && !c.bloque && <span className="msg-pastille"><span aria-hidden="true">{c.non_lus > 98 ? '99+' : c.non_lus}</span><span className="sr">{c.non_lus} non lu{c.non_lus > 1 ? 's' : ''}</span></span>}
-                      </span>
-                    </span>
-                  </button>
-                </li>))}
-            </ul>)}
-        </section>) : null)}
-      {liste !== null && liste.length === 0 && <p className="msg-vide">Aucun salon ouvert pour vous pour le moment.</p>}
+        <ul className="msg-liste" aria-busy="true" aria-label="Chargement des conversations">{[0, 1, 2, 3].map((k) => <li key={k} className="msg-squel" aria-hidden="true"><span className="squel o" /><span><span className="squel l1" /><span className="squel l2" /></span></li>)}</ul>
+      ) : visibles.length ? (
+        <ul className="msg-liste" aria-label={filtre === 'tout' ? 'Conversations' : `Conversations : ${libFiltre}`}>
+          {visibles.map((c) => {
+            const nl = c.non_lus > 0 && !c.bloque;
+            const apercu = c.bloque ? 'Membre bloqué' : c.dernier_contenu
+              ? `${c.dernier_moi ? '' : c.section === 'prive' ? '' : c.dernier_auteur ? `${c.dernier_auteur.split(' ')[0]} : ` : ''}${c.dernier_contenu}`
+              : c.section === 'annonces' ? 'Les informations officielles de la maison' : 'Aucun message pour l’instant';
+            return (
+              <li key={c.id}>
+                <button type="button" className={`msg-ligne${nl ? ' non-lu' : ''}${c.bloque ? ' bloque' : ''}`} onClick={() => ouvrir(c.id)}>
+                  <AvConv c={c} />
+                  <span className="msg-corps">
+                    <b className="msg-nom">{c.nom}{c.section === 'annonces' && <><Picto n="epingle" className="msg-epingle" /><span className="sr"> (épinglé)</span></>}</b>
+                    <span className="msg-apercu">{c.dernier_moi && c.dernier_contenu && !c.bloque && <><Picto n="coche" className="msg-coche" /><span className="sr">Vous : </span></>}{apercu}</span>
+                  </span>
+                  <span className="msg-cote">
+                    <time className="msg-heure" dateTime={c.dernier_le ?? undefined}>{quandCourt(c.dernier_le)}</time>
+                    {nl && <span className="msg-pastille"><span aria-hidden="true">{c.non_lus > 98 ? '99+' : c.non_lus}</span><span className="sr">{c.non_lus} non lu{c.non_lus > 1 ? 's' : ''}</span></span>}
+                  </span>
+                </button>
+              </li>);
+          })}
+        </ul>
+      ) : filtre !== 'tout' || q ? (
+        <div className="vide"><h3>{filtre === 'non_lus' && !q ? 'Tout est lu' : 'Aucune conversation ici'}</h3>
+          <p>{q ? `Personne ne correspond à « ${recherche.trim()} ».` : filtre === 'non_lus' ? 'Vous avez lu tous vos messages.' : `Aucune conversation dans « ${libFiltre} ».`}</p>
+          <button type="button" className="btn o" onClick={() => { setFiltre('tout'); setRecherche(''); }}>{q ? `Retirer « ${recherche.trim()} »` : 'Voir toutes les conversations'}</button></div>
+      ) : (
+        <div className="vide"><span className="rond" aria-hidden="true"><Picto n="bulle" /></span>
+          <h3>Personne ne vous a encore écrit</h3>
+          <p>Retrouvez quelqu’un de la famille dans le répertoire et touchez « Écrire ».</p>
+          {valide && <button type="button" className="btn" onClick={() => aller('repertoire')}>Ouvrir le répertoire</button>}</div>
+      )}
     </div>
   );
 }
@@ -242,7 +278,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
   const groupes = useMemo(() => {
     const g: { jour: string; m: Msg[] }[] = [];
     (msgs ?? []).forEach((m) => {
-      const j = fmtDate(m.created_at, { weekday: 'long', day: 'numeric', month: 'long' });
+      const j = jourLisible(m.created_at);
       if (g.length && g[g.length - 1].jour === j) g[g.length - 1].m.push(m); else g.push({ jour: j, m: [m] });
     });
     return g;
@@ -252,11 +288,11 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
   return (
     <div className="msg-fil-ecran" ref={ecran}>
       <header className="msg-fil-tete">
-        <button type="button" className="msg-retour" onClick={fermer} aria-label="Revenir à la liste des messages"><span aria-hidden="true">‹</span><span className="msg-retour-l">Messages</span></button>
-        <span className={`msg-av msg-av-${conv.section}`} aria-hidden="true">{conv.section === 'annonces' ? <Picto n="partager" /> : conv.section === 'pole' ? <Picto n="famille-s" /> : conv.section === 'salon' ? 'DK' : ini(conv.nom)}</span>
+        <button type="button" className="msg-retour" onClick={fermer} aria-label="Revenir à la liste des messages"><Picto n="retour" /><span className="msg-retour-l">Messages</span></button>
+        <AvConv c={conv} taille="s" />
         <span className="msg-fil-nom"><h1 tabIndex={-1}>{conv.nom}</h1>
-          <small>{conv.section === 'prive' ? 'Conversation privée : vous deux seulement' : conv.description || (conv.section === 'annonces' ? 'Informations officielles' : 'Salon de la maison')}</small></span>
-        {conv.section === 'prive' && conv.autre_id && <button type="button" className="msg-opt-tete" onClick={() => setAction('canal')} aria-label={`Options de la conversation avec ${conv.nom}`}>⋯</button>}
+          <small>{conv.section === 'prive' ? 'Conversation privée, vous deux seulement' : conv.description || (conv.section === 'annonces' ? 'Informations officielles' : 'Salon de la maison')}</small></span>
+        {conv.section === 'prive' && conv.autre_id && <button type="button" className="btn-icone msg-opt-tete" onClick={() => setAction('canal')} aria-label={`Options de la conversation avec ${conv.nom}`}><Picto n="points" /></button>}
       </header>
 
       <div className="msg-defil" ref={defil} onScroll={(e) => { const el = e.currentTarget; enBas.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
@@ -270,18 +306,20 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
               <li key={g.jour} className="msg-jour-bloc">
                 <span className="msg-jour">{g.jour}</span>
                 <ol className="msg-fil">
-                  {g.m.map((m) => {
+                  {g.m.map((m, k) => {
                     const moi = m.auteur_id === p.id;
+                    const suite = k > 0 && g.m[k - 1].auteur_id === m.auteur_id;
                     return (
-                      <li key={m.id} className={`msg-bulle${moi ? ' moi' : ''}${m.retire_le ? ' retire' : ''}${m.etat ? ` ${m.etat}` : ''}`} {...gestes(m)}>
-                        {!moi && conv.section !== 'prive' && <b className="msg-auteur">{m.auteur_nom}</b>}
+                      <li key={m.id} className={`msg-bulle${moi ? ' moi' : ' recu'}${suite ? ' suite' : ''}${m.retire_le ? ' retire' : ''}${m.etat ? ` ${m.etat}` : ''}`} {...gestes(m)}>
+                        {!moi && !suite && conv.section !== 'prive' && <b className="msg-auteur">{m.auteur_nom}</b>}
                         <p>{m.contenu}</p>
                         <span className="msg-pied">
                           {m.etat === 'envoi' ? <span>Envoi…</span>
                             : m.etat === 'erreur' ? <><span className="msg-err">Non envoyé</span><button type="button" className="lien" onClick={() => envoyer(m.contenu, m.id)}>Réessayer</button>
                               <button type="button" className="lien" onClick={() => setMsgs((l) => (l ?? []).filter((x) => x.id !== m.id))}>Effacer</button></>
                             : <time dateTime={m.created_at}>{fmtHeure(m.created_at)}</time>}
-                          {!m.etat && !m.retire_le && <button type="button" className="msg-opt" onClick={() => setAction(m)} aria-label={`Options du message${moi ? '' : ` de ${m.auteur_nom}`}`}>⋯</button>}
+                          {moi && !m.etat && !m.retire_le && <span className="msg-accuse"><Picto n="coche" /><span className="sr">envoyé</span></span>}
+                          {!m.etat && !m.retire_le && <button type="button" className="msg-opt" onClick={() => setAction(m)} aria-label={`Options du message${moi ? '' : ` de ${m.auteur_nom}`}`}><Picto n="points" /></button>}
                         </span>
                       </li>);
                   })}
@@ -298,9 +336,9 @@ function Fil({ p, conv, valide, aller, fermer, recharger }: { p: R; conv: Conv; 
           ) : ecrire ? (
             <form onSubmit={soumettre} className="msg-composer">
               <label className="sr" htmlFor="msg-texte">Votre message à {conv.nom}</label>
-              <textarea id="msg-texte" ref={champ} className="input" value={texte} maxLength={4000} rows={1} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message…"
+              <textarea id="msg-texte" ref={champ} className="input" value={texte} maxLength={4000} rows={1} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire un message"
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.innerWidth > 900) { e.preventDefault(); (e.currentTarget.form as HTMLFormElement).requestSubmit(); } }} />
-              <button className="btn msg-envoyer" disabled={!texte.trim()} aria-label="Envoyer"><span aria-hidden="true">➤</span><span className="msg-envoyer-l">Envoyer</span></button>
+              <button className="msg-envoyer" disabled={!texte.trim()} aria-label="Envoyer"><Picto n="envoyer" /></button>
             </form>
           ) : <p className="msg-info">Salon en lecture seule : le gouvernement y publie les informations officielles.</p>}
       </div>

@@ -1,5 +1,6 @@
 'use client';
 import { Avatar, ChoixPhoto } from './Photo';
+import { teinteDe } from '@/components/espace/base';
 /* Ma famille : foyer, racines, fratrie, demandes de rattachement.
    Données : ma_fiche_famille() ; écritures : ajouter_*, modifier_personne, retirer_personne,
    retirer_du_foyer, demander_rattachement, repondre_rattachement, annuler_rattachement.
@@ -126,7 +127,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
     return (
       <details key={p.id} className={`fa-ligne ${moiMeme ? 'moi' : ''} ${p.decede ? 'defunt' : ''}`} ref={(el) => { if (el && aRetirer === p.id) el.open = true; }}>
         <summary>
-          <Avatar className="fa-initiales" photo={masque ? null : p.photo} initiales={masque ? '·' : initiales(p.prenom, p.nom_usage || p.nom)} />
+          <span className="av-t" data-t={teinteDe(p.id)}><Avatar className="fa-initiales" photo={masque ? null : p.photo} initiales={masque ? '·' : initiales(p.prenom, p.nom_usage || p.nom)} /></span>
           <span className="fa-ligne-txt">
             <b className="fa-nom">{masque ? 'Fiche privée' : nomComplet(p) || '—'}{p.decede && <span className="fa-decede"> · {decedeTexte(p)}</span>}{p.est_membre && !moiMeme && <i className="fa-pt-membre" title="Membre inscrit" role="img" aria-label="membre inscrit" />}</b>
             <span className="fa-sous">{sous}</span>

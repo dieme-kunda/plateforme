@@ -7,6 +7,7 @@ import '@fontsource/eb-garamond/500.css';
 import '@fontsource/eb-garamond/600.css';
 import '@fontsource/barlow-condensed/500.css';
 import '@fontsource/barlow-condensed/600.css';
+import './jetons-v9.css';
 import './globals.css';
 import MiseAJour from '@/components/MiseAJour';
 import Toasts from '@/components/Toast';
