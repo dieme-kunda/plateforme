@@ -195,7 +195,7 @@ export default function TriContenus({ pole, propositions, compter }: { pole?: st
                 <ul className="tri-liste">{visibles.map((x) => (
                   <li key={x.cle} className={`tc-ligne${coches.has(x.cle) ? ' choisi' : ''}${onglet === 'trier' ? '' : ' sans-case'}`}>
                     {onglet === 'trier' && <label className="case-bo"><input type="checkbox" checked={coches.has(x.cle)} onChange={() => basculer(x)} /><span className="sr">Choisir « {x.titre} »</span></label>}
-                    <button type="button" className="tc-ouvrir" onClick={() => setLecture(x)} aria-haspopup="dialog">
+                    <button type="button" className="tc-ouvrir" onClick={() => setLecture(x)} aria-haspopup="dialog" title={x.titre}>
                       <b className="tc-titre">{x.titre}</b>
                       <small><span className="etiquette-pole">{poleCourt(x.pole_id)}</span>{x.objet !== 'ressource' && ` · ${NOM_TYPE[x.objet]}`} · <span className={x.alerte ? 'tc-motif alerte' : 'tc-motif'}>{x.motif}</span></small>
                     </button>

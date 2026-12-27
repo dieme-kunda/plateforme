@@ -46,7 +46,7 @@ button, input, select, textarea { font-family: inherit; }
 .muted { color: var(--encre-2); }
 .small { font-size: var(--t-meta); color: var(--encre-2); }
 :focus-visible { outline: 3px solid var(--bronze); outline-offset: 3px; }
-.sr, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sr, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; top: 0; left: 0; margin: -1px; } /* V9 correctifs : top/left fixés, sinon un texte masqué dans une carte d'un carrousel élargissait la page */
 /* Icône à trait (sprite V9 : 24 px, trait 1,75, bouts ronds) */
 .ic { width: var(--icone); height: var(--icone); fill: none; stroke: currentColor; stroke-width: var(--icone-trait); stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
@@ -365,7 +365,7 @@ textarea.input { min-height: 120px; resize: vertical; }
 .vm-nom { font: 650 22px/1.1 var(--f-titre); font-variation-settings: var(--titre-axes); letter-spacing: .01em; }
 .vm-pole { font: 700 15px/1.2 var(--f-texte); color: var(--sable); overflow-wrap: anywhere; }
 .vm-date { font: 600 15px/1.3 var(--f-texte); color: var(--kapok); opacity: .9; overflow-wrap: anywhere; }
-.vm-demo, .etq-demo { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--mil, #C98A1B); color: #1B1405; font: 800 15px/1.2 var(--f-texte); letter-spacing: .02em; text-transform: uppercase; }
+.vm-demo, .etq-demo { display: inline-flex; align-items: center; justify-self: start; align-self: start; width: max-content; max-width: 100%; padding: 3px 10px; border-radius: 999px; background: var(--mil, #6B4A0E); color: #fff; font: 800 15px/1.2 var(--f-texte); letter-spacing: .02em; text-transform: uppercase; }
 .fil-carte.avec-marque { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: stretch; }
 .fil-carte.avec-marque .vm { grid-row: 1; border-radius: 0; }
 .fil-carte.avec-marque .fil-corps { grid-row: 2; align-self: end; }
@@ -377,7 +377,7 @@ textarea.input { min-height: 120px; resize: vertical; }
   .fil-carte.avec-marque .vm-nom { font-size: 28px; }
 }
 .fil-carte.avec-marque .fil-voile { display: none; }
-.fil-etiquettes .fil-demo { background: var(--mil, #C98A1B) !important; color: #1B1405 !important; font-weight: 800; text-transform: uppercase; } /* !important : passe devant les teintes .illus / .avec-image (étiquette Démo toujours lisible) */
+.fil-etiquettes .fil-demo { background: var(--mil, #6B4A0E) !important; color: #fff !important; font-weight: 800; text-transform: uppercase; } /* !important : passe devant les teintes .illus / .avec-image (étiquette Démo toujours lisible) */
 /* V9 correctifs : un mot très long (adresse e-mail, lien, numéro DOS-…) passe à la ligne au lieu de sortir de son cadre */
 body { overflow-wrap: break-word; }
 .res-carte, .res-carte p, .em-piece-nom, .ad-item-txt, .rangee-txt, .at-titre, .at-meta, .champ small, .lien-bo { overflow-wrap: anywhere; min-width: 0; }
