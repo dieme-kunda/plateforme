@@ -1020,3 +1020,81 @@ html .ad .rep-dossier { display: none; }
 .rep-outils .puces .puce-choix { flex: none; }
 @media (min-width: 980px) { .rep-outils .puces, .ad-sous { flex-wrap: wrap; margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; } }
 @media (max-width: 599px) { .rep-intro { display: none; } }
+
+/* ---------- Vues harmonisées (finances, équipe, journal, organiser l'accueil, organigramme, courrier) ---------- */
+.ad .fin-onglets button { min-height: 48px; padding: 0 16px; border-radius: var(--r-rond); border: 1.5px solid var(--trait-fort); font: 600 var(--t-meta) var(--f-texte); }
+.ad .fin-onglets button[aria-pressed=true], .ad .fin-onglets button[aria-current=page], .ad .fin-onglets button[aria-selected=true] { background: var(--nuit); border-color: var(--nuit); color: var(--encre-sur-nuit); }
+.ad .fin-tuile { border: 0; box-shadow: var(--ombre-1); border-radius: var(--r-carte); min-height: 0; }
+.ad .fin-tuile.ok { box-shadow: inset 0 4px 0 var(--riziere), var(--ombre-1); }
+.ad .fin-tuile.att { box-shadow: inset 0 4px 0 var(--mil), var(--ombre-1); }
+.ad .fin-tuile.err { box-shadow: inset 0 4px 0 var(--laterite), var(--ombre-1); }
+.ad .fin-graph, .ad .fin-cr > div, .ad .fin-campagnes li { border: 0; box-shadow: var(--ombre-1); border-radius: var(--r-carte); }
+.ad .fin-ligne { border: 0; box-shadow: inset 4px 0 0 var(--nuit), var(--ombre-1); border-radius: var(--r-champ); }
+.ad .fin-ligne.rembourse { box-shadow: inset 4px 0 0 var(--laterite), var(--ombre-1); background: var(--blanc); }
+.ad .fin-alerte { border: 0; background: var(--laterite-fond); }
+.ad .fin-barre-collante { border: 0; box-shadow: var(--ombre-2); border-radius: 18px; }
+.ad .eq-poste { border: 0; border-radius: var(--r-carte); box-shadow: var(--ombre-1); }
+.ad .eq-poste.vide { background: var(--banco); box-shadow: none; }
+.ad .eq-poste-l, .ad .eq-fonction-l { font: 600 var(--t-meta) var(--f-texte); color: var(--bronze-texte); filter: none; }
+.ad .eq-poste-nom { font: 700 var(--t-h3)/1.15 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.ad .eq-pole, .ad .eq-bloc { border: 0; border-radius: var(--r-carte); box-shadow: var(--ombre-1); }
+.ad .eq-pole { box-shadow: inset 5px 0 0 var(--pc), var(--ombre-1); }
+.ad .eq-pers, .ad .eq-acces { background: var(--kapok); }
+.ad .eq-init { background: var(--av-indigo-f); color: var(--av-indigo-t); font: 600 16px/1 var(--f-titre); }
+.ad .eq-nom b { font: 600 var(--t-texte)/1.25 var(--f-texte); }
+.ad .eq-nom em { font-size: var(--t-meta); }
+.ad .eq-choix button { border: 0; box-shadow: var(--ombre-1); }
+.ad .eq-manque { border: 1.5px dashed var(--trait-fort); }
+.ad .eq-messages p { border: 0; box-shadow: var(--ombre-2); }
+.ad .jr-onglets { border-bottom-color: var(--trait); }
+.ad .jr-onglets button { font: 600 var(--t-meta) var(--f-texte); color: var(--encre-2); }
+.ad .jr-onglets button[aria-selected=true] { color: var(--nuit); border-bottom-color: var(--nuit); }
+.ad .jr-chiffres li, .ad .jr-filtres { border: 0; box-shadow: var(--ombre-1); border-radius: var(--r-champ); }
+.ad .jr-chiffres b { font: 700 26px/1.1 var(--f-titre); font-variation-settings: var(--titre-axes); }
+.ad .jr-chiffres small { font: 600 15px var(--f-texte); color: var(--bronze-texte); }
+.ad .jr-groupes time small { font-size: 15px; }
+.ad .oa { display: grid; gap: 12px; }
+.ad .oa-titre { font: 700 var(--t-h2)/1.1 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.ad .oa-sous { font: 650 var(--t-fort)/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); text-transform: none; letter-spacing: 0; color: var(--nuit); margin-top: 14px; }
+.ad .oa-ligne { border: 0; box-shadow: var(--ombre-1); border-radius: var(--r-champ); }
+.ad .oa-rang { background: var(--nuit); color: var(--encre-sur-nuit); font: 700 15px var(--f-texte); }
+.ad .oa-txt small { font-size: var(--t-meta); color: var(--encre-2); }
+.ad .oa-fleches button { border-radius: var(--r-rond); border-color: var(--trait-fort); }
+.ad .pa-rub { text-transform: none; letter-spacing: 0; }
+.ad .cr-carte.doux code, .ad .cr code { font-size: 15px; }
+.ad .doc-carte, .ad .dadm-doc, .ad .mj-carte, .ad .ad-pole-carte, .ad .doc-dossier, .ad .rv-liste > li, .ad .em-liste li { border-color: transparent; box-shadow: var(--ombre-1); }
+.ad .mj-mot { font: 700 26px/1.1 var(--f-titre); font-variation-settings: "SOFT" 100, "WONK" 1; }
+.ad .ad-pole-nom b { font: 650 var(--t-fort)/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.ad .ad-pole-mini { font-size: var(--t-meta); }
+.ad .ad-pole-ouvrir { font: 600 var(--t-meta) var(--f-texte); }
+.ad .ad-repartition li { background: var(--kapok); font-size: var(--t-meta); }
+.ad .cm-liste { border: 0; box-shadow: var(--ombre-2); }
+.ad .cm-liste b, .ad .cm-choisi b { font: 700 var(--t-texte) var(--f-texte); }
+.ad .cm-liste span, .ad .cm-choisi span { font-size: var(--t-meta); }
+.ad .em-qui b { font: 700 var(--t-texte) var(--f-texte); }
+.ad .em-qui span { font-size: var(--t-meta); }
+.ad .dadm-ico, .ad .doc-type { background: var(--nuit); color: var(--sable); font: 700 15px/1 var(--f-texte); }
+.ad .dadm-txt b, .ad .doc-dossier b { font: 650 var(--t-texte)/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); }
+.ad .dadm-txt span, .ad .doc-dossier > span:not(.doc-dossier-ico) { font-size: var(--t-meta); }
+.ad .ad-compteur b { font: 700 26px/1 var(--f-titre); }
+.ad .oa { background: none; padding: 0; border-radius: 0; }
+/* Mode Forum (plein écran sombre) : boutons lisibles sur la nuit */
+html .ad .forum .btn { background: var(--kapok); border-color: var(--kapok); color: var(--nuit); }
+html .ad .forum .btn.o, html .ad .forum .btn.contour { background: transparent; border-color: rgba(243,234,223,.55); color: var(--encre-sur-nuit); }
+html .ad .forum .feuille .btn { background: var(--nuit); border-color: var(--nuit); color: var(--encre-sur-nuit); }
+html .ad .forum .feuille .btn.o { background: var(--blanc); border-color: var(--nuit); color: var(--nuit); }
+.ad .forum-haut, .ad .forum-bas, .ad .forum-entrees { background: var(--nuit); }
+.ad .forum-modes { background: var(--nuit-2); }
+.ad .forum-compteur b { font: 700 40px/1 var(--f-titre); }
+/* Feuille « Plus » : rangées compactes dans une carte blanche */
+.ad .ad-plus { gap: 0; background: var(--blanc); border-radius: var(--r-carte); box-shadow: var(--ombre-1); padding: 4px 6px; }
+.ad .ad-plus .ad-ligne-membre { box-shadow: none; min-height: 56px; border-radius: var(--r-champ); }
+.ad .ad-plus li + li .ad-ligne-membre { border-top: 1px solid var(--trait); border-radius: 0; }
+.ad .ad-plus .ad-ligne-membre[aria-current=page] { background: var(--banco); }
+.ad .ad-plus .ad-ligne-membre:hover { box-shadow: none; background: var(--kapok); }
+.ad .ad-plus .ad-compte { background: var(--riziere); color: #fff; }
+/* Rangées de filtres : une seule ligne qui défile sur téléphone (hors feuilles) */
+@media (max-width: 979px) {
+  .ad-page .puces[role=group]:not(.feuille .puces) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left: calc(-1 * var(--marge)); margin-right: calc(-1 * var(--marge)); padding: 0 var(--marge) 2px; }
+  .ad-page .puces[role=group]:not(.feuille .puces) > * { flex: none; }
+}
