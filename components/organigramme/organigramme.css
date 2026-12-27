@@ -1,37 +1,9 @@
 /* =====================================================================
-   Organigramme (lot L12) : style V9 appliqué directement (jetons, polices, icônes à trait).
-   Tout est rangé sous .org : les jetons V9 sont déclarés ici, sans toucher au reste de l'appli
-   (le lot « application du style V9 » chargera jetons.css pour tous ; ces déclarations deviendront alors redondantes).
+   Organigramme (lot L12), harmonisé avec la base V9 commune : mêmes jetons, mêmes polices, mêmes icônes à trait.
    ===================================================================== */
-@font-face { font-family: "Fraunces"; src: url("/polices/fraunces-latin-variable.woff2") format("woff2-variations"), url("/polices/fraunces-latin-variable.woff2") format("woff2"); font-weight: 300 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-400.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-400-italic.woff2") format("woff2"); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-600.woff2") format("woff2"); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: "Atkinson Next"; src: url("/polices/atkinson-next-latin-700.woff2") format("woff2"); font-weight: 700; font-style: normal; font-display: swap; }
-
-.org {
-  --nuit: #1B283B; --nuit-2: #26364F; --bronze: #947352; --bronze-texte: #7A5D40; --sable: #D8C3A5;
-  --banco: #EDE4D8; --banco-2: #E3D7C6; --kapok: #FAF7F2; --blanc: #FFFFFF;
-  --riziere: #2E6A4F; --riziere-fond: #DDEBE2; --laterite: #A6432A; --laterite-fond: #F6E1D9; --mil: #6B4A0E; --mil-fond: #FBF1DC;
-  --encre: #1E2633; --encre-2: #5A606B; --encre-sur-nuit: #F3EADF; --trait: #E2D9CC; --trait-fort: #CDBFAC;
-  --av-riziere-f: #D6E6DC; --av-riziere-t: #1F4D38; --av-laterite-f: #F2D9CF; --av-laterite-t: #7A2F1C;
-  --av-indigo-f: #D9DEEF; --av-indigo-t: #2B3768; --av-mangrove-f: #D5E3E2; --av-mangrove-t: #1F4A4A;
-  --av-mil-f: #F1E3C2; --av-mil-t: #6A4E12; --av-karite-f: #E8DCCF; --av-karite-t: #5C4330;
-  --f-titre: "Fraunces", "Iowan Old Style", Georgia, serif;
-  --f-texte: "Atkinson Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --o-echelle: 1;
-  --t-meta: calc(15px * var(--o-echelle)); --t-texte: calc(17px * var(--o-echelle)); --t-fort: calc(20px * var(--o-echelle));
-  --t-h3: calc(24px * var(--o-echelle)); --t-h2: calc(29px * var(--o-echelle)); --t-h1: calc(35px * var(--o-echelle));
-  --titre-axes: "SOFT" 60, "WONK" 0;
-  --r-etiquette: 6px; --r-champ: 12px; --r-carte: 20px; --r-rond: 999px;
-  --ombre-1: 0 1px 2px rgba(27,40,59,.07), 0 1px 0 rgba(27,40,59,.03);
-  --ombre-2: 0 16px 36px -14px rgba(27,40,59,.30), 0 2px 6px rgba(27,40,59,.06);
-  --m-court: 140ms; --m-moyen: 240ms;
-  font-family: var(--f-texte); font-size: var(--t-texte); line-height: 1.5; color: var(--encre);
-  display: grid; gap: 28px; padding-bottom: 24px;
-}
-[data-texte="grand"] .org { --o-echelle: 1.18; }
-@media (prefers-reduced-motion: reduce) { .org { --m-court: 0ms; --m-moyen: 0ms; } }
+/* Harmonisé (lot V9) : les polices et les jetons viennent maintenant de app/jetons-v9.css, comme partout ;
+   la portée .org ne garde que sa mise en page. « Texte grand » suit le réglage commun (--echelle). */
+.org { font-family: var(--f-texte); font-size: var(--t-texte); line-height: 1.5; color: var(--encre); display: grid; gap: 28px; padding-bottom: 24px; }
 .org *, .org *::before, .org *::after { box-sizing: border-box; }
 .org h1, .org h2, .org h3 { font-family: var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); margin: 0; letter-spacing: -.01em; text-transform: none; }
 .org h1 { font-size: var(--t-h2); font-weight: 700; line-height: 1.15; }
@@ -52,7 +24,7 @@
 
 /* ---------- Bascule vue d'ensemble / liste, recherche ---------- */
 .org-outils { display: grid; gap: 12px; background: var(--kapok); padding: 4px 0 6px; }
-@media (min-width: 760px) { .org-outils { position: sticky; top: 0; z-index: 3; padding: 8px 0 10px; } }
+@media (min-width: 760px) { .org-outils { position: sticky; top: 61px; z-index: 3; padding: 8px 0 10px; } }
 .org-bascule { display: inline-flex; background: var(--banco); border-radius: var(--r-rond); padding: 4px; gap: 4px; justify-self: start; }
 .org-bascule button { min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--r-rond); background: transparent; font: 600 var(--t-meta)/1 var(--f-texte); color: var(--encre); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
 .org-bascule button[aria-pressed="true"] { background: var(--nuit); color: var(--encre-sur-nuit); }

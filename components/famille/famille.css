@@ -40,9 +40,9 @@
 .fa-carte { position: relative; display: grid; gap: 8px; align-content: start; background: var(--blanc); border: 0; box-shadow: var(--ombre-1); border-radius: var(--r-champ); padding: 18px; animation: monte .5s var(--ease) both; }
 .fa-carte.moi { border-color: var(--nuit); box-shadow: 0 0 0 1px var(--nuit) inset; }
 .fa-carte.defunt { background: var(--kapok); }
-.fa-carte .fa-initiales { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--nuit); color: var(--sable); font: 600 var(--t-texte) var(--f-texte); }
+.fa-carte .fa-initiales { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--av-karite-f); color: var(--av-karite-t); font: 600 var(--t-texte) var(--f-texte); }
 .fa-carte.defunt .fa-initiales { background: var(--banco); color: var(--bronze-texte); }
-.fa-carte b.fa-nom { font: 700 var(--t-fort)/1.2 var(--f-titre); }
+.fa-carte b.fa-nom { font: 600 var(--t-texte)/1.25 var(--f-texte); }
 .fa-carte .fa-role { font: 600 var(--t-label) var(--f-texte); color: var(--bronze-texte); }
 .fa-carte .fa-detail { font-size: var(--t-petit); color: var(--encre-2); }
 .fa-carte .fa-boutons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
@@ -154,7 +154,7 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-proche-liste button:focus-visible { outline: 3px solid var(--bronze); }
 .fa-proche-liste b, .fa-proche-choisi b { display: block; font: 700 var(--t-texte)/1.25 var(--f-titre); color: var(--encre); }
 .fa-proche-liste small, .fa-proche-choisi div > span { display: block; font-size: var(--t-mini); color: var(--encre-2); line-height: 1.4; }
-.fa-proche .fa-initiales, .fa-proche-choisi .fa-initiales { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--nuit); color: var(--sable); font: 600 var(--t-texte) var(--f-texte); }
+.fa-proche .fa-initiales, .fa-proche-choisi .fa-initiales { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--av-karite-f); color: var(--av-karite-t); font: 600 var(--t-texte) var(--f-texte); }
 .fa-proche-aucun { display: grid; gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--mil-fond); border-left: 5px solid var(--bronze); }
 .fa-proche-aucun .btn { justify-self: start; }
 .fa-proche-numero summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; font: 600 var(--t-texte) var(--f-texte); color: var(--bronze-texte); }
@@ -188,13 +188,18 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-ligne { border-bottom: 1px solid var(--trait); }
 .fa-ligne > summary { list-style: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; min-height: 64px; padding: 10px 14px; cursor: pointer; }
 .fa-ligne > summary::-webkit-details-marker { display: none; }
-.fa-ligne > summary:hover { background: rgba(226, 199, 166, .14); }
+.fa-ligne > summary:hover { background: var(--kapok); }
 .fa-ligne.moi > summary { box-shadow: inset 4px 0 0 var(--nuit); }
-.fa-ligne .fa-initiales { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--nuit); color: var(--sable); font: 600 var(--t-meta) var(--f-texte); overflow: hidden; }
+.fa-ligne .fa-initiales { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--av-f, var(--av-karite-f)); color: var(--av-t, var(--av-karite-t)); font: 600 17px/1 var(--f-titre); font-variation-settings: "SOFT" 100; overflow: hidden; }
+/* Teinte d'avatar par empreinte de l'identifiant (V9), la même sur tous les écrans */
+.av-t { display: contents; }
+.av-t[data-t="0"] { --av-f: var(--av-riziere-f); --av-t: var(--av-riziere-t); } .av-t[data-t="1"] { --av-f: var(--av-laterite-f); --av-t: var(--av-laterite-t); }
+.av-t[data-t="2"] { --av-f: var(--av-indigo-f); --av-t: var(--av-indigo-t); } .av-t[data-t="3"] { --av-f: var(--av-mangrove-f); --av-t: var(--av-mangrove-t); }
+.av-t[data-t="4"] { --av-f: var(--av-mil-f); --av-t: var(--av-mil-t); } .av-t[data-t="5"] { --av-f: var(--av-karite-f); --av-t: var(--av-karite-t); }
 .fa-ligne .fa-initiales img { width: 100%; height: 100%; object-fit: cover; }
 .fa-ligne.defunt .fa-initiales { background: var(--banco); color: var(--bronze-texte); }
 .fa-ligne-txt { display: grid; gap: 1px; min-width: 0; }
-.fa-ligne b.fa-nom { font: 700 var(--t-texte)/1.25 var(--f-titre); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.fa-ligne b.fa-nom { font: 600 var(--t-texte)/1.25 var(--f-texte); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
 .fa-sous { font-size: var(--t-meta); line-height: 1.3; color: var(--encre-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fa-pt-membre { width: 9px; height: 9px; border-radius: 50%; background: var(--riziere); flex: none; }
 .fa-point { width: 10px; height: 10px; border-radius: 50%; background: var(--bronze); }
