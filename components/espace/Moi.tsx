@@ -1,13 +1,20 @@
 'use client';
-/** Moi : profil, ce que les autres voient, réglages, engagement, aide, déconnexion. */
+/**
+ * Moi : profil, ce que les autres voient, réglages, engagement, aide, déconnexion.
+ * V8 (L3) : propriétaire de tout l'écran Moi. Sous-écrans dans MoiEcrans.tsx, ouverts par l'adresse #moi/<écran>
+ * (notifications, donnees, supprimer, securite, aidant) : le lien d'un e-mail ou de la cloche y mène directement,
+ * le bouton Retour du téléphone ramène à Moi. Taille du texte gardée aussi sur le compte (profils.taille_texte, L10).
+ */
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Avatar, ChoixPhoto, PHOTOS_ACTIVES } from '@/components/famille/Photo';
 import { messageErreur, type Fiche as FicheFamille } from '@/components/famille/commun';
+import { toast } from '@/components/Toast';
 import { fmtDate, carteValable } from '@/lib/donnees';
 import { type Aller, initialesDe, type Lignee, Picto, type R, texteLignee, URGENCE, URGENCE_TEL } from './base';
-import { Installer, Notifications } from './Accueil';
+import { Installer } from './Accueil';
 import { CompleterFiche } from './Famille';
+import { EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
 
 /** Une ligne de réglage, comme dans les paramètres d'un téléphone. */
 function Ligne({ n, t, d, f, href }: { n: string; t: string; d?: string; f?: () => void; href?: string }) {
@@ -26,41 +33,62 @@ function Inter({ choix, basculer, champ, t, d, off }: { choix: R; basculer: (c: 
 export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger }: { p: R; lignee: Lignee | null; aller: Aller; benevole: boolean; installEvt: any; sortir: () => void; recharger: () => Promise<void> }) {
   const sb = createClient();
   const valide = carteValable(p);
+  // Sous-écran ouvert par l'adresse (#moi/notifications…) ; la coquille remonte Moi à chaque changement d'ancre
+  const [ecran, setEcran] = useState<EcranMoi | null>(null);
+  useEffect(() => {
+    const e = decodeURIComponent(location.hash.slice(1)).split('/')[1] as EcranMoi | undefined;
+    if (e && ECRANS_MOI.includes(e)) setEcran(e);
+  }, []);
+  const ouvrir = useCallback((e: EcranMoi | null) => {
+    setEcran(e);
+    const h = e ? `#moi/${e}` : '#moi';
+    if (location.hash !== h) history.pushState(null, '', h);
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, []);
   const [taille, setTaille] = useState<'normal' | 'grand'>('normal');
-  useEffect(() => { setTaille(document.documentElement.dataset.texte === 'grand' ? 'grand' : 'normal'); }, []);
+  useEffect(() => {
+    // Le choix du compte s'applique sur un téléphone qui n'a encore rien choisi (aînés : il suit la personne)
+    let local: string | null = null; try { local = localStorage.getItem('dk-texte'); } catch { /* rien */ }
+    if (!local && (p.taille_texte === 'grand' || p.taille_texte === 'tres-grand')) {
+      document.documentElement.dataset.texte = 'grand';
+      try { localStorage.setItem('dk-texte', 'grand'); } catch { /* rien */ }
+    }
+    setTaille(document.documentElement.dataset.texte === 'grand' ? 'grand' : 'normal');
+  }, [p.taille_texte]);
   const choisirTaille = (t: 'normal' | 'grand') => {
     setTaille(t);
     if (t === 'grand') document.documentElement.dataset.texte = 'grand'; else delete document.documentElement.dataset.texte;
     try { localStorage.setItem('dk-texte', t); } catch { /* rien */ }
+    // Aussi sur le compte (colonne profils.taille_texte du lot L10) ; sans la colonne, le choix reste sur ce téléphone
+    if ('taille_texte' in p && p.taille_texte !== t) sb.from('profils').update({ taille_texte: t }).eq('id', p.id).then(() => {}, () => {});
   };
   // Ce que les autres voient : des interrupteurs, enregistrés tout de suite
   const [choix, setChoix] = useState<R>({});
   useEffect(() => { setChoix({ visible_annuaire: !!p.visible_annuaire, telephone_visible: !!p.telephone_visible, afficher_cote_mere: p.afficher_cote_mere !== false,
-    consentement_poles_le: !!p.consentement_poles_le, consentement_image: !!p.consentement_image, consentement_nouvelles: !!p.consentement_nouvelles }); }, [p]);
-  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+    consentement_poles_le: !!p.consentement_poles_le, consentement_image: !!p.consentement_image }); }, [p]);
   const basculer = async (champ: string) => {
-    const v = !choix[champ]; setChoix((c: R) => ({ ...c, [champ]: v })); setErr(''); setOk('');
+    const v = !choix[champ]; setChoix((c: R) => ({ ...c, [champ]: v }));
     const valeur = champ === 'consentement_poles_le' ? (v ? new Date().toISOString() : null) : v;
     const { error } = await sb.from('profils').update({ [champ]: valeur }).eq('id', p.id);
-    if (error) { setChoix((c: R) => ({ ...c, [champ]: !v })); setErr(messageErreur(error)); return; }
-    setOk('C’est enregistré.'); await recharger();
+    if (error) { setChoix((c: R) => ({ ...c, [champ]: !v })); toast(messageErreur(error), { type: 'err' }); return; }
+    toast('C’est enregistré.'); await recharger();
   };
-  const [donnees, setDonnees] = useState(false);
   // Ma photo : portée par ma fiche de personne (celle du fromager)
   const [moiP, setMoiP] = useState<{ id: string; photo?: string | null } | null>(null);
   const [photoOuverte, setPhotoOuverte] = useState(false);
   const chargerMoi = useCallback(() => { sb.rpc('ma_fiche_famille').then(({ data }) => { const m = (data as FicheFamille | null)?.moi; if (m) setMoiP({ id: m.id, photo: m.photo }); }); }, [sb]);
   useEffect(() => { chargerMoi(); }, [chargerMoi]);
-  const telecharger = async () => {
-    setDonnees(true);
-    const [a, b, c] = await Promise.all([sb.from('profils').select('*').eq('id', p.id).maybeSingle(), sb.rpc('ma_fiche_famille'),
-      sb.from('paiements').select('numero_recu,objet,montant,moyen,sens,created_at').eq('profil_id', p.id)]);
-    const { charte_signature, carte_jeton, ...profil } = (a.data ?? {}) as R;
-    const blob = new Blob([JSON.stringify({ exporte_le: new Date().toISOString(), profil, famille: b.data, paiements: c.data }, null, 2)], { type: 'application/json' });
-    const l = document.createElement('a'); l.href = URL.createObjectURL(blob); l.download = 'mes-donnees-dieme-kunda.json'; l.click();
-    setTimeout(() => URL.revokeObjectURL(l.href), 2000); setDonnees(false);
-  };
   const lig = texteLignee(lignee) ?? (lignee?.kunda || 'Diémé Kunda');
+  if (ecran) return (
+    <>
+      <button type="button" className="lien es-retour" onClick={() => ouvrir(null)}>← Moi</button>
+      {ecran === 'notifications' && <EcranNotifications p={p} recharger={recharger} />}
+      {ecran === 'donnees' && <EcranDonnees p={p} aller={aller} ouvrir={ouvrir} />}
+      {ecran === 'supprimer' && <EcranSupprimer p={p} />}
+      {ecran === 'securite' && <EcranSecurite p={p} recharger={recharger} />}
+      {ecran === 'aidant' && <EcranAidant moiPersonne={moiP?.id ?? null} />}
+    </>
+  );
   return (
     <div className="es-pile moi">
       <section className="moi-tete" aria-label="Mon profil">
@@ -89,6 +117,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <Ligne n="famille" t="Ma famille et mon fromager" f={() => aller('famille')} />
           <Ligne n="carte" t="Ma carte" d={valide ? 'Prête à présenter' : 'À activer'} f={() => aller('carte')} />
           <Ligne n="paiements" t="Mes paiements et mes reçus" f={() => aller('paiements')} />
+          <Ligne n="accompagne" t="Une personne m’aide" d="Un proche qui fait les démarches avec vous" f={() => ouvrir('aidant')} />
         </ul>
       </section>
 
@@ -99,23 +128,21 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           {lignee?.cote_mere && <Inter choix={choix} basculer={basculer} champ="afficher_cote_mere" t={`Afficher mon côté mère (Assempoul ${lignee.cote_mere})`} d="Sur ma carte et dans le répertoire" />}
           <Inter choix={choix} basculer={basculer} champ="consentement_poles_le" t="Partager ma fiche avec les pôles" d="Pour que la maison aide mieux votre famille ; les noms ne sont vus que du responsable et de l’adjoint" />
           <Inter choix={choix} basculer={basculer} champ="consentement_image" t="Photos et vidéos de la maison" d="J’accepte d’apparaître sur les photos des événements" />
-          <Inter choix={choix} basculer={basculer} champ="consentement_nouvelles" t="Nouvelles par e-mail" />
         </ul>
-        {ok && <p className="succes" role="status">{ok}</p>}
-        {err && <p className="erreur" role="alert">{err}</p>}
       </section>
 
       <section aria-labelledby="moi-reglages"><p className="es-lab" id="moi-reglages">Réglages</p>
         <ul className="moi-liste">
-          <li><div className="moi-taille"><span><b>Taille du texte</b><small>« Grand » écrit tout plus gros, sur ce téléphone</small></span>
+          <li><div className="moi-taille"><span><b>Taille du texte</b><small>« Grand » écrit tout plus gros ; gardé sur votre compte, d’un téléphone à l’autre</small></span>
             <div className="puces" role="group" aria-label="Taille du texte">
               <button type="button" className="puce-choix" aria-pressed={taille === 'normal'} onClick={() => choisirTaille('normal')}>Normal</button>
               <button type="button" className="puce-choix" aria-pressed={taille === 'grand'} onClick={() => choisirTaille('grand')} style={{ fontSize: 21 }}>Grand</button>
             </div></div></li>
-          <Ligne n="cadenas" t={p.mot_de_passe_le ? 'Changer mon mot de passe' : 'Créer mon mot de passe'} href="/mot-de-passe" />
-          <li><button type="button" onClick={telecharger} disabled={donnees}><Picto n="fiche" /><span><b>Télécharger mes données</b><small>Tout ce que la maison garde sur vous, dans un fichier</small></span><i aria-hidden="true">›</i></button></li>
+          <Ligne n="messages" t="Notifications et e-mails" d="Ce qui sonne, le calme la nuit, les e-mails" f={() => ouvrir('notifications')} />
+          <Ligne n="fiche" t="Mes données" d="Tout ce que la maison garde sur vous ; télécharger, corriger" f={() => ouvrir('donnees')} />
+          <Ligne n="cadenas" t="Sécurité" d="Mot de passe, adresse e-mail, appareils, QR de la carte" f={() => ouvrir('securite')} />
         </ul>
-        <div className="moi-blocs"><Notifications toujours /><Installer evt={installEvt} toujours /></div>
+        <div className="moi-blocs"><Installer evt={installEvt} toujours /></div>
       </section>
 
       {benevole && (
@@ -129,7 +156,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <Ligne n="accompagne" t="Comment la maison accompagne" f={() => aller('accompagne')} />
           <li><a href={URGENCE_TEL} className="moi-urgence"><Picto n="aide" /><span><b>Décès, hospitalisation</b><small>Appeler la maison : {URGENCE}</small></span><i aria-hidden="true">›</i></a></li>
         </ul>
-        <p className="muted small" style={{ margin: '12px 0 0' }}>Pour faire effacer votre compte, écrivez à contactdiemekunda@gmail.com.</p>
+        <p className="muted small" style={{ margin: '12px 0 0' }}><a className="lien" href="/mentions-legales">Vos données et vos droits</a> · <button type="button" className="lien" onClick={() => ouvrir('supprimer')}>Supprimer mon compte</button></p>
       </section>
 
       <button type="button" className="btn o plein moi-sortir" onClick={sortir}>Se déconnecter</button>

@@ -48,3 +48,11 @@
 .ad-a-traiter li .pastille { flex: none; }
 
 @media (prefers-reduced-motion: reduce) { .nt-panneau { animation: none !important; } }
+
+/* V8 (L3) : réglages, étiquette « Urgent », résumé */
+.nt-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; margin: -4px 0 8px; }
+.nt-actions .nt-tout { margin: 0; }
+.nt-actions .nt-reglages { margin-left: auto; min-height: 44px; display: inline-flex; align-items: center; }
+.nt-urgent { justify-self: start; font: 700 14px/1 var(--cond); letter-spacing: .06em; text-transform: uppercase; font-style: normal; color: #fff; background: var(--err); border-radius: 999px; padding: 4px 10px; margin-bottom: 2px; }
+.nt-item .nt-resume { width: 22px; margin-top: 2px; font: 700 18px/1 var(--cond); color: var(--bronze); text-align: center; flex: none; }
+.nt-item.resume.nonlue { background: #f6efe6; }
