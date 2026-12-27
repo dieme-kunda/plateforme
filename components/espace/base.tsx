@@ -123,6 +123,9 @@ const I: Record<string, string> = {
   sortie: '<path d="M10 4.5H6a1.5 1.5 0 0 0-1.5 1.5v12A1.5 1.5 0 0 0 6 19.5h4"/><path d="M14.5 8l4 4-4 4M18.5 12H9.5"/>',
   tableau: '<rect x="3.5" y="3.5" width="7" height="8" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="3.5" y="14.5" width="7" height="6" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/>',
   taches: '<path d="m4 6.5 1.6 1.6L8.5 5M4 12.5l1.6 1.6 2.9-3.1M4 18.5l1.6 1.6 2.9-3.1"/><path d="M11.5 7h9M11.5 13h9M11.5 19h6"/>',
+  // Lot L5 : coutumes (le vase de culture) et avis de deuil (la feuille)
+  coutumes: '<path d="M6 4h12l-2.5 7h-7z"/><path d="M8.5 11l1 9h5l1-9M6 4c2 1.2 10 1.2 12 0M9.5 15h5"/>',
+  deuil: '<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19 13 11"/>',
   // Lot L12 : organigramme (étages reliés)
   organigramme: '<rect x="8.5" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><path d="M12 8v4M6.5 16v-4h11v4"/>',
 };
@@ -151,6 +154,8 @@ export const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'messages', l: 'Messages', d: 'Mes conversations et les salons de la maison' },
   { k: 'organigramme', l: 'Organigramme', d: 'Qui fait vivre la maison : le bureau, les pôles, les bénévoles' },
   { k: 'joola', l: 'Apprendre le joola', d: 'Mots, dialogues et phrases du diola fogny' },
+  { k: 'coutumes', l: 'Coutumes', d: 'Accompagner un deuil chez nous, préparer le voyage au pays' },
+  { k: 'deuil', l: 'Avis de deuil', court: 'Deuils', d: 'Les avis de décès, « Je serai présent », les listes par nom de famille' },
   { k: 'moi', l: 'Moi', d: 'Mon profil, mes réglages' },
   { k: 'fiche', l: 'Mes informations', d: 'Ce que la maison sait de moi' },
   { k: 'benevole', l: 'Espace bénévole', d: 'Mon rôle, mes disponibilités, mes pôles' },
@@ -167,6 +172,7 @@ export const GROUPES: { k: string; l: string; court: string; d: string; sous: st
   { k: 'messages', l: 'Messages', court: 'Messages', d: 'Mes conversations et les salons de la maison', sous: ['messages'] },
   { k: 'organigramme', l: 'Organigramme', court: 'Organigramme', d: 'Qui fait vivre la maison : le bureau, les pôles, les bénévoles', sous: ['organigramme'] },
   { k: 'joola', l: 'Apprendre le joola', court: 'Joola', d: 'Mots, dialogues et phrases du diola fogny', sous: ['joola'] },
+  { k: 'coutumes', l: 'Culture et coutumes', court: 'Coutumes', d: 'Les avis de deuil, accompagner un deuil chez nous', sous: ['deuil', 'coutumes'] },
   { k: 'moi', l: 'Moi', court: 'Moi', d: 'Mon profil, mes réglages, l’aide', sous: ['moi', 'fiche', 'benevole', 'aide'] },
 ];
 export const groupeDe = (k: string) => GROUPES.find((g) => g.sous.includes(k)) ?? GROUPES[0];

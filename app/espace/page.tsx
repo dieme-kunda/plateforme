@@ -28,6 +28,8 @@ import { Actualites } from '@/components/espace/Actualites';
 import { SqueletteEspace, useMessagesNonLus } from '@/components/espace/coquille';
 import { usePresenceMoi } from '@/components/espace/messagerie';
 import { Organigramme } from '@/components/organigramme/Organigramme';
+import EspaceDeuil from '@/components/deuil/EspaceDeuil';
+import Coutumes from '@/components/deuil/Coutumes';
 
 /* ================================================================ Page */
 export default function Espace() {
@@ -85,10 +87,11 @@ export default function Espace() {
       setOnglet(h);
       if (h === 'messages' && reste.join('/')) return { canal: reste.join('/') }; // « Écrire » depuis le back-office
       if (h === 'organigramme') return reste.join('/') ? { personne: reste.join('/') } : {}; // L12 : fiche d'une personne, « moi »
+      if (h === 'deuil') return reste.join('/') ? { deuil: reste.join('/') } : {}; // L5 : un avis de deuil (lien de la notification)
       return h === 'demandes' && reste.join('/') ? { voir: reste.join('/') } : {};
     };
     const depart = lireHash();
-    if (depart?.voir || depart?.canal || depart?.personne) setExtra(depart);
+    if (depart?.voir || depart?.canal || depart?.personne || depart?.deuil) setExtra(depart);
     // Changement d'ancre ensuite (lien #demandes, bouton retour, notification) : rubrique remontée à neuf, sans reliquat d'un autre service
     const surHash = () => { const x = lireHash(); if (x) { naviguee.current = true; setExtra(x); setNav((n) => n + 1); } };
     // Lien d'invitation d'une activité : /espace?activite=<slug> ouvre l'Agenda sur cette activité
@@ -235,6 +238,8 @@ export default function Espace() {
             {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles et aux membres des pôles.</p>)}
             {onglet === 'accompagne' && <Accompagne aller={aller} valide={valide} />}
             {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
+            {onglet === 'deuil' && <EspaceDeuil id={extra.deuil} aller={aller} />}
+            {onglet === 'coutumes' && <Coutumes />}
           </div>
         </div>
       </main>
