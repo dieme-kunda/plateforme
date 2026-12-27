@@ -50,8 +50,11 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
       sb.from('tarifs').select('*').eq('actif', true).order('ordre'),
     ]);
     // Période d'essai : activités « Démo » visibles des membres (inscription fermée), sans doublon avec la liste publiée
-    const demo = (await lireEvenementsDemo(sb)).filter((x) => !((e ?? []) as R[]).some((y) => y.id === x.id));
-    const liste = ([...((e ?? []) as R[]).filter((x) => !titreEssai(x.titre)), ...demo]).filter((x) => aVenir(x)).sort((a, b) => +new Date(prochaineDate(a)) - +new Date(prochaineDate(b)));
+    // (vérif V9) le doublon se compare à la liste publiée SANS les « Essai » : comparée à la liste brute, une démo publiée
+    // était retirée des deux côtés et disparaissait de l'agenda.
+    const publiees = ((e ?? []) as R[]).filter((x) => !titreEssai(x.titre));
+    const demo = (await lireEvenementsDemo(sb)).filter((x) => !publiees.some((y) => y.id === x.id));
+    const liste = ([...publiees, ...demo]).filter((x) => aVenir(x)).sort((a, b) => +new Date(prochaineDate(a)) - +new Date(prochaineDate(b)));
     setEvs(liste);
     const m: Record<string, R> = {};
     const toutes = ((i ?? []) as R[]).sort((a, b) => +new Date(b.created_at ?? 0) - +new Date(a.created_at ?? 0));
