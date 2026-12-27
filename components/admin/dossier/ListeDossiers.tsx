@@ -79,7 +79,8 @@ function CarteDossier({ x, focus, versPersonne }: { x: DemandeDossier; focus?: b
     </li>);
 
   const paires = pairesReponses(x.reponses);
-  const detail = !!(x.description || paires.length || x.fil || x.pieces);
+  // Niveau « supervision » (D1) : ni description, ni réponses, ni fil, ni pièces ; seulement les indicateurs (nb de messages, de pièces)
+  const detail = !!(x.description || paires.length || x.fil || x.pieces || x.nb_messages != null);
   const titre = x.objet || x.service || 'Demande';
   return (
     <li ref={ref} className={`ad-do-carte${focus ? ' focus' : ''}`}>

@@ -2,7 +2,7 @@
 // Journal lisible : chaque ligne devient une phrase (« Awa a encaissé une carte d'adhésion (30 €) pour Lamine Diémé »).
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { OBJETS_PAIEMENT, STATUTS_CARTE, STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
+import { OBJETS_PAIEMENT, POLES, STATUTS_CARTE, STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
 import { Chargement, Puces, Vide, eur, nomDe, useAdmin, type R } from './outils';
 
 type Noms = { profils: Map<string, R>; paiements: Map<string, R>; inscriptions: Map<string, R>; publications: Map<string, R>; evenements: Map<string, R>; demandes: Map<string, R> };
@@ -78,6 +78,11 @@ export function phraseJournal(j: R, n: Noms): string {
     case 'demandes': {
       const x = n.demandes.get(j.objet_id);
       const sv = x?.services?.nom ? ` « ${x.services.nom} »` : '';
+      const num = d.numero ? ` ${d.numero}` : '';
+      const pole = (id?: string) => (id ? POLES.find((o) => o.id === id)?.nom ?? id : '?');
+      // backoffice_dossier.sql §8 : reprise par le gouvernement (tracée) et réorientation vers un autre pôle
+      if (j.action === 'reprise_demande') return `${qui} s’est nommé référent de la demande${num} (pôle ${pole(d.pole_id)}) : il lit désormais l’échange comme référent`;
+      if (j.action === 'reorientation') return `${qui} a réorienté la demande${num} du pôle ${pole(d.de)} vers le pôle ${pole(d.vers)}`;
       if (j.action === 'création') return `${qui} a déposé une demande${sv}`;
       if ('referent_id' in d) return d.referent_id ? `${qui} a confié une demande${sv} à ${nomDe(n.profils.get(d.referent_id))}` : `${qui} a retiré le référent d’une demande${sv}`;
       if ('statut' in d) return `${qui} a passé une demande${sv} à « ${STATUTS_DEMANDE[d.statut] ?? d.statut} »`;

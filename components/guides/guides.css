@@ -164,3 +164,4 @@ textarea.input.gd-grand { min-height: 260px; }
 .gd-connus li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; justify-content: space-between; }
 .gd-accord { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; border: 2px solid var(--bronze, #9a6b3a); }
 .gd-accord input { width: 26px; height: 26px; flex: none; margin-top: 2px; }
+.gd-deja-repli { margin-top: 10px; } .gd-deja-repli summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }

@@ -4,7 +4,8 @@
 // La base donne le niveau de lecture de chaque ligne ; une ligne de santé reste « Accompagnement confidentiel », sans nom.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
+import { STATUTS_DEMANDE, TON_STATUT, fmtDate } from '@/lib/donnees';
+import ResumeDemande from './ResumeDemande';
 import { erreurDossier, paramDossier } from '@/lib/dossier';
 import { Chargement, Ico, Puces, Vide, useAdmin, type R } from './outils';
 
@@ -14,7 +15,7 @@ type Etat = 'ouvertes' | 'terminees' | 'toutes';
  *  `repli` : écran affiché tant que la base n'a pas liste_demandes_bo (avant la mise à jour). */
 export default function FileDemandesBo({ param, repli }: { param?: string; repli?: (demande?: string) => ReactNode }) {
   const sb = createClient();
-  const { aller } = useAdmin();
+  const { aller, gouv } = useAdmin();
   const [etat, setEtat] = useState<Etat>('ouvertes');
   const [pole, setPole] = useState('');
   const [lignes, setLignes] = useState<R[] | null>(null);
@@ -30,18 +31,27 @@ export default function FileDemandesBo({ param, repli }: { param?: string; repli
   }, [sb, etat]);
   // Lien direct vers une demande : on ouvre le dossier de la personne, la demande mise en avant
   const traiter = param?.startsWith('traiter/') ? param.slice(8) : undefined; // demande que je traite comme référent (écran de traitement)
+  const resume = param?.startsWith('resume/') ? param.slice(7) : undefined;  // résumé + réorienter / attribuer un référent
   useEffect(() => {
-    if (!param || traiter || !lignes) return;
+    if (!param || traiter || resume || !lignes) return;
     const l = lignes.find((x) => x.id === param);
     const cible = l && l.niveau !== 'confidentiel' ? paramDossier({ personne: l.personne_id, demande: l.id }) : null;
     if (cible) aller('dossier', cible);
     else if (etat !== 'toutes' && !l) setEtat('toutes');
-  }, [param, traiter, lignes, aller, etat]);
+  }, [param, traiter, resume, lignes, aller, etat]);
+  useEffect(() => { setLignes(null); charger(); }, [charger]);
+  useEffect(() => { if (resume && lignes && !lignes.some((x) => x.id === resume) && etat !== 'toutes') setEtat('toutes'); }, [resume, lignes, etat]);
+  const poles = useMemo(() => [...new Map((lignes ?? []).filter((l) => l.pole_id).map((l) => [l.pole_id, l.pole ?? l.pole_id])).entries()], [lignes]);
+  // (retours après tous les hooks : l'ordre des hooks ne doit pas changer d'un affichage à l'autre)
   if (traiter && repli) return <>{repli(traiter)}</>;
   if (absente && repli) return <>{repli()}</>;
-  useEffect(() => { setLignes(null); charger(); }, [charger]);
-  const poles = useMemo(() => [...new Map((lignes ?? []).filter((l) => l.pole_id).map((l) => [l.pole_id, l.pole ?? l.pole_id])).entries()], [lignes]);
   const vues = (lignes ?? []).filter((l) => !pole || l.pole_id === pole);
+  const ligneResume = resume ? lignes?.find((x) => x.id === resume) : undefined;
+  if (ligneResume) {
+    const ouvrir = ligneResume.niveau === 'complet'
+      ? () => (gouv && repli ? aller('demandes', `traiter/${ligneResume.id}`) : aller('pole', `${ligneResume.pole_id}/${ligneResume.id}`)) : undefined;
+    return <ResumeDemande l={ligneResume} retour={() => aller('demandes')} recharger={charger} ouvrir={ouvrir} />;
+  }
 
   return (
     <div className="ad-page">
@@ -63,7 +73,7 @@ export default function FileDemandesBo({ param, repli }: { param?: string; repli
                 <div className="ad-item-txt">
                   <span className="ad-cd-haut">
                     {l.numero && <span className="ad-do-num">{l.numero}</span>}
-                    <span className="pastille">{STATUTS_DEMANDE[l.statut] ?? l.statut}</span>
+                    <span className={`pastille ${TON_STATUT[l.statut] ?? ''}`}>{STATUTS_DEMANDE[l.statut] ?? l.statut}</span>
                     {l.urgente && <span className="pastille err">Urgent</span>}
                     {l.en_retard && <span className="pastille err">En retard</span>}
                     {conf && <span className="pastille"><Ico n="cadenas" taille={18} /> Confidentiel</span>}
@@ -72,7 +82,10 @@ export default function FileDemandesBo({ param, repli }: { param?: string; repli
                   <span>{[conf ? '' : (l.objet || l.service), l.pole, fmtDate(l.created_at, { dateStyle: 'medium' })].filter(Boolean).join(' · ')}</span>
                   {!conf && <span className="small">{[l.referent ? `Référent : ${l.referent}` : 'Sans référent', l.par_un_proche && l.auteur ? `demandé par ${l.auteur}` : ''].filter(Boolean).join(' · ')}</span>}
                 </div>
-                {cible && <div className="ad-item-actions"><button className="btn o sm" onClick={() => aller('dossier', cible)}><Ico n="dossier" taille={22} /> Dossier{l.autres_dossiers ? ` (${l.autres_dossiers + 1})` : ''}</button></div>}
+                <div className="ad-item-actions">
+                  <button className="btn o sm" onClick={() => aller('demandes', `resume/${l.id}`)}>Résumé et orientation</button>
+                  {cible && <button className="btn o sm" onClick={() => aller('dossier', cible)}><Ico n="dossier" taille={22} /> Dossier{l.autres_dossiers ? ` (${l.autres_dossiers + 1})` : ''}</button>}
+                </div>
               </li>);
           })}
         </ul>)}

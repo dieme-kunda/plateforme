@@ -3,14 +3,18 @@ import ReseauMaison from '@/components/emploi/ReseauMaison';
 import { estRechercheEmploi } from '@/components/emploi/commun';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
 import Pieces, { NATURES } from '@/components/demandes/Pieces';
-// Demandes : file de traitement par pôle, référent, statut, échanges avec le membre et notes internes.
-// Confidentialité santé : le bureau ne voit que catégorie et statut (suivi_demandes) ; le détail n'est lu
-// dans la table demandes que si la base l'autorise (référent ou direction du pôle).
+import ResumeDemande from './ResumeDemande';
+import { libType } from '@/components/emploi/commun';
+// Demandes : file de traitement par pôle, référent, statut, échanges avec la famille et notes internes.
+// D1 (backoffice_dossier.sql §8) : le gouvernement ne lit plus la table demandes. Quand il ouvre les demandes d'un pôle dont il
+// n'est pas membre, la liste vient de liste_demandes_bo (résumé seulement) et une demande s'ouvre sur ResumeDemande
+// (dossier, réorienter, attribuer un référent). L'ancien chemin (suivi_demandes + table) ne sert plus que si la base n'a pas
+// encore la fonction. Confidentialité santé : catégorie et statut seulement, hors référent et direction du pôle Solidarité.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { SERVICES, STATUTS_DEMANDE, fmtDate } from '@/lib/donnees';
+import { SERVICES, STATUTS_DEMANDE, TON_STATUT, AIDE_STATUTS, fmtDate } from '@/lib/donnees';
 import FicheAide from './FicheAide';
-import { COLONNES_GUIDE, lireFiche, lireGuide, memeMotif, pairesReponses, type FicheEquipe, type Guide } from '@/components/guides/guides';
+import { COLONNES_GUIDE, lireFiche, lireGuide, memeMotif, pairesReponses, piecesDuMotif, type Connu, type FicheEquipe, type Guide } from '@/components/guides/guides';
 import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { paramDossier } from '@/lib/dossier';
 
@@ -19,21 +23,40 @@ export type DansPole = { vue: Vue; pole: string; nom: string };
 
 const ORDRE = ['nouvelle', 'prise_en_charge', 'en_cours', 'resolue', 'close'] as const;
 type Statut = typeof ORDRE[number];
-const TON: Record<string, string> = { nouvelle: 'att', prise_en_charge: '', en_cours: '', resolue: 'ok', close: 'ok' };
+const TON = TON_STATUT; // mêmes couleurs que l'espace des familles
 
 export default function Demandes({ param, dans }: { param?: string; dans?: DansPole }) {
   const sb = createClient();
-  const { aller, gouv } = useAdmin();
+  const { aller, gouv, poles: mesPoles } = useAdmin();
   const versDemande = useCallback((id?: string) => (dans ? aller(dans.vue, id ? `${dans.pole}/${id}` : dans.pole) : aller('demandes', id)), [aller, dans]);
   const [suivi, setSuivi] = useState<R[] | null>(null);
   const [detail, setDetail] = useState<Map<string, R>>(new Map());
+  const [resumes, setResumes] = useState<Map<string, R> | null>(null); // lignes liste_demandes_bo (gouvernement hors pôle)
   const [pole, setPole] = useState('tous');
   const [vue, setVue] = useState<'ouvertes' | 'terminees'>('ouvertes');
   const [err, setErr] = useState('');
+  // Le gouvernement qui est aussi membre actif du pôle lit comme le pôle (niveau « complet ») : chemin habituel
+  const resumeSeulement = gouv && !(dans && mesPoles.some((p) => p.id === dans.pole && p.fonction !== 'jeune_releve'));
   const charger = useCallback(async () => {
     // « * » : prend aussi numero (DOS-…) et beneficiaire_id dès que la base les a (backoffice_dossier.sql), sans casser avant
     let q = sb.from('demandes').select('*');
     if (dans) q = q.eq('pole_id', dans.pole);
+    if (resumeSeulement) {
+      // D1 : résumé par la RPC autorisée ; une demande que l'on suit soi-même (référent) se lit en entier (RLS)
+      const r = await sb.rpc('liste_demandes_bo', { p_pole: dans?.pole ?? null, p_etat: 'toutes' });
+      if (!r.error) {
+        const lignes = (r.data as R[]) ?? [];
+        setErr(''); setResumes(new Map(lignes.map((x) => [x.id, x])));
+        setSuivi(lignes.map((x) => ({ id: x.id, service: x.service, pole: x.pole ?? dans?.nom, statut: x.statut, sante: x.sante, urgente: x.urgente,
+          objet: x.objet, created_at: x.created_at, updated_at: x.updated_at, referent: x.referent, pour: x.par_un_proche ? x.personne : null })));
+        const complets = lignes.filter((x) => x.niveau === 'complet').map((x) => x.id);
+        const d = complets.length ? await sb.from('demandes').select('*').in('id', complets) : { data: [] };
+        setDetail(new Map(((d.data as R[]) ?? []).map((x) => [x.id, x])));
+        return;
+      }
+      if (r.error.code !== 'PGRST202' && r.error.code !== '42883') { setErr(messageErreur(r.error)); setSuivi([]); return; }
+      setResumes(null); // base pas encore à jour : ancien chemin ci-dessous
+    }
     if (gouv) {
       // Bureau : suivi_demandes (santé : catégorie et statut seulement) + détail lisible
       const [s, d] = await Promise.all([sb.rpc('suivi_demandes'), q]);
@@ -50,11 +73,13 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
     setSuivi(lignes.map((x) => ({ id: x.id, service: noms.get(x.service_id) ?? 'Demande', pole: dans?.nom ?? x.pole_id, statut: x.statut, sante: x.sante,
       urgente: x.urgente, objet: x.objet, created_at: x.created_at, updated_at: x.updated_at })).sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at)));
     setDetail(new Map(lignes.map((x) => [x.id, x])));
-  }, [sb, dans, gouv]);
+  }, [sb, dans, gouv, resumeSeulement]);
   useEffect(() => { charger(); const t = setInterval(charger, 30000); return () => clearInterval(t); }, [charger]);
 
   if (param && suivi) {
     const s = suivi.find((x) => x.id === param);
+    const res = resumes?.get(param);
+    if (res && !detail.get(param)) return <ResumeDemande l={res} retour={() => versDemande()} recharger={charger} libelleRetour={dans ? `Retour au pôle ${dans.nom}` : 'Toutes les demandes'} />;
     if (s) return <FicheDemande s={s} d={detail.get(param)} retour={() => versDemande()} recharger={charger} dans={dans} />;
   }
   if (!suivi) return <div className={dans ? 'ad-pile' : 'ad-page'}><Chargement /></div>;
@@ -71,7 +96,8 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
   return (
     <div className={dans ? 'ad-pile' : 'ad-page'}>
       {dans ? <h2 className="ad-h2">Demandes du pôle</h2> : <header className="ad-titre"><div><p className="lab">Accompagnement</p><h1>Demandes</h1></div></header>}
-      {gouv && <p className="muted">Confidentiel : pour les demandes de santé, vous voyez la catégorie et le statut. Seuls le référent et la direction du pôle Solidarité lisent le contenu.</p>}
+      {resumeSeulement && resumes && <p className="muted">Vous voyez le résumé des demandes : le contenu, les réponses de la famille et l’échange restent au pôle. Touchez une demande pour ouvrir le dossier de la personne, la réorienter ou lui attribuer un référent.</p>}
+      {gouv && !resumes && <p className="muted">Confidentiel : pour les demandes de santé, vous voyez la catégorie et le statut. Seuls le référent et la direction du pôle Solidarité lisent le contenu.</p>}
       <p className="erreur" role="alert">{err}</p>
       {!dans && <Puces label="Pôle" valeur={pole} changer={setPole} options={[['tous', 'Tous les pôles', suivi.length], ...poles.map((p) => [p, p, suivi.filter((x) => x.pole === p).length] as [string, string, number])]} />}
       <Puces label="État" valeur={vue} changer={setVue} options={[['ouvertes', 'À traiter', ouvertes.length], ['terminees', 'Terminées', terminees.length]]} />
@@ -94,8 +120,8 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
                           </span>
                           <b>{s.sante && !d ? s.service : (d?.objet ?? s.objet ?? s.service)}</b>
                           <span className="small">{s.service} · {s.pole}</span>
-                          {d && <span className="small">{d.referent_id ? 'Référent désigné' : 'Sans référent'}</span>}
-                          {d?.pour_personne_id && <span className="small">Pour un proche</span>}
+                          {(d || s.referent !== undefined) && <span className="small">{s.referent ? `Référent : ${s.referent}` : d?.referent_id ? 'Référent désigné' : 'Sans référent'}</span>}
+                          {(s.pour || d?.pour_personne_id) && <span className="small">Pour : {s.pour || 'un proche'}</span>}
                         </button>
                       </li>
                     );
@@ -117,6 +143,11 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const maFonction = d ? poles.find((x) => x.id === d.pole_id)?.fonction : undefined;
   const peutTraiter = gouv || maFonction === 'responsable' || maFonction === 'adjoint' || maFonction === 'charge_mission';
   const peutAttribuer = gouv || maFonction === 'responsable' || maFonction === 'adjoint';
+  const dirigePole = maFonction === 'responsable' || maFonction === 'adjoint';
+  // Pièces (CV, lettres…) : la base ne les montre qu'au référent et à la direction du pôle (voit_pieces) ; aux autres, une phrase
+  const voitPieces = !!d && (d.referent_id === moi.id || dirigePole);
+  // Réorienter (reorienter_demande) : direction du pôle actuel et bureau ; jamais une demande de santé
+  const peutReorienter = !!d && !d.sante && (gouv || dirigePole) && !['resolue', 'close'].includes(d.statut);
   // Contact de l'auteur : contact_demande() ne répond qu'à ceux qui traitent la demande (bureau, membres du pôle hors
   // jeune relève ; santé : référent ou direction du pôle). Pour les autres, ou en cas d'erreur : rien n'est affiché.
   const [contact, setContact] = useState<R | null>(null);
@@ -168,6 +199,16 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
     return () => { fini = true; };
   }, [sb, d?.service_id, motifD]);
   const paires = d ? pairesReponses(d.reponses, guide ?? undefined) : [];
+  // Bloc « recherche » (emploi) : saisi au dépôt, c'est une réponse de la famille comme les autres
+  const rch: R = (d?.recherche as R | null) ?? {};
+  const fmtJ = (x?: string) => (x ? fmtDate(x, { dateStyle: 'medium' }) : '');
+  const recherche: [string, string, string[]][] = d?.recherche ? ([
+    ['Type de recherche', libType(rch.type), ['niveau', 'type', 'cherche', 'contrat']],
+    ['Métier ou domaine', String(rch.metier ?? ''), ['domaine', 'metier', 'secteur', 'poste']],
+    ['Secteur géographique', [rch.ville, rch.departement ? `(${rch.departement})` : ''].filter(Boolean).join(' '), ['geographique', 'ville', 'secteur']],
+    ['Dates', [rch.debut ? `à partir du ${fmtJ(rch.debut)}` : '', rch.fin ? `jusqu’au ${fmtJ(rch.fin)}` : ''].filter(Boolean).join(' '), ['dates', 'duree', 'quand', 'periode']],
+    ['Aide pour le CV', rch.aide_cv ? 'oui, la famille la demande' : '', ['cv']],
+  ] as [string, string, string[]][]).filter(([, v]) => v.trim()) : [];
   const peutModifierGuide = !!guide && (gouv || maFonction === 'responsable' || maFonction === 'adjoint');
   const inserer = (t: string) => {
     setInterne(false);
@@ -181,14 +222,26 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const waAuteur = whatsapp(telAuteur);
   // Dossier de la personne : le proche pour qui la demande est faite, sinon l'auteur (beneficiaire_id après la mise à jour de la base)
   const [prenomPour, setPrenomPour] = useState('');
+  const [proche, setProche] = useState<R | null>(null); // fiche du proche (prénom, âge, ville, classe) si la base la donne
   useEffect(() => {
-    setPrenomPour('');
+    setPrenomPour(''); setProche(null);
     if (!d?.pour_personne_id) return;
     let fini = false;
-    sb.from('personnes').select('prenom').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => { if (!fini && data?.prenom) setPrenomPour(String(data.prenom).trim().split(/\s+/)[0]); });
+    sb.from('personnes').select('prenom,date_naissance,annee_naissance,ville,classe').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => {
+      if (fini || !data) return;
+      setProche(data as R);
+      if (data.prenom) setPrenomPour(String(data.prenom).trim().split(/\s+/)[0]);
+    });
     return () => { fini = true; };
   }, [sb, d?.pour_personne_id]);
+  const ageProche = (() => {
+    if (!proche) return null;
+    if (proche.date_naissance) { const n = new Date(proche.date_naissance); const a = new Date(); let x = a.getFullYear() - n.getFullYear(); if (a < new Date(a.getFullYear(), n.getMonth(), n.getDate())) x--; return x; }
+    return proche.annee_naissance ? new Date().getFullYear() - Number(proche.annee_naissance) : null;
+  })();
   const pourProche = !!d?.pour_personne_id;
+  const pourAutre = !pourProche && typeof (d?.reponses as R | null)?.pour_qui === 'string' ? String((d!.reponses as R).pour_qui) : '';
+  const mineur = ageProche != null && ageProche < 18;
   const prenomDossier = pourProche ? (prenomPour || 'la personne') : (prenomAuteur || 'la personne');
   const cibleDossier = d ? paramDossier({ personne: d.beneficiaire_id ?? d.pour_personne_id, profil: d.auteur_id, demande: d.id }) : null;
   const ouvrirDossier = cibleDossier ? () => aller('dossier', cibleDossier) : undefined;
@@ -235,6 +288,18 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   };
 
   const statut = (d?.statut ?? s.statut) as Statut;
+  // Tout ce que la famille a déjà donné, pour que la fiche d'aide ne le fasse pas redemander à l'appel
+  const villeConcernee = pourProche ? proche?.ville : contact?.ville;
+  const connus: Connu[] = d ? [
+    ...paires.map(([label, valeur]) => ({ label, valeur })),
+    ...recherche.map(([label, valeur, mots]) => ({ label, valeur, mots })),
+    ...(pourProche || pourAutre ? [{ label: 'Pour qui', valeur: pourProche ? (prenomPour || 'un proche') : pourAutre, mots: ['concerne', 'parent', 'qui fait', 'pour qui', 'lui-meme', 'elle-meme'] }] : []),
+    ...(ageProche != null ? [{ label: 'Âge', valeur: `${ageProche} ans`, mots: ['age', 'naissance'] }] : []),
+    ...(proche?.classe ? [{ label: 'Classe', valeur: String(proche.classe), mots: ['classe', 'niveau scolaire'] }] : []),
+    ...(villeConcernee ? [{ label: 'Ville', valeur: String(villeConcernee), mots: ['habite', 'domicile', 'adresse', 'ville'] }] : []),
+    ...(d.description?.trim() ? [{ label: 'Précisions écrites', valeur: String(d.description).replace(/\n*— Pour me recontacter :[\s\S]*$/, '').slice(0, 200), mots: ['precisions', 'explique', 'situation'] }] : []).filter((k) => k.valeur.trim()),
+    ...(d.urgente != null ? [{ label: 'Urgent', valeur: d.urgente ? 'oui' : 'non', mots: ['urgence', 'urgent', 'presse'] }] : []),
+  ] : [];
   return (
     <div className="ad-page">
       <button className="lien ad-retour" onClick={retour}><Ico n="retour" /> {dans ? `Retour au pôle ${dans.nom}` : 'Toutes les demandes'}</button>
@@ -249,6 +314,8 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             {d && <span className={`pastille grande${referent ? '' : ' att'}`}>{referent ? `Référent : ${nomDe(referent)}` : d.referent_id ? 'Référent désigné' : 'Sans référent'}</span>}
             {pourProche && <span className="pastille grande">Pour : {prenomPour || 'un proche'}</span>}
           </div>
+          {d && <p className="ad-pour" style={{ margin: '10px 0 0', fontSize: 20 }}><b>Pour : {pourProche ? [prenomPour || 'un proche', ageProche != null ? `${ageProche} ans` : '', proche?.ville].filter(Boolean).join(', ') : pourAutre ? pourAutre.replace(/^Un autre proche : /, '') : (prenomAuteur || 'la personne elle-même')}</b>
+            {(pourProche || pourAutre) && prenomAuteur ? <> · demandé par {nomAuteur || prenomAuteur}</> : null}</p>}
           {ouvrirDossier && <button className="btn o sm ad-do-bouton" onClick={ouvrirDossier}><Ico n="dossier" /> Dossier de {prenomDossier}</button>}
         </div>
       </header>
@@ -280,14 +347,14 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             )}
           </section>
 
-          {(paires.length > 0 || (guide && guide.questions.length > 0)) && (
+          {(paires.length > 0 || recherche.length > 0) && (
             <section className="panneau ad-pile ad-o2 ad-reponses">
-              <h2 className="ad-h2">Ce que la famille a répondu</h2>
-              {paires.length ? (
-                <dl className="ad-rep-liste">
-                  {paires.map(([q, r]) => <div key={q}><dt>{q}</dt><dd>{r}</dd></div>)}
-                </dl>
-              ) : <p className="muted">La famille n’a répondu à aucune des questions. Posez-les à l’appel (voir la fiche d’aide).</p>}
+              <h2 className="ad-h2">Ce que la famille a déjà dit</h2>
+              <dl className="ad-rep-liste">
+                {paires.map(([q, r]) => <div key={q}><dt>{q}</dt><dd>{r}</dd></div>)}
+                {recherche.map(([q, r]) => <div key={q}><dt>{q}</dt><dd>{r}</dd></div>)}
+              </dl>
+              <p className="small" style={{ margin: 0 }}>Ne le redemandez pas : vérifiez seulement si besoin.</p>
             </section>
           )}
 
@@ -316,6 +383,8 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
                 ))}
               </ol>
             </fieldset>
+            <p className="small" style={{ margin: 0 }}>{AIDE_STATUTS}</p>
+            {peutReorienter && <Reorienter demande={d.id} serviceActuel={d.service_id} fait={recharger} />}
             </> : <p className="muted">Vous suivez cette demande. La prise en charge revient au responsable, à l’adjoint et aux chargés de mission du pôle.</p>}
             {ok && <p className="succes" role="status">{ok}</p>}
             <p className="erreur" role="alert">{err}</p>
@@ -324,11 +393,15 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
           {peutTraiter && (
             <section className="panneau ad-pile ad-o4" aria-labelledby="t-pieces">
               <h2 id="t-pieces" className="ad-h2">Pièces</h2>
-              <Pieces demande={d.id} equipe modifiable={d.statut !== 'close'} natures={NATURES.map(([k]) => k)} vide="Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue." />
+              {voitPieces ? (
+                <Pieces demande={d.id} equipe modifiable={!['resolue', 'close'].includes(d.statut)} natures={NATURES.map(([k]) => k)}
+                  suggestions={piecesDuMotif(guide ?? undefined, d.service_id, d.motif || d.objet).mode === 'aucune' ? [] : (ficheAide?.documents ?? []).filter((x) => !/garder pour soi|pas [àa] nous|ne jamais nous/i.test(x)).slice(0, 8)}
+                  vide="Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue." />
+              ) : <p className="muted" style={{ margin: 0 }}>Les pièces (CV, courriers…) sont visibles par la personne qui suit la demande et par la direction du pôle.</p>}
             </section>
           )}
 
-          {d.pour_personne_id && (
+          {d.pour_personne_id && !mineur && (
             <section className="panneau ad-pile ad-o5">
               <h2 className="ad-h2">Rapport pour la famille</h2>
               <p className="small" style={{ margin: 0 }}>Cette demande est faite pour un parent. Après chaque visite, courses ou démarche, écrivez ce qui a été fait : ses enfants référents le lisent dans leur espace.</p>
@@ -351,10 +424,10 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             )}
             {peutTraiter && <>
             <div className="puces" role="group" aria-label="Type de message">
-              <button type="button" className="puce-choix" aria-pressed={!interne} onClick={() => setInterne(false)}>Message au membre</button>
+              <button type="button" className="puce-choix" aria-pressed={!interne} onClick={() => setInterne(false)}>Message à la famille</button>
               <button type="button" className="puce-choix" aria-pressed={interne} onClick={() => setInterne(true)}>Note interne</button>
             </div>
-            <label className="champ"><span>{interne ? 'Note interne (invisible du membre)' : `Message à ${prenomAuteur || 'la personne'}`}</span>
+            <label className="champ"><span>{interne ? 'Note interne (invisible de la famille)' : `Message à ${prenomAuteur || 'la personne'}`}</span>
               <textarea ref={zoneMessage} className="input" value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={4000} /></label>
             <button className="btn" disabled={envoi || !texte.trim()} onClick={envoyer}>{envoi ? 'Envoi…' : interne ? 'Ajouter la note' : 'Envoyer au membre'}</button>
             </>}
@@ -369,9 +442,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             <div id="ad-aide-corps" className="ad-aide-corps" data-ouvert={aideOuverte}>
               {ficheAide ? <FicheAide fiche={ficheAide} motif={guide.motif} prenom={prenomAuteur || undefined} inserer={peutTraiter ? inserer : undefined}
                 dossier={ouvrirDossier ? { libelle: `Dossier de ${prenomDossier}`, ouvrir: ouvrirDossier } : undefined} pour={pourProche ? (prenomPour || 'un proche') : undefined}
-                connus={[...paires.map(([label, valeur]) => ({ label, valeur })),
-                  ...(contact?.ville ? [{ label: 'Ville', valeur: String(contact.ville), mots: ['habite', 'domicile', 'adresse'] }] : []),
-                  ...(d.urgente != null ? [{ label: 'Urgent', valeur: d.urgente ? 'oui' : 'non', mots: ['urgence', 'urgent', 'presse'] }] : [])]} /> : <Chargement />}
+                connus={connus} /> : <Chargement />}
               {peutModifierGuide && <button type="button" className="lien" onClick={() => aller('guides', guide.cle)}>Modifier ce guide</button>}
             </div>
           </aside>
@@ -382,3 +453,40 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   );
 }
 
+
+/** Réorienter une demande mal classée vers un autre service (reorienter_demande, BACKOFFICE_CONTRAT §3.7). */
+function Reorienter({ demande, serviceActuel, fait }: { demande: string; serviceActuel?: string; fait: () => void | Promise<void> }) {
+  const sb = createClient();
+  const [ouvert, setOuvert] = useState(false);
+  const [services, setServices] = useState<R[]>([]);
+  const [choix, setChoix] = useState('');
+  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  useEffect(() => {
+    if (!ouvert) return;
+    sb.from('services').select('id,nom,confidentiel').order('ordre').then(({ data }) => {
+      const lus = ((data as R[]) ?? []).length ? (data as R[]) : (SERVICES as R[]);
+      setServices(lus.filter((x) => !x.confidentiel && x.id !== 'sante' && x.id !== serviceActuel));
+    });
+  }, [sb, ouvert, serviceActuel]);
+  const valider = async () => {
+    setErr(''); setOk('');
+    const { error } = await sb.rpc('reorienter_demande', { p_demande: demande, p_service: choix });
+    if (error) {
+      setErr(error.code === 'PGRST202' || error.code === '42883' ? 'La réorientation arrive avec la mise à jour de la base.' : error.code === 'P0001' && error.message ? error.message : messageErreur(error));
+      return;
+    }
+    setOuvert(false); setOk('Demande réorientée : le nouveau pôle est prévenu.'); await fait();
+  };
+  if (!ouvert) return <>{ok && <p className="succes" role="status">{ok}</p>}<button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Ce n’est pas pour ce pôle : réorienter</button></>;
+  return (
+    <form className="pc-form" onSubmit={(e) => { e.preventDefault(); if (choix) valider(); }}>
+      <label className="champ"><span>Vers quel service ?</span>
+        <select className="input" value={choix} onChange={(e) => setChoix(e.target.value)} required>
+          <option value="">Choisir…</option>{services.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>
+      <p className="small" style={{ margin: 0 }}>Le référent est retiré et le nouveau pôle est prévenu. Une demande de santé ne se réoriente pas.</p>
+      <span className="em-actions"><button className="btn sm" disabled={!choix}>Réorienter</button>
+        <button type="button" className="btn sm o" onClick={() => setOuvert(false)}>Annuler</button></span>
+      {err && <p className="erreur" role="alert">{err}</p>}
+    </form>
+  );
+}
