@@ -150,7 +150,7 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 
 /* ---------- Feuilles (remplacent window.confirm) ---------- */
 .feuille-fond { position: fixed; inset: 0; z-index: 80; background: rgba(27,40,59,.55); display: flex; align-items: flex-end; justify-content: center; animation: apparait .2s both; }
-.feuille { width: 100%; max-height: 94dvh; display: flex; flex-direction: column; background: var(--creme); border-radius: 24px 24px 0 0; box-shadow: 0 -20px 50px -20px rgba(0,0,0,.4); animation: feuille-monte .32s var(--ease) both; outline: none; }
+.feuille { width: 100%; max-height: 94dvh; display: flex; flex-direction: column; background: var(--creme); border-radius: 24px 24px 0 0; box-shadow: 0 -20px 50px -20px rgba(0,0,0,.4); animation: feuille-monte .32s var(--ease) both; outline: none; overflow: hidden; }
 @keyframes feuille-monte { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (min-width: 720px) {
   .feuille-fond { align-items: center; padding: 24px; }
@@ -160,7 +160,7 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 .feuille-tete { display: flex; align-items: center; gap: 12px; padding: 18px 20px 12px; border-bottom: 1px solid var(--line); }
 .feuille-tete h3 { flex: 1; font-size: 26px; }
 .feuille-x { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 1.5px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; }
-.feuille-corps { padding: 18px 20px 20px; overflow-y: auto; display: grid; gap: 16px; }
+.feuille-corps { padding: 18px 20px 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; display: grid; gap: 16px; }
 .feuille-pied { padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); display: grid; gap: 8px; border-radius: 0 0 24px 24px; }
 .ad-fs { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; }
 .ad-fs legend { padding: 0; margin-bottom: 10px; text-transform: uppercase; letter-spacing: .08em; }
