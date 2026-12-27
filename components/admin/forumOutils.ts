@@ -35,7 +35,7 @@ export const fonctionAbsente = (e: any) => e?.code === 'PGRST202' || e?.code ===
 export type Tarifs = { carte: number; cotisation: number; senior: number };
 export type Article = { libelle: string; prix: number };
 const TARIFS_DEFAUT: Tarifs = { carte: 30, cotisation: 30, senior: 10 };
-const MENU_DEFAUT: Article[] = [{ libelle: 'Plat', prix: 8 }, { libelle: 'Boisson', prix: 1.5 }, { libelle: 'Dessert', prix: 2 }];
+const MENU_DEFAUT: Article[] = [{ libelle: 'Boisson', prix: 1.5 }, { libelle: 'Dessert', prix: 2 }]; // Les plats sont offerts (décision du président, 27/12) : rien à encaisser.
 const CLE_REGLAGES = 'dk-admin-reglages-caisse';
 
 export function lireMenu(v?: string | null): Article[] {
