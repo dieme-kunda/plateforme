@@ -12,6 +12,7 @@ import {
   type ActionParcours, type ProchaineEtape as PE, type ServiceDispo, type TacheInterne,
 } from '@/lib/parcours';
 import { Feuille, Ico, useAdmin } from './outils';
+import Avatar from './Avatar';
 import './parcours.css';
 import { confirmer } from '@/components/Confirmer';
 import { toast } from '@/components/Toast';
@@ -235,8 +236,8 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
     <section className="panneau ad-pile pe" aria-labelledby="t-pe">
       <button type="button" className="pe-bascule" aria-expanded={ouvert} onClick={() => setOuvert((o) => !o)}>
         <span><span className="lab">Prochaine étape</span><b id="t-pe">{etapeC ? `${etapeC.ordre}. ${etapeC.titre}` : 'Parcours'}</b></span>
-        {pe.urgente && <span className="pastille err">Urgent</span>}
-        {pe.en_retard && <span className="pastille err">En retard</span>}
+        {pe.urgente && <span className="etq err">Urgent</span>}
+        {pe.en_retard && <span className="etq err">En retard</span>}
         {pe.prefere_oral && <span className="pastille att">Préfère l’oral</span>}
         <Ico n={ouvert ? 'haut' : 'bas'} />
       </button>
@@ -254,17 +255,26 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
             {pe.echeance_le && <> · échéance <b className={pe.en_retard ? 'pe-retard' : ''}>{fmtDate(pe.echeance_le, { dateStyle: 'medium', timeStyle: 'short' })}</b></>}
             {pe.relances > 0 && <> · relancé {pe.relances} fois</>}{pe.remontee_le && <> · remonté à la direction du pôle</>}</p>
           {note && <p className="small" style={{ margin: 0 }}>Délai cible : {note}</p>}
+          {(pe.relances > 0 || pe.echeance_le || pe.remontee_le) && (
+            <div className="pe-relances-bloc">
+              <h3 className="pe-h3">Relances</h3>
+              <ol className="relances">
+                {pe.relances > 0 && <li className="fait"><span className="pt" aria-hidden="true"><Ico n="relance" taille={18} /></span><span><b>{pe.relances} relance{pe.relances > 1 ? 's' : ''} envoyée{pe.relances > 1 ? 's' : ''}</b><small>attendu de : {ATTENDU[pe.attendu_de] ?? pe.attendu_de}</small></span></li>}
+                {pe.echeance_le && <li className={pe.remontee_le ? 'fait' : 'a-venir'}><span className="pt" aria-hidden="true"><Ico n="horloge" taille={18} /></span><span><b>{pe.en_retard ? 'Échéance dépassée' : 'Prochaine échéance'} : {fmtDate(pe.echeance_le, { weekday: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</b><small>{pe.en_retard ? 'la relance part si rien ne bouge' : 'seulement si rien n’a bougé'}</small></span></li>}
+                <li className={pe.remontee_le ? 'fait' : 'a-venir'}><span className="pt" aria-hidden="true"><Ico n="alerte" taille={18} /></span><span><b>{pe.remontee_le ? 'Remontée à la direction du pôle' : 'Puis remontée à la direction du pôle'}</b><small>{pe.remontee_le ? fmtDate(pe.remontee_le, { dateStyle: 'medium' }) : 'si rien n’a bougé après les relances'}</small></span></li>
+              </ol>
+            </div>)}
           {pe.parcours?.alerte && <p className="pe-alerte"><Ico n="alerte" taille={22} /> {pe.parcours.alerte}</p>}
           {pe.parcours?.critere_cloture && <p className="small" style={{ margin: 0 }}>Demande réglée quand (repère interne) : {pe.parcours.critere_cloture}</p>}
         </div>
 
         {pe.deja_tente.length > 0 && (
-          <div className="pe-bloc"><h3 className="lab">Déjà tenté pour cette personne</h3>
+          <div className="pe-bloc"><h3 className="pe-h3">Déjà tenté pour cette personne</h3>
             <ul className="pe-liste">{pe.deja_tente.slice(0, 6).map((t, i) => <li key={i}>{t.le ? fmtDate(t.le, { dateStyle: 'short' }) : ''} · {libGenre(t.genre)}{t.service ? ` · ${t.service}` : ''}{t.resultat ? ` · ${libResultat(t.resultat)}` : ''}</li>)}</ul>
           </div>)}
 
         <div className="pe-bloc">
-          <h3 className="lab">Suggéré maintenant</h3>
+          <h3 className="pe-h3">Suggéré maintenant</h3>
           <p className="small" style={{ margin: 0 }}>Cochez ce qui part avec le message : il se complète tout seul. Rien n’est envoyé avant le récapitulatif.</p>
           {GROUPES.map((g) => {
             const l = actionsVisibles.filter((a) => g.types.includes(a.type) && a.etape === pe.etape_courante);
@@ -294,7 +304,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
         </div>
 
         <div className="pe-bloc">
-          <h3 className="lab">Choses à faire pour la famille</h3>
+          <h3 className="pe-h3">Choses à faire pour la famille</h3>
           {ajouts.length > 0 && <ul className="pe-liste">{ajouts.map((x, i) => <li key={i}>{x.libelle} <button type="button" className="lien" onClick={() => retirerAjout(i)}>Retirer</button></li>)}</ul>}
           <div className="pe-ligne">
             <label className="champ"><span>Ajouter une chose à faire</span>
@@ -304,7 +314,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
         </div>
 
         <div className="pe-bloc">
-          <h3 className="lab">Réponse à la famille</h3>
+          <h3 className="pe-h3">Réponse type proposée pour cette étape</h3>
           {reponsesTypes.length > 0 && (
             <div className="puces pe-modeles" role="group" aria-label="Réponses types">
               {reponsesTypes.map((r) => (
@@ -312,7 +322,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
                   onClick={async () => { if (message.trim() && message !== auto && !(await confirmer({ question: 'Remplacer le texte que vous avez modifié ?', oui: 'Remplacer' }))) return; setBase(r.texte); setModele(r.action); recomposer(r.texte, coches, questions, true); }}>
                   {majuscule(r.titre || r.libelle.replace(/^Envoyer (l’|la |le )?/, ''))}</button>))}
             </div>)}
-          <label className="champ"><span>Message (modifiable)</span>
+          <label className="champ pe-modele"><span>{`Message à ${pe.prenom_famille || 'la famille'} (modifiable)`}</span>
             <textarea className="input pe-texte" value={message} maxLength={4000} onChange={(e) => setMessage(e.target.value)} rows={9} /></label>
           {message !== auto && auto && <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={async () => { if (await confirmer({ question: 'Recomposer le message à partir des actions cochées ? Vos retouches seront perdues.', oui: 'Recomposer' })) recomposer(base, coches, questions, true); }}>Mettre à jour le message selon les actions cochées</button>}
           {champsRestants.length > 0 && <p className="pe-retard small" style={{ margin: 0 }}>Complétez ou retirez : {champsRestants.join(', ')}</p>}
@@ -327,7 +337,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
         <div className="pe-envoi">
           {manqueAccord && <p className="small pe-retard" style={{ margin: 0 }}>Notez l’accord de la personne avant d’appeler un organisme en son nom.</p>}
           {orientationSansService && <p className="small pe-retard" style={{ margin: 0 }}>Choisissez le service à proposer.</p>}
-          <button type="button" className="btn" disabled={!pret} onClick={ouvrirRecap}>{envoi ? 'Envoi…' : clore ? 'Relire, envoyer et clore' : 'Relire et envoyer à la famille'}</button>
+          <button type="button" className="btn" disabled={!pret} onClick={ouvrirRecap}><Ico n="envoyer" taille={22} />{envoi ? 'Envoi…' : clore ? 'Relire, envoyer et clore' : 'Relire et envoyer à la famille'}</button>
           {ok && <p className="succes" role="status">{ok}</p>}
           <p className="erreur" role="alert">{err}</p>
         </div>
@@ -408,11 +418,15 @@ function SuiviTaches({ pe, recharger }: { pe: PE; recharger: () => Promise<void>
   const peutGerer = (t: TacheInterne) => pe.peut_ajuster || t.responsable_id === moi.id;
   return (
     <div className="pe-bloc">
-      <h3 className="lab">Tâches en cours</h3>
+      <h3 className="pe-h3">Tâches <span className="pe-n">{internes.length + pe.taches_famille.filter((t) => !t.faite_le).length} en cours</span></h3>
       {internes.length > 0 && <ul className="pe-taches">{internes.map((t) => (
         <li key={t.id} id={`tache-${t.id}`} className={t.en_retard ? 'retard' : ''}>
-          <span><b>{t.libelle}</b><span className="pe-meta">{t.responsable_id === moi.id ? 'Vous' : t.responsable} · échéance {fmtDate(t.echeance, { dateStyle: 'medium' })}{t.en_retard ? ' · en retard' : ''}</span>
+          <span className="pe-t-txt"><b>{t.libelle}</b><span className="pe-meta">Tâche interne</span>
             {t.libelle_famille && <span className="pe-meta">La famille voit : « {t.libelle_famille} »</span>}</span>
+          <span className="pe-t-droite">
+            <span className="pe-qui"><Avatar cle={t.responsable_id} prenom={(t.responsable ?? '').split(' ')[0]} nom={(t.responsable ?? '').split(' ').slice(1).join(' ')} taille="xs" />{t.responsable_id === moi.id ? 'Vous' : t.responsable}</span>
+            <span className={`echeance${t.en_retard ? ' err' : ''}`}><Ico n={t.en_retard ? 'alerte' : 'horloge'} taille={16} />{t.en_retard ? 'en retard, ' : ''}{fmtDate(t.echeance, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+          </span>
           {peutGerer(t) && <span className="em-actions">
             <button type="button" className="btn sm o" onClick={() => setFin({ id: t.id, resultat: 'fait', note: '' })}>Terminer</button>
             {pe.peut_ajuster && <button type="button" className="btn sm o" onClick={() => setReatt({ id: t.id, resp: t.responsable_id, ech: echeanceParDefaut(48) })}>Réattribuer</button>}
@@ -440,7 +454,9 @@ function SuiviTaches({ pe, recharger }: { pe: PE; recharger: () => Promise<void>
         <p className="lab" style={{ margin: '8px 0 0' }}>Liste de la famille · {pe.taches_famille.filter((t) => t.faite_le).length} sur {pe.taches_famille.length} faites</p>
         <ul className="pe-taches">{pe.taches_famille.map((t) => (
           <li key={t.id}>
-            <span><b>{t.faite_le ? '✓ ' : ''}{t.libelle}</b>{t.type === 'piece' && <span className="pe-meta">Se coche quand la pièce est acceptée</span>}{t.reponse && <span className="pe-meta">Réponse : {t.reponse}</span>}</span>
+            <span className="pe-t-txt"><b className={t.faite_le ? 'fait' : ''}>{t.faite_le && <Ico n="ok" taille={18} />}{t.libelle}</b>
+              {t.faite_le ? <span className="echeance ok"><Ico n="ok" taille={16} />fait</span> : <span className="etq att">À faire par la famille</span>}
+              {t.type === 'piece' && <span className="pe-meta">Se coche quand la pièce est acceptée</span>}{t.reponse && <span className="pe-meta">Réponse : {t.reponse}</span>}</span>
             <span className="em-actions">
               {t.type !== 'piece' && <button type="button" className="lien" onClick={() => appel('cocher_tache', { p_tache: t.id, p_faite: !t.faite_le })}>{t.faite_le ? 'Décocher' : 'Cocher'}</button>}
               <button type="button" className="lien" onClick={async () => { if (await confirmer({ question: 'Retirer cette ligne de la liste de la famille ?', oui: 'Retirer' })) appel('annuler_tache', { p_tache: t.id }); }}>Retirer</button></span>

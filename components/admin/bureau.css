@@ -4,7 +4,7 @@
 .ad-plus-groupe + .ad-plus-groupe, .ad-plus-groupe + .ad-plus { margin-top: 14px; }
 .ad-plus-groupe > h3 { margin: 6px 4px 6px; }
 .ad-compteur { margin: 0; font-size: 1.1rem; }
-.ad-compteur b { font: 600 1.6rem/1 var(--cond, inherit); color: var(--navy, #1B283B); }
+.ad-compteur b { font: 600 1.6rem/1 var(--f-texte); color: var(--navy, #1B283B); }
 .ad-apercu-notif { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: start; max-width: 380px; padding: 12px 14px;
   border-radius: 16px; background: var(--creme2, #efe6dc); box-shadow: 0 2px 10px rgba(27, 40, 59, .12); }
 .ad-apercu-notif img { border-radius: 8px; }

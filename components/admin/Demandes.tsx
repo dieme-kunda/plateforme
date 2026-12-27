@@ -123,7 +123,7 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
                       <li key={s.id}>
                         <button className="ad-carte-demande" onClick={() => versDemande(s.id)}>
                           <span className="ad-cd-haut">
-                            {s.urgente && <span className="pastille err">Urgent</span>}
+                            {s.urgente && <span className="etq err">Urgent</span>}
                             {s.sante && <span className="pastille"><Ico n="cadenas" taille={18} /> Confidentiel</span>}
                             <span className="small">{(d?.numero ?? s.numero) ? `${d?.numero ?? s.numero} · ` : ''}{fmtDate(s.created_at, { dateStyle: 'medium' })}</span>
                           </span>
