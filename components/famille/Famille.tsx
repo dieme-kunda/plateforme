@@ -2,7 +2,10 @@
 import { Avatar, ChoixPhoto } from './Photo';
 /* Ma famille : foyer, racines, fratrie, demandes de rattachement.
    Données : ma_fiche_famille() ; écritures : ajouter_*, modifier_personne, retirer_personne,
-   retirer_du_foyer, demander_rattachement, repondre_rattachement, annuler_rattachement. */
+   retirer_du_foyer, demander_rattachement, repondre_rattachement, annuler_rattachement.
+   L4 (cas limites) : situation du couple (modifier_lien), « Je quitte ce foyer » avec ses enfants (quitter_foyer),
+   « Retirer de mon foyer » (retirer_du_foyer), « Signaler un décès » (signaler_deces : la maison appelle puis confirme).
+   Une fiche partagée (autre parent, suivi, inscription) ne s'efface plus : le message de la base le dit. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChercherProche, Champ, Fiche, FichePersonne, type Proche, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
@@ -25,6 +28,8 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
   const [aRetirer, setARetirer] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   const [occupe, setOccupe] = useState(false);
+  const [deces, setDeces] = useState<{ id: string; date: string; message: string } | null>(null);
+  const [quitter, setQuitter] = useState<{ enfants: string[]; qualite: 'separes' | 'divorces' } | null>(null);
   const VIDE = { ouvert: false, numero: '', cible: null as Proche | null, relation: '', message: '' };
   const [demande, setDemande] = useState(VIDE);
   const [errDemande, setErrDemande] = useState<Record<string, string>>({});
@@ -66,7 +71,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
     const { error } = await fn();
     setOccupe(false);
     if (error) { setMsg({ t: messageErreur(error), ok: false }); return false; }
-    setARetirer(null); setMsg({ t: ok, ok: true }); await charger();
+    setARetirer(null); setDeces(null); setQuitter(null); setMsg({ t: ok, ok: true }); await charger();
     return true;
   };
 
@@ -148,10 +153,27 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
             </div>)}
           {aRetirer === p.id && (
             <div className="fa-confirmer" role="alertdialog" aria-label="Confirmer le retrait">
-              <p>Retirer {p.prenom ?? 'cette personne'} du registre ? Sa fiche et ses liens seront effacés.</p>
+              <p>Retirer {p.prenom ?? 'cette personne'} du registre ? Sa fiche et ses liens seront effacés. Une fiche partagée (autre parent, suivi de la maison, inscription) ne s’efface pas : retirez-la plutôt de votre foyer.</p>
               <div className="fa-boutons">
                 <button className="btn danger sm" disabled={occupe} onClick={() => action(() => sb.rpc('retirer_personne', { p_id: p.id }), 'La fiche a été retirée.')}>Oui, retirer</button>
+                {auFoyer.has(p.id) && <button className="btn o sm" disabled={occupe} onClick={() => action(() => sb.rpc('retirer_du_foyer', { p_personne: p.id }), `${p.prenom ?? 'La personne'} ne fait plus partie de votre foyer. Sa fiche reste au registre.`)}>Retirer de mon foyer seulement</button>}
                 <button className="btn o sm" onClick={() => setARetirer(null)}>Non</button>
+              </div>
+            </div>)}
+          {/* Signaler un décès : la famille signale, la maison appelle puis confirme (jamais de déclaration directe) */}
+          {!moiMeme && !masque && !p.decede && !mineur && deces?.id !== p.id && (
+            <button className="lien fa-lien-discret" onClick={() => { setEditeur(null); setDeces({ id: p.id, date: '', message: '' }); }}>Signaler un décès</button>)}
+          {deces?.id === p.id && (
+            <div className="fa-confirmer fa-deces" role="group" aria-label={`Signaler le décès de ${p.prenom ?? 'cette personne'}`}>
+              <p>Nous partageons votre peine. Dites-nous simplement ce qui s’est passé : la maison vous appelle. Vous n’avez rien d’autre à faire.</p>
+              <label className="champ"><span>Date du décès (si vous la connaissez)</span>
+                <input className="input" type="date" max={new Date().toISOString().slice(0, 10)} value={deces.date} onChange={(e) => setDeces({ ...deces, date: e.target.value })} /></label>
+              <label className="champ"><span>Un mot pour la maison (facultatif)</span>
+                <textarea className="input" rows={3} maxLength={500} value={deces.message} onChange={(e) => setDeces({ ...deces, message: e.target.value })} /></label>
+              <div className="fa-boutons">
+                <button className="btn sm" disabled={occupe} onClick={() => action(() => sb.rpc('signaler_deces', { p_personne: p.id, p_date: deces.date || null, p_message: deces.message.trim() || null }),
+                  'C’est transmis. La maison vous appelle très vite.')}>Prévenir la maison</button>
+                <button className="btn o sm" onClick={() => setDeces(null)}>Annuler</button>
               </div>
             </div>)}
           {!masque && (moiMeme || (p.modifiable !== false && !p.est_membre)) && !mineur && (
@@ -211,7 +233,34 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
           {moi && carte({ p: moi, role: 'Moi', moiMeme: true, zone: 'foyer' })}
           {fiche.conjoints.map((c) => carte({ p: c, zone: 'foyer', roleFiche: 'conjoint',
             role: `${c.sexe === 'F' ? 'Conjointe' : 'Conjoint'}${c.qualite ? ` · ${QUALITES_COUPLE[c.qualite]?.toLowerCase()}` : ''}`,
-            extra: c.origine ? <span className="fa-detail">Origine : {c.origine === 'joola' ? 'joola' : c.origine_precision || 'autre'} (visible du foyer seulement)</span> : null }))}
+            extra: <>
+              {c.origine ? <span className="fa-detail">Origine : {c.origine === 'joola' ? 'joola' : c.origine_precision || 'autre'} (visible du foyer seulement)</span> : null}
+              {!mineur && c.lien_id && !c.decede && (
+                <label className="champ fa-situation"><span>Situation du couple</span>
+                  <select className="input" value={c.qualite ?? 'mariage'} disabled={occupe}
+                    onChange={(e) => action(() => sb.rpc('modifier_lien', { p_lien: c.lien_id, p_qualite: e.target.value }), 'Situation du couple mise à jour.')}>
+                    {Object.entries(QUALITES_COUPLE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                  </select></label>)}
+              {!mineur && auFoyer.has(c.id) && !c.decede && !quitter && (
+                <button className="lien fa-lien-discret" onClick={() => setQuitter({ enfants: fiche.enfants.filter((e) => parentDe(e.id) && auFoyer.has(e.id) && !e.decede).map((e) => e.id), qualite: 'separes' })}>Je quitte ce foyer</button>)}
+            </> }))}
+          {quitter && (
+            <div className="fa-confirmer" role="group" aria-label="Quitter ce foyer">
+              <p><b>Je quitte ce foyer.</b> Vous créez votre propre foyer. Les enfants que vous emmenez restent aussi visibles de l’autre parent : chacun continue de les voir et de les inscrire.</p>
+              {fiche.enfants.filter((e) => parentDe(e.id) && auFoyer.has(e.id) && !e.decede).length > 0 && (
+                <fieldset className="ad-fs"><legend className="lab">Vos enfants qui vous suivent</legend>
+                  {fiche.enfants.filter((e) => parentDe(e.id) && auFoyer.has(e.id) && !e.decede).map((e) => (
+                    <label key={e.id} className="case"><input type="checkbox" checked={quitter.enfants.includes(e.id)}
+                      onChange={(ev) => setQuitter({ ...quitter, enfants: ev.target.checked ? [...quitter.enfants, e.id] : quitter.enfants.filter((x) => x !== e.id) })} /><span>{nomComplet(e)}</span></label>))}
+                </fieldset>)}
+              <div className="puces" role="group" aria-label="Situation">
+                {(['separes', 'divorces'] as const).map((q) => <button key={q} type="button" className="puce-choix" aria-pressed={quitter.qualite === q} onClick={() => setQuitter({ ...quitter, qualite: q })}>{QUALITES_COUPLE[q]}</button>)}
+              </div>
+              <div className="fa-boutons">
+                <button className="btn sm" disabled={occupe} onClick={() => action(() => sb.rpc('quitter_foyer', { p_enfants: quitter.enfants, p_qualite: quitter.qualite }), 'C’est fait : vous avez votre propre foyer. Vos enfants restent visibles des deux parents.')}>Confirmer</button>
+                <button className="btn o sm" onClick={() => setQuitter(null)}>Annuler</button>
+              </div>
+            </div>)}
           {fiche.enfants.map((e) => carte({ p: e, zone: 'foyer', roleFiche: 'enfant', role: libEnfant(e),
             extra: auFoyer.has(e.id) && !e.decede ? <span className="fa-detail">Vit au foyer{e.mineur ? ' · couvert par ma carte' : ''}</span> : null }))}
           {!mineur && <>

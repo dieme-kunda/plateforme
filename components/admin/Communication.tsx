@@ -23,8 +23,9 @@ export default function Communication({ param }: { param?: string }) {
   return (
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Communication</p><h1>Annonces et événements</h1></div></header>
-      <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['contacts', 'Contacts'], ['evenements', 'Événements (ancien formulaire)'], ...(gouv ? [['reglages', 'Remise et âge senior'] as [Onglet, string]] : [])]} />
-      {onglet === 'contacts' ? <Contacts /> : onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <><ReglagesTarifs /><ReglagesAccompagnement /></> : <Activites vue="communication" prefixe="activites" />}
+      {/* L4 (D30) : le secrétariat et la présidence ont les annonces seulement ; le reste demeure au gouvernement */}
+      {gouv && <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['contacts', 'Contacts'], ['evenements', 'Événements (ancien formulaire)'], ['reglages', 'Remise et âge senior']]} />}
+      {!gouv || onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'contacts' ? <Contacts /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <><ReglagesTarifs /><ReglagesAccompagnement /></> : <Activites vue="communication" prefixe="activites" />}
     </div>
   );
 }

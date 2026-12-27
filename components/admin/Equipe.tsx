@@ -3,6 +3,8 @@
 // Le bureau (postes statutaires), l'accès au back-office, les 8 pôles (responsable, adjoint, chargés de mission, jeunes de la relève),
 // les bénévoles et les intervenants. Chaque nomination passe par une fonction de la base qui explique un refus (plus d'échec silencieux)
 // et laisse une trace au journal.
+// L4 (C13) : « Passation » (passation_bureau) au lieu de « Remplacer » : l'ancien titulaire perd l'accès administrateur,
+// sauf case cochée (déconseillé) ; la maison garde toujours un administrateur ; les deux sont prévenus. Lecture seule pour le secrétariat.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { FONCTIONS } from '@/lib/donnees';
@@ -18,7 +20,7 @@ export const POSTES_BUREAU: [string, string, string][] = [
 ];
 const ORDRE_FONCTIONS = ['responsable', 'adjoint', 'charge_mission', 'jeune_releve'] as const;
 
-type Choix = { titre: string; aide?: string; fonction?: boolean; fonctionDefaut?: string; valider: (m: R, fonction?: string) => Promise<void> } | null;
+type Choix = { titre: string; aide?: string; fonction?: boolean; fonctionDefaut?: string; option?: string; valider: (m: R, fonction?: string, option?: boolean) => Promise<void> } | null;
 
 function Personne({ p, retirer, note }: { p: R; retirer?: () => void; note?: string }) {
   return (
@@ -106,9 +108,16 @@ export default function Equipe() {
                 <span className="eq-poste-d">{d}</span>
                 {admin && (
                   <div className="eq-poste-act">
-                    <button className="btn sm o" onClick={() => setChoix({ titre: `${l} : choisir la personne`, aide: t ? `${nomDe(t)} sera remplacé(e) à ce poste.` : undefined,
-                      valider: async (m) => { if (await faire(sb.rpc('definir_acces', { p_profil: m.id, p_fonction_bureau: k }), `${nomDe(m)} est nommé(e) ${l.toLowerCase()}.`)) setChoix(null); } })}>
-                      {t ? 'Remplacer' : 'Nommer'}</button>
+                    <button className="btn sm o" onClick={() => setChoix({ titre: t ? `Passation : ${l.toLowerCase()}` : `${l} : choisir la personne`,
+                      aide: t ? `${nomDe(t)} transmet le poste. ${t.role === 'admin' || t.role === 'gouvernement' ? 'Son accès au back-office lui est retiré, sauf si vous cochez la case.' : ''} Les deux personnes sont prévenues ; la passation est inscrite au journal.` : 'La personne doit être majeure et avoir signé la charte.',
+                      option: t && (t.role === 'admin' || t.role === 'gouvernement') ? `Laisser à ${nomDe(t)} son accès au back-office (déconseillé)` : undefined,
+                      valider: async (m, _f, garder) => {
+                        const r = await sb.rpc('passation_bureau', { p_fonction: k, p_nouveau: m.id, p_ancien_garde_acces: !!garder });
+                        // Repli tant que la base n'a pas passation_bureau : l'ancienne nomination
+                        const appel = r.error && (r.error.code === 'PGRST202' || r.error.code === '42883') ? sb.rpc('definir_acces', { p_profil: m.id, p_fonction_bureau: k }) : Promise.resolve(r);
+                        if (await faire(appel, t ? `Passation faite : ${nomDe(m)} est ${l.toLowerCase()}.` : `${nomDe(m)} est nommé(e) ${l.toLowerCase()}.`)) setChoix(null);
+                      } })}>
+                      {t ? 'Passation' : 'Nommer'}</button>
                     {t && <button className="lien" onClick={() => faire(sb.rpc('definir_acces', { p_profil: t.id, p_retirer_fonction: true }), `Le poste de ${l.toLowerCase()} est libéré.`)}>Libérer</button>}
                   </div>
                 )}
@@ -216,13 +225,15 @@ function ChoisirMembre({ choix, membres, fermer, erreur, note, fonctions }: { ch
   const [q, setQ] = useState('');
   const [fonction, setFonction] = useState<string>('');
   const [envoi, setEnvoi] = useState('');
-  useEffect(() => { if (choix) { setQ(''); setFonction(choix.fonctionDefaut ?? ''); setEnvoi(''); } }, [choix]);
+  const [option, setOption] = useState(false);
+  useEffect(() => { if (choix) { setQ(''); setFonction(choix.fonctionDefaut ?? ''); setEnvoi(''); setOption(false); } }, [choix]);
   const manqueFonction = !!choix?.fonction && !fonction;
   const liste = useMemo(() => membres.filter((m) => correspond(q, m.prenom, m.nom, m.numero_membre, m.email)).slice(0, 40), [membres, q]);
   return (
     <Feuille titre={choix?.titre ?? ''} ouverte={!!choix} fermer={fermer} pied={erreur ? <p className="erreur" role="alert">{erreur}</p> : undefined}>
       <div className="ad-pile">
         {choix?.aide && <p className="small">{choix.aide}</p>}
+        {choix?.option && <label className="case"><input type="checkbox" checked={option} onChange={(e) => setOption(e.target.checked)} /><span>{choix.option}</span></label>}
         {note && <p className="small muted">{note}</p>}
         <p className="small muted">Seuls les membres qui ont signé la charte apparaissent ici. Nommer un nouveau responsable ou adjoint fait passer l’ancien en chargé de mission.</p>
         {choix?.fonction && (
@@ -238,7 +249,7 @@ function ChoisirMembre({ choix, membres, fermer, erreur, note, fonctions }: { ch
         <ul className="eq-choix">
           {liste.map((m) => (
             <li key={m.id}>
-              <button disabled={!!envoi || manqueFonction} onClick={async () => { setEnvoi(m.id); await choix?.valider(m, fonction); setEnvoi(''); }}>
+              <button disabled={!!envoi || manqueFonction} onClick={async () => { setEnvoi(m.id); await choix?.valider(m, fonction, option); setEnvoi(''); }}>
                 <span className="eq-init" aria-hidden="true">{initiales(m)}</span>
                 <span className="eq-nom"><b>{nomDe(m)}</b><em>{[m.numero_membre, m.ville].filter(Boolean).join(' · ')}</em></span>
                 {envoi === m.id ? <span className="small">…</span> : <Ico n="suite" taille={20} />}

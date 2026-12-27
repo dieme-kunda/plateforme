@@ -32,19 +32,22 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
 
   const repondre = async (r: Ressemble, oui: boolean) => {
     setOccupe(r.id); setMsg(null);
-    const { error } = oui ? await sb.rpc('c_est_moi', { p_fiche: r.id }) : await sb.rpc('pas_moi', { p_fiche: r.id });
+    const { data, error } = oui ? await sb.rpc('c_est_moi', { p_fiche: r.id }) : await sb.rpc('pas_moi', { p_fiche: r.id });
     setOccupe('');
     if (error) return setMsg({ t: messageErreur(error), ok: false });
-    setMsg({ t: oui ? 'C’est fait : vous êtes relié au fromager de votre famille. Vos parents, vos frères et vos sœurs apparaissent dans votre fromager.' : 'C’est noté : nous ne vous la proposerons plus.', ok: true });
+    // L4 (usurpation) : une fiche tenue par un autre membre (foyer, suivi, besoin noté) n'est reliée qu'avec son accord
+    const proposee = oui && data === 'proposee';
+    setMsg({ t: proposee ? 'Votre demande est partie à la personne qui a ajouté cette fiche : elle confirme, puis vous êtes relié.'
+      : oui ? 'C’est fait : vous êtes relié au fromager de votre famille. Vos parents, vos frères et vos sœurs apparaissent dans votre fromager.' : 'C’est noté : nous ne vous la proposerons plus.', ok: true });
     await charger();
-    if (oui) { signalerChangementFamille(); onRelie?.(); }
+    if (oui && !proposee) { signalerChangementFamille(); onRelie?.(); }
   };
 
   if (!liste.length && !msg) return null;
   return (
     <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-deja">
       {liste.length > 0 && <header><div><h2 id="fa-t-deja">Vous êtes peut-être déjà dans le fromager</h2>
-        <p>Un proche vous a déjà ajouté à sa famille. Si c’est bien vous, votre fiche prend sa place et vous êtes relié à lui tout de suite.</p></div></header>}
+        <p>Un proche vous a déjà ajouté à sa famille. Si c’est bien vous, votre fiche prend sa place. Quand la fiche est dans le foyer d’un autre membre, il confirme d’abord.</p></div></header>}
       {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status" aria-live="polite">{msg.t}</p>}
       {liste.map((r) => (
         <div className="fa-demande" key={r.id}>
