@@ -50,10 +50,10 @@ function FormProfil({ initial, onFini, onAnnuler }: { initial: Profil | null; on
           <button type="button" className="tuile" aria-pressed={f.paiement === 'benevole'} onClick={() => maj('paiement', 'benevole')}>
             <b>Bénévole</b><span>Je ne suis pas payé. Mes frais sont remboursés : la voiture au kilomètre, le reste sur justificatifs.</span></button>
           <button type="button" className="tuile" aria-pressed={f.paiement === 'facture'} onClick={() => maj('paiement', 'facture')}>
-            <b>Rémunéré sur facture</b><span>30 € net la demi-journée, 60 € net la journée, plus la voiture au kilomètre. Il faut un statut d’auto-entrepreneur (numéro SIRET).</span></button>
+            <b>En mission</b><span>Le taux horaire, les frais et la façon d’être payé vous sont précisés dans votre engagement, avant toute mission.</span></button>
         </div>
       </Champ>
-      {f.paiement === 'facture' && <p className="fa-note" role="note"><span>Pour être payé, il faut un statut d’auto-entrepreneur : la maison ne peut pas verser d’argent sans facture. Le statut se crée gratuitement en ligne ; le pôle Entrepreneuriat peut vous aider. La facture comprend vos cotisations : vous gardez bien le montant net annoncé.</span></p>}
+      {f.paiement === 'facture' && <p className="fa-note" role="note"><span>Le bureau vous contacte pour votre engagement : il précise le taux horaire, les frais remboursés et la façon d’être payé (le chèque emploi associatif est envisagé, sous réserve de validation). Aucune mission n’est rémunérée sans cet engagement signé.</span></p>}
       <Champ label="Un mot pour l’équipe" facultatif><input className="input" maxLength={300} value={f.remarque ?? ''} onChange={(e) => maj('remarque', e.target.value)} placeholder="Ex. disponible le week-end, je parle joola" /></Champ>
       <label className="coche"><input type="checkbox" checked={f.actif} onChange={(e) => maj('actif', e.target.checked)} /><span>Me proposer les sorties (décochez pour faire une pause)</span></label>
       {err && <p className="erreur" role="alert">{err}</p>}
@@ -95,7 +95,7 @@ function CarteSortie({ s, vehicule, recharger }: { s: Sortie; vehicule: boolean;
       <p className="res-meta">
         <span>{s.participants} inscrit{s.participants > 1 ? 's' : ''}{s.mineurs ? `, dont ${s.mineurs} mineur${s.mineurs > 1 ? 's' : ''}` : ''}</span>
         <span>{s.requis} accompagnateur{s.requis > 1 ? 's' : ''} nécessaire{s.requis > 1 ? 's' : ''}{manque > 0 ? ` · il en manque ${manque}` : ' · complet'}</span>
-        {s.net > 0 && <span className="res-gratuit">{euros(s.net)} net pour vous (facture de {euros(s.indemnite)})</span>}
+        {s.net > 0 && <span className="res-gratuit">Mission : conditions de votre engagement</span>}
         {vehicule && s.frais_km > 0 && <span>Voiture : {euros(s.frais_km)} par km remboursés</span>}
       </p>
       {s.mon_statut && <p className={s.mon_statut === 'retenu' ? 'succes' : 'small'} style={{ margin: 0 }}>{STATUT[s.mon_statut]}</p>}
@@ -139,7 +139,7 @@ export default function Accompagner() {
       ) : (<>
         <div className="panneau" style={{ display: 'grid', gap: 6 }}>
           <p style={{ margin: 0 }}><b>{profil.actif ? 'Vous êtes accompagnateur.' : 'Vous êtes en pause : aucune sortie ne vous est proposée.'}</b> {PUBLICS_ACCOMP.filter(([k]) => profil.publics.includes(k)).map(([, l]) => l.toLowerCase()).join(', ')}
-            {profil.permis ? ' · permis' : ''}{profil.vehicule ? ` · voiture${profil.places ? ` (${profil.places} places)` : ''}` : ''}{profil.bafa ? ' · BAFA' : ''}{profil.secourisme ? ' · premiers secours' : ''} · {profil.paiement === 'facture' ? 'rémunéré sur facture' : 'bénévole'}</p>
+            {profil.permis ? ' · permis' : ''}{profil.vehicule ? ` · voiture${profil.places ? ` (${profil.places} places)` : ''}` : ''}{profil.bafa ? ' · BAFA' : ''}{profil.secourisme ? ' · premiers secours' : ''} · {profil.paiement === 'facture' ? 'en mission' : 'bénévole'}</p>
           <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => setEdition(true)}>Modifier</button>
         </div>
         {profil.actif && (

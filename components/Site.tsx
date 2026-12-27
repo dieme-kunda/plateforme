@@ -49,7 +49,7 @@ const ROMAINS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 const UNE_MINUTE = [
   ['Qui sommes-nous ?', 'L’organisation familiale des Diémé et de leurs amis, ici en France et en Casamance. « Kunda », en joola, c’est la maison : pas les murs, les gens qui la tiennent debout.'],
   ['Pourquoi nous organiser ?', 'Nos parents vieillissent, nos enfants grandissent loin du village et, seul, chacun s’épuise. Ensemble, on va plus loin.'],
-  ['Qui fait vivre la maison ?', 'Un gouvernement : le bureau et sept pôles, chacun avec son responsable (un huitième, Village & Développement, ouvrira plus tard). Des intervenants rémunérés pour les cours, les visites aux parents et les permanences ; des accompagnateurs pour les sorties ; des bénévoles pour les événements ; et les jeunes de la relève.'],
+  ['Qui fait vivre la maison ?', 'Un gouvernement : le bureau et sept pôles, chacun avec son responsable (un huitième, Village & Développement, ouvrira plus tard). Des intervenants pour les cours, les visites aux parents et les permanences ; des accompagnateurs pour les sorties ; des bénévoles pour les événements ; et les jeunes de la relève.'],
 ];
 const GESTES: [string, string][] = [
   ['S’entraider', 'Une visite aux parents, une démarche qui avance, une présence dans l’épreuve. On oublie qui a envoyé l’argent ; on n’oublie jamais qui est venu.'],
@@ -73,8 +73,8 @@ const ENTRER = [
 
 // Secteur 6 : faire vivre la maison
 const DONNER: [string, string, string][] = [
-  ['Rémunéré ou bénévole', 'Accompagner les sorties', 'Encadrer les jeunes et les familles. 30 € net la demi-journée, 60 € net la journée sur facture, la voiture remboursée au kilomètre ; ou en bénévole, frais remboursés. Chaque sortie vous est proposée, vous vous positionnez.'],
-  ['Selon votre métier', 'Intervenir', 'Un cours de joola, du soutien scolaire, une visite aux parents, une permanence sur la retraite ou le logement : les intervenants sont rémunérés.'],
+  ['Bénévole ou en mission', 'Accompagner les sorties', 'Encadrer les jeunes et les familles. Chaque sortie vous est proposée, vous vous positionnez. Les conditions vous sont précisées dans votre engagement, une fois inscrit.'],
+  ['Selon votre métier', 'Intervenir', 'Un cours de joola, du soutien scolaire, une visite aux parents, une permanence sur la retraite ou le logement : proposez votre aide depuis votre espace, les conditions sont fixées avec vous à l’engagement.'],
   ['Pour toutes les familles', 'Partager une bonne adresse', 'Une aide, une sortie gratuite, une formation, une association utile : proposez-la depuis votre espace. Le pôle la vérifie, puis chaque famille concernée la voit.'],
 ];
 
@@ -84,7 +84,7 @@ const FAQ = [
   ['Combien ça coûte vraiment ?', 'La carte coûte 30 € par an et ouvre les services. La cotisation est facultative : 30 € par mois, ou, pour les seniors (à partir de {AGE} ans), 10 €/mois, même remise que les cotisants. Elle donne jusqu’à −{PCT} % sur les sorties, les cours et les ateliers, pour vous et vos enfants mineurs. Les prix varient selon l’activité.'],
   ['Jusqu’à quand ma carte est-elle valable ?', 'Jusqu’au 31 décembre. Si vous la prenez à partir du 1er octobre, elle vaut aussi pour toute l’année suivante : vous ne perdez rien à la prendre tôt. Le 1er octobre et le 1er décembre, un rappel apparaît dans votre espace. Après le 31 décembre, il n’y a pas de délai supplémentaire. Les cartes prises en 2026 valent jusqu’au 31 décembre 2027.'],
   ['Où va l’argent des cotisations ?', 'La moitié de chaque cotisation, carte comprise, va au fonds de solidarité ; l’autre moitié fait tourner la maison. Dans le fonds, 30 % restent en réserve pour les épreuves. Chaque paiement donne un reçu numéroté, et les comptes sont présentés chaque année en assemblée générale.'],
-  ['Puis-je accompagner les sorties, et être payé ?', 'Oui, et la maison en a besoin : un accompagnateur jusqu’à 10 participants, puis un de plus par tranche de 5. Rémunéré sur facture (avec un statut d’auto-entrepreneur), vous gardez 30 € net la demi-journée et 60 € net la journée, et la voiture est remboursée au kilomètre. Vous pouvez aussi venir en bénévole, avec vos frais remboursés. Indiquez-le dans votre espace : chaque sortie vous est proposée et vous vous positionnez vous-même.'],
+  ['Puis-je accompagner les sorties ?', 'Oui, et la maison en a besoin : un accompagnateur jusqu’à 10 participants, puis un de plus par tranche de 5. Vous pouvez venir en bénévole, avec vos frais remboursés, ou en mission : les conditions vous sont précisées dans votre engagement, une fois inscrit. Indiquez-le dans votre espace : chaque sortie vous est proposée et vous vous positionnez vous-même.'],
   ['Qui voit mes informations ?', 'Votre fiche n’est vue que par vous et par le gouvernement. Les pôles ne voient les familles que si vous leur donnez votre accord, pour vous proposer ce qui vous concerne. Un besoin lié au handicap, au TDAH ou aux troubles DYS n’est vu que par le pôle Solidarité. Vous n’apparaissez dans le répertoire que si vous le choisissez ; les enfants n’y apparaissent jamais. Aucune question ne porte sur la religion.'],
   ['La cotisation donne-t-elle droit à une aide ?', 'Non. Elle donne des prix réduits. Les aides du fonds d’avenir et de la réserve des épreuves passent par un dossier écrit et sont décidées par une commission, au cas par cas, dans la limite des fonds disponibles.'],
 ];
