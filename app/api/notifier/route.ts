@@ -1,7 +1,7 @@
 // Envoie les notifications en attente (table notifications, lot 0) : push sur les téléphones abonnés,
 // et e-mail par Resend quand la personne n'a pas d'appareil ou que la notification est urgente (priorité 2).
 // Appelée toutes les 2 minutes par la base (pg_cron + pg_net), avec l'en-tête x-dk-jeton égal à PUSH_SECRET.
-// /api/push reste en place pour les anciens appels.
+// (L’ancienne route /api/push, morte et ouverte, a été supprimée en V8.)
 import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';

@@ -473,7 +473,8 @@ function DetailDemande({ p, d, services, retour, actualiser }: { p: R; d: R; ser
     setEnvoi(true);
     const { data, error } = await sb.from('demande_messages').insert({ demande_id: d.id, contenu: contenu.trim() }).select('id,auteur_id,auteur_nom,contenu,created_at').single();
     setEnvoi(false);
-    if (error) { setErr('Le message n’est pas parti. Réessayez.'); return false; }
+    // Refus de la base (IBAN, n° de sécurité sociale…) : afficher sa raison, sinon la famille réessaie en boucle
+    if (error) { setErr(error.hint === 'dk_message_interdit' && error.message ? error.message : 'Le message n’est pas parti. Réessayez.'); return false; }
     if (data) setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]));
     return true;
   };
