@@ -5,18 +5,13 @@
    ===================================================================== */
 
 /* ---------- Jetons du back-office ----------
-   globals.css redéfinit encore les anciennes variables après jetons-v9.css : on les recale ici, sur la zone
-   du back-office seulement, pour que les écrans hérités (finances, forum, pôles…) prennent la palette V9. */
+   globals.css est en V9 : les anciens noms (--navy, --creme, --serif, --cond, --t-h1…) y sont déjà ramenés sur les
+   jetons (pont de jetons-v9.css). Ne restent ici que les valeurs propres au back-office, qui diffèrent de la base commune. */
 .ad {
-  --navy: var(--nuit); --navy2: var(--nuit-2); --navy3: #33445F;
-  --bronze-t: var(--bronze-texte); --bronze-l: #C9B497; --sable: #D8C3A5;
-  --creme: var(--kapok); --creme2: var(--banco); --ivoire: var(--blanc); --card: var(--blanc);
-  --ink: var(--encre); --soft: var(--encre-2); --line: var(--trait);
-  --ok: var(--riziere); --ok-bg: var(--riziere-fond); --att: var(--mil); --att-bg: var(--mil-fond); --err: var(--laterite); --err-bg: var(--laterite-fond);
-  --serif: var(--f-texte); --cond: var(--f-texte); --titre: var(--f-titre);
-  --t-corps: var(--t-texte); --t-petit: var(--t-texte); --t-mini: var(--t-meta); --t-label: var(--t-meta);
-  --t-h1: calc(35px * var(--echelle)); --t-h2: calc(29px * var(--echelle)); --t-h3: calc(24px * var(--echelle));
-  --r: var(--r-champ); --r-l: var(--r-carte); --ombre: var(--ombre-2);
+  --bronze-l: #C9B497;               /* globals : #C29E78 */
+  --ivoire: var(--blanc);            /* globals : kapok (les écrans hérités posent leurs cartes sur du blanc) */
+  --t-petit: var(--t-texte);         /* globals : 15 px ; le back-office garde 17 px pour le texte « petit » hérité */
+  --t-label: var(--t-meta);          /* globals : 17 px ; libellés de champ à 15 px */
   min-height: 100dvh; background: var(--kapok); color: var(--encre);
   font: 400 var(--t-texte)/var(--i-texte) var(--f-texte);
 }
@@ -572,8 +567,10 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
 
 /* =====================================================================
    V9.1 : grammaire commune dans le back-office (boutons, champs, puces, cartes, étiquettes)
-   Préfixe « html .ad » : passe devant les réglages téléphone de globals.css (html:not([data-texte=grand]) …)
-   sans !important. À alléger quand globals.css sera passé en V9 (lot v9-app).
+   Préfixe « html .ad » : il servait à passer devant les réglages téléphone de l'ancien globals.css, qui n'existent
+   plus (globals.css est en V9). Il est gardé volontairement : ces règles l'emportent aussi, quel que soit l'ordre de
+   chargement, sur les règles à deux classes des composants partagés (.xx .btn, .xx .input…, 131 sélecteurs) ;
+   le retirer pourrait changer des écrans hérités (vérification V9, 27/12).
    ===================================================================== */
 html .ad .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--cible); padding: 0 20px; border-radius: var(--r-rond); border: 1.5px solid var(--nuit); background: var(--nuit); color: var(--encre-sur-nuit); font: 700 var(--t-texte)/1.15 var(--f-texte); letter-spacing: 0; text-decoration: none; cursor: pointer; transition: background var(--m-court), transform var(--m-court) var(--m-sortie); box-shadow: none; }
 html .ad .btn:hover { background: var(--nuit-2); transform: none; box-shadow: none; }
@@ -619,7 +616,8 @@ html .ad .tuile { border: 0; border-radius: var(--r-carte); background: var(--bl
 .ad .tuile span { font-size: var(--t-meta); }
 .ad .tuile svg { stroke: var(--nuit); width: 28px; height: 28px; stroke-width: 1.75; }
 .ad .tuile[aria-pressed=true], .ad .tuile[aria-checked=true] { box-shadow: 0 0 0 2px var(--nuit); }
-.ad .tuile[aria-pressed=true]::after, .ad .tuile[aria-checked=true]::after { font: 700 16px/28px var(--f-texte); background: var(--nuit); color: var(--encre-sur-nuit); }
+/* La coche est dessinée par globals.css (fond nuit + coche SVG) : ne pas réécrire « background », qui l'effaçait. */
+.ad .tuile[aria-pressed=true]::after, .ad .tuile[aria-checked=true]::after { background-color: var(--nuit); }
 .ad .table { font-size: var(--t-meta); background: var(--blanc); border-radius: var(--r-carte); overflow: hidden; box-shadow: var(--ombre-1); }
 .ad .table th { font: 600 var(--t-meta) var(--f-texte); letter-spacing: 0; color: var(--encre); background: var(--banco); border-bottom: 0; }
 .ad .table td { border-bottom: 1px solid var(--trait); }
@@ -769,6 +767,9 @@ html .ad .at-principal { width: 100%; }
 .at-lot { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 6; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; margin: 10px; padding: 12px; border-radius: 18px; background: var(--nuit); color: var(--encre-sur-nuit); box-shadow: var(--ombre-2); }
 .at-lot-n { grid-column: 1 / -1; font-weight: 700; font-size: var(--t-meta); }
 html .ad .at-lot .btn { padding: 0 8px; }
+/* Téléphone étroit : « Plus tard » passait sur deux lignes (coupé sous une feuille) ; texte sur une ligne, pictogramme masqué sous 480 px */
+html .ad .at-lot .btn { white-space: nowrap; }
+@media (max-width: 479px) { html .ad .at-lot .btn .ico { display: none; } }
 html .ad .at-lot .btn.clair { background: var(--kapok); border-color: var(--kapok); color: var(--nuit); }
 html .ad .at-lot .btn.fantome { background: transparent; border-color: rgba(243,234,223,.5); color: var(--encre-sur-nuit); }
 html .ad .at-lot .btn.fantome:hover { background: var(--nuit-2); }

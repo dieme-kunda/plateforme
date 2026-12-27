@@ -76,7 +76,7 @@
 .fa-noeud .fa-dates { font-size: var(--t-meta); color: var(--encre-2); }
 .fa-noeud.racine { border-color: var(--nuit); box-shadow: 0 0 0 2px var(--nuit) inset, var(--ombre-2); }
 .fa-noeud.defunt { background: var(--kapok); border-style: solid; }
-.fa-decede { font-weight: 400; font-size: .82em; color: var(--encre-2); letter-spacing: 0; }
+.fa-decede { font-weight: 400; font-size: max(.82em, var(--t-meta)); color: var(--encre-2); letter-spacing: 0; } /* jamais sous 15 px (V9) */
 .fa-noeud.masque { background: repeating-linear-gradient(135deg, var(--kapok) 0 8px, var(--banco) 8px 16px); color: var(--encre-2); }
 .fa-noeud.masque b { font: 600 var(--t-texte) var(--f-texte); }
 .fa-noeud .pastille { justify-self: start; margin-top: 4px; }

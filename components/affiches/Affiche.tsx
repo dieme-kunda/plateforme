@@ -2,6 +2,9 @@
 // Affiche d'une activité, au format 4:5 (partage WhatsApp, Instagram, impression A4 recadrée).
 // Cinq modèles très différents les uns des autres, une couleur franche, la vraie photo du lieu (libre de droits, créditée).
 // Tout est dessiné en HTML/CSS avec des unités « cqw » : l'affiche garde ses proportions à toutes les tailles.
+// Barlow Condensed : police propre aux affiches (comme les kakémonos imprimés), chargée seulement ici.
+import '@fontsource/barlow-condensed/500.css';
+import '@fontsource/barlow-condensed/600.css';
 import './affiches.css';
 
 export type AfficheData = { modele: string; couleur: number; photo?: string | null; credit?: string | null; titre?: string | null; accroche?: string | null };

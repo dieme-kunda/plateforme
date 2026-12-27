@@ -70,7 +70,8 @@
 .site .tuile b { font: 650 var(--t-fort)/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
 .site .tuile span { font-size: var(--t-meta); color: var(--encre-2); }
 .site .tuile[aria-pressed=true], .site .tuile[aria-checked=true] { box-shadow: 0 0 0 2px var(--nuit) inset; }
-.site .tuile[aria-pressed=true]::after, .site .tuile[aria-checked=true]::after { font: 700 16px/28px var(--f-texte); background: var(--nuit); color: var(--encre-sur-nuit); }
+/* La coche est dessinée par globals.css (fond nuit + coche SVG) : ne pas réécrire « background », qui l'effaçait. */
+.site .tuile[aria-pressed=true]::after, .site .tuile[aria-checked=true]::after { background-color: var(--nuit); }
 .site .es-lab { display: block; font: 650 var(--t-fort)/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); letter-spacing: 0; text-transform: none; color: var(--nuit); margin: 0 0 8px; }
 .site .es-lab::before { content: none; }
 .site .avis-carte { margin: 0 0 18px; padding: 14px 18px; border-radius: var(--r-champ); background: var(--mil-fond); color: var(--mil); border: 0; border-left: 5px solid var(--mil); font-size: var(--t-texte); line-height: 1.45; max-width: 860px; }
@@ -105,6 +106,8 @@
   .nav-btns .btn { min-height: 44px; padding: 0 16px; font-size: var(--t-meta); }
 }
 @media (max-width: 360px) { .marque-site b { display: none; } }
+/* « Texte grand » sur téléphone : « Se connecter » grandit et le nom de la marque débordait ; le monogramme reste (nom donné par aria-label) */
+@media (max-width: 420px) { [data-texte=grand] .nav-site .marque-site b { display: none; } }
 
 /* ---------- Sections ---------- */
 .sec-site { padding: 64px 0; }
@@ -265,7 +268,9 @@
 .pole-site:hover { box-shadow: var(--ombre-2); }
 .pole-site .pic { width: 52px; height: 52px; border-radius: 14px; background: var(--banco); color: var(--nuit); display: grid; place-items: center; }
 .pole-site .pic svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.pole-site .nom { font: 650 var(--t-fort)/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.pole-site .nom { font: 650 var(--t-fort)/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); overflow-wrap: break-word; hyphens: auto; }
+/* Téléphone : sur deux colonnes, « Communication, média… » et « Entrepreneuriat » à 20 px sortaient de la tuile (142 px utiles) */
+@media (max-width: 520px) { .pole-site .nom { font-size: var(--t-texte); } [data-texte=grand] .poles-site { grid-template-columns: minmax(0, 1fr); } }
 .pole-site .phrase { font-size: var(--t-meta); color: var(--encre-2); }
 .pole-site .voir { font: 600 var(--t-meta) var(--f-texte); color: var(--bronze-texte); text-decoration: underline; text-underline-offset: 3px; margin-top: 4px; }
 .pole-site .etq { justify-self: start; margin-top: 4px; }

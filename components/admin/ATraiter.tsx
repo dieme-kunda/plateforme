@@ -350,7 +350,7 @@ function ATrier({ pole, propositions, compter }: { pole?: string; propositions: 
     setEnvoi(false);
     if (error) { toast(messageBase(error, 'Le tri n’a pas été enregistré.'), { type: 'err' }); return; }
     const r = data as { traites: number; refuses: number };
-    toast(`${r.traites} élément(s) ${decision === 'garder' ? 'gardé(s) dans la bibliothèque du pôle' : decision === 'ecarter' ? 'écarté(s)' : 'remis à dans 7 jours'}${r.refuses ? ` · ${r.refuses} hors de vos pôles` : ''}.`);
+    toast(`${r.traites} élément(s) ${decision === 'garder' ? 'gardé(s) dans la bibliothèque du pôle' : decision === 'ecarter' ? 'écarté(s)' : 'remis à plus tard (dans 7 jours)'}${r.refuses ? ` · ${r.refuses} hors de vos pôles` : ''}.`);
     if (decision === 'garder') setDestinations(choisis);
     charger();
   };

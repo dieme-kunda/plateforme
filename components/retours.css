@@ -3,6 +3,8 @@
 .dk-toasts { position: fixed; z-index: 90; left: 12px; right: 12px; bottom: calc(92px + env(safe-area-inset-bottom)); display: grid; gap: 10px; justify-items: center; pointer-events: none; }
 @media (min-width: 960px) { .dk-toasts { left: auto; right: 24px; bottom: 24px; justify-items: end; } }
 body:has(.msg-fil-ecran) .dk-toasts, body:has(.es-assistant) .dk-toasts { bottom: calc(84px + env(safe-area-inset-bottom)); }
+/* Back-office, téléphone : une feuille ouverte a son pied collé en bas (boutons) ; le bandeau passe en haut pour ne pas le couvrir */
+@media (max-width: 959px) { body:has(.ad .feuille) .dk-toasts { bottom: auto; top: calc(12px + env(safe-area-inset-top)); } }
 .dk-toast { pointer-events: auto; max-width: 520px; width: 100%; display: flex; align-items: center; gap: 12px; background: var(--nuit); color: var(--encre-sur-nuit); border-radius: 14px; padding: 10px 8px 10px 14px; box-shadow: var(--ombre-2); font: 400 var(--t-meta)/1.4 var(--f-texte); animation: dk-toast var(--m-moyen) var(--m-sortie) both; }
 .dk-toast-ic { width: 24px; height: 24px; flex: none; fill: none; stroke: #8FC1A6; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .dk-toast.err { background: var(--laterite); }

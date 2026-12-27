@@ -73,7 +73,7 @@
 .org-pole > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; padding: 16px 18px; min-height: 64px; }
 .org-pole > summary::-webkit-details-marker { display: none; }
 .org-pole .org-p-tuile { width: 48px; height: 48px; border-radius: 14px; background: var(--banco); color: var(--nuit); display: grid; place-items: center; }
-.org-pole .org-p-nom { font-family: var(--f-titre); font-variation-settings: var(--titre-axes); font-weight: 650; font-size: var(--t-fort); color: var(--nuit); line-height: 1.2; }
+.org-pole .org-p-nom { font-family: var(--f-titre); font-variation-settings: var(--titre-axes); font-weight: 650; font-size: var(--t-fort); color: var(--nuit); line-height: 1.2; overflow-wrap: break-word; hyphens: auto; } /* « Texte grand » : « Communication, » dépassait de 7 px */
 .org-pole .org-p-qui { color: var(--encre-2); font-size: var(--t-meta); }
 .org-pole .org-p-fleche { transition: transform var(--m-moyen); color: var(--encre-2); }
 .org-pole[open] .org-p-fleche { transform: rotate(180deg); }

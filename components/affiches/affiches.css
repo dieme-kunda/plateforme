@@ -1,6 +1,7 @@
 /* Affiches d'activités : 4:5, unités relatives à la largeur de l'affiche (cqw) */
 .af { container-type: inline-size; position: relative; aspect-ratio: 4 / 5; width: 100%; overflow: hidden; border-radius: 6px; background: var(--af); color: var(--af-txt);
-  font-family: "Barlow Condensed", "Arial Narrow", sans-serif; isolation: isolate; }
+  font-family: "Barlow Condensed", "Arial Narrow", sans-serif; isolation: isolate;
+  font-variation-settings: normal; /* l'affiche garde son dessin : pas l'adoucissement « SOFT » hérité du corps de page */ }
 .af * { margin: 0; }
 .af .af-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .af .af-titre { font-family: "Fraunces", Georgia, serif; font-weight: 900; line-height: .95; letter-spacing: -.01em; overflow-wrap: break-word; hyphens: auto; }

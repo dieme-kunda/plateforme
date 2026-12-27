@@ -1,12 +1,7 @@
 import type { Metadata, Viewport } from 'next';
-import '@fontsource/fraunces/900.css';
-import '@fontsource/fraunces/600.css';
-import '@fontsource/eb-garamond/400.css';
-import '@fontsource/eb-garamond/400-italic.css';
-import '@fontsource/eb-garamond/500.css';
-import '@fontsource/eb-garamond/600.css';
-import '@fontsource/barlow-condensed/500.css';
-import '@fontsource/barlow-condensed/600.css';
+// Polices V9 auto-hébergées (Fraunces variable, Atkinson Hyperlegible Next) : déclarées dans jetons-v9.css.
+// Les anciennes polices @fontsource (Fraunces statique, EB Garamond) sont retirées ; Barlow Condensed n'est plus
+// chargée que par les affiches d'activité (components/affiches/Affiche.tsx), qui la gardent comme les kakémonos.
 import './jetons-v9.css';
 import './globals.css';
 import MiseAJour from '@/components/MiseAJour';
