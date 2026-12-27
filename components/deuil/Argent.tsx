@@ -36,7 +36,7 @@ export default function Argent({ dossier, recharger }: { dossier: R; recharger: 
             <article key={c.id} className="dl-caisse">
               <h3>{c.libelle}</h3>
               <p className="dl-caisse-solde">{eurD(Number(c.entrees) - Number(c.sorties))}</p>
-              <p className="small">{eurD(c.entrees)} reçus{c.enveloppes ? ` (dont ${c.enveloppes} enveloppe${c.enveloppes > 1 ? 's' : ''})` : ''} · {eurD(c.sorties)} sortis{Number(c.en_attente) ? ` · ${eurD(c.en_attente)} en attente de décision` : ''}</p>
+              <p className="small">{eurD(c.entrees)} reçus{c.enveloppes ? ` (dont ${c.enveloppes} enveloppe${c.enveloppes > 1 ? 's' : ''})` : ''} · {eurD(c.sorties)} sortis{Number(c.en_attente) ? ` · ${eurD(c.en_attente)} en attente de décision` : ''}{Number(c.remis_famille) ? ` · dont ${eurD(c.remis_famille)} remis directement à la famille (pas dans la caisse)` : ''}</p>
               {treso && <span className="dl-caisse-actions">
                 <button type="button" className="btn sm" onClick={() => setEntree(c)}><Ico n="plus" taille={20} /> Noter une entrée</button>
                 <button type="button" className="btn o sm" onClick={() => setSortie(c)}>Noter une sortie</button></span>}
@@ -81,7 +81,7 @@ function Mouvements({ c, fait }: { c: R; fait: () => void }) {
       <ul className="dl-mvts">
         {(c.mouvements as R[]).map((m) => (
           <li key={m.id} className={`s-${m.statut}`}>
-            <span><b>{m.sens === 'entree' ? '+' : '−'} {eurD(m.montant)}</b> {NATURES_ARGENT[m.nature] ?? m.nature}{m.origine ? ` · ${m.origine}` : ''}</span>
+            <span><b>{m.sens === 'entree' ? '+' : '−'} {eurD(m.montant)}</b> {NATURES_ARGENT[m.nature] ?? m.nature}{m.nature === 'depense' && m.au_profit_famille ? ' au profit de la famille' : ''}{m.origine ? ` · ${m.origine}` : ''}</span>
             <small>{m.recu ? `${m.recu} · ` : ''}{new Date(m.le).toLocaleDateString('fr-FR')} · {m.saisi_par}{m.confie_a === 'famille' ? ' · remis à la famille' : ''}{m.accord_montrer ? ' · montant visible de la famille' : ''}
               {m.statut === 'a_decider' ? ` · à décider (présidence ${m.accord_presidence ? 'oui' : '…'}, trésorerie ${m.accord_tresorerie ? 'oui' : '…'})` : m.statut === 'annule' ? ` · annulé : ${m.motif_refus}` : m.statut === 'refuse' ? ` · refusé : ${m.motif_refus}` : m.statut === 'decide' ? ' · décidé' : ''}</small>
             <span className="dl-mvt-actions">
@@ -141,25 +141,32 @@ function FormEntree({ caisse, fait }: { caisse: R; fait: () => void }) {
 
 function FormSortie({ caisse, fait }: { caisse: R; fait: () => void }) {
   const sb = createClient();
-  const [f, setF] = useState<R>({ nature: 'depense', montant: '', beneficiaire: '', motif: '' });
+  const [f, setF] = useState<R>({ nature: 'depense', montant: '', beneficiaire: '', motif: '', famille: false });
   const [err, setErr] = useState('');
+  // Intégration V9 (2), R1 : tout argent versé ou rendu à la famille demande deux accords (la base le reconnaît aussi d'après
+  // le bénéficiaire). p_famille n'est envoyé que coché : une base d'avant v9_integ2_correctifs.sql ne le connaît pas.
+  const famille = f.nature !== 'depense' || f.famille;
   const envoyer = async () => {
     setErr('');
-    const { error } = await sb.rpc('deuil_noter_sortie', { p_caisse: caisse.id, p_nature: f.nature, p_montant: Number(String(f.montant).replace(',', '.')), p_beneficiaire: f.beneficiaire, p_motif: f.motif });
+    const args: R = { p_caisse: caisse.id, p_nature: f.nature, p_montant: Number(String(f.montant).replace(',', '.')), p_beneficiaire: f.beneficiaire, p_motif: f.motif };
+    if (f.nature === 'depense' && f.famille) args.p_famille = true;
+    const { error } = await sb.rpc('deuil_noter_sortie', args);
+    if (error && args.p_famille && (error.code === 'PGRST202' || error.code === '42883')) { setErr('Pour une dépense au profit de la famille, choisissez « Remboursement à la famille » ou « Soulagement de la famille » : deux accords.'); return; }
     if (error) { setErr(msg(error)); return; }
-    toast(f.nature === 'depense' ? 'Dépense notée.' : 'Proposition notée : la présidence et la trésorerie décident.'); fait();
+    toast(famille ? 'Proposition notée : la présidence et la trésorerie décident.' : 'Dépense notée. Si le bénéficiaire est la famille, elle attend les deux accords (voir le détail).'); fait();
   };
   return (
     <form className="ad-pile" onSubmit={(e) => { e.preventDefault(); envoyer(); }}>
       <div className="puces" role="group" aria-label="Nature de la sortie">
         {(['depense', 'remboursement', 'soulagement'] as const).map((k) => <button key={k} type="button" className="puce-choix" aria-pressed={f.nature === k} onClick={() => setF({ ...f, nature: k })}>{NATURES_ARGENT[k]}</button>)}
       </div>
-      <p className="small">{f.nature === 'depense' ? 'Une dépense pour la caisse (courses, location…) : gardez le ticket.' : 'Au retour de la famille, sur décision : deux accords, la présidence et la trésorerie, et jamais la personne qui propose.'}</p>
+      <p className="small">{!famille ? 'Une dépense payée à un tiers pour la caisse (courses, location…) : gardez le ticket.' : 'Argent versé ou rendu à la famille : sur décision, deux accords, la présidence et la trésorerie, et jamais la personne qui propose.'}</p>
       <label className="champ"><span>Montant (€)</span><input className="input" inputMode="decimal" required value={f.montant} onChange={(e) => setF({ ...f, montant: e.target.value })} /></label>
       <label className="champ"><span>À qui va l’argent</span><input className="input" required value={f.beneficiaire} maxLength={160} onChange={(e) => setF({ ...f, beneficiaire: e.target.value })} /></label>
       <label className="champ"><span>Pourquoi</span><input className="input" value={f.motif} maxLength={300} onChange={(e) => setF({ ...f, motif: e.target.value })} /></label>
+      {f.nature === 'depense' && <label className="dl-bascule"><input type="checkbox" checked={f.famille} onChange={(e) => setF({ ...f, famille: e.target.checked })} /><span className="dl-bascule-txt"><span>Cet argent va à la famille</span><small>Une avance, un achat pour elle, de l’argent qu’on lui remet : il faut alors deux accords. Si le bénéficiaire écrit désigne la famille, la maison le demande aussi d’elle-même.</small></span></label>}
       {err && <p className="erreur" role="alert">{err}</p>}
-      <button className="btn">{f.nature === 'depense' ? 'Noter la dépense' : 'Proposer la décision'}</button>
+      <button className="btn">{famille ? 'Proposer la décision' : 'Noter la dépense'}</button>
     </form>
   );
 }
