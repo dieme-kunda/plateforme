@@ -45,9 +45,11 @@ export function rafraichirATraiter() {
   if (enCours) return enCours;
   enCours = (async () => {
     const sb = createClient();
-    const [{ data, error }, parcours] = await Promise.all([
+    const [{ data, error }, parcours, courrier] = await Promise.all([
       sb.rpc('mes_a_traiter'),
       sb.rpc('mes_a_traiter_parcours').then((r) => r, () => ({ data: null, error: true })),
+      // L13 : « Courrier à trier » (une ligne par pôle dirigé) ; absent tant que la base n'a pas L13
+      sb.rpc('courrier_a_traiter').then((r) => r, () => ({ data: null, error: true })),
     ]);
     const base = ((data ?? []) as LigneATraiter[]).map((l) => ({ ...l }));
     const enPlusBrut = !parcours.error && Array.isArray(parcours.data) ? (parcours.data as LigneATraiter[]) : [];
@@ -56,6 +58,7 @@ export function rafraichirATraiter() {
     base.forEach((l) => { const p = l.demande_id ? parDem.get(l.demande_id) : undefined; if (p) { l.en_retard = !!(l.en_retard || p.en_retard); l.urgente = !!(l.urgente || p.urgente); } });
     const enMain = new Set(base.filter((l) => l.demande_id).map((l) => l.demande_id));
     const enPlus = enPlusBrut.filter((l) => !(l.type === 'dossier_echeance' && l.demande_id && enMain.has(l.demande_id)));
+    if (!courrier.error && Array.isArray(courrier.data)) enPlus.push(...(courrier.data as LigneATraiter[]));
     etat = error ? { lignes: etat.lignes, erreur: true } : { lignes: [...base, ...enPlus].sort(trier), erreur: false };
     ecouteurs.forEach((f) => f());
   })().finally(() => { enCours = null; });

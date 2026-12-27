@@ -31,6 +31,8 @@ import OffresFamille from '@/components/admin/OffresFamille';
 import DocumentsAdministratifs from '@/components/admin/DocumentsAdministratifs';
 import Documents from '@/components/admin/Documents';
 import ARevoir from '@/components/admin/ARevoir';
+import CourrierATrier from '@/components/courrier/CourrierATrier';
+import MiseEnService from '@/components/courrier/MiseEnService';
 import { FeuilleEncaissement } from '@/components/admin/Encaissement';
 import { effacerCarte } from '@/app/carte/cache';
 import Notifications from '@/components/Notifications';
@@ -64,12 +66,12 @@ type Droits = {
 const RUBRIQUES: { k: string; l: string; i: string; sous: Vue[] }[] = [
   { k: 'accueil', l: 'À traiter', i: 'tableau', sous: ['accueil'] },
   { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'deces', 'dossier'] },
-  { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole'] },
+  { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole', 'courrier'] },
   { k: 'activites', l: 'Activités et forum', i: 'scan', sous: ['forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'avenir'] },
   { k: 'communication', l: 'Communication', i: 'annonce', sous: ['ecrire', 'communication', 'une'] },
   { k: 'organisation', l: 'Organisation', i: 'pole', sous: ['poles', 'equipe', 'organigramme', 'guides', 'documents', 'administratif', 'offres', 'mots'] },
-  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['a-revoir', 'listes', 'journal', 'donnees'] },
+  { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['a-revoir', 'listes', 'journal', 'donnees', 'courrier-service'] },
 ];
 const rubriqueDe = (v: Vue) => RUBRIQUES.find((r) => r.sous.includes(v)) ?? RUBRIQUES[0];
 
@@ -81,13 +83,14 @@ function libelle(v: Vue, d: Droits): string {
     poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
     administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
     'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés', une: 'Organiser l’accueil', donnees: 'Données personnelles', organigramme: 'Organigramme',
+    courrier: 'Courrier à trier', 'courrier-service': 'Mise en service du courrier',
   };
   return L[v] ?? v;
 }
 const ICONE: Partial<Record<Vue, string>> = {
   accueil: 'tableau', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
-  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal', organigramme: 'equipe',
+  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal', organigramme: 'equipe', courrier: 'mail', 'courrier-service': 'mail',
 };
 
 /** Ce que chaque écran demande (la base refuse de toute façon ce qui n'est pas permis). */
@@ -119,6 +122,9 @@ function permis(v: Vue, d: Droits): boolean {
     case 'une': return bureau || d.actifPole;            // intégration L6 : chaque pôle met en avant le sien ; l'ordre est à la Communication et au bureau
     case 'donnees': return d.gouv || d.secretariat;      // intégration L3 : demandes sur les données, comptes inactifs ; ménage (gouvernement)
     case 'organigramme': return d.gouv || d.secretariat || d.direction || d.communication; // L12 : la base tranche (relecture : secrétariat et président)
+    // L13 : courrier à trier pour la direction des pôles ; mise en service pour la présidence (et le bureau, qui ne voit que des nombres)
+    case 'courrier': return d.dirige;
+    case 'courrier-service': return d.direction || d.gouv;
     default: return false;
   }
 }
@@ -346,6 +352,8 @@ export default function Admin() {
           {vue === 'offres' && ok('offres') && <OffresFamille />}
           {vue === 'a-revoir' && ok('a-revoir') && <ARevoir />}
           {vue === 'organigramme' && ok('organigramme') && <OrganigrammeBo param={param} />}
+          {vue === 'courrier' && ok('courrier') && <CourrierATrier param={param} />}
+          {vue === 'courrier-service' && ok('courrier-service') && <MiseEnService />}
         </main>
 
         {vue === 'forum' && ok('forum') && <Forum evDepart={param} fermer={() => aller('accueil')} />}

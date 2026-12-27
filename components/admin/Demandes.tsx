@@ -17,6 +17,7 @@ import { SERVICES, STATUTS_DEMANDE, TON_STATUT, AIDE_STATUTS, fmtDate } from '@/
 import FicheAide from './FicheAide';
 import ProchaineEtape from './ProchaineEtape';
 import InclusOuPrestation from './InclusOuPrestation';
+import CourrierDossier from '@/components/courrier/CourrierDossier';
 import { COLONNES_GUIDE, lireFiche, lireGuide, memeMotif, pairesReponses, piecesDuMotif, type Connu, type FicheEquipe, type Guide } from '@/components/guides/guides';
 import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
 import { paramDossier } from '@/lib/dossier';
@@ -473,6 +474,9 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
           {peutTraiter && !['resolue', 'close'].includes(d.statut) && <div className="ad-o5 pe-pleine"><ProchaineEtape demande={d.id} onEnvoye={() => { chargerMsgs(); recharger(); }} onCharge={setPanneau} /></div>}
           {/* L2b : « Inclus ou prestation ? » et passerelle vers l'avocate (pôle Juridique, jamais la santé) */}
           {peutTraiter && d.pole_id === 'juridique' && !d.sante && !['resolue', 'close'].includes(d.statut) && <div className="ad-o5"><InclusOuPrestation demande={d.id} prenom={prenomAuteur} inserer={inserer} fait={() => { chargerMsgs(); recharger(); }} /></div>}
+
+          {/* L13 : courrier avec les services extérieurs (référent et direction du pôle ; rien si la base n'a pas L13) */}
+          {voitPieces && <div className="ad-o5"><CourrierDossier demande={d.id} prenom={pourProche ? (prenomPour || undefined) : (prenomAuteur || undefined)} compact /></div>}
 
           <section className="panneau ad-pile ad-fil-zone ad-o5 ad-fil-avant">
             <h2 className="ad-h2">Échanges</h2>
