@@ -237,8 +237,9 @@ function ATrier({ pole, propositions }: { pole?: string; propositions: LigneATra
   const poles = useMemo(() => [...new Set((l ?? []).map((x) => x.pole_id))], [l]);
   const visibles = (l ?? []).filter((x) => filtre === 'tous' || x.pole_id === filtre);
   const choisis = visibles.filter((x) => coches.has(cle(x)));
-  if (absent && !propositions.length) return null;
-  if (l && !l.length && !propositions.length) return null;
+  // La feuille « Et maintenant, à qui ? » reste ouverte même quand la liste vient de se vider
+  if (!destinations && absent && !propositions.length) return null;
+  if (!destinations && l && !l.length && !propositions.length) return null;
 
   const decider = async (decision: 'garder' | 'ecarter' | 'plus_tard') => {
     if (!choisis.length) return;
@@ -256,7 +257,7 @@ function ATrier({ pole, propositions }: { pole?: string; propositions: LigneATra
   return (
     <section aria-labelledby="t-a-trier" className="ad-pile at-trier">
       <h2 id="t-a-trier" className="ad-h2">Ressources et offres à trier {(l?.length ?? 0) > 0 && <span className="ad-compte">{l!.length}</span>}</h2>
-      <p className="small" style={{ margin: 0 }}>Cochez, puis décidez en une fois. Garder ne diffuse rien : vous choisissez ensuite à qui l’envoyer, ou de le mettre en avant sur l’accueil. Ce qui est daté et passé disparaît tout seul.</p>
+      {(l?.length ?? 0) > 0 && <p className="small" style={{ margin: 0 }}>Cochez, puis décidez en une fois. Garder ne diffuse rien : vous choisissez ensuite à qui l’envoyer, ou de le mettre en avant sur l’accueil. Ce qui est daté et passé disparaît tout seul.</p>}
       {!pole && poles.length > 1 && (
         <div className="puces" role="group" aria-label="Pôle">
           {['tous', ...poles].map((p) => <button key={p} type="button" className="puce-choix" aria-pressed={filtre === p} onClick={() => { setFiltre(p); setCoches(new Set()); }}>{p === 'tous' ? 'Tous les pôles' : nomPole(p)}</button>)}

@@ -59,7 +59,7 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
   const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail' | 'rappel'>(routeRappel ? 'rappel' : extra.service || extra.nouvelle || routeNouvelle || routeDeces ? 'nouvelle' : extra.voir ? 'detail' : 'liste');
   const [voir, setVoir] = useState<string | null>(extra.voir && !routeNouvelle && !routeDeces && !routeRappel ? extra.voir : null);
   const [depart, setDepart] = useState<{ service?: string; motif?: string; offre?: R; deces?: boolean; etape?: number }>(
-    routeDeces ? { service: 'sante', motif: 'Deuil', deces: true } : { service: extra.service, motif: extra.motif, etape: routeNouvelle && route.includes('/') ? Number(route.split('/')[1]) : undefined });
+    routeDeces ? { service: 'sante', motif: 'Deuil', deces: true } : { service: extra.service, motif: extra.motif, etape: routeNouvelle ? (route.includes('/') ? Number(route.split('/')[1]) : 1) : undefined });
   const ouvrir = (v: 'nouvelle' | 'detail' | 'rappel', h: string) => { if (location.hash !== `#demandes/${h}`) history.pushState({ dk: 'demandes' }, '', `#demandes/${h}`); setVue(v); };
   const versListe = () => { if (history.state?.dk === 'demandes' && !history.state?.fin) history.back(); else { if (location.hash.startsWith('#demandes/')) history.replaceState(null, '', '#demandes'); setVue('liste'); charger(); } };
   // Sans carte : le service demandé (tuile de l'accueil, lien du site public) s'ouvre en feuille explicative
@@ -336,7 +336,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
         <div className="es-titre"><span className="es-lab" style={{ margin: 0 }}>Un décès dans la famille</span><h2 tabIndex={-1}>Toutes nos condoléances</h2>
           <p>Répondez seulement à ce que vous pouvez. Une personne de la maison vous rappelle très vite, même le soir.</p></div>
         <div className="es-conf"><Picto n="cadenas" />Seul le pôle Solidarité lit votre demande. Rien n’est annoncé aux membres sans votre accord.</div>
-        {guide && <QuestionsGuide guide={guide} valeurs={valeurs} changer={setValeurs} connus={connus} titre="Pour préparer l’appel" />}
+        {guide && <QuestionsGuide guide={{ ...guide, intro: "" }} valeurs={valeurs} changer={setValeurs} connus={connus} titre="Pour préparer l’appel" />}
         <div className="champ"><span>Peut-on prévenir les membres de la famille Diémé Kunda ?</span>
           <div className="puces" role="radiogroup" aria-label="Prévenir les membres">
             {['Oui', 'Pas encore'].map((x) => <button key={x} type="button" role="radio" className="puce-choix" aria-checked={annonce === x} onClick={() => setAnnonce(annonce === x ? '' : x)}>{x}</button>)}
