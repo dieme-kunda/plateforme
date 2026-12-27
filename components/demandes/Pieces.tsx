@@ -179,7 +179,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
   ) : <button type="button" className="btn sm" style={{ justifySelf: 'start' }} onClick={() => setDem({ nature: 'justificatif', libelle: '' })}>Demander une pièce</button>);
 
   const contenu = (
-    <div className="pc">
+    <div className="pieces-bloc">
       {demanderBloc}
       {pieces === null ? <p className="muted" role="status">Chargement…</p> : (<>
         {demandees.length > 0 && (<>

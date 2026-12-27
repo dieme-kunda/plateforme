@@ -26,7 +26,7 @@ const NOM_GEN = (g: number, collat: boolean) => g === 0 ? 'Ma génération' : g 
 
 /** `depart` : ouvrir sur une autre personne. `ancre` (back-office) : « Revenir » ramène à cette personne, jamais au fromager de qui regarde.
  *  `onMembre` : un membre inscrit du fromager devient cliquable (« Voir sa fiche ») : fiche du répertoire dans l'espace, dossier dans le back-office. */
-export default function Arbre({ depart, ancre, onMembre }: { depart?: { id: string; nom: string } | null; ancre?: boolean; onMembre?: (p: Personne, nom: string) => void } = {}) {
+export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?: { id: string; nom: string } | null; ancre?: boolean; onMembre?: (p: Personne, nom: string) => void; vueEquipe?: boolean } = {}) {
   const sb = sbClient();
   // Le foyer et les parents d'abord : 2 générations, sans oncles ni tantes ; on élargit à la demande.
   const [gens, setGens] = useState(2);
@@ -322,6 +322,11 @@ export default function Arbre({ depart, ancre, onMembre }: { depart?: { id: stri
     setEditeur({ role, initial: p, titre: liensRacine.get(p.id) ?? 'Fiche' });
   };
 
+  // Vue de l'équipe (dossier d'une personne) : le texte s'adresse à l'équipe, pas à la famille, et rien à réessayer
+  if (err && vueEquipe) return (
+    <div className="panneau fa-vide">{PICTOS.racines}
+      <p style={{ margin: 0 }}>La famille n’a pas rendu ce fromager visible, ou il n’est pas encore rempli.</p>
+    </div>);
   if (err) return (
     <div className="panneau fa-vide">{PICTOS.racines}
       <p style={{ margin: 0 }}>{err}</p>
