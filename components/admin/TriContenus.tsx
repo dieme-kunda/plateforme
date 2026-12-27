@@ -150,6 +150,8 @@ export default function TriContenus({ pole, propositions, compter }: { pole?: st
     if (error) { toast(messageBase(error), { type: 'err' }); return; }
     toast('Retirée de l’accueil.'); setLecture(null); chargerValides();
   };
+  // Point 8 : après une décision, la page ne bouge pas et le focus passe à la ligne suivante (sans défilement)
+  const suivant = (i: number) => setTimeout(() => { const b = document.querySelectorAll<HTMLButtonElement>('.tc .tc-ouvrir'); (b[i] ?? b[i - 1])?.focus({ preventScroll: true }); }, 450);
   const basculer = (x: Element) => setCoches((c) => { const n = new Set(c); if (n.has(x.cle)) n.delete(x.cle); else n.add(x.cle); return n; });
   const ONGLETS: [Onglet, string, string][] = [
     ['trier', 'À trier', 'Nouvelles propositions'], ...(peutVerifier || autres.length ? [['verifier', 'À vérifier', 'Texte ou lien à revoir'] as [Onglet, string, string]] : []),
@@ -204,9 +206,9 @@ export default function TriContenus({ pole, propositions, compter }: { pole?: st
                 {choisis.length > 0 && (
                   <div className="at-lot" role="group" aria-label="Décision pour la sélection">
                     <span className="at-lot-n" aria-live="polite">{choisis.length} coché{choisis.length > 1 ? 's' : ''}</span>
-                    <button type="button" className="btn clair" disabled={envoi} onClick={() => decider('garder', choisis)}><Ico n="garder" taille={22} />Garder</button>
-                    <button type="button" className="btn fantome" disabled={envoi} onClick={() => decider('plus_tard', choisis)}><Ico n="horloge" taille={22} />Plus tard</button>
-                    <button type="button" className="btn fantome" disabled={envoi} onClick={() => decider('ecarter', choisis)}><Ico n="fermer" taille={22} />Écarter</button>
+                    <button type="button" className="btn clair" disabled={envoi} onClick={async () => { const i = visibles.findIndex((v) => coches.has(v.cle)); if (await decider('garder', choisis)) suivant(i); }}><Ico n="garder" taille={22} />Garder</button>
+                    <button type="button" className="btn fantome" disabled={envoi} onClick={async () => { const i = visibles.findIndex((v) => coches.has(v.cle)); if (await decider('plus_tard', choisis)) suivant(i); }}><Ico n="horloge" taille={22} />Plus tard</button>
+                    <button type="button" className="btn fantome" disabled={envoi} onClick={async () => { const i = visibles.findIndex((v) => coches.has(v.cle)); if (await decider('ecarter', choisis)) suivant(i); }}><Ico n="fermer" taille={22} />Écarter</button>
                   </div>)}
               </div>)}
         {onglet === 'verifier' && autres.length > 0 && <>
@@ -218,7 +220,11 @@ export default function TriContenus({ pole, propositions, compter }: { pole?: st
       </div>
 
       <FeuilleLecture x={lecture} onglet={onglet} noms={noms} envoi={envoi} fermer={() => setLecture(null)}
-        decider={async (d) => { if (lecture && await decider(d, [lecture])) setLecture(null); }}
+        decider={async (d) => {
+          if (!lecture) return;
+          const i = visibles.findIndex((v) => v.cle === lecture.cle);
+          if (await decider(d, [lecture])) { setLecture(null); suivant(i); }
+        }}
         revu={(v) => lecture && revu(lecture, v)} modifier={(objet, ligne) => setEdition({ objet, ligne })}
         publier={() => { if (lecture) { const b = lecture.brut; setDestinations([{ objet: 'ressource', id: b.id, titre: b.titre, pole_id: b.pole_id, cree_le: b.created_at, lien: b.lien, date_limite: b.date_limite }]); setLecture(null); } }}
         retirer={() => lecture && retirer(lecture)} apresModif={() => toutCharger()} />
