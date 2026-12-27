@@ -5,7 +5,7 @@ import { STATUTS_CARTE } from '@/lib/donnees';
 
 export type R = Record<string, any>;
 
-export type Vue = 'accueil' | 'personnes' | 'dossier' | 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif' | 'offres' | 'a-revoir' | 'listes' | 'ecrire' | 'deces' | 'une' | 'donnees' | 'organigramme' | 'courrier' | 'courrier-service'; // L4 : écrire aux membres, décès signalés ; intégration : organiser l'accueil (L6), données personnelles (L3) ; organigramme (L12) ; courrier (L13)
+export type Vue = 'accueil' | 'personnes' | 'dossier' | 'tableau' | 'forum' | 'caisse' | 'finances' | 'membres' | 'demandes' | 'communication' | 'villages' | 'journal' | 'poles' | 'pole' | 'guides' | 'equipe' | 'mots' | 'documents' | 'avenir' | 'administratif' | 'offres' | 'a-revoir' | 'listes' | 'ecrire' | 'deces' | 'une' | 'donnees' | 'organigramme' | 'courrier' | 'courrier-service' | 'contenus' | 'essai'; // L4 : écrire aux membres, décès signalés ; intégration : organiser l'accueil (L6), données personnelles (L3) ; organigramme (L12) ; courrier (L13)
 
 /** Un pôle dont la personne connectée fait partie (mes_acces().poles). */
 export type PoleAcces = { id: string; nom: string; fonction: 'responsable' | 'adjoint' | 'charge_mission' | 'jeune_releve' | string; dirige: boolean };
@@ -197,6 +197,11 @@ export function Feuille({ titre, ouverte, fermer, children, large, pied, cote }:
   titre: string; ouverte: boolean; fermer: () => void; children: ReactNode; large?: boolean; pied?: ReactNode; cote?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // (vérif V9) `fermer` est souvent une fonction écrite en ligne, donc nouvelle à chaque rendu du parent : en dépendance
+  // de l'effet, elle le relançait à chaque rafraîchissement (après « Enregistrer le lien », un tri…), et le focus sautait
+  // au premier bouton de la feuille, qui défilait vers le haut. On la garde dans une référence.
+  const fermerRef = useRef(fermer);
+  fermerRef.current = fermer;
   useEffect(() => {
     if (!ouverte) return;
     const avant = document.activeElement as HTMLElement | null;
@@ -204,7 +209,7 @@ export function Feuille({ titre, ouverte, fermer, children, large, pied, cote }:
       const f = ref.current?.querySelector<HTMLElement>('input:not([type=hidden]), select, textarea, button:not(.feuille-x)');
       (f ?? ref.current)?.focus();
     }, 30);
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fermerRef.current(); };
     document.addEventListener('keydown', k);
     const ov = document.body.style.overflow; document.body.style.overflow = 'hidden';
     // Clavier du téléphone : la feuille se cale sur la partie visible de l'écran, le pied reste au-dessus du clavier
@@ -212,7 +217,7 @@ export function Feuille({ titre, ouverte, fermer, children, large, pied, cote }:
     const caler = () => { if (ref.current && vv) ref.current.style.setProperty('--feuille-h', `${Math.round(vv.height)}px`); };
     caler(); vv?.addEventListener('resize', caler);
     return () => { clearTimeout(t); document.removeEventListener('keydown', k); vv?.removeEventListener('resize', caler); document.body.style.overflow = ov; avant?.focus?.(); };
-  }, [ouverte, fermer]);
+  }, [ouverte]);
   if (!ouverte) return null;
   return (
     <div className={`feuille-fond${cote ? ' cote' : ''}`} onMouseDown={(e) => { if (e.target === e.currentTarget) fermer(); }}>

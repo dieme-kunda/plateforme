@@ -16,6 +16,8 @@ export type Actu = {
   cle: string; genre: Genre; id: string; titre: string; texte?: string | null; quand?: string; lieu?: string | null;
   image?: string | null; pole?: string | null; rubrique: RubriqueFil; slug?: string | null; lien?: string | null; lienLibelle?: string | null;
   une: boolean; ordre: number | null; uneJusquau?: string | null; membres: boolean; date: number; src: R;
+  /** Démonstration de la période d'essai (titre « Essai · », marqué par la base) : membres connectés seulement, étiquette « Démo ». */
+  demo?: boolean;
 };
 
 export const RUBRIQUES_FIL: [RubriqueFil, string][] = [
@@ -24,17 +26,21 @@ export const RUBRIQUES_FIL: [RubriqueFil, string][] = [
 ];
 export const nomRubriqueFil = (r?: string | null) => RUBRIQUES_FIL.find(([k]) => k === r)?.[1] ?? 'Informations';
 
-/** « Essai · … », « essai : … » : jamais affiché (même si la base en renvoie, en repli). */
+/** « Essai · … », « essai : … » : contenu de démonstration. Jamais sur le site public ; dans l'espace membre seulement si la
+ *  base le renvoie marqué `demo` (réglage demo_visible_membres, v9_demo_membres.sql), avec l'étiquette « Démo ». */
 export const titreEssai = (t?: string | null) => /^\s*essai([^\p{L}]|$)/iu.test(t ?? '');
+/** Titre sans le préfixe « Essai · » (l'étiquette « Démo » le remplace). */
+export const sansEssai = (t?: string | null) => String(t ?? '').replace(/^\s*essai\s*[·:\-–—]?\s*/iu, '');
 
 const COLS_EV = 'id,slug,titre,accroche,lieu,debut,fin,seances,type,pole_id,photo_url,statut,public,affiche,affiche_statut,age_min,age_max,tarif,prix_carte';
 const COLS_PUB = 'id,titre,resume,publie_le,action,action_libelle,action_url,pole_id,evenement_id,public';
 
 const quandAnnonce = (d?: string | null) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }) : undefined);
 
-function depuisLigne(x: R): Actu | null {
-  if (titreEssai(x.titre)) return null;
-  const base = { cle: x.cle as string, id: x.id as string, titre: x.titre as string, texte: x.texte, lieu: x.lieu, image: x.image, pole: x.pole_id,
+function depuisLigne(x: R, publicSeul = false): Actu | null {
+  const demo = titreEssai(x.titre);
+  if (demo && (publicSeul || x.src?.demo !== true)) return null;
+  const base = { demo, cle: x.cle as string, id: x.id as string, titre: demo ? sansEssai(x.titre) : x.titre as string, texte: x.texte, lieu: x.lieu, image: x.image, pole: x.pole_id,
     slug: x.slug, lien: x.lien, lienLibelle: x.lien_libelle, une: !!x.une, ordre: x.ordre ?? null, uneJusquau: x.une_jusquau, membres: !!x.membres };
   if (x.genre === 'evenement') {
     const e = (x.src ?? {}) as R;
@@ -79,7 +85,7 @@ async function lireAncien(sb: ReturnType<typeof createClient>, publicSeul: boole
       pole_id: a.pole_id, rubrique: a.rubrique, slug: a.slug, lien: a.action_url && /^(https:\/\/|\/[^/])/i.test(a.action_url) ? a.action_url : null,
       lien_libelle: a.action_libelle, une: !!a.a_la_une, membres: a.public === false, src: a })),
   ];
-  return lignes.map(depuisLigne).filter((x): x is Actu => !!x);
+  return lignes.map((x) => depuisLigne(x, true)).filter((x): x is Actu => !!x);
 }
 
 /** Tout le fil visible par la personne (visiteur ou membre). */
@@ -90,7 +96,7 @@ export async function lireActualites(publicSeul: boolean): Promise<Actu[]> {
     ? { data: null, error: { message: 'public seul' } } // site vu connecté mais en mode « public » : on ne mélange pas
     : await sb.rpc('actualites', { p_limite: 60 });
   if (error || !Array.isArray(data)) liste = await lireAncien(sb, publicSeul);
-  else liste = (data as R[]).map(depuisLigne).filter((x): x is Actu => !!x);
+  else liste = (data as R[]).map((x) => depuisLigne(x, publicSeul)).filter((x): x is Actu => !!x);
   // Une annonce liée à une activité déjà présente fait doublon
   const evs = new Set(liste.filter((x) => x.genre === 'evenement').map((x) => x.id));
   return liste.filter((x) => !(x.genre === 'annonce' && x.src.evenement_id && evs.has(x.src.evenement_id)));
@@ -117,6 +123,7 @@ export function trierFil(l: Actu[]): Actu[] {
 export function lienActu(x: Actu): { href: string; externe?: boolean; libelle: string } | null {
   if (x.genre === 'evenement') return { href: x.slug === 'forum-2027' ? '/#forum' : `/activites/${encodeURIComponent(x.slug ?? '')}`, libelle: 'Voir et s’inscrire' };
   if (x.genre === 'annonce') {
+    if (x.demo) return null; // démonstration : pas de page à ouvrir (brouillon possible)
     if (x.slug) return { href: `/actualites/${x.slug}`, libelle: x.rubrique === 'appel' ? 'Voir et participer' : 'Lire la suite' };
     if (x.lien) return { href: x.lien, externe: /^https:/i.test(x.lien), libelle: x.lienLibelle || 'En savoir plus' };
     return null;
@@ -128,4 +135,12 @@ export function lienActu(x: Actu): { href: string; externe?: boolean; libelle: s
     return { href: x.lien, externe, libelle: externe ? 'Voir le site' : 'Voir' };
   }
   return null; // offre : dans l'espace (Demandes > Coin emploi)
+}
+
+/** Activités de démonstration (période d'essai) pour l'agenda et les fiches de l'espace membre : evenements_demo()
+ *  (v9_demo_membres.sql : membres connectés, réglage demo_visible_membres). Vide si la base n'a pas la fonction. */
+export async function lireEvenementsDemo(sb: ReturnType<typeof createClient>): Promise<R[]> {
+  const { data, error } = await sb.rpc('evenements_demo');
+  if (error || !Array.isArray(data)) return [];
+  return (data as R[]).filter((e) => titreEssai(e.titre)).map((e) => ({ ...e, demo: true, titre: sansEssai(e.titre), inscriptions_ouvertes: false }));
 }

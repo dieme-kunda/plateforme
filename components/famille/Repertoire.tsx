@@ -213,7 +213,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
                       <button type="button" className="membre-ouvrir" onClick={() => setOuverte(m)} aria-label={`Fiche de ${nom}`}>
                         <AvatarV9 id={m.personne_id ?? m.id} prenom={m.prenom} nom={m.nom} photo={m.photo} />
                         <span className="membre-txt"><span className="nom">{nom}</span>
-                          <span className="ligne2">{[m.ville, m.metier].filter(Boolean).join(', ') || (m.cote_mere ? `Côté mère : Assempoul ${m.cote_mere}` : '')}</span>
+                          <span className="ligne2" title={[m.ville, m.metier].filter(Boolean).join(', ') || undefined}>{[m.ville, m.metier].filter(Boolean).join(', ') || (m.cote_mere ? `Côté mère : Assempoul ${m.cote_mere}` : '')}</span>
                           {(m.village || m.village2) && <span className="etiquette"><Picto n="case" />{m.village || m.village2}</span>}</span>
                       </button>
                       <button type="button" className="btn-icone doux ecrire-rond" onClick={() => ecrire(m)} aria-label={`Écrire à ${nom}`}><Picto n="bulle" /></button>

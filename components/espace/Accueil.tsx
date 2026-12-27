@@ -4,7 +4,7 @@
 import { activerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
 import { useEffect, useMemo, useState } from 'react';
 import PageActualite from '@/components/actualites/PageActualite';
-import { lireActualites, type Actu } from '@/components/actualites/actualites';
+import { lireActualites, lireEvenementsDemo, titreEssai, type Actu } from '@/components/actualites/actualites';
 import { PourMoi } from './Actualites';
 import MotDuJour from '@/components/joola/MotDuJour';
 import { createClient } from '@/lib/supabase/client';
@@ -128,8 +128,16 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
   const [enCours, setEnCours] = useState<R[]>([]);
   const [decouvrir, setDecouvrir] = useState<R | null>(null);
   useEffect(() => {
-    sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(3)
-      .then(({ data }) => setProchains((data ?? []) as R[]));
+    // Période d'essai : les activités « Démo » s'ajoutent à l'agenda de l'accueil (membres seulement, étiquette « Démo »)
+    Promise.all([
+      sb.from('evenements').select('id,slug,titre,debut,fin,lieu,inscriptions_ouvertes').eq('statut', 'publie').gte('debut', new Date(Date.now() - 6 * 3600e3).toISOString()).order('debut').limit(3),
+      lireEvenementsDemo(sb),
+    ]).then(([{ data }, demo]) => {
+      const depuis = Date.now() - 6 * 3600e3;
+      const l = [...((data ?? []) as R[]).filter((x) => !titreEssai(x.titre)), ...demo.filter((x) => +new Date(x.debut) >= depuis)]
+        .sort((a, b) => +new Date(a.debut) - +new Date(b.debut)).slice(0, 3);
+      setProchains(l);
+    });
     sb.from('inscriptions').select('evenement_id').eq('profil_id', p.id).is('annulee_le', null).then(({ data }) => setInscrit(new Set((data ?? []).map((i: R) => i.evenement_id))));
     lireMesDemandes(sb, p.id, 'id,objet,statut,service_id,updated_at', ['nouvelle', 'prise_en_charge', 'en_cours'])
       .then((l) => setEnCours(l.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))));
@@ -214,7 +222,7 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
                 <li key={e.id} className={ins ? 'inscrit' : undefined}>
                   <button type="button" onClick={() => (e.slug ? ouvrirActivite(e.slug) : aller('agenda'))}>
                     <span className="date" aria-hidden="true"><b>{fmtDate(e.debut, { day: 'numeric' })}</b>{fmtDate(e.debut, { month: 'short' })}</span>
-                    <span><b className="t">{e.titre}</b><small>{fmtDate(e.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(e.debut)}{e.lieu ? `, ${e.lieu}` : ''}</small>
+                    <span>{e.demo && <span className="etq-demo">Démo</span>}<b className="t">{e.titre}</b><small>{fmtDate(e.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(e.debut)}{e.lieu ? `, ${e.lieu}` : ''}</small>
                       {ins && <small className="ok">Inscription confirmée</small>}</span>
                     <Picto n="chevron" className="chev" />
                   </button>

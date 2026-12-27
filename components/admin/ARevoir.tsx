@@ -10,26 +10,32 @@ import { fonctionManquante, messageBase } from '@/lib/parcours';
 import { toast } from '@/components/Toast';
 import { Chargement, Feuille, Ico, Puces, Vide, correspond, useAdmin, type R } from './outils';
 import './parcours.css';
+import LienVerifiable from './LienVerifiable';
 
-type Objet = 'fiche' | 'service' | 'modele';
+export type Objet = 'fiche' | 'service' | 'modele';
 type Onglet = 'a_revoir' | Objet | 'parcours' | 'reglages';
-const TABLE: Record<Objet, { t: string; cle: string; titre: string }> = {
+export const TABLE: Record<Objet, { t: string; cle: string; titre: string }> = {
   fiche: { t: 'fiches_demarches', cle: 'cle', titre: 'titre' },
   service: { t: 'services_exterieurs', cle: 'code', titre: 'nom' },
   modele: { t: 'modeles_reponse', cle: 'cle', titre: 'titre' },
 };
-const NOM_OBJET: Record<Objet, string> = { fiche: 'Fiche démarche', service: 'Service extérieur', modele: 'Réponse type' };
-const STATUT: Record<string, [string, string]> = {
+export const NOM_OBJET: Record<Objet, string> = { fiche: 'Fiche démarche', service: 'Service extérieur', modele: 'Réponse type' };
+export const STATUT: Record<string, [string, string]> = {
   a_valider: ['À faire valider', 'att'], source_verifiee: ['Source vérifiée', 'ok'], valide: ['Validé par le pôle', 'ok'],
   a_reverifier: ['À revérifier', 'err'], propose: ['Proposé', 'att'], archive: ['Archivé', ''],
 };
 const nomPole = (id?: string | null) => (id ? POLES.find((p) => p.id === id)?.nom ?? id : 'Commun (gouvernement)');
 
-export default function ARevoir() {
+/**
+ * Réglages des réponses (V9 correctifs, demande du président 27/12) : les contenus À REVOIR se vérifient désormais dans
+ * « À traiter » (onglet « À vérifier ») ; ici ne restent que les réglages : parcours et délais, réponses types, fiches,
+ * services extérieurs, permanence décès. `mode="verifier"` garde l'ancien écran complet (lien direct #a-revoir).
+ */
+export default function ARevoir({ mode = 'verifier' }: { mode?: 'verifier' | 'reglages' }) {
   const sb = createClient();
   const { gouv, poles } = useAdmin();
   const dirige = useMemo(() => poles.filter((p) => p.fonction === 'responsable' || p.fonction === 'adjoint').map((p) => p.id), [poles]);
-  const [onglet, setOnglet] = useState<Onglet>('a_revoir');
+  const [onglet, setOnglet] = useState<Onglet>(mode === 'reglages' ? 'parcours' : 'a_revoir');
   const [revoir, setRevoir] = useState<R[] | null>(null);
   const [lignes, setLignes] = useState<R[] | null>(null);
   const [absent, setAbsent] = useState(false);
@@ -94,10 +100,11 @@ export default function ARevoir() {
   const filtre = (l: R[], champs: (x: R) => any[]) => (q.trim() ? l.filter((x) => correspond(q, ...champs(x))) : l);
   return (
     <div className="ad-page">
-      <header className="ad-titre"><div><p className="lab">Réglages des réponses</p><h1>Contenus à revoir</h1></div></header>
+      <header className="ad-titre"><div><p className="lab">{mode === 'reglages' ? 'Réglages' : 'Réglages des réponses'}</p><h1>{mode === 'reglages' ? 'Contenus des réponses' : 'Contenus à revoir'}</h1></div></header>
+      {mode === 'reglages' && <p className="muted">Ce qui est à vérifier ou à valider se trouve dans « À traiter », onglet « À vérifier ». Ici, vous réglez les contenus eux-mêmes.</p>}
       <p className="muted">Chaque fiche, service et réponse type a une source, une date de vérification et une date de prochaine revue. Toute modification garde l’ancienne version.</p>
       <Puces label="Contenus" valeur={onglet} changer={(v) => { setOnglet(v); setQ(''); }} options={[
-        ['a_revoir', 'À revoir', revoir?.length], ['parcours', 'Parcours et délais'], ['modele', 'Réponses types'], ['fiche', 'Fiches démarches'], ['service', 'Services extérieurs'],
+        ...(mode === 'reglages' ? [] : [['a_revoir', 'À revoir', revoir?.length]] as [Onglet, string, number?][]), ['parcours', 'Parcours et délais'], ['modele', 'Réponses types'], ['fiche', 'Fiches démarches'], ['service', 'Services extérieurs'],
         ...(gouv ? [['reglages', 'Permanence décès']] as [Onglet, string][] : [])]} />
       {onglet !== 'reglages' && <label className="champ"><span>Rechercher</span><input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Titre, pôle, organisme…" /></label>}
       {ok && <p className="succes" role="status">{ok}</p>}
@@ -111,7 +118,9 @@ export default function ARevoir() {
               <li key={`${x.objet}-${x.cle}`} className={x.statut === 'a_reverifier' || x.raison === 'Revue dépassée' ? 'urgent' : ''}>
                 <div className="rv-tete"><b>{x.titre}</b><span className={`pastille ${ton}`}>{ls}</span>{x.raison !== ls && <span className="pastille">{x.raison}</span>}</div>
                 <span className="small">{NOM_OBJET[x.objet as Objet]} · {nomPole(x.pole_id)} · version {x.version} · vérifié le {x.verifie_le ? fmtDate(x.verifie_le, { dateStyle: 'medium' }) : '—'} · prochaine revue le {fmtDate(x.prochaine_revue, { dateStyle: 'medium' })}</span>
-                {/^https:\/\//.test(String(x.source ?? '')) ? <a className="small" href={x.source} target="_blank" rel="noopener noreferrer">Ouvrir la source officielle</a> : x.source ? <span className="small">Source : {x.source}</span> : null}
+                {/* V9 correctifs : l'adresse EXACTE enregistrée, à côté du titre (un lien « accueil du site » est signalé) */}
+                {x.source ? <LienVerifiable lien={x.source} compact /> : x.objet !== 'modele' && <span className="small">Aucun lien enregistré.</span>}
+                {/^https?:\/\//.test(String(x.source ?? '')) && <a className="small" href={x.source} target="_blank" rel="noopener noreferrer">Ouvrir le lien<span className="sr"> (nouvel onglet)</span></a>}
                 <span className="em-actions">
                   {/* G12 : un contenu « à faire valider » se lit puis se valide ; « Revu, rien à changer » ne le laisserait pas inactif */}
                   <button type="button" className="btn sm o" onClick={() => lire(x.objet, x.cle)}>Lire</button>
@@ -187,7 +196,7 @@ const CHAMPS: Record<Objet, Champ[]> = {
   ],
 };
 
-function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; fermer: (msg?: string) => void }) {
+export function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; fermer: (msg?: string) => void }) {
   const sb = createClient();
   const versTexte = (c: Champ) => (c.type === 'lignes' ? ((ligne[c.k] as string[] | null) ?? []).join('\n') : c.type === 'case' ? !!ligne[c.k] : (ligne[c.k] ?? ''));
   const [v, setV] = useState<Record<string, any>>(() => Object.fromEntries(CHAMPS[objet].map((c) => [c.k, versTexte(c)])));
@@ -226,7 +235,7 @@ function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; fermer: (ms
 }
 
 /** « Lire » : le contenu tel que la famille ou l'équipe le verra, avant de valider. */
-function Lecture({ objet, l }: { objet: Objet; l: R }) {
+export function Lecture({ objet, l }: { objet: Objet; l: R }) {
   if (objet === 'modele') {
     // Aperçu avec un exemple fictif : les blocs vides disparaissent, comme dans la base
     const ex: Record<string, string> = { prenom: 'Awa', motif: 'CAF', accompagnant: 'Rokia', numero: 'DOS-2027-0001', fiche: 'Faire une réclamation à la CAF', service: 'France Services',
@@ -240,13 +249,14 @@ function Lecture({ objet, l }: { objet: Objet; l: R }) {
     <div className="ad-pile">{l.pour_qui && <p style={{ margin: 0 }}><b>Pour qui :</b> {l.pour_qui}</p>}
       <ol>{((l.etapes as any[]) ?? []).map((e, i) => <li key={i}>{typeof e === 'string' ? e : e?.texte ?? JSON.stringify(e)}</li>)}</ol>
       {l.a_garder && <p style={{ margin: 0 }}><b>À garder pour soi :</b> {l.a_garder}</p>}
-      {l.lien_officiel && <a className="btn o sm" href={l.lien_officiel} target="_blank" rel="noopener noreferrer" style={{ justifySelf: 'start' }}>Lien officiel</a>}
+      <LienVerifiable lien={l.lien_officiel} libelle="Lien officiel enregistré" />
       <p className="small" style={{ margin: 0 }}>Source : {l.source_titre ?? '—'}{l.source_date ? ` (${l.source_date})` : ''}</p></div>);
   return (
     <div className="ad-pile"><p style={{ margin: 0 }}><b>{l.nom}</b>{l.pour_qui ? ` · ${l.pour_qui}` : ''}</p>
       <p style={{ margin: 0 }}>{[l.telephone && `Tél. ${l.telephone}`, l.adresse, l.horaires].filter(Boolean).join(' · ')}</p>
       {l.limites && <p className="small" style={{ margin: 0 }}>{l.limites}</p>}
-      {l.source_url && <a className="lien" href={l.source_url} target="_blank" rel="noopener noreferrer">Page source</a>}</div>);
+      {l.site && <LienVerifiable lien={l.site} libelle="Site du service" />}
+      <LienVerifiable lien={l.source_url} libelle="Page source enregistrée" /></div>);
 }
 
 /** Parcours du pôle : marquer comme relu, régler les délais par étape, activer les actions à valider. */

@@ -124,7 +124,7 @@ function RepertoireRegistre() {
                 <div className="rep-ligne" role="row">
                   <span role="cell" className="rep-qui">
                     <Avatar cle={m.id} prenom={m.prenom} nom={m.nom} />
-                    <button type="button" className="rep-nom" onClick={() => ouvrir(m)}><b>{nomDe(m)}</b><small>{[m.ville, m.metier].filter(Boolean).join(', ') || m.numero_membre || ' '}</small></button>
+                    <button type="button" className="rep-nom" onClick={() => ouvrir(m)}><b>{nomDe(m)}</b><small title={[m.ville, m.metier].filter(Boolean).join(', ') || undefined}>{[m.ville, m.metier].filter(Boolean).join(', ') || m.numero_membre || ' '}</small></button>
                   </span>
                   <span role="cell">{m.village ? <span className="etiquette"><Ico n="case" taille={16} />{m.village}</span> : <span className="c">—</span>}</span>
                   <span role="cell"><span className={`pastille ${c.ton === 'ok' ? 'ok' : c.ton}`}>{c.libelle}</span></span>

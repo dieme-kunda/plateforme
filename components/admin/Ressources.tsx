@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
 import FormRessource from '@/components/ressources/FormRessource';
 import { libCible, lienSur, type Ressource } from '@/components/ressources/commun';
+import LienVerifiable from './LienVerifiable';
 import '@/components/ressources/ressources.css';
 import { messageErreur, type R } from './outils';
 import MettreEnAvant from '@/components/actualites/MettreEnAvant';
@@ -90,8 +91,9 @@ export default function RessourcesPole({ pole }: { pole: string }) {
           {r.date_limite && <span>Avant le {fmtDate(r.date_limite, { dateStyle: 'medium' })}</span>}
           {r.statut === 'validee' && <span>{r.concernes ?? 0} personne{(r.concernes ?? 0) > 1 ? 's' : ''} concernée{(r.concernes ?? 0) > 1 ? 's' : ''}{r.recommandees ? ` · ${r.recommandees} recommandation${r.recommandees > 1 ? 's' : ''}` : ''}</span>}
         </p>
+        {r.lien && <LienVerifiable lien={r.lien} compact />}
         <div className="fa-boutons fa-actions">
-          {lien && <a className="btn o sm" href={lien} target="_blank" rel="noopener noreferrer">Vérifier le site</a>}
+          {lien && <a className="btn o sm" href={lien} target="_blank" rel="noopener noreferrer">Ouvrir le lien<span className="sr"> (nouvel onglet)</span></a>}
           {r.statut === 'proposee' && <button className="btn sm" onClick={() => decider(r, 'validee')}>Valider</button>}
           {r.statut === 'proposee' && <button className="btn o sm" onClick={() => decider(r, 'refusee')}>Écarter</button>}
           {r.statut === 'validee' && <button className="btn sm" onClick={() => setReco(reco === r.id ? null : r.id)} aria-expanded={reco === r.id}>Recommander à une famille</button>}

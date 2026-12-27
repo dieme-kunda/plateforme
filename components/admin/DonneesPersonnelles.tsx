@@ -26,6 +26,9 @@ const LIB_MENAGE: [string, string][] = [
   ['ancienne_file_push', 'Ancienne file d’envoi des notifications'],
 ];
 
+/** Lot L9 (registre des demandes sur les données) appliqué en base ? */
+const REGISTRE_RGPD = false;
+
 export default function DonneesPersonnelles() {
   const { gouv } = useAdmin();
   const [onglet, setOnglet] = useState<Onglet>('demandes');
@@ -50,7 +53,9 @@ function Demandes() {
     sb.from('demandes_suppression_compte').select('profil_id,demande_le,motif,statut').eq('statut', 'en_attente').order('demande_le')
       .then(({ data }) => setSupp((data as R[]) ?? []), () => setSupp([]));
     // Lot L9 (gouvernance) : registre des demandes d'accès, de rectification, de retrait d'un accord. Absent : rien n'est affiché.
-    sb.from('demandes_rgpd').select('*').order('created_at', { ascending: false }).limit(50)
+    // V9 correctifs : la table n'existe pas encore en production (lot L9 non appliqué) ; la lire produisait une erreur
+    // dans la console à chaque ouverture. Passer REGISTRE_RGPD à true quand L9 sera en base.
+    if (REGISTRE_RGPD) sb.from('demandes_rgpd').select('*').order('created_at', { ascending: false }).limit(50)
       .then(({ data, error }) => setRgpd(error ? null : ((data as R[]) ?? [])), () => setRgpd(null));
   }, [sb]);
   return (

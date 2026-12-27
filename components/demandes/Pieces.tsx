@@ -17,7 +17,7 @@ import { deposerPiece, ouvrirPiece, tailleFichier } from '@/components/emploi/co
 import '@/components/emploi/emploi.css';
 import './demandes.css';
 
-import { MESSAGE_PIECE_INTERDITE, pieceInterdite } from '@/lib/piecesInterdites';
+import { MESSAGE_PIECE_INTERDITE, clarifierRefusPiece, pieceInterdite } from '@/lib/piecesInterdites';
 type R = Record<string, any>;
 
 export const NATURES: [string, string][] = [
@@ -141,7 +141,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
     const libelle = dem.libelle.trim() || libNature(dem.nature);
     if (PIECE_INTERDITE.test(libelle)) { setErr(MESSAGE_INTERDITE); return; }
     const { error } = await sb.rpc('demander_piece', { p_demande: demande, p_nature: dem.nature, p_libelle: libelle });
-    if (error) { setErr(error.code === 'P0001' && error.message ? error.message : 'La demande de pièce n’est pas partie. Réessayez, ou vérifiez que vous traitez bien cette demande.'); return; }
+    if (error) { setErr(error.code === 'P0001' && error.message ? clarifierRefusPiece(error.message) : 'La demande de pièce n’est pas partie. Réessayez, ou vérifiez que vous traitez bien cette demande.'); return; }
     setDem(null); setOk(`Demande envoyée : la famille est prévenue qu’il faut fournir « ${libelle} ».`);
     charger();
   };

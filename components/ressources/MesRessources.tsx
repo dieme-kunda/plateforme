@@ -7,6 +7,7 @@ import { POLES, fmtDate } from '@/lib/donnees';
 import { sbClient } from '@/components/famille/commun';
 import FormRessource from './FormRessource';
 import { lienSur, type Ressource } from './commun';
+import { domaineDe } from '@/lib/liens';
 import './ressources.css';
 
 const nomPole = (id: string) => POLES.find((p) => p.id === id)?.nom ?? id;
@@ -27,7 +28,8 @@ function Carte({ r }: { r: Ressource }) {
         {(r.lieu || r.zone) && <span>{[r.lieu, r.zone && r.lieu?.includes(r.zone) ? '' : r.zone].filter(Boolean).join(', ')}</span>}
         {r.date_limite && <span className={bientot ? 'res-urgent' : ''}>Inscription avant le {fmtDate(r.date_limite, { dateStyle: 'long' })}</span>}
       </p>
-      {lien && <a className="btn o sm" href={lien} target="_blank" rel="noopener noreferrer">Voir le site</a>}
+      {lien && <a className="btn o sm" href={lien} target="_blank" rel="noopener noreferrer">Voir le site<span className="sr"> (nouvel onglet)</span></a>}
+      {lien && <small className="res-domaine" title={lien}>Ouvre : {domaineDe(lien)}</small>}
     </article>
   );
 }

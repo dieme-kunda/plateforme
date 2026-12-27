@@ -6,6 +6,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { usePolesCouleurs, nomCourt, type R } from '@/components/activites/commun';
+import { domaineDe } from '@/lib/liens';
 import { lienActu, lireActualites, nomRubriqueFil, RUBRIQUES_FIL, trierFil, type Actu, type RubriqueFil } from './actualites';
 import './actualites.css';
 
@@ -61,6 +62,7 @@ export default function PageActualite({ publicSeul, liste: fournie, limite, titr
                 {x.image ? <img className="pa-img" src={x.image} alt="" loading="lazy" decoding="async" /> : <span className={`pa-pastille r-${x.rubrique}`} aria-hidden="true" />}
                 <span className="pa-txt">
                   <span className="pa-meta">
+                    {x.demo && <span className="etq-demo">Démo</span>}
                     {x.une && <span className="pa-une">À la une</span>}
                     <span className={`pa-rub r-${x.rubrique}`}>{nomRubriqueFil(x.rubrique)}</span>
                     {x.quand && <span>{x.quand}</span>}
@@ -69,6 +71,7 @@ export default function PageActualite({ publicSeul, liste: fournie, limite, titr
                   </span>
                   <b className="pa-t">{x.titre}</b>
                   {x.texte && <span className="pa-texte">{x.texte}</span>}
+                  {l?.externe && <span className="pa-domaine" title={l.href}>Ouvre : {domaineDe(l.href)}</span>}
                   {x.genre === 'ressource' && x.src.gratuit && <span className="pa-gratuit">Gratuit</span>}
                 </span>
                 <i className="pa-fleche" aria-hidden="true">{l?.externe ? '↗' : '›'}</i>

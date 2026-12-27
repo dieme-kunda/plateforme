@@ -7,7 +7,7 @@ export default function PiedSite() {
   return (
     <footer className="pied-site"><div className="w">
       <div className="pied-site-marque">
-        <Link className="marque-site" href="/"><img src="/img/monogramme-96.webp" alt="" width={44} height={44} loading="lazy" /><b>Diémé Kunda</b></Link>
+        <Link className="marque-site" href="/" aria-label="Diémé Kunda, accueil du site"><img src="/img/monogramme-96.webp" alt="" width={44} height={44} loading="lazy" /><b>Diémé Kunda</b></Link>
         <p>L’organisation familiale des Diémé et de leurs amis, en France et en Casamance. Siège à Deuil-la-Barre (Val-d’Oise).</p>
         <p>Décès ou hospitalisation, jour et nuit : <a href={`tel:${URGENCE_TEL}`}>{URGENCE}</a></p>
         <p>Écrire à la maison : <a href="mailto:contactdiemekunda@gmail.com">contactdiemekunda@gmail.com</a></p>

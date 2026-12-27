@@ -98,7 +98,7 @@ export default function ReglageAvocate() {
       <ChoixMembre valeur={compte} changer={setCompte} libelle="Compte de l’avocate dans l’application" aide="Les demandes et les notifications arrivent sur ce compte." />
       <div className="champ"><span>Mettre en avant sur l’accueil (jusqu’au…)</span>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <input className="input" type="date" min={aujourdhui()} max={fin90} value={f.accueil_jusqu_au ?? ''} onChange={(e) => maj('accueil_jusqu_au', e.target.value)} style={{ maxWidth: 220 }} />
+          <input className="input" type="date" aria-label="Mettre en avant sur l’accueil jusqu’au" min={aujourdhui()} max={fin90} value={f.accueil_jusqu_au ?? ''} onChange={(e) => maj('accueil_jusqu_au', e.target.value)} style={{ maxWidth: 220 }} />
           {f.accueil_jusqu_au && <button type="button" className="lien" onClick={() => maj('accueil_jusqu_au', '')}>Retirer de l’accueil</button>}
         </div>
         <small>{r.accueil_actif ? 'En ce moment sur l’accueil de l’espace membre.' : '90 jours au plus. Jamais sur le site public.'}</small></div>

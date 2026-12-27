@@ -43,12 +43,12 @@ export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: 
   if (!taches.length && !nous.length) return null;
   const faites = taches.filter((t) => t.faite_le).length;
 
+  // V9 correctifs : la coche change TOUT DE SUITE (avant la réponse du serveur) ; en cas d'erreur, elle revient et un message s'affiche
   const cocher = async (t: TacheFamille) => {
     setErr(''); setEnCours(t.id);
     const { error } = await sb.rpc('cocher_tache', { p_tache: t.id, p_faite: !t.faite_le });
-    setEnCours('');
-    if (error) { setErr(messageBase(error, 'Ce n’est pas enregistré. Réessayez.')); return; }
-    await charger(); onAgi?.();
+    if (error) { setEnCours(''); setErr(messageBase(error, 'Ce n’est pas enregistré. Réessayez.')); return; }
+    await charger(); setEnCours(''); onAgi?.();
   };
   // G5 : répondre là où on lit ; la réponse part dans le fil et coche la ligne (repondre_tache)
   const repondre = async (t: TacheFamille, reponse: string) => {
@@ -116,7 +116,7 @@ export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: 
                     </div>
                   ) : (
                     <label className="sp-case">
-                      <input type="checkbox" checked={!!t.faite_le} disabled={!ouverte || enCours === t.id} onChange={() => cocher(t)} />
+                      <input type="checkbox" checked={enCours === t.id ? !t.faite_le : !!t.faite_le} aria-busy={enCours === t.id || undefined} disabled={!ouverte} onChange={() => { if (enCours !== t.id) cocher(t); }} />
                       <span><b>{t.libelle}</b>
                         {t.reponse && <small>Votre réponse : {t.reponse}</small>}
                         {t.echeance && <small>À faire avant le {fmtDate(t.echeance, { day: 'numeric', month: 'long' })}</small>}

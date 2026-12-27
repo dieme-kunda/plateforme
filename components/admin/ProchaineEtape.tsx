@@ -16,6 +16,7 @@ import Avatar from './Avatar';
 import './parcours.css';
 import { confirmer } from '@/components/Confirmer';
 import { toast } from '@/components/Toast';
+import { clarifierRefusPiece } from '@/lib/piecesInterdites';
 
 type Interne = { responsable_id: string; echeance: string; accord: boolean };
 const CHAMP = /\{[a-z_]+\}/g;
@@ -171,7 +172,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
     if (renvoyer.length) args.p_renvoyer = renvoyer.filter((k) => coches.includes(k));
     const { data, error } = await sb.rpc('appliquer_actions', args);
     setEnvoi(false); setRecap(false);
-    if (error) { setErr(messageBase(error, 'Rien n’est parti. Réessayez.')); toast('Rien n’est parti : voir le message sous le bouton.', { type: 'err' }); return; }
+    if (error) { setErr(clarifierRefusPiece(messageBase(error, 'Rien n’est parti. Réessayez.'))); toast('Rien n’est parti : voir le message sous le bouton.', { type: 'err' }); return; }
     const r = data as { taches_famille: number; taches_internes: number; cloture: boolean };
     const t = r.cloture ? 'Envoyé. La demande est résolue.' : `Envoyé à la famille${r.taches_famille ? ` · ${r.taches_famille} chose(s) à faire dans sa liste` : ''}${r.taches_internes ? ` · ${r.taches_internes} tâche(s) interne(s)` : ''}.`;
     setOk(t); toast(t);

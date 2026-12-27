@@ -2,7 +2,7 @@
 // Back-office : 8 rubriques au plus, selon le rôle (mes_acces()), « À traiter » en accueil, recherche globale d'une personne.
 // Barre latérale sur ordinateur, barre du bas sur téléphone choisie selon le rôle (L4 : trésorerie → Caisse ; bureau → Écrire), mode Forum plein écran.
 // L4 : le secrétariat a Communication, Journal, Documents et la lecture d'Équipe (D30) ; une rubrique refusée affiche « Accès réservé ».
-// Rubriques : À traiter · Personnes (répertoire, dossier) · Demandes · Activités et forum · Finances · Communication · Organisation · Réglages (contenus à revoir, journal).
+// Rubriques : À traiter (dont listes à enrichir et contenus à vérifier) · Personnes · Demandes · Activités et forum · Finances · Communication · Organisation · Réglages (période d'essai, contenus des réponses, courrier, données, journal).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,6 +32,7 @@ import OffresFamille from '@/components/admin/OffresFamille';
 import DocumentsAdministratifs from '@/components/admin/DocumentsAdministratifs';
 import Documents from '@/components/admin/Documents';
 import ARevoir from '@/components/admin/ARevoir';
+import ReglageDemo from '@/components/admin/ReglageDemo';
 import CourrierATrier from '@/components/courrier/CourrierATrier';
 import MiseEnService from '@/components/courrier/MiseEnService';
 import { FeuilleEncaissement } from '@/components/admin/Encaissement';
@@ -66,14 +67,15 @@ type Droits = {
 
 /** Les 8 rubriques ; chacune regroupe des écrans (sous-onglets), montrés seulement si le rôle y a droit. */
 const RUBRIQUES: { k: string; l: string; i: string; sous: Vue[] }[] = [
-  { k: 'accueil', l: 'À traiter', i: 'tableau', sous: ['accueil'] },
+  // V9 correctifs : ce qui est à vérifier ou à valider vit dans « À traiter » (listes à enrichir ; contenus à revoir = onglet « À vérifier »)
+  { k: 'accueil', l: 'À traiter', i: 'tableau', sous: ['accueil', 'listes'] },
   { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'deces', 'dossier'] },
   { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole', 'courrier'] },
   { k: 'activites', l: 'Activités et forum', i: 'scan', sous: ['forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'avenir'] },
   { k: 'communication', l: 'Communication', i: 'annonce', sous: ['ecrire', 'communication', 'une'] },
   { k: 'organisation', l: 'Organisation', i: 'pole', sous: ['poles', 'equipe', 'organigramme', 'guides', 'documents', 'administratif', 'offres', 'mots'] },
-  { k: 'reglages', l: 'Réglages', i: 'reglages', sous: ['a-revoir', 'listes', 'journal', 'donnees', 'courrier-service'] },
+  { k: 'reglages', l: 'Réglages', i: 'reglages', sous: ['essai', 'contenus', 'courrier-service', 'donnees', 'journal'] },
   // V9.1 : le tableau de bord du président devient une rubrique à part (« À traiter » reste l'accueil de tous)
   { k: 'tableau', l: 'Tableau de bord', i: 'cible', sous: ['tableau'] },
 ];
@@ -86,7 +88,7 @@ function libelle(v: Vue, d: Droits): string {
     finances: 'Finances', avenir: 'Fonds d’avenir', communication: 'Annonces et événements',
     poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
     administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
-    'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés', une: 'Organiser l’accueil', donnees: 'Données personnelles', organigramme: 'Organigramme',
+    'a-revoir': 'Contenus à revoir', contenus: 'Contenus des réponses', essai: 'Période d’essai', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés', une: 'Organiser l’accueil', donnees: 'Données personnelles', organigramme: 'Organigramme',
     courrier: 'Courrier à trier', 'courrier-service': 'Mise en service du courrier',
   };
   return L[v] ?? v;
@@ -94,7 +96,7 @@ function libelle(v: Vue, d: Droits): string {
 const ICONE: Partial<Record<Vue, string>> = {
   accueil: 'tableau', tableau: 'cible', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
-  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal', organigramme: 'equipe', courrier: 'mail', 'courrier-service': 'mail',
+  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', contenus: 'guide', essai: 'reglages', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal', organigramme: 'equipe', courrier: 'mail', 'courrier-service': 'mail',
 };
 
 /** Ce que chaque écran demande (la base refuse de toute façon ce qui n'est pas permis). */
@@ -122,7 +124,8 @@ function permis(v: Vue, d: Droits): boolean {
     case 'offres': return d.gouv || d.entrepreneur;
     case 'mots': return d.gouv || d.culture;
     // Parcours de réponse : fiches démarches, services, réponses types à revoir et à modifier (direction des pôles, gouvernement)
-    case 'a-revoir': return d.gouv || d.dirige;
+    case 'a-revoir': case 'contenus': return d.gouv || d.dirige;
+    case 'essai': return d.gouv;                         // V9 correctifs : démo visible des membres (président et gouvernement)
     case 'journal': return d.gouv || d.secretariat;      // L4 (A7) : r_journal ouverte au secrétariat (sans les paiements)
     case 'une': return bureau || d.actifPole;            // intégration L6 : chaque pôle met en avant le sien ; l'ordre est à la Communication et au bureau
     case 'donnees': return d.gouv || d.secretariat;      // intégration L3 : demandes sur les données, comptes inactifs ; ménage (gouvernement)
@@ -140,7 +143,7 @@ const RESERVE: Partial<Record<Vue, string>> = {
   deces: 'au bureau et à la direction du pôle Solidarité', demandes: 'au bureau et au gouvernement', finances: 'au trésorier, à son adjoint et à la présidence',
   avenir: 'à la commission du Fonds d’avenir', communication: 'au bureau et au gouvernement', ecrire: 'au bureau (présidence, secrétariat) et au gouvernement',
   poles: 'au gouvernement', equipe: 'au bureau et aux responsables de pôle', guides: 'aux membres des pôles', documents: 'aux pôles et au secrétariat',
-  administratif: 'au secrétariat et au gouvernement', offres: 'au pôle Entrepreneuriat', mots: 'au pôle Culture', 'a-revoir': 'aux directions de pôle',
+  administratif: 'au secrétariat et au gouvernement', offres: 'au pôle Entrepreneuriat', mots: 'au pôle Culture', 'a-revoir': 'aux directions de pôle', contenus: 'aux directions de pôle', essai: 'au président et au gouvernement',
   tableau: 'au gouvernement', journal: 'au secrétariat et au gouvernement', une: 'aux pôles, à la Communication et au bureau', donnees: 'au secrétariat et au gouvernement', personnes: 'à l’équipe', dossier: 'à l’équipe', pole: 'aux membres d’un pôle', forum: 'aux personnes qui accueillent',
 };
 
@@ -257,9 +260,12 @@ export default function Admin() {
   const aller = useCallback((v: Vue, p?: string) => {
     const h = `#${v}${p ? `/${p}` : ''}`;
     setRefus(undefined);
-    if (location.hash !== h) location.hash = h; else { setVue(v); setParam(p); }
+    // V9 correctifs (point 8) : on ne remonte en haut que si l'écran CHANGE ; « aller » vers l'écran déjà ouvert
+    // (rafraîchir après une action) garde la position de défilement.
+    const change = location.hash !== h;
+    if (change) location.hash = h; else { setVue(v); setParam(p); }
     setPlus(false);
-    window.scrollTo({ top: 0 });
+    if (change) window.scrollTo({ top: 0 });
   }, []);
 
   useEffect(() => {
@@ -366,6 +372,8 @@ export default function Admin() {
           {vue === 'documents' && ok('documents') && <Documents />}
           {vue === 'offres' && ok('offres') && <OffresFamille />}
           {vue === 'a-revoir' && ok('a-revoir') && <ARevoir />}
+          {vue === 'contenus' && ok('contenus') && <ARevoir mode="reglages" />}
+          {vue === 'essai' && ok('essai') && <ReglageDemo />}
           {vue === 'organigramme' && ok('organigramme') && <OrganigrammeBo param={param} />}
           {vue === 'courrier' && ok('courrier') && <><h1 className="sr">Courrier à trier</h1><CourrierATrier param={param} /></>}
           {vue === 'courrier-service' && ok('courrier-service') && <><h1 className="sr">Mise en service du courrier</h1><MiseEnService /></>}
