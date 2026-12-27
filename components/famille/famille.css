@@ -237,3 +237,8 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-fm-infos dd { margin: 0; }
 .fa-fiche-membre .fa-boutons { display: flex; gap: 8px; flex-wrap: wrap; }
 .fa-fiche-membre .btn svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+/* L4 : signaler un décès (écran sobre), situation du couple, quitter le foyer */
+.fa-lien-discret { justify-self: start; margin-top: 6px; font-size: .95rem; color: var(--ink2, #4a4a4a); }
+.fa-deces { background: #fbf9f7; border-color: #d9d2ca; }
+.fa-situation { max-width: 260px; margin-top: 6px; }

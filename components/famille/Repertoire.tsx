@@ -14,6 +14,13 @@ type Membre = { id: string; prenom: string | null; nom: string | null; ville: st
 const PAGE = 30;
 
 /** `ouvrirPersonne` : ouvrir directement la fiche d'un membre touché dans un fromager (id de sa fiche personne). */
+/** L4 : WhatsApp avec l'indicatif (+221, +33, 00…) ; un numéro français 0X XX XX XX XX passe en 33. */
+function lienWhatsapp(t: string) {
+  let n = t.replace(/[^\d+]/g, '');
+  if (n.startsWith('+')) n = n.slice(1); else if (n.startsWith('00')) n = n.slice(2); else if (/^0\d{9}$/.test(n)) n = `33${n.slice(1)}`;
+  return `https://wa.me/${n.replace(/\D/g, '')}`;
+}
+
 export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte: boolean; ouvrirPersonne?: { id: string; nom: string } | null }) {
   const [ouverte, setOuverte] = useState<Membre | null>(null);
   const sb = sbClient();
@@ -105,7 +112,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
       {!moi.visible_annuaire && (
         <div className="fa-note" role="note">{PICTOS.loupe}
           <span style={{ display: 'grid', gap: 10 }}>
-            <span>Vous n’apparaissez pas encore ici : vous voyez les autres, mais la famille ne peut pas vous retrouver. La famille verrait votre prénom, nom, ville, département, villages, côté mère (si vous l’acceptez), métier, compétences et langues (sauf une langue des signes, que vous seul voyez) ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
+            <span>Vous n’apparaissez pas encore ici : vous voyez les autres, mais la famille ne peut pas vous retrouver. La famille verrait votre prénom, nom, ville, département, villages, côté mère (si vous l’acceptez), métier, compétences et langues (sauf une langue des signes, visible par vous uniquement) ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
             <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={apparaitre}>Apparaître dans le répertoire</button></span>
         </div>)}
       {moi.visible_annuaire && <p className="small" style={{ margin: 0 }}>Vous apparaissez dans le répertoire. <a className="lien" href="/bienvenue?etape=choix">Changer ce choix</a></p>}
@@ -227,7 +234,7 @@ function FicheMembre({ m, refs, ecrire, fermer, autreMembre }: { m: Membre; refs
           <div className="fa-boutons">
             <button className="btn sm" onClick={() => { fermer(); ecrire(m); }}>{PICTOS.lettre}Écrire</button>
             {m.telephone && <a className="btn o sm" href={`tel:${m.telephone.replace(/[^0-9+]/g, '')}`}>Appeler</a>}
-            {m.telephone && <a className="btn o sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${m.telephone.replace(/[^0-9]/g, '').replace(/^0/, '33')}`}>WhatsApp</a>}
+            {m.telephone && <a className="btn o sm" target="_blank" rel="noopener noreferrer" href={lienWhatsapp(m.telephone)}>WhatsApp</a>}
           </div>
           {m.personne_id && m.fromager && <button type="button" className="btn o plein" onClick={() => setFromager(true)}>Voir son fromager</button>}
         </>) : (<>

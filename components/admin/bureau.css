@@ -1,0 +1,17 @@
+/* L4 — Sécurité des personnes et bureau : styles des écrans ajoutés (charte du back-office : navy, crème, bronze). */
+.ad-reserve { border-left: 4px solid var(--bronze, #7A5D40); }
+.ad-reserve .ad-h2 { display: flex; align-items: center; gap: 8px; margin-top: 0; }
+.ad-plus-groupe + .ad-plus-groupe, .ad-plus-groupe + .ad-plus { margin-top: 14px; }
+.ad-plus-groupe > h3 { margin: 6px 4px 6px; }
+.ad-compteur { margin: 0; font-size: 1.1rem; }
+.ad-compteur b { font: 600 1.6rem/1 var(--cond, inherit); color: var(--navy, #1B283B); }
+.ad-apercu-notif { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: start; max-width: 380px; padding: 12px 14px;
+  border-radius: 16px; background: var(--creme2, #efe6dc); box-shadow: 0 2px 10px rgba(27, 40, 59, .12); }
+.ad-apercu-notif img { border-radius: 8px; }
+.ad-apercu-notif b { display: block; line-height: 1.3; }
+.ad-apercu-notif p { margin: 2px 0 0; font-size: .95rem; line-height: 1.4; overflow-wrap: anywhere; }
+.fin-total-activite { display: grid; gap: 6px; border-left: 4px solid var(--navy, #1B283B); }
+.ad-rp-groupe { margin: 6px 12px 2px; }
+.ad-rp-ligne mark { background: transparent; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--bronze, #7A5D40); text-underline-offset: 3px; }
+.ad-deces .ad-motif { font-style: italic; }
+@media (max-width: 640px) { .ad-item-actions .btn { flex: 1 1 auto; min-height: 48px; } }

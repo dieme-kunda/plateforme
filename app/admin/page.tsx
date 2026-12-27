@@ -1,6 +1,7 @@
 'use client';
 // Back-office : 8 rubriques au plus, selon le rôle (mes_acces()), « À traiter » en accueil, recherche globale d'une personne.
-// Barre latérale sur ordinateur, barre du bas sur téléphone (À traiter · Personnes · Demandes · Scanner · Plus), mode Forum plein écran.
+// Barre latérale sur ordinateur, barre du bas sur téléphone choisie selon le rôle (L4 : trésorerie → Caisse ; bureau → Écrire), mode Forum plein écran.
+// L4 : le secrétariat a Communication, Journal, Documents et la lecture d'Équipe (D30) ; une rubrique refusée affiche « Accès réservé ».
 // Rubriques : À traiter · Personnes (répertoire, dossier) · Demandes · Activités et forum · Finances · Communication · Organisation · Réglages (contenus à revoir, journal).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -33,8 +34,11 @@ import { FeuilleEncaissement } from '@/components/admin/Encaissement';
 import { effacerCarte } from '@/app/carte/cache';
 import Notifications from '@/components/Notifications';
 import { useATraiter } from '@/components/admin/ATraiter';
+import EcrireAuxMembres from '@/components/admin/EcrireAuxMembres';
+import DecesSignales from '@/components/admin/DecesSignales';
 import './admin.css';
 import './finances.css';
+import '@/components/admin/bureau.css';
 
 /** mes_acces() (BACKOFFICE_CONTRAT §3.10) : role, gouvernement, admin, benevole, intervenant, consentement_poles, fonction_bureau,
  *  tresorerie (= encaisser), secretariat, direction, finances (voit_finances : trésorier, adjoint, présidence ; PAS tout admin),
@@ -50,17 +54,17 @@ const FONCTIONS_FINANCES = ['tresorier', 'tresorier_adjoint', 'president', 'vice
 type Droits = {
   gouv: boolean; direction: boolean; secretariat: boolean; registre: boolean; tresorerie: boolean; finances: boolean;
   poles: PoleAcces[]; actifPole: boolean; culture: boolean; entrepreneur: boolean; dirige: boolean; commission: boolean;
-  peutPointer: boolean; suivi: boolean;
+  peutPointer: boolean; suivi: boolean; solidarite: boolean;
 };
 
 /** Les 8 rubriques ; chacune regroupe des écrans (sous-onglets), montrés seulement si le rôle y a droit. */
 const RUBRIQUES: { k: string; l: string; i: string; sous: Vue[] }[] = [
   { k: 'accueil', l: 'À traiter', i: 'tableau', sous: ['accueil'] },
-  { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'dossier'] },
+  { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'deces', 'dossier'] },
   { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole'] },
   { k: 'activites', l: 'Activités et forum', i: 'scan', sous: ['forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'avenir'] },
-  { k: 'communication', l: 'Communication', i: 'annonce', sous: ['communication'] },
+  { k: 'communication', l: 'Communication', i: 'annonce', sous: ['ecrire', 'communication'] },
   { k: 'organisation', l: 'Organisation', i: 'pole', sous: ['poles', 'equipe', 'guides', 'documents', 'administratif', 'offres', 'mots'] },
   { k: 'reglages', l: 'Réglages', i: 'journal', sous: ['a-revoir', 'listes', 'journal'] },
 ];
@@ -73,52 +77,68 @@ function libelle(v: Vue, d: Droits): string {
     finances: 'Finances', avenir: 'Fonds d’avenir', communication: 'Annonces et événements',
     poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
     administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
-    'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir',
+    'a-revoir': 'Contenus à revoir', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés',
   };
   return L[v] ?? v;
 }
 const ICONE: Partial<Record<Vue, string>> = {
   accueil: 'tableau', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
-  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet',
+  administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', listes: 'carnet', ecrire: 'message', deces: 'dossier',
 };
 
 /** Ce que chaque écran demande (la base refuse de toute façon ce qui n'est pas permis). */
 function permis(v: Vue, d: Droits): boolean {
+  const bureau = d.gouv || d.secretariat || d.direction;
   switch (v) {
     case 'accueil': return true;
     case 'personnes': case 'dossier': return d.registre || d.finances || d.actifPole || d.suivi;
-    case 'membres': return d.gouv;
-    case 'villages': case 'listes': return d.gouv || d.secretariat;
+    case 'membres': return bureau;                       // L4 (A7) : liste_membres_bo l'autorise déjà au secrétariat et à la présidence
+    case 'villages': case 'listes': return bureau;
+    case 'deces': return bureau || d.solidarite;         // L4 : décès signalés (deces_signales)
     case 'demandes': return d.gouv || d.registre;
     case 'pole': return !d.gouv && d.poles.length > 0;
     case 'forum': return d.peutPointer;
     case 'finances': return d.finances || d.tresorerie; // encaisser seul : la caisse et les dépôts, pas le registre
     case 'avenir': return d.gouv || d.commission;
-    case 'communication': return d.gouv;
+    case 'communication': return bureau;                 // L4 (D30) : annonces pour le secrétariat et la présidence
+    case 'ecrire': return bureau;                        // L4 (A4) : envoi groupé (ecrire_aux_membres)
     case 'poles': return d.gouv;
-    case 'equipe': return d.gouv || d.dirige;
-    case 'guides': case 'documents': return d.gouv || d.poles.length > 0;
+    case 'equipe': return d.gouv || d.dirige || d.secretariat || d.direction; // lecture seule hors administrateurs
+    case 'guides': return d.gouv || d.poles.length > 0;
+    case 'documents': return d.gouv || d.poles.length > 0 || d.secretariat;   // L4 : documents de la maison (modèles, comptes rendus)
     case 'administratif': return d.gouv || d.secretariat;
     case 'offres': return d.gouv || d.entrepreneur;
     case 'mots': return d.gouv || d.culture;
     // Parcours de réponse : fiches démarches, services, réponses types à revoir et à modifier (direction des pôles, gouvernement)
     case 'a-revoir': return d.gouv || d.dirige;
-    case 'journal': return d.gouv;   // V5 (M6) : r_journal est réservée au gouvernement ; le secrétariat a le journal de la fiche dans le dossier
+    case 'journal': return d.gouv || d.secretariat;      // L4 (A7) : r_journal ouverte au secrétariat (sans les paiements)
     default: return false;
   }
 }
 
+/** À qui une rubrique est réservée (écran « Accès réservé »). */
+const RESERVE: Partial<Record<Vue, string>> = {
+  membres: 'au bureau (présidence, secrétariat) et au gouvernement', villages: 'au bureau et au gouvernement', listes: 'au bureau et au gouvernement',
+  deces: 'au bureau et à la direction du pôle Solidarité', demandes: 'au bureau et au gouvernement', finances: 'au trésorier, à son adjoint et à la présidence',
+  avenir: 'à la commission du Fonds d’avenir', communication: 'au bureau et au gouvernement', ecrire: 'au bureau (présidence, secrétariat) et au gouvernement',
+  poles: 'au gouvernement', equipe: 'au bureau et aux responsables de pôle', guides: 'aux membres des pôles', documents: 'aux pôles et au secrétariat',
+  administratif: 'au secrétariat et au gouvernement', offres: 'au pôle Entrepreneuriat', mots: 'au pôle Culture', 'a-revoir': 'aux directions de pôle',
+  journal: 'au secrétariat et au gouvernement', personnes: 'à l’équipe', dossier: 'à l’équipe', pole: 'aux membres d’un pôle', forum: 'aux personnes qui accueillent',
+};
+
 // #vue/paramètre (le paramètre peut contenir « / » : #poles/education/<demande>, #dossier/m/<profil>/<demande>)
-function lireHash(ok: (v: Vue) => boolean, depart: Vue): [Vue, string | undefined] {
+function lireHash(ok: (v: Vue) => boolean, depart: Vue): [Vue, string | undefined, Vue | undefined] {
   const [h, ...reste] = decodeURIComponent(location.hash.slice(1)).split('/');
   let v = h;
   if (v === 'caisse') { v = 'finances'; if (reste[0] === 'depot' || reste[0] === 'cloture') reste[0] = 'depots'; } // anciens liens « Caisse »
   if (v === 'tableau') v = 'accueil';                                                    // ancien « Tableau de bord »
   if (v === 'pole' && !ok('pole') && ok('poles')) v = 'poles';                           // lien « Mes pôles » de l'espace, ouvert par le bureau
   if (v === 'poles' && !ok('poles') && ok('pole')) v = 'pole';                           // lien d'une notification (#poles/<pôle>/…) ouvert par un membre du pôle
-  if (v === 'membres' && !ok('membres') && ok('dossier') && reste[0] && reste[0] !== 'reprendre') return ['dossier', `m/${reste[0]}`]; // ancienne fiche membre
-  return [(ok(v as Vue) ? v : depart) as Vue, reste.join('/') || undefined];
+  if (v === 'membres' && !ok('membres') && ok('dossier') && reste[0] && reste[0] !== 'reprendre') return ['dossier', `m/${reste[0]}`, undefined]; // ancienne fiche membre
+  if (!v || ok(v as Vue)) return [(v || depart) as Vue, reste.join('/') || undefined, undefined];
+  // A8 : plus de retour silencieux ; une rubrique connue mais refusée est expliquée en tête de l'accueil
+  return [depart, undefined, (v in RESERVE ? v : undefined) as Vue | undefined];
 }
 
 export default function Admin() {
@@ -135,6 +155,7 @@ export default function Admin() {
   const [enLigne, setEnLigne] = useState(true);
   const [enc, setEnc] = useState<{ ouverte: boolean; membre: R | null }>({ ouverte: false, membre: null });
   const [insc, setInsc] = useState<{ ouverte: boolean; ev?: string }>({ ouverte: false });
+  const [refus, setRefus] = useState<Vue | undefined>();
 
   // Accès : mes_acces() décide. Bug corrigé : secretariat et tresorerie (fonction au bureau) donnent accès au back-office.
   useEffect(() => {
@@ -180,6 +201,7 @@ export default function Admin() {
       // Scanner : la base (peut_pointer) tranche ; on l'ouvre au bureau, aux bénévoles et aux membres des pôles
       peutPointer: gouv || direction || secretariat || !!tresorerie || !!acces?.benevole || poles.length > 0,
       suivi: !!acces?.benevole || !!acces?.intervenant,
+      solidarite: poles.some((p) => p.id === 'solidarite' && (p.fonction === 'responsable' || p.fonction === 'adjoint')),
     };
   }, [acces]);
   const ok = useCallback((v: Vue) => etat === 'ok' && permis(v, droits), [etat, droits]);
@@ -210,11 +232,12 @@ export default function Admin() {
   // Navigation par l'adresse (#dossier/<personne>) : le bouton Retour du téléphone fonctionne
   useEffect(() => {
     if (etat !== 'ok') return;
-    const lire = () => { const [v, p] = lireHash(ok, 'accueil'); setVue(v); setParam(p); };
+    const lire = () => { const [v, p, r] = lireHash(ok, 'accueil'); setVue(v); setParam(p); setRefus(r); };
     lire(); window.addEventListener('hashchange', lire); return () => window.removeEventListener('hashchange', lire);
   }, [etat, ok]);
   const aller = useCallback((v: Vue, p?: string) => {
     const h = `#${v}${p ? `/${p}` : ''}`;
+    setRefus(undefined);
     if (location.hash !== h) location.hash = h; else { setVue(v); setParam(p); }
     setPlus(false);
     window.scrollTo({ top: 0 });
@@ -239,9 +262,19 @@ export default function Admin() {
   const rub = rubriqueDe(vue);
   const sousVisibles = rubriques.find((r) => r.k === rub.k)?.sous ?? [];
   const titreRole = droits.gouv ? 'Gouvernement' : droits.direction ? 'Présidence' : droits.secretariat ? 'Secrétariat' : droits.tresorerie ? 'Trésorerie' : 'Back-office';
-  // Téléphone : 4 boutons (À traiter · Personnes · Demandes · Scanner) + « Plus »
-  const bas = rubriques.filter((r) => ['accueil', 'personnes', 'demandes', 'activites'].includes(r.k));
-  const autres = rubriques.filter((r) => !bas.includes(r)).flatMap((r) => r.sous);
+  // Téléphone : 4 boutons choisis selon le rôle (A11) + « Plus ».
+  //  trésorerie (sans gouvernement) : À traiter · Caisse · Personnes · Scanner ;
+  //  bureau et gouvernement : À traiter · Personnes · Demandes · Écrire ; autres : À traiter · Personnes · Demandes · Scanner.
+  const PRIO = (droits.finances || droits.tresorerie) && !droits.gouv && !droits.secretariat ? ['accueil', 'finances', 'personnes', 'activites']
+    : droits.gouv || droits.secretariat || droits.direction ? ['accueil', 'personnes', 'demandes', 'communication']
+    : ['accueil', 'personnes', 'demandes', 'activites'];
+  const bas = PRIO.map((k) => rubriques.find((r) => r.k === k)).filter((r): r is (typeof rubriques)[number] => !!r);
+  const autresRub = rubriques.filter((r) => !bas.includes(r));
+  const autres = autresRub.flatMap((r) => r.sous);
+  const libBas = (k: string, l: string) => (k === 'activites' ? 'Scanner' : k === 'finances' ? 'Caisse' : k === 'communication' ? 'Écrire' : l);
+  // Pastilles dans « Plus » : ce qui attend dans chaque écran (lu dans « À traiter »)
+  const nbType = (...t: string[]) => (lignesAT ?? []).filter((l) => t.includes(l.type)).length;
+  const PASTILLE: Partial<Record<Vue, number>> = { villages: nbType('village'), 'a-revoir': nbType('a_revoir'), mots: nbType('mot_joola'), avenir: nbType('avenir_depose', 'avenir_vote') };
   const ouvrirRubrique = (r: { sous: Vue[] }) => aller(r.sous[0]);
   const recherche = ok('dossier') && !['personnes', 'forum'].includes(vue);
   const raccourcis: [Vue, string, string][] = rubriques.filter((r) => r.k !== 'accueil').map((r) => [r.sous[0], r.l, r.i]);
@@ -274,6 +307,12 @@ export default function Admin() {
             <nav className="ad-sous" aria-label={rub.l}>
               {sousVisibles.map((k) => <button key={k} type="button" className="puce-choix" aria-pressed={vue === k} onClick={() => aller(k)}>{libelle(k, droits)}</button>)}
             </nav>)}
+          {vue === 'accueil' && refus && (
+            <div className="panneau ad-reserve" role="alert">
+              <h2 className="ad-h2"><Ico n="cadenas" /> Accès réservé</h2>
+              <p>La rubrique « {libelle(refus, droits)} » est réservée {RESERVE[refus] ?? 'à certaines fonctions'}. Si vous en avez besoin pour votre rôle, demandez à un administrateur.</p>
+              <button type="button" className="btn o sm" onClick={() => { setRefus(undefined); history.replaceState(null, '', '#accueil'); }}>J’ai compris</button>
+            </div>)}
           {vue === 'accueil' && <Accueil raccourcis={raccourcis} />}
           {vue === 'personnes' && ok('personnes') && <Personnes />}
           {vue === 'dossier' && ok('dossier') && <DossierPersonne param={param} />}
@@ -282,6 +321,8 @@ export default function Admin() {
           {/* Demandes : file liste_demandes_bo pour tous (D1 : le gouvernement ne lit plus les lignes) ; l'ancien écran en repli tant que la base n'est pas à jour */}
           {vue === 'demandes' && ok('demandes') && <FileDemandesBo param={param} repli={droits.gouv ? (id) => <Demandes param={id ?? param} /> : undefined} />}
           {vue === 'communication' && ok('communication') && <Communication param={param} />}
+          {vue === 'ecrire' && ok('ecrire') && <EcrireAuxMembres param={param} />}
+          {vue === 'deces' && ok('deces') && <DecesSignales />}
           {vue === 'villages' && ok('villages') && <Villages />}
           {vue === 'journal' && ok('journal') && <Journal />}
           {vue === 'listes' && ok('listes') && <Listes />}
@@ -303,17 +344,26 @@ export default function Admin() {
           <nav className="ad-bas" aria-label="Navigation principale" style={{ gridTemplateColumns: `repeat(${bas.length + (autres.length ? 1 : 0)}, 1fr)` }}>
             {bas.map((r) => (
               <button key={r.k} aria-current={rub.k === r.k ? 'page' : undefined} onClick={() => ouvrirRubrique(r)}>
-                <Ico n={r.i} /><span>{r.k === 'activites' ? 'Scanner' : r.l}</span>{compteBas(r.k)}</button>
+                <Ico n={r.i} /><span>{libBas(r.k, r.l)}</span>{compteBas(r.k)}</button>
             ))}
             {autres.length > 0 && <button aria-expanded={plus} onClick={() => setPlus(true)} aria-current={autres.includes(vue) ? 'page' : undefined}><Ico n="plus" /><span>Plus</span></button>}
           </nav>
         )}
 
         <Feuille titre="Plus" ouverte={plus} fermer={() => setPlus(false)}>
+          {/* A16 : écrans regroupés par rubrique, avec ce qui attend (pastilles) */}
+          {autresRub.map((r) => (
+            <section key={r.k} className="ad-plus-groupe" aria-labelledby={`plus-${r.k}`}>
+              <h3 id={`plus-${r.k}`} className="lab">{r.l}</h3>
+              <ul className="ad-plus">
+                {r.sous.map((k) => (
+                  <li key={k}><button className="ad-ligne-membre" aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={ICONE[k] ?? 'suite'} /><span className="ad-lm-txt"><b>{libelle(k, droits)}</b></span>
+                    {!!PASTILLE[k] && <span className="ad-compte">{PASTILLE[k]}<span className="sr"> en attente</span></span>}<Ico n="suite" /></button></li>
+                ))}
+              </ul>
+            </section>
+          ))}
           <ul className="ad-plus">
-            {autres.map((k) => (
-              <li key={k}><button className="ad-ligne-membre" aria-current={vue === k ? 'page' : undefined} onClick={() => aller(k)}><Ico n={ICONE[k] ?? 'suite'} /><span className="ad-lm-txt"><b>{libelle(k, droits)}</b></span><Ico n="suite" /></button></li>
-            ))}
             <li><Link className="ad-ligne-membre" href="/espace"><Ico n="maison" /><span className="ad-lm-txt"><b>Mon espace</b></span><Ico n="suite" /></Link></li>
             <li><button className="ad-ligne-membre" onClick={sortir}><Ico n="sortie" /><span className="ad-lm-txt"><b>Se déconnecter</b></span></button></li>
           </ul>

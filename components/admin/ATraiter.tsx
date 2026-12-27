@@ -8,6 +8,7 @@ import { EVT_NOTIF, ouvrirLien } from '@/components/Notifications';
 import '@/components/notifications.css';
 import { Ico, useAdmin } from './outils';
 import { paramDossier } from '@/lib/dossier';
+import { toast } from '@/components/Toast';
 
 export type LigneATraiter = { type: string; titre: string; pole_id: string | null; depuis: string | null; en_retard: boolean | null; qui: string | null; url: string | null; bouton: string | null;
   // Dossier de la personne (renvoyés par mes_a_traiter après la mise à jour de la base ; absents avant) :
@@ -93,6 +94,15 @@ export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siE
     ouvrirLien(url);
   };
 
+  const accueillir = async (l: LigneATraiter) => {
+    const id = (l.url ?? '').split('#dossier/m/')[1]?.split('/')[0];
+    if (!id) return;
+    const { error } = await createClient().rpc('marquer_accueilli', { p_profil: id });
+    if (error) { toast(error.message || 'Cela n’a pas pu être enregistré.', { type: 'err' }); return; }
+    toast('Accueil noté. La ligne disparaît pour tout le bureau.', { type: 'ok' });
+    rafraichirATraiter();
+  };
+
   return (
     <section aria-labelledby="t-a-traiter" className="ad-pile">
       <h2 id="t-a-traiter" className="ad-h2">{titre} {liste.length > 0 && <span className="ad-compte">{liste.length}</span>}</h2>
@@ -110,6 +120,8 @@ export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siE
                   {(() => { const p = paramDossier({ personne: l.personne_id, profil: l.profil_id, demande: l.demande_id }); return p
                     ? <button type="button" className="btn sm o" onClick={() => aller('dossier', p)}><Ico n="dossier" taille={22} /> Dossier de {l.prenom || 'la personne'}</button> : null; })()}
                   <button type="button" className="btn sm o" onClick={() => ouvrir(l)}>{l.bouton || 'Ouvrir'}</button>
+                  {/* L4 (bureau A2) : accueillir un nouvel inscrit en un geste ; la ligne disparaît pour tout le bureau */}
+                  {l.type === 'nouvel_inscrit' && /#dossier\/m\//.test(l.url ?? '') && <button type="button" className="btn sm" onClick={() => accueillir(l)}><Ico n="ok" taille={22} /> Accueilli·e</button>}
                 </li>
               );
             })}
