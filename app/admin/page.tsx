@@ -260,9 +260,12 @@ export default function Admin() {
   const aller = useCallback((v: Vue, p?: string) => {
     const h = `#${v}${p ? `/${p}` : ''}`;
     setRefus(undefined);
-    if (location.hash !== h) location.hash = h; else { setVue(v); setParam(p); }
+    // V9 correctifs (point 8) : on ne remonte en haut que si l'écran CHANGE ; « aller » vers l'écran déjà ouvert
+    // (rafraîchir après une action) garde la position de défilement.
+    const change = location.hash !== h;
+    if (change) location.hash = h; else { setVue(v); setParam(p); }
     setPlus(false);
-    window.scrollTo({ top: 0 });
+    if (change) window.scrollTo({ top: 0 });
   }, []);
 
   useEffect(() => {
