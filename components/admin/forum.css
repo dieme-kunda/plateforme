@@ -1,6 +1,6 @@
 /* Scanner du forum : ajouts du lot L1 (mode essai, compteur unique, entrées sans billet). Le reste : app/admin/admin.css. */
 .forum-compteur { flex-wrap: wrap; row-gap: 2px; }
-.forum-compteur small { flex-basis: 100%; font: 500 15px var(--cond); color: var(--creme); opacity: .85; letter-spacing: .02em; }
+.forum-compteur small { flex-basis: 100%; font: 500 15px var(--f-texte); color: var(--creme); opacity: .85; }
 .fc-jauge { flex-basis: 100%; display: block; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .15); overflow: hidden; }
 .fc-jauge i { display: block; height: 100%; background: var(--ok); transition: width .3s; }
 .fc-presque .fc-jauge i { background: var(--att); }

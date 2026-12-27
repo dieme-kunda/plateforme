@@ -7,13 +7,14 @@
 //     l'accueil). Valider n'est pas diffuser. Les autres propositions (mots joola, villages, contenus) en lignes courtes.
 //  3. Nouveaux inscrits : regroupés, « Accueilli·e » en un geste (marquer_accueilli, lot L4).
 // Le compteur de la navigation ne compte que les parties 1 et 3. Repli propre si la base n'a pas encore les fonctions.
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate } from '@/lib/donnees';
 import { EVT_NOTIF, ouvrirLien } from '@/components/Notifications';
 import '@/components/notifications.css';
 import './parcours.css';
 import { Feuille, Ico, nomDe, telNet, useAdmin, whatsapp, type R } from './outils';
+import Avatar from './Avatar';
 import { paramDossier } from '@/lib/dossier';
 import { CarteDeces, CarteSuppression, useDecesAConfirmer } from './DecesSignales';
 import { fonctionManquante, messageBase } from '@/lib/parcours';
@@ -94,6 +95,8 @@ function useToutesLignes(): Etat {
 }
 
 const nomPole = (id?: string | null) => (id ? POLES.find((p) => p.id === id)?.nom ?? id : '');
+/** Nom court d'un pôle pour les listes : « Juridique & Protection des familles » → « Juridique ». */
+const poleCourt = (id?: string | null) => nomPole(id).split(/ & |, /)[0];
 function depuisQuand(iso: string, futur = false) {
   const h = (Date.now() - +new Date(iso)) / 3600e3;
   if (futur && h < 0) { const a = -h; return a < 24 ? `échéance dans ${Math.max(1, Math.round(a))} h` : `échéance le ${fmtDate(iso, { day: 'numeric', month: 'short' })}`; }
@@ -103,32 +106,79 @@ function depuisQuand(iso: string, futur = false) {
   return `depuis ${j} jour${j > 1 ? 's' : ''}`;
 }
 
+/** Titre d'une ligne sans son numéro : « DOS-2026-0029 · Réponse attendue : … » → numéro à part (en gras dans la ligne d'information). */
+function decouperTitre(l: LigneATraiter) {
+  let t = l.titre.replace(/ \(urgente\)$/, '');
+  const m = t.match(/^((?:DOS|DK)-\d{4}-\d+) · (.*)$/);
+  const numero = m ? m[1] : '';
+  if (m) t = m[2];
+  if (l.type === 'demande_reponse') t = t.replace(/^Réponse attendue : /, '');
+  return { numero, titre: t };
+}
+
 /**
- * Bloc « À traiter ». `pole` : seulement les lignes de ce pôle (et, avec `sansPole`, celles qui ne dépendent d'aucun pôle).
- * `siErreur` : ce qui s'affiche si la liste ne se charge pas (par défaut, un court message).
+ * Bloc « À traiter » en trois parties (V9.1). `pole` : seulement les lignes de ce pôle (et, avec `sansPole`, celles qui ne dépendent d'aucun pôle).
+ * `siErreur` : ce qui s'affiche si la liste ne se charge pas (par défaut, un court message). `entete` : titre d'écran, phrase du jour et raccourcis.
  */
-export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siErreur }: { pole?: string; sansPole?: boolean; titre?: string; siErreur?: 'rien' }) {
+export default function BlocATraiter({ pole, sansPole, titre = 'À traiter', siErreur, entete }: { pole?: string; sansPole?: boolean; titre?: string; siErreur?: 'rien'; entete?: boolean }) {
   const { lignes, erreur } = useToutesLignes();
+  const [nbTrier, setNbTrier] = useState(0);
   useEffect(() => { rafraichirATraiter(); }, []);
-  if (erreur && !lignes && siErreur === 'rien') return null;
+  if (erreur && !lignes && siErreur === 'rien' && !entete) return null;
   const liste = (lignes ?? []).filter((l) => !pole || l.pole_id === pole || (sansPole && !l.pole_id));
   const dossiers = liste.filter((l) => !PROPOSITIONS.has(l.type) && l.type !== 'nouvel_inscrit');
   const inscrits = liste.filter((l) => l.type === 'nouvel_inscrit');
   const propositions = liste.filter((l) => PROPOSITIONS.has(l.type));
+  const aTrier = nbTrier + propositions.length;
+  const sauter = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const jour0 = fmtDate(new Date(), { weekday: 'long', day: 'numeric', month: 'long' });
+  const jour = jour0.charAt(0).toUpperCase() + jour0.slice(1);
+  const phrase = lignes === null ? '' : [
+    dossiers.length ? `${dossiers.length} dossier${dossiers.length > 1 ? 's' : ''} d’adhérent${dossiers.length > 1 ? 's' : ''}` : 'Aucun dossier d’adhérent en attente',
+    aTrier ? `${aTrier} proposition${aTrier > 1 ? 's' : ''} à trier` : '',
+    inscrits.length ? `${inscrits.length} ${inscrits.length > 1 ? 'nouveaux inscrits' : 'nouvel inscrit'}` : '',
+  ].filter(Boolean).join(', ');
   return (
-    <div className="ad-pile">
+    <div className="ad-pile at-bloc">
+      {entete && (
+        <header className="ad-titre at-entete">
+          <div><h1>À traiter</h1><p>{jour}.{phrase && ` ${phrase}.`}</p></div>
+          {lignes !== null && (dossiers.length + aTrier + inscrits.length > 0) && (
+            <div className="at-saut" role="group" aria-label="Aller à">
+              <button type="button" className="puce-choix" onClick={() => sauter('t-a-traiter')}>Dossiers<span className="at-long"> des adhérents</span> <span className="ad-compte">{dossiers.length}</span></button>
+              {aTrier > 0 && <button type="button" className="puce-choix" onClick={() => sauter('t-a-trier')}><span className="at-long">Ressources et offres à trier</span><span className="at-court">À trier</span> <span className="ad-compte">{aTrier}</span></button>}
+              {inscrits.length > 0 && <button type="button" className="puce-choix" onClick={() => sauter('t-inscrits')}><span className="at-long">Nouveaux inscrits</span><span className="at-court">Inscrits</span> <span className="ad-compte">{inscrits.length}</span></button>}
+            </div>)}
+        </header>)}
       <DecesATraiter actif={!pole || pole === 'solidarite'} avecSuppressions={!pole} />
-      <section aria-labelledby="t-a-traiter" className="ad-pile">
-        <h2 id="t-a-traiter" className="ad-h2">{titre === 'À traiter' ? 'Dossiers des adhérents' : titre} {dossiers.length > 0 && <span className="ad-compte">{dossiers.length}</span>}</h2>
-        {lignes === null ? (erreur ? <p className="muted">La liste « À traiter » n’a pas pu être chargée. Vérifiez la connexion, puis rechargez la page.</p> : <p className="muted" role="status">Chargement…</p>)
-          : !dossiers.length ? <p className="muted">Aucun dossier en attente. Tout est à jour.</p> : (
-            <ul className="ad-a-traiter">{dossiers.map((l, i) => <CarteDossier key={`${l.type}-${l.url}-${i}`} l={l} pole={pole} />)}</ul>
+      <section aria-labelledby="t-a-traiter" className="ad-pile at-section">
+        <header>
+          <h2 id="t-a-traiter" className="ad-h2">{titre === 'À traiter' ? 'Dossiers des adhérents' : titre} {dossiers.length > 0 && <span className="ad-compte">{dossiers.length}</span>}</h2>
+          {dossiers.length > 1 && <p className="at-aide">Urgences d’abord, puis le retard selon le parcours. Une seule action par dossier.</p>}
+        </header>
+        {lignes === null ? (erreur ? <p className="muted">La liste « À traiter » n’a pas pu être chargée. Vérifiez la connexion, puis rechargez la page.</p> : <SqueletteCartes />)
+          : !dossiers.length ? (
+            <div className="ad-vide at-vide">
+              <span className="ad-vide-rond"><Ico n="ok" taille={28} /></span>
+              <b>Tout est à jour</b>
+              <p>Aucun dossier d’adhérent n’attend. Une nouvelle demande, une réponse de famille ou un retard apparaîtra ici, l’urgent en tête.</p>
+            </div>
+          ) : (
+            <ul className="at-cartes">{dossiers.map((l, i) => <CarteDossier key={`${l.type}-${l.url}-${i}`} l={l} pole={pole} />)}</ul>
           )}
       </section>
+      <ATrier pole={pole} propositions={propositions} compter={setNbTrier} />
       <NouveauxInscrits l={inscrits} />
-      <ATrier pole={pole} propositions={propositions} />
     </div>
   );
+}
+
+/** Squelettes à la forme des cartes (lueur coupée si mouvement réduit). */
+function SqueletteCartes() {
+  return (
+    <div className="at-cartes" role="status" aria-label="Chargement des dossiers">
+      {[0, 1].map((i) => <div key={i} className="at-carte sq"><i className="sq-l1" /><i className="sq-l2" /><i className="sq-bouton" /></div>)}
+    </div>);
 }
 
 /** Intégration L4 → L2a : les décès signalés par les familles, à confirmer (deces_a_confirmer filtre par rôle : bureau, secrétariat, direction Solidarité). */
@@ -154,11 +204,13 @@ function DecesATraiter({ actif, avecSuppressions }: { actif: boolean; avecSuppre
   );
 }
 
-/** Une carte de dossier : une seule action principale pleine largeur ; « Dossier de… » en lien secondaire. */
+/** Une carte de dossier : étiquettes écrites, numéro DOS- en gras, une seule action principale ; « Dossier de… » en lien bronze. */
 function CarteDossier({ l, pole }: { l: LigneATraiter; pole?: string }) {
   const { gouv, aller } = useAdmin();
   const urg = urgente(l);
-  const meta = [l.depuis ? depuisQuand(l.depuis, l.type === 'dossier_echeance') : '', !pole && l.pole_id ? `Pôle ${nomPole(l.pole_id)}` : '', l.qui ? `En main : ${l.qui}` : ''].filter(Boolean).join(' · ');
+  const { numero, titre } = decouperTitre(l);
+  const echeance = l.type === 'dossier_echeance' && l.depuis && +new Date(l.depuis) > Date.now();
+  const meta = [!pole && l.pole_id ? `pôle ${poleCourt(l.pole_id)}` : '', l.qui ? `en main : ${l.qui}` : '', l.depuis && !echeance ? depuisQuand(l.depuis) : ''].filter(Boolean).join(', ');
   const ouvrir = () => {
     let url = l.url || '/admin';
     const m = !gouv && l.pole_id ? url.match(/#demandes\/(.+)$/) : null;
@@ -166,17 +218,24 @@ function CarteDossier({ l, pole }: { l: LigneATraiter; pole?: string }) {
     ouvrirLien(url);
   };
   const p = paramDossier({ personne: l.personne_id, profil: l.profil_id, demande: l.demande_id });
+  const icone = l.type === 'deces_permanence' ? 'tel' : l.type === 'demande_reponse' ? 'message' : /pièce|piece/i.test(l.bouton ?? '') ? 'doc' : 'message';
   return (
-    <li className={`at-carte${l.en_retard ? ' err' : ''}${urg ? ' urgent' : ''}`}>
+    <li className={`at-carte${l.en_retard || urg ? ' alerte' : ''}`}>
       <div className="at-haut">
-        {urg && <span className="pastille err">Urgent</span>}
-        {l.en_retard && <span className="pastille err">En retard</span>}
-        {l.pour_prenom && <span className="pastille">Pour : {l.pour_prenom}</span>}
+        {urg && <span className="etq err">Urgent</span>}
+        {l.en_retard && <span className="etq err">En retard</span>}
+        {echeance && <span className="etq att">{depuisQuand(l.depuis!, true).replace(/^é/, 'É')}</span>}
+        {l.type === 'demande_reponse' && !l.en_retard && <span className="etq ok">La famille a répondu</span>}
+        {l.type === 'deces_permanence' && <span className="etq">Permanence décès</span>}
+        {l.pour_prenom && <span className="etq">Pour : {l.pour_prenom}</span>}
       </div>
-      <span className="ad-at-txt"><b>{l.titre.replace(/ \(urgente\)$/, '')}</b>{meta && <span className="nt-at-meta">{meta}</span>}</span>
-      {l.type === 'deces_permanence' && l.demande_id ? <Permanence demande={l.demande_id} /> : (
-        <button type="button" className="btn at-principal" onClick={ouvrir}>{l.bouton || 'Ouvrir'}</button>)}
-      {p && <button type="button" className="lien" onClick={() => aller('dossier', p)}><Ico n="dossier" taille={20} /> Dossier de {l.prenom || 'la personne'}</button>}
+      <h3 className="at-titre">{titre}</h3>
+      {(numero || meta) && <p className="at-meta">{numero && <b>{numero}</b>}{numero && meta ? ', ' : ''}{meta}</p>}
+      <div className="at-bas">
+        {l.type === 'deces_permanence' && l.demande_id ? <Permanence demande={l.demande_id} /> : (
+          <button type="button" className="btn at-principal" onClick={ouvrir}><Ico n={icone} taille={22} />{l.bouton || 'Ouvrir'}</button>)}
+        {p && <button type="button" className="lien-bo" onClick={() => aller('dossier', p)}><Ico n="dossier" taille={20} />Dossier de {l.prenom || 'la personne'}</button>}
+      </div>
     </li>
   );
 }
@@ -211,7 +270,7 @@ function Permanence({ demande }: { demande: string }) {
   );
 }
 
-/** Nouveaux inscrits : une seule ligne repliable au-delà de 3, « Accueilli·e » en un geste (bureau A2, lot L4). */
+/** Nouveaux inscrits : rangées avatar et nom, « Accueilli·e » en un geste (bureau A2, lot L4) ; repliées au-delà de 3. */
 function NouveauxInscrits({ l }: { l: LigneATraiter[] }) {
   const { aller } = useAdmin();
   const [ouvert, setOuvert] = useState(false);
@@ -226,28 +285,38 @@ function NouveauxInscrits({ l }: { l: LigneATraiter[] }) {
   };
   const montrer = l.length <= 3 || ouvert;
   return (
-    <section aria-labelledby="t-inscrits" className="ad-pile">
-      <h2 id="t-inscrits" className="ad-h2">Nouveaux inscrits <span className="ad-compte">{l.length}</span></h2>
-      {!montrer ? <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>{l.length} nouveaux inscrits ces deux dernières semaines : les accueillir</button> : (
-        <ul className="at-compacte">{l.map((x, i) => {
+    <section aria-labelledby="t-inscrits" className="ad-pile at-section">
+      <header>
+        <h2 id="t-inscrits" className="ad-h2">Nouveaux inscrits <span className="ad-compte">{l.length}</span></h2>
+        <p className="at-aide">Un appel ou un message de bienvenue, puis « Accueilli·e » : la ligne disparaît pour tout le bureau.</p>
+      </header>
+      {!montrer ? <button type="button" className="btn contour" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Voir les {l.length} nouveaux inscrits de ces deux semaines</button> : (
+        <ul className="carte-bo rangees">{l.map((x, i) => {
           const dossier = (x.url ?? '').split('#dossier/')[1];
+          const [nom, numero] = x.titre.replace(/^Nouvel inscrit : /, '').split(' · ');
+          const [prenom, ...reste] = (nom ?? '').split(' ');
           return (
-            <li key={`${x.url}-${i}`}>
-              <span><b>{x.titre.replace(/^Nouvel inscrit : /, '')}</b>{x.depuis && <span className="nt-at-meta">{depuisQuand(x.depuis)}</span>}</span>
-              <span className="em-actions">
-                <button type="button" className="btn sm" onClick={() => accueillir(x)}><Ico n="ok" taille={20} /> Accueilli·e</button>
-                <button type="button" className="lien" onClick={() => (dossier ? aller('dossier', dossier) : ouvrirLien(x.url || '/admin'))}>Dossier</button>
+            <li key={`${x.url}-${i}`} className="rangee">
+              <Avatar cle={x.profil_id || nom} prenom={prenom} nom={reste.join(' ')} />
+              <span className="rangee-txt"><b>{nom}</b><small>{[x.depuis ? `inscrit·e ${ilYAInscrit(x.depuis)}` : '', numero].filter(Boolean).join(', ')}</small></span>
+              <span className="rangee-act">
+                <button type="button" className="btn doux petit" onClick={() => accueillir(x)}><Ico n="ok" taille={20} />Accueilli·e</button>
+                <button type="button" className="lien-bo" onClick={() => (dossier ? aller('dossier', dossier) : ouvrirLien(x.url || '/admin'))}>Dossier</button>
               </span>
             </li>);
         })}</ul>)}
     </section>
   );
 }
+function ilYAInscrit(iso: string) {
+  const j = Math.floor((Date.now() - +new Date(iso)) / 864e5);
+  return j < 1 ? 'aujourd’hui' : j === 1 ? 'hier' : `il y a ${j} jours`;
+}
 
 type ATrierLigne = { objet: 'ressource' | 'offre'; id: string; titre: string; detail?: string | null; pole_id: string; propose_par?: string | null; cree_le: string; date_limite?: string | null; lien?: string | null };
 
 /** Ressources et offres à trier, en lot. */
-function ATrier({ pole, propositions }: { pole?: string; propositions: LigneATraiter[] }) {
+function ATrier({ pole, propositions, compter }: { pole?: string; propositions: LigneATraiter[]; compter?: (n: number) => void }) {
   const sb = createClient();
   const [l, setL] = useState<ATrierLigne[] | null>(null);
   const [absent, setAbsent] = useState(false);
@@ -261,10 +330,14 @@ function ATrier({ pole, propositions }: { pole?: string; propositions: LigneATra
     setL((data as ATrierLigne[]) ?? []); setCoches(new Set());
   }, [sb, pole]);
   useEffect(() => { charger(); }, [charger]);
+  useEffect(() => { compter?.(l?.length ?? 0); }, [l, compter]);
+  const caseTout = useRef<HTMLInputElement>(null);
   const cle = (x: ATrierLigne) => `${x.objet}:${x.id}`;
   const poles = useMemo(() => [...new Set((l ?? []).map((x) => x.pole_id))], [l]);
   const visibles = (l ?? []).filter((x) => filtre === 'tous' || x.pole_id === filtre);
   const choisis = visibles.filter((x) => coches.has(cle(x)));
+  const mixte = choisis.length > 0 && choisis.length < visibles.length;
+  useEffect(() => { if (caseTout.current) caseTout.current.indeterminate = mixte; }, [mixte]);
   // La feuille « Et maintenant, à qui ? » reste ouverte même quand la liste vient de se vider
   if (!destinations && absent && !propositions.length) return null;
   if (!destinations && l && !l.length && !propositions.length) return null;
@@ -282,42 +355,61 @@ function ATrier({ pole, propositions }: { pole?: string; propositions: LigneATra
     charger();
   };
 
+  const basculer = (x: ATrierLigne) => setCoches((c) => { const n = new Set(c); if (n.has(cle(x))) n.delete(cle(x)); else n.add(cle(x)); return n; });
+  const valable = (x: ATrierLigne) => (x.date_limite ? `jusqu’au ${fmtDate(x.date_limite, { day: 'numeric', month: 'short' })}` : x.detail || 'Sans date limite');
   return (
-    <section aria-labelledby="t-a-trier" className="ad-pile at-trier">
-      <h2 id="t-a-trier" className="ad-h2">Ressources et offres à trier {(l?.length ?? 0) > 0 && <span className="ad-compte">{l!.length}</span>}</h2>
-      {(l?.length ?? 0) > 0 && <p className="small" style={{ margin: 0 }}>Cochez, puis décidez en une fois. Garder ne diffuse rien : vous choisissez ensuite à qui l’envoyer, ou de le mettre en avant sur l’accueil. Ce qui est daté et passé disparaît tout seul.</p>}
+    <section aria-labelledby="t-a-trier" className="ad-pile at-section at-trier">
+      <header>
+        <h2 id="t-a-trier" className="ad-h2">Ressources et offres à trier {(l?.length ?? 0) + propositions.length > 0 && <span className="ad-compte">{(l?.length ?? 0) + propositions.length}</span>}</h2>
+        {(l?.length ?? 0) > 0 && <p className="at-aide">Cochez, puis décidez en une fois. « Garder » range dans la bibliothèque du pôle sans rien diffuser : vous choisissez ensuite à qui l’envoyer. Ce qui est daté et passé disparaît tout seul.</p>}
+      </header>
       {!pole && poles.length > 1 && (
-        <div className="puces" role="group" aria-label="Pôle">
-          {['tous', ...poles].map((p) => <button key={p} type="button" className="puce-choix" aria-pressed={filtre === p} onClick={() => { setFiltre(p); setCoches(new Set()); }}>{p === 'tous' ? 'Tous les pôles' : nomPole(p)}</button>)}
+        <div className="at-filtres" role="group" aria-label="Pôle">
+          {['tous', ...poles].map((p) => <button key={p} type="button" className="puce-choix" aria-pressed={filtre === p} onClick={() => { setFiltre(p); setCoches(new Set()); }}>{p === 'tous' ? 'Tous les pôles' : poleCourt(p)}</button>)}
         </div>)}
-      {l === null ? <p className="muted" role="status">Chargement…</p> : visibles.length > 0 && <>
-        <label className="pe-case at-tout"><input type="checkbox" checked={choisis.length === visibles.length} onChange={(e) => setCoches(e.target.checked ? new Set(visibles.map(cle)) : new Set())} />
-          <span>Tout cocher ({visibles.length})</span></label>
-        <ul className="at-compacte">{visibles.map((x) => (
-          <li key={cle(x)}>
-            <label className="pe-case"><input type="checkbox" checked={coches.has(cle(x))} onChange={() => setCoches((c) => { const n = new Set(c); if (n.has(cle(x))) n.delete(cle(x)); else n.add(cle(x)); return n; })} />
-              <span><b>{x.titre}</b>
-                <span className="nt-at-meta">{[x.objet === 'offre' ? 'Offre de la famille' : 'Ressource', nomPole(x.pole_id), x.detail, x.propose_par ? `proposée par ${x.propose_par}` : '', x.date_limite ? `jusqu’au ${fmtDate(x.date_limite, { day: 'numeric', month: 'short' })}` : ''].filter(Boolean).join(' · ')}</span></span></label>
-            {x.lien && /^https:\/\//.test(x.lien) && <a className="lien" href={x.lien} target="_blank" rel="noopener noreferrer">Lire</a>}
-          </li>))}</ul>
-        <div className="at-lot" role="group" aria-label="Décision pour la sélection">
-          <span className="small">{choisis.length} coché(s)</span>
-          <button type="button" className="btn sm" disabled={!choisis.length || envoi} onClick={() => decider('garder')}>Garder</button>
-          <button type="button" className="btn o sm" disabled={!choisis.length || envoi} onClick={() => decider('plus_tard')}>Plus tard</button>
-          <button type="button" className="btn o sm" disabled={!choisis.length || envoi} onClick={() => decider('ecarter')}>Écarter</button>
-        </div>
-      </>}
+      {l === null ? <div className="tri sq-tri" role="status" aria-label="Chargement des propositions"><i className="sq-l1" /><i className="sq-l2" /></div> : visibles.length > 0 && (
+        <div className="tri">
+          <div className="tri-tete">
+            <label className="case-bo"><input ref={caseTout} type="checkbox" checked={choisis.length === visibles.length} onChange={(e) => setCoches(e.target.checked ? new Set(visibles.map(cle)) : new Set())} />
+              <span className="sr">Tout cocher ({visibles.length})</span></label>
+            <span aria-hidden="true">{choisis.length ? `${choisis.length} coché${choisis.length > 1 ? 's' : ''} sur ${visibles.length}` : `Tout cocher (${visibles.length})`}</span>
+            <span className="tri-col">Pôle</span><span className="tri-col">Valable</span><span className="tri-col">Proposé</span><span className="tri-col" />
+          </div>
+          <ul className="tri-liste">{visibles.map((x) => (
+            <li key={cle(x)} className={`tri-ligne${coches.has(cle(x)) ? ' choisi' : ''}`}>
+              <label className="case-bo"><input type="checkbox" checked={coches.has(cle(x))} onChange={() => basculer(x)} /><span className="sr">Choisir « {x.titre} »</span></label>
+              <span className="tri-txt"><b>{x.titre}</b>
+                <small>{x.objet === 'offre' ? `Offre de la famille${x.propose_par ? `, ${x.propose_par}` : ''}` : `Ressource${x.propose_par ? `, proposée par ${x.propose_par}` : ''}`}</small>
+                <small className="tri-tel"><span className="etiquette-pole">{poleCourt(x.pole_id)}</span>, {valable(x)}</small></span>
+              <span className="tri-col etiquette-pole">{poleCourt(x.pole_id)}</span>
+              <span className="tri-col c">{valable(x)}</span>
+              <span className="tri-col c">{ilYACourt(x.cree_le)}</span>
+              <span className="tri-col">{x.lien && /^https:\/\//.test(x.lien) && <a className="lien-bo" href={x.lien} target="_blank" rel="noopener noreferrer">Lire<span className="sr"> « {x.titre} » (nouvel onglet)</span></a>}</span>
+            </li>))}</ul>
+          {choisis.length > 0 && (
+            <div className="at-lot" role="group" aria-label="Décision pour la sélection">
+              <span className="at-lot-n" aria-live="polite">{choisis.length} coché{choisis.length > 1 ? 's' : ''}</span>
+              <button type="button" className="btn clair" disabled={envoi} onClick={() => decider('garder')}><Ico n="garder" taille={22} />Garder</button>
+              <button type="button" className="btn fantome" disabled={envoi} onClick={() => decider('plus_tard')}><Ico n="horloge" taille={22} />Plus tard</button>
+              <button type="button" className="btn fantome" disabled={envoi} onClick={() => decider('ecarter')}><Ico n="fermer" taille={22} />Écarter</button>
+            </div>)}
+        </div>)}
       {propositions.length > 0 && <>
-        <h3 className="lab" style={{ margin: '8px 0 0' }}>Autres propositions à vérifier</h3>
-        <ul className="at-compacte">{propositions.map((x, i) => (
-          <li key={`${x.type}-${i}`}><span><b>{x.titre}</b>{x.qui && <span className="nt-at-meta">{x.qui}</span>}</span>
-            <button type="button" className="btn o sm" onClick={() => ouvrirLien(x.url || '/admin')}>{x.bouton || 'Ouvrir'}</button></li>))}</ul>
+        <h3 className="at-sous-titre">Autres propositions à vérifier</h3>
+        <ul className="carte-bo rangees">{propositions.map((x, i) => (
+          <li key={`${x.type}-${i}`} className="rangee sans-avatar"><span className="rangee-txt"><b>{x.titre}</b>{x.qui && <small>{x.qui}</small>}</span>
+            <span className="rangee-act"><button type="button" className="btn contour petit" onClick={() => ouvrirLien(x.url || '/admin')}>{x.bouton || 'Ouvrir'}</button></span></li>))}</ul>
       </>}
-      <Feuille titre="Et maintenant, à qui ?" ouverte={!!destinations} fermer={() => setDestinations(null)} large>
-        {destinations && <Destinations l={destinations} fini={() => setDestinations(null)} />}
+      <Feuille titre="Et maintenant, à qui ?" ouverte={!!destinations} fermer={() => setDestinations(null)} cote
+        pied={<button type="button" className="btn" onClick={() => setDestinations(null)}>Terminé</button>}>
+        {destinations && <Destinations l={destinations} />}
       </Feuille>
     </section>
   );
+}
+function ilYACourt(iso: string) {
+  const j = Math.floor((Date.now() - +new Date(iso)) / 864e5);
+  return j < 1 ? 'aujourd’hui' : `il y a ${j} j`;
 }
 
 const CIBLES: [string, string][] = [
@@ -330,7 +422,7 @@ const CIBLES: [string, string][] = [
 ];
 
 /** Destinations après « Garder » : envoyer aux personnes concernées (aperçu d'abord) ; mettre en avant sur l'accueil. */
-function Destinations({ l, fini }: { l: ATrierLigne[]; fini: () => void }) {
+function Destinations({ l }: { l: ATrierLigne[] }) {
   const sb = createClient();
   const ressources = l.filter((x) => x.objet === 'ressource');
   const [cibles, setCibles] = useState<string[]>([]);
@@ -369,27 +461,31 @@ function Destinations({ l, fini }: { l: ATrierLigne[]; fini: () => void }) {
     }
     setEnvoi(false); toast(`${n} élément(s) mis en avant sur l’accueil jusqu’au ${fmtDate(fin, { day: 'numeric', month: 'long' })}.`);
   };
+  const total = Object.values(apercu ?? {}).filter((n) => n > 0).reduce((a, b) => a + b, 0);
   return (
     <div className="ad-pile">
-      <p style={{ margin: 0 }}>{l.length} élément(s) gardé(s) dans la bibliothèque du pôle. Vous pouvez aussi :</p>
+      <p className="ok-ligne"><Ico n="ok" taille={22} />{l.length} élément{l.length > 1 ? 's' : ''} gardé{l.length > 1 ? 's' : ''} dans la bibliothèque du pôle. Vous pouvez aussi :</p>
       {ressources.length > 0 && (
-        <fieldset className="pe-groupe"><legend>Envoyer aux personnes concernées</legend>
-          <p className="small" style={{ margin: 0 }}>Seulement les familles qui ont accepté le partage avec les pôles. Sans choix, le public de chaque ressource. Aucune donnée de santé hors Solidarité.</p>
+        <fieldset className="groupe"><legend><Ico n="envoyer" />Envoyer aux personnes concernées</legend>
+          <p>Seulement les familles qui ont accepté le partage avec les pôles. Sans choix, le public de chaque ressource. Aucune donnée de santé hors Solidarité.</p>
           <div className="puces" role="group" aria-label="Public">{CIBLES.map(([k, lib]) => (
             <button key={k} type="button" className="puce-choix" aria-pressed={cibles.includes(k)} onClick={() => { setApercu(null); setCibles((c) => (c.includes(k) ? c.filter((y) => y !== k) : [...c, k])); }}>{lib}</button>))}</div>
           <label className="champ"><span>Départements (facultatif, séparés par des virgules)</span><input className="input" value={deps} inputMode="numeric" placeholder="93, 95" onChange={(e) => { setApercu(null); setDeps(e.target.value); }} /></label>
-          {apercu && <ul className="pe-liste">{ressources.map((x) => <li key={x.id}>{x.titre} : <b>{apercu[x.id] < 0 ? 'indisponible' : `${apercu[x.id]} famille(s)`}</b></li>)}</ul>}
+          {apercu && (
+            <div className="apercu-bo" role="status"><Ico n="equipe" />
+              <div><b>{total} famille{total > 1 ? 's' : ''}</b>
+                <ul>{ressources.map((x) => <li key={x.id}>{x.titre} : {apercu[x.id] < 0 ? 'indisponible' : `${apercu[x.id]} famille${apercu[x.id] > 1 ? 's' : ''}`}</li>)}</ul></div>
+            </div>)}
           <span className="em-actions">
-            <button type="button" className="btn o sm" disabled={envoi} onClick={voir}>Voir combien de familles</button>
-            <button type="button" className="btn sm" disabled={envoi || !apercu} onClick={envoyer}>Envoyer</button>
+            <button type="button" className="btn contour petit" disabled={envoi} onClick={voir}>Voir combien de familles</button>
+            <button type="button" className="btn petit" disabled={envoi || !apercu} onClick={envoyer}><Ico n="envoyer" taille={20} />Envoyer</button>
           </span>
         </fieldset>)}
-      <fieldset className="pe-groupe"><legend>Mettre en avant sur l’accueil</legend>
+      <fieldset className="groupe"><legend><Ico n="annonce" />Mettre en avant sur l’accueil</legend>
         <label className="champ"><span>Jusqu’au</span><input className="input" type="date" value={fin} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setFin(e.target.value)} /></label>
         {ressources.length > 0 && <label className="pe-case"><input type="checkbox" checked={pourVisiteurs} onChange={(e) => setPourVisiteurs(e.target.checked)} /><span>Aussi pour les visiteurs du site (ressources seulement)</span></label>}
-        <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={avant}>Mettre en avant</button>
+        <button type="button" className="btn contour petit" style={{ justifySelf: 'start' }} disabled={envoi} onClick={avant}>Mettre en avant</button>
       </fieldset>
-      <button type="button" className="btn" style={{ justifySelf: 'start' }} onClick={fini}>Terminé</button>
     </div>
   );
 }

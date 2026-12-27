@@ -395,7 +395,7 @@ export default function Journal() {
               </ul>
             </section>
           ))}
-          {plus && <button type="button" className="btn o" disabled={charge} onClick={plusAncien}>{charge ? 'Chargement…' : 'Plus ancien'}</button>}
+          {plus && <button type="button" className="btn o" disabled={charge} onClick={plusAncien}>{charge ? 'Un instant…' : 'Plus ancien'}</button>}
         </div>
       )}
     </div>

@@ -88,8 +88,8 @@ function CarteDossier({ x, focus, versPersonne }: { x: DemandeDossier; focus?: b
         <span className="ad-cd-haut">
           {x.numero && <span className="ad-do-num">{x.numero}</span>}
           <span className={`pastille ${TON[x.statut] ?? ''}`}>{STATUTS_DEMANDE[x.statut] ?? x.statut}</span>
-          {x.urgente && <span className="pastille err">Urgent</span>}
-          {x.en_retard && <span className="pastille err">En retard</span>}
+          {x.urgente && <span className="etq err">Urgent</span>}
+          {x.en_retard && <span className="etq err">En retard</span>}
         </span>
         <b>{titre}</b>
         <span className="small">{[x.service !== titre ? x.service : '', x.pole, `ouvert le ${fmtDate(x.created_at, { dateStyle: 'medium' })}`].filter(Boolean).join(' · ')}</span>
