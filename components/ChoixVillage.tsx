@@ -100,7 +100,7 @@ export default function ChoixVillage({ valeur, onChange, label = 'Village d’or
           {lieuK === 'autre' && (
             <ChoixPays label="Le pays du village" valeur={paysAutre} enTete={['Mali', 'Guinée', 'Mauritanie', 'Cap-Vert']}
               onChange={(p) => { setPaysAutre(p); lieu('autre', p); }} />)}
-          <p className="sa-note">Facultatif : sans réponse, le bureau complètera.</p>
+          <p className="sa-note">Facultatif : sans réponse, le bureau complétera.</p>
         </div>)}
       {aide && <small id={idListe + 'a'}>{aide}</small>}
     </div>
