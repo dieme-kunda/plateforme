@@ -229,10 +229,13 @@ function Jeu({ mots, tous, titre, noter, retour }: { mots: Mot[]; tous: Mot[]; t
   );
 }
 
+/** Retire la traduction écrite entre parenthèses (« … ») pour ne pas souffler la réponse : elle s'affiche après. */
+function sansTraduction(t: string) { return t.replace(/\s*\(\s*«[^»]*»[^)]*\)/g, '').replace(/\s*;\s*$/, '').trim() || t; }
+
 /** « On vous dit… vous répondez » : les échanges de tous les jours. */
 function Dialogues({ mots, noter, retour }: { mots: Mot[]; noter: (id: string, su: boolean) => void; retour: () => void }) {
   const [questions] = useState(() => melanger(mots).slice(0, 8).map((m) => ({
-    m, options: melanger([m.reponse!, ...melanger(mots.filter((x) => x.reponse && x.reponse !== m.reponse).map((x) => x.reponse!)).filter((v, k, a) => a.indexOf(v) === k).slice(0, 2)]),
+    m, options: melanger([sansTraduction(m.reponse!), ...melanger(mots.filter((x) => x.reponse && sansTraduction(x.reponse) !== sansTraduction(m.reponse!)).map((x) => sansTraduction(x.reponse!))).filter((v, k, a) => a.indexOf(v) === k).slice(0, 2)]),
   })).filter((q) => q.options.length >= 2)); // série figée à l'ouverture
   const [i, setI] = useState(0);
   const [choisi, setChoisi] = useState<string | null>(null);
@@ -247,18 +250,19 @@ function Dialogues({ mots, noter, retour }: { mots: Mot[]; noter: (id: string, s
         <AVerifier m={q.m} />
         <span className="muted">On vous dit :</span>
         <p className="jl-mot" lang="dyo">{q.m.mot}</p>
-        {q.m.sens && <span className="jl-sens">{q.m.sens}</span>}
+        {choisi && q.m.sens && <span className="jl-sens">{q.m.sens}</span>}
       </div>
       <p className="jl-q">Que répondez-vous ?</p>
       <ul className="jl-options">
         {q.options.map((o) => {
-          const etat = !choisi ? '' : o === q.m.reponse ? 'bon' : o === choisi ? 'faux' : '';
-          return <li key={o}><button type="button" lang="dyo" className={etat} disabled={!!choisi} onClick={() => { setChoisi(o); noter(q.m.id, o === q.m.reponse); }}>{o}</button></li>;
+          const bonne = sansTraduction(q.m.reponse!);
+          const etat = !choisi ? '' : o === bonne ? 'bon' : o === choisi ? 'faux' : '';
+          return <li key={o}><button type="button" lang="dyo" className={etat} disabled={!!choisi} onClick={() => { setChoisi(o); noter(q.m.id, o === bonne); }}>{o}</button></li>;
         })}
       </ul>
       {choisi && (
         <div className="jl-retour" role="status">
-          <b>{choisi === q.m.reponse ? 'C’est ça !' : 'On répond plutôt :'}</b>
+          <b>{choisi === sansTraduction(q.m.reponse!) ? 'C’est ça !' : 'On répond plutôt :'}</b>
           <span lang="dyo">{q.m.reponse}</span>
           {q.m.usage && <span className="muted">{q.m.usage}</span>}
           <button className="btn" onClick={() => { setChoisi(null); setI(i + 1); }}>Suivant</button>
