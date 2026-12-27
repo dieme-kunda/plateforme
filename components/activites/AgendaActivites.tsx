@@ -7,6 +7,7 @@ import QR from '@/components/QR';
 import { ecrireCarte, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { fmtDate, carteValable } from '@/lib/donnees';
 import { COLS_EV, CarteActivite, Picto, TYPES, aVenir, euros, infosActivite, nomCourt, prixDe, prochaineDate, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
+import { lireEvenementsDemo, titreEssai } from '@/components/actualites/actualites';
 
 type Aller = (k: string, extra?: R) => void;
 type Vue = 'toutes' | 'miennes' | 'historique';
@@ -48,7 +49,9 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
       sb.from('inscriptions').select('evenement_id,code,nb_personnes,prix_applique,paye_le,pointe_le,annulee_le,contact_urgence_nom,contact_urgence_tel,created_at').eq('profil_id', p.id),
       sb.from('tarifs').select('*').eq('actif', true).order('ordre'),
     ]);
-    const liste = ((e ?? []) as R[]).filter((x) => aVenir(x)).sort((a, b) => +new Date(prochaineDate(a)) - +new Date(prochaineDate(b)));
+    // Période d'essai : activités « Démo » visibles des membres (inscription fermée), sans doublon avec la liste publiée
+    const demo = (await lireEvenementsDemo(sb)).filter((x) => !((e ?? []) as R[]).some((y) => y.id === x.id));
+    const liste = ([...((e ?? []) as R[]).filter((x) => !titreEssai(x.titre)), ...demo]).filter((x) => aVenir(x)).sort((a, b) => +new Date(prochaineDate(a)) - +new Date(prochaineDate(b)));
     setEvs(liste);
     const m: Record<string, R> = {};
     const toutes = ((i ?? []) as R[]).sort((a, b) => +new Date(b.created_at ?? 0) - +new Date(a.created_at ?? 0));
@@ -262,7 +265,9 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                     </div>
                   ) : <div><button className="lien" onClick={() => setQuitter(e.id)}>Me désinscrire</button></div>)}
                 </div>
-              ) : annulee ? null : reserve ? (
+              ) : annulee ? null : e.demo ? (
+                <div className="es-actions"><span className="pastille att">Démo : inscription fermée</span></div>
+              ) : reserve ? (
                 <div className="es-actions"><span className="pastille att">Réservé aux porteurs de la carte</span><button className="btn o sm" onClick={() => aller('paiements')}>Activer ma carte</button></div>
               ) : complet && ouvert !== e.id ? (
                 <div className="es-actions"><span className="pastille att">Complet</span><button className="btn o sm" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button></div>

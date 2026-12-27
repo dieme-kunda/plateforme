@@ -16,7 +16,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   try {
     const { data } = await lecturePublique().from('publications').select('titre,resume,image_url').eq('slug', slug).eq('publie', true).eq('public', true).maybeSingle();
-    if (!data) return { title: 'Actualité — Diémé Kunda' };
+    // Jamais d'aperçu de partage pour un contenu de démonstration (« Essai · »)
+    if (!data || /^\s*essai([^\p{L}]|$)/iu.test(data.titre ?? '')) return { title: 'Actualité — Diémé Kunda' };
     return { title: `${data.titre} — Diémé Kunda`, description: data.resume ?? undefined,
       openGraph: { title: data.titre, description: data.resume ?? undefined, images: data.image_url ? [data.image_url] : [PARTAGE_MAISON] } };
   } catch { return { title: 'Actualité — Diémé Kunda' }; }

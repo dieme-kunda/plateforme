@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import { POLES } from '@/lib/donnees';
 import { nomRubrique } from '@/lib/rubriques';
 import CagnotteBloc from './CagnotteBloc';
+import { sansEssai, titreEssai } from './actualites';
 
 type R = Record<string, any>;
 
@@ -19,7 +20,9 @@ export default function FicheActualite({ slug }: { slug: string }) {
   useEffect(() => {
     (async () => {
       const { data: s } = await sb.auth.getSession(); setConnecte(!!s.session);
-      const { data } = await sb.from('publications').select('*').eq('slug', slug).eq('publie', true).maybeSingle();
+      const { data: brut } = await sb.from('publications').select('*').eq('slug', slug).eq('publie', true).maybeSingle();
+      // Démonstration (« Essai · ») : jamais pour un visiteur ; un membre la lit marquée « Démo », sans le préfixe
+      const data = brut && titreEssai(brut.titre) ? (s.session ? { ...brut, titre: sansEssai(brut.titre), demo: true } : null) : brut;
       setA(data ?? null);
       if (!data) return;
       const [c, e] = await Promise.all([
@@ -51,6 +54,7 @@ export default function FicheActualite({ slug }: { slug: string }) {
       <p className="fa-meta"><span className={`fa-rub r-${a.rubrique ?? 'information'}`}>{nomRubrique(a.rubrique)}</span>
         {a.publie_le && <span>{new Date(a.publie_le).toLocaleDateString('fr-FR', { dateStyle: 'long' })}</span>}
         {pole && <span>{pole}</span>}{!a.public && <span>Membres</span>}</p>
+      {a.demo && <span className="etq-demo">Démo</span>}
       <h1>{a.titre}</h1>
       {a.resume && <p className="fa-resume">{a.resume}</p>}
       {a.image_url && <img className="fa-image" src={a.image_url} alt="" />}

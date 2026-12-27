@@ -247,6 +247,7 @@ export function CarteActivite({ e, pole, cotisant, children, compacte, id, statu
       <div className="act-carte-corps">
         <p className="act-carte-quand"><Picto n="horloge" taille={22} />
           {d.length ? (d.length > 1 ? `${d.length} séances · dès le ${dateLongue(d[0])}` : `${dateLongue(d[0])}${e.fin ? ` – ${heureCourte(e.fin)}` : ''} (heure de Paris)`) : 'Date à préciser'}</p>
+        {e.demo && <span className="etq-demo">Démo</span>}
         <h3>{e.titre || 'Titre de l’activité'}</h3>
         {annulee && <p className="act-annulee-msg">Cette activité est annulée.</p>}
         {e.accroche && <p className="act-carte-accroche">{e.accroche}</p>}

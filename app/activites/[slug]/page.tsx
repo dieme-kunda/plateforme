@@ -14,7 +14,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   try {
     const { data } = await lecturePublique().from('evenements').select('titre,accroche,photo_url').eq('slug', slug).eq('statut', 'publie').eq('public', true).maybeSingle();
-    if (!data) return { title: 'Activité — Diémé Kunda' };
+    // Jamais d'aperçu de partage pour un contenu de démonstration (« Essai · »)
+    if (!data || /^\s*essai([^\p{L}]|$)/iu.test(data.titre ?? '')) return { title: 'Activité — Diémé Kunda' };
     return { title: `${data.titre} — Diémé Kunda`, description: data.accroche ?? undefined,
       openGraph: { title: data.titre, description: data.accroche ?? undefined, images: data.photo_url ? [data.photo_url] : [PARTAGE_MAISON] } };
   } catch { return { title: 'Activité — Diémé Kunda' }; }

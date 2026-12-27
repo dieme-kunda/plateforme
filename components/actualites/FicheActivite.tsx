@@ -11,6 +11,7 @@ import { heureCourte } from '@/lib/donnees';
 import QR from '@/components/QR';
 import { nomFormat } from '@/lib/rubriques';
 import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from './Accompagnants';
+import { lireEvenementsDemo, titreEssai } from './actualites';
 
 const REGLE = 'Une fois payée, la participation n’est pas remboursée en cas d’absence. Si c’est la maison qui annule, vous êtes remboursé.';
 
@@ -42,7 +43,10 @@ export default function FicheActivite({ slug }: { slug: string }) {
       const q = new URLSearchParams(location.search).get('billet');
       const { data: s } = await sb.auth.getSession();
       const uid = s.session?.user.id;
-      const { data } = await sb.from('evenements').select(COLS_EV).eq('slug', slug).eq('statut', 'publie').maybeSingle();
+      let { data } = await sb.from('evenements').select(COLS_EV).eq('slug', slug).eq('statut', 'publie').maybeSingle();
+      // Période d'essai : une activité « Essai · » n'est jamais montrée à un visiteur ; un membre la voit marquée « Démo »
+      if (data && titreEssai(data.titre)) data = null;
+      if (!data && uid) data = ((await lireEvenementsDemo(sb)).find((x) => x.slug === slug) as typeof data) ?? null;
       setE(data ?? null);
       if (!data) return;
       if (data.age_max != null && data.age_max <= 17) setParticipe(false);   // activité d'enfants : le parent ne participe pas
@@ -129,6 +133,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
       <p className="fa-meta no-print"><span className={`fa-rub r-${e.type === 'cours' || e.type === 'atelier' ? 'cours' : 'evenement'}`}>{libType(e.type)}</span>
         <span className="fa-format">{nomFormat(e.format)}</span>
         {pole && <span>{pole.nom}</span>}{!e.public && <span>Membres</span>}</p>
+      {e.demo && <span className="etq-demo no-print">Démo</span>}
       <h1 className="no-print">{e.titre}</h1>
       {e.accroche && <p className="fa-resume no-print">{e.accroche}</p>}
       {e.photo_url && <img className="fa-image no-print" src={e.photo_url} alt="" />}
@@ -184,6 +189,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
             </div>
           )}
         </>) : passe ? <p style={{ margin: 0 }}>Cette activité est terminée.</p>
+          : e.demo ? <p style={{ margin: 0 }}><span className="etq-demo">Démo</span> Démo : inscription fermée.</p>
           : !e.inscriptions_ouvertes ? <p style={{ margin: 0 }}>Les inscriptions sont closes.</p>
           : complet ? <p style={{ margin: 0 }}>C’est complet. Écrivez au pôle pour être prévenu si une place se libère.</p>
           : (moi || ouvertATous) ? (

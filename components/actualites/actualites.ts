@@ -123,6 +123,7 @@ export function trierFil(l: Actu[]): Actu[] {
 export function lienActu(x: Actu): { href: string; externe?: boolean; libelle: string } | null {
   if (x.genre === 'evenement') return { href: x.slug === 'forum-2027' ? '/#forum' : `/activites/${encodeURIComponent(x.slug ?? '')}`, libelle: 'Voir et s’inscrire' };
   if (x.genre === 'annonce') {
+    if (x.demo) return null; // démonstration : pas de page à ouvrir (brouillon possible)
     if (x.slug) return { href: `/actualites/${x.slug}`, libelle: x.rubrique === 'appel' ? 'Voir et participer' : 'Lire la suite' };
     if (x.lien) return { href: x.lien, externe: /^https:/i.test(x.lien), libelle: x.lienLibelle || 'En savoir plus' };
     return null;
@@ -134,4 +135,12 @@ export function lienActu(x: Actu): { href: string; externe?: boolean; libelle: s
     return { href: x.lien, externe, libelle: externe ? 'Voir le site' : 'Voir' };
   }
   return null; // offre : dans l'espace (Demandes > Coin emploi)
+}
+
+/** Activités de démonstration (période d'essai) pour l'agenda et les fiches de l'espace membre : evenements_demo()
+ *  (v9_demo_membres.sql : membres connectés, réglage demo_visible_membres). Vide si la base n'a pas la fonction. */
+export async function lireEvenementsDemo(sb: ReturnType<typeof createClient>): Promise<R[]> {
+  const { data, error } = await sb.rpc('evenements_demo');
+  if (error || !Array.isArray(data)) return [];
+  return (data as R[]).filter((e) => titreEssai(e.titre)).map((e) => ({ ...e, demo: true, titre: sansEssai(e.titre), inscriptions_ouvertes: false }));
 }
