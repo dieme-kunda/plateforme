@@ -1,0 +1,209 @@
+/* =====================================================================
+   Nouveau back-office « version relais » : composants communs (développeur B).
+   Jetons : app/jetons-v9.css (chargé par app/layout). Code couleur : maquettes/commun.css (28/12, 0 h 53),
+   repris ici à l'identique (.ty, .ty-*, .bord-*, .ic.t-*) pour que classeType() et classeBord() de lib/bo/couleurs.ts
+   donnent le même rendu que les maquettes. Tout le reste est préfixé « bo- » (aucune collision avec admin.css).
+   Règles : la couleur n'est jamais seule (toujours une icône et un mot), contraste AA, cibles de 44 px au moins
+   (48 px pour les boutons), focus visible.
+   ===================================================================== */
+
+/* ---------- Code couleur par type de chose ---------- */
+:root {
+  --ty-urgence: var(--laterite);  --ty-urgence-f: var(--laterite-fond);
+  --ty-appel: #2B3768;            --ty-appel-f: #D9DEEF;     /* indigo : point de suivi */
+  --ty-rdv: var(--mil);           --ty-rdv-f: var(--mil-fond); /* mil : rendez-vous à heure fixe */
+  --ty-orienter: #1F4A4A;         --ty-orienter-f: #D5E3E2;  /* mangrove : orienter vers un service */
+  --ty-relais: #5C4330;           --ty-relais-f: #E8DCCF;    /* karité : relais d'un autre pôle */
+  --ty-mobiliser: #6B4C7A;        --ty-mobiliser-f: #EEE6F1; /* prune : mobiliser la communauté */
+  --ty-lire: var(--riziere);      --ty-lire-f: var(--riziere-fond); /* rizière : la famille a avancé */
+  --ty-expliquer: var(--nuit);    --ty-expliquer-f: var(--banco);   /* nuit : expliquer, guide */
+  --bo-focus: var(--bronze-texte);
+  --bo-feuille-l: 520px;
+}
+.ty { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: var(--r-etiquette); font: 700 15px/1.35 var(--f-texte); white-space: nowrap; }
+.ty .bo-i { width: 17px; height: 17px; stroke-width: 2; }
+.ty-urgence { background: var(--ty-urgence-f); color: var(--ty-urgence); }
+.ty-appel { background: var(--ty-appel-f); color: var(--ty-appel); }
+.ty-rdv { background: var(--ty-rdv-f); color: var(--ty-rdv); }
+.ty-orienter { background: var(--ty-orienter-f); color: var(--ty-orienter); }
+.ty-relais { background: var(--ty-relais-f); color: var(--ty-relais); }
+.ty-mobiliser { background: var(--ty-mobiliser-f); color: var(--ty-mobiliser); }
+.ty-lire { background: var(--ty-lire-f); color: var(--ty-lire); }
+.ty-expliquer { background: var(--ty-expliquer-f); color: var(--ty-expliquer); }
+.ic.t-urgence, .bo-tuile.t-urgence { background: var(--ty-urgence-f); color: var(--ty-urgence); }
+.ic.t-appel, .bo-tuile.t-appel { background: var(--ty-appel-f); color: var(--ty-appel); }
+.ic.t-rdv, .bo-tuile.t-rdv { background: var(--ty-rdv-f); color: var(--ty-rdv); }
+.ic.t-orienter, .bo-tuile.t-orienter { background: var(--ty-orienter-f); color: var(--ty-orienter); }
+.ic.t-relais, .bo-tuile.t-relais { background: var(--ty-relais-f); color: var(--ty-relais); }
+.ic.t-mobiliser, .bo-tuile.t-mobiliser { background: var(--ty-mobiliser-f); color: var(--ty-mobiliser); }
+.ic.t-lire, .bo-tuile.t-lire { background: var(--ty-lire-f); color: var(--ty-lire); }
+.ic.t-expliquer, .bo-tuile.t-expliquer { background: var(--ty-expliquer-f); color: var(--ty-expliquer); }
+.bord-urgence { --bord: var(--ty-urgence); } .bord-appel { --bord: var(--ty-appel); } .bord-rdv { --bord: #A8741A; }
+.bord-orienter { --bord: var(--ty-orienter); } .bord-relais { --bord: #8C6A4F; } .bord-mobiliser { --bord: var(--ty-mobiliser); }
+.bord-lire { --bord: var(--ty-lire); } .bord-expliquer { --bord: var(--nuit); }
+
+/* ---------- Socle commun ---------- */
+.bo-i { flex: none; }
+.bo-sr { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.bo-focus:focus-visible, .bo-btn:focus-visible, .bo-lien:focus-visible, .bo-legende-tete:focus-visible, .bo-feuille :focus-visible,
+.bo-menu-moi :focus-visible, .bo-carte :focus-visible, .bo-bandeau :focus-visible {
+  outline: 3px solid var(--bo-focus); outline-offset: 2px;
+}
+.bo-meta { font-size: var(--t-meta); color: var(--encre-2); }
+
+/* Boutons : 48 px de haut (44 px pour « petit », rangées denses seulement) */
+.bo-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--cible); padding: 0 20px; border-radius: var(--r-rond);
+  border: 1.5px solid var(--nuit); background: var(--nuit); color: var(--encre-sur-nuit); font: 700 var(--t-texte)/1.15 var(--f-texte); text-decoration: none;
+  cursor: pointer; text-align: center; transition: background var(--m-court); }
+.bo-btn:hover { background: var(--nuit-2); }
+.bo-btn .bo-i { width: 22px; height: 22px; }
+.bo-btn.contour { background: var(--blanc); color: var(--nuit); }
+.bo-btn.contour:hover { background: var(--kapok); }
+.bo-btn.doux { background: var(--banco); border-color: var(--banco); color: var(--nuit); }
+.bo-btn.doux:hover { background: var(--banco-2); }
+.bo-btn.petit { min-height: 44px; padding: 0 16px; font-size: var(--t-meta); }
+.bo-btn.large { width: 100%; }
+.bo-btn:disabled { opacity: .55; cursor: not-allowed; }
+.bo-lien { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--bronze-texte); font: 600 var(--t-meta)/1.3 var(--f-texte);
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ---------- Étiquette de type ---------- */
+.bo-etq-aide { font-size: var(--t-meta); color: var(--encre-2); }
+.bo-tuile { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.bo-tuile .bo-i { width: 22px; height: 22px; }
+
+/* ---------- Légende repliable ---------- */
+.bo-legende { background: var(--blanc); border-radius: 18px; box-shadow: var(--ombre-1); padding: 4px 18px; }
+.bo-legende-tete { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; border: 0; background: none; color: var(--encre);
+  font: 600 var(--t-texte)/1.3 var(--f-texte); text-align: left; cursor: pointer; }
+.bo-legende-tete > .bo-i:first-child { color: var(--bronze-texte); }
+.bo-legende-tete .txt { flex: 1; }
+.bo-legende-tete small { display: block; font-weight: 400; font-size: var(--t-meta); color: var(--encre-2); }
+.bo-legende-tete .chev { color: var(--encre-2); transition: transform var(--m-court); }
+.bo-legende-tete[aria-expanded=true] .chev { transform: rotate(180deg); }
+.bo-legende-points { display: inline-flex; gap: 3px; flex: none; }
+.bo-legende-points i { width: 11px; height: 11px; border-radius: 4px; background: var(--bord); }
+.bo-legende ul { list-style: none; margin: 0; padding: 0 0 14px; display: grid; gap: 8px; }
+.bo-legende li { display: flex; align-items: center; gap: 10px; font-size: var(--t-meta); color: var(--encre-2); }
+.bo-legende li .ty { min-width: 150px; }
+.bo-legende .pied { margin: 0; padding: 0 0 14px; font-size: var(--t-meta); color: var(--encre-2); }
+
+/* ---------- Avatar (teintes V9) ---------- */
+.bo-av { width: 48px; height: 48px; border-radius: var(--r-rond); display: inline-grid; place-items: center; flex: none; font: 600 19px/1 var(--f-titre); font-variation-settings: "SOFT" 100; }
+.bo-av.xs { width: 30px; height: 30px; font-size: 15px; } .bo-av.s { width: 36px; height: 36px; font-size: 15px; } .bo-av.m { width: 40px; height: 40px; font-size: 16px; }
+.bo-av.l { width: 64px; height: 64px; font-size: 26px; } .bo-av.xl { width: 72px; height: 72px; font-size: 30px; }
+.bo-av.riziere { background: var(--av-riziere-f); color: var(--av-riziere-t); } .bo-av.laterite { background: var(--av-laterite-f); color: var(--av-laterite-t); }
+.bo-av.indigo { background: var(--av-indigo-f); color: var(--av-indigo-t); } .bo-av.mangrove { background: var(--av-mangrove-f); color: var(--av-mangrove-t); }
+.bo-av.mil { background: var(--av-mil-f); color: var(--av-mil-t); } .bo-av.karite { background: var(--av-karite-f); color: var(--av-karite-t); }
+.bo-av.nuit { background: var(--nuit); color: var(--sable); }
+.bo-qui { display: inline-flex; align-items: center; gap: 8px; font: 600 15px/1.3 var(--f-texte); color: var(--encre); }
+
+/* ---------- Bandeau « Fait · Annuler » ---------- */
+.bo-bandeau-zone { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 80; width: min(560px, calc(100% - 2 * var(--marge))); pointer-events: none; }
+@media (min-width: 980px) { .bo-bandeau-zone { bottom: 28px; left: calc(50% + 132px); } }
+.bo-bandeau { pointer-events: auto; display: flex; align-items: center; gap: 14px; background: var(--nuit); color: var(--encre-sur-nuit); border-radius: 18px; padding: 8px 10px 8px 20px;
+  min-height: 56px; box-shadow: var(--ombre-2); font-size: var(--t-texte); animation: bo-monte var(--m-moyen) var(--m-sortie); }
+.bo-bandeau > .bo-i { color: #8FD1AE; }
+.bo-bandeau .txt { flex: 1; }
+.bo-bandeau .bo-annuler { margin-left: auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: var(--r-rond); background: transparent; color: var(--sable);
+  font: 700 var(--t-texte)/1 var(--f-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bo-bandeau .bo-annuler:hover { background: var(--nuit-2); }
+.bo-bandeau .bo-annuler:focus-visible { outline-color: var(--sable); }
+@keyframes bo-monte { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- En-tête de page ---------- */
+.bo-entete { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap; margin-bottom: 22px; }
+.bo-entete-retour { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin-bottom: 4px; padding: 0 6px 0 0; border: 0; background: none; color: var(--nuit);
+  font: 600 var(--t-texte)/1.2 var(--f-texte); text-decoration: none; cursor: pointer; }
+.bo-entete h1 { margin: 0; font: 680 var(--t-h2)/1.15 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); letter-spacing: -0.01em; }
+.bo-entete p { margin: 6px 0 0; color: var(--encre-2); font-size: var(--t-texte); max-width: 70ch; }
+.bo-entete-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+/* ---------- Carte à une seule action ---------- */
+.bo-carte { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px 18px; align-items: center; padding: 18px 20px 18px 22px;
+  background: var(--blanc); border-radius: var(--r-carte); box-shadow: var(--ombre-1); border-left: 5px solid var(--bord, var(--trait)); }
+.bo-carte + .bo-carte { margin-top: 12px; }
+.bo-carte-tete { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 600 15px/1.35 var(--f-texte); color: var(--encre-2); margin-bottom: 4px; }
+.bo-carte-num { font-weight: 700; color: var(--encre); min-width: 1ch; }
+.bo-carte h3 { margin: 0; font: 700 var(--t-fort)/1.3 var(--f-texte); color: var(--encre); }
+.bo-carte-texte { margin: 4px 0 0; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.45; }
+.bo-carte-qui { margin-top: 10px; }
+.bo-carte-action { display: grid; justify-items: end; gap: 4px; }
+@media (max-width: 720px) {
+  .bo-carte { grid-template-columns: minmax(0, 1fr); padding: 16px 16px 16px 18px; gap: 12px; }
+  .bo-carte > .bo-tuile { display: none; }
+  .bo-carte-action { justify-items: stretch; }
+  .bo-carte-action .bo-btn { width: 100%; min-height: 52px; }
+  .bo-carte-action.deux { display: flex; align-items: center; gap: 14px; }
+  .bo-carte-action.deux > .bo-btn { flex: 1; width: auto; }
+  .bo-carte-action.deux > .bo-lien { flex: none; padding: 0 6px; }
+}
+
+/* ---------- Pastilles d'état ---------- */
+.bo-pastille { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px 2px 8px; border-radius: var(--r-rond); font: 600 15px/1.3 var(--f-texte);
+  white-space: nowrap; background: var(--banco); color: var(--encre); border: 1.5px solid transparent; }
+.bo-pastille .bo-i { width: 17px; height: 17px; stroke-width: 2.2; }
+/* démarches de la famille */
+.bo-pastille.d-a_faire { background: var(--blanc); border-color: var(--trait-fort); color: var(--encre-2); }
+.bo-pastille.d-en_cours { background: var(--mil-fond); color: var(--mil); }
+.bo-pastille.d-fait { background: var(--riziere-fond); color: var(--riziere); }
+.bo-pastille.d-bloque { background: var(--laterite-fond); color: var(--laterite); }
+.bo-pastille.d-plus_tard { background: var(--blanc); border-color: var(--trait); color: var(--encre-2); border-style: dashed; }
+/* états d'une demande */
+.bo-pastille.e-recue { background: var(--blanc); border-color: var(--trait-fort); color: var(--encre); }
+.bo-pastille.e-suivie { background: var(--banco); color: var(--nuit); }
+.bo-pastille.e-terminee { background: var(--riziere-fond); color: var(--riziere); }
+.bo-pastille.e-fermee { background: var(--banco-2); color: var(--encre); }
+/* « C'est à » */
+.bo-pastille.c-nous { background: var(--nuit); color: var(--encre-sur-nuit); }
+.bo-pastille.c-famille { background: var(--mil-fond); color: var(--mil); }
+.bo-pastille.c-pole { background: var(--ty-relais-f); color: var(--ty-relais); }
+.bo-pastille.c-organisme { background: var(--ty-orienter-f); color: var(--ty-orienter); }
+.bo-pastille.urgent { background: var(--laterite); color: #fff; }
+.bo-pastille.retard { background: var(--laterite-fond); color: var(--laterite); }
+
+/* ---------- Barre d'avancement des démarches ---------- */
+.bo-prog { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; font: 600 var(--t-meta)/1.3 var(--f-texte); color: var(--encre-2); }
+.bo-prog-barre { display: inline-flex; gap: 3px; flex-wrap: wrap; }
+.bo-prog-barre i { display: block; width: 12px; height: 8px; border-radius: 3px; background: var(--banco-2); }
+.bo-prog-barre.serre i { width: 8px; }
+.bo-prog-barre i.fait { background: var(--riziere); }
+.bo-prog-barre i.en_cours { background: #C99A3E; }
+.bo-prog-barre i.bloque { background: var(--laterite); height: 12px; margin-top: -2px; } /* plus haut : pas seulement la couleur */
+.bo-prog-barre i.plus_tard { background: transparent; box-shadow: inset 0 0 0 1.5px var(--trait-fort); }
+.bo-prog .bloq { color: var(--laterite); }
+
+/* ---------- Feuille : latérale (ordinateur) ou du bas (téléphone) ---------- */
+.bo-voile { position: fixed; inset: 0; z-index: 90; background: rgba(27,40,59,.42); display: flex; align-items: flex-end; justify-content: center; animation: bo-fondu var(--m-court) ease-out; }
+.bo-feuille { position: relative; width: 100%; max-height: min(92dvh, var(--feuille-h, 100dvh)); display: flex; flex-direction: column; background: var(--kapok);
+  border-radius: 24px 24px 0 0; box-shadow: 0 -16px 40px -10px rgba(27,40,59,.35); outline: none; animation: bo-monte var(--m-moyen) var(--m-sortie); }
+.bo-feuille-poignee { width: 44px; height: 5px; border-radius: 99px; background: var(--trait-fort); margin: 10px auto 4px; flex: none; }
+.bo-feuille-tete { display: flex; align-items: center; gap: 10px; padding: 6px 8px 12px var(--marge); border-bottom: 1px solid var(--trait); flex: none; }
+.bo-feuille-tete h2 { flex: 1; margin: 0; font: 700 var(--t-h3)/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.bo-feuille-tete p { margin: 2px 0 0; font-size: var(--t-meta); color: var(--encre-2); }
+.bo-feuille-x { width: 48px; height: 48px; display: grid; place-items: center; flex: none; border: 0; border-radius: var(--r-rond); background: none; color: var(--nuit); cursor: pointer; }
+.bo-feuille-x:hover { background: var(--banco); }
+.bo-feuille-corps { flex: 1; overflow-y: auto; padding: 18px var(--marge) 24px; overscroll-behavior: contain; }
+.bo-feuille-pied { flex: none; display: grid; grid-template-columns: 1fr 1.5fr; gap: 10px; padding: 12px var(--marge) calc(14px + env(safe-area-inset-bottom)); background: var(--blanc); border-top: 1px solid var(--trait); }
+.bo-feuille-pied.un { grid-template-columns: 1fr; }
+.bo-feuille-pied .bo-btn { min-height: 56px; }
+@media (min-width: 980px) {
+  .bo-voile { justify-content: flex-end; align-items: stretch; }
+  .bo-feuille { width: var(--bo-feuille-l); max-width: 100%; max-height: none; height: 100dvh; border-radius: 0; box-shadow: -20px 0 50px -20px rgba(27,40,59,.45); animation-name: bo-glisse; }
+  .bo-feuille.large { --bo-feuille-l: 720px; }
+  .bo-feuille-poignee { display: none; }
+  .bo-feuille-tete { padding: 22px 16px 16px 28px; }
+  .bo-feuille-corps { padding: 8px 28px 24px; }
+  .bo-feuille-pied { grid-template-columns: 1fr 1.6fr; padding: 16px 28px 24px; }
+}
+@keyframes bo-fondu { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bo-glisse { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- « Bientôt » (points d'accroche non remplis) ---------- */
+.bo-bientot { background: var(--blanc); border-radius: var(--r-carte); box-shadow: var(--ombre-1); padding: 22px 24px; display: grid; gap: 10px; justify-items: start; }
+.bo-bientot h2 { margin: 0; font: 680 var(--t-fort)/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.bo-bientot p { margin: 0; color: var(--encre-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .bo-bandeau, .bo-feuille, .bo-voile { animation: none; }
+}
