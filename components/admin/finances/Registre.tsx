@@ -30,7 +30,7 @@ function RemboursementsAAccorder({ apres }: { apres: () => void }) {
     const { data, error } = await deciderRemboursement(sb, r.id, accord, accord ? undefined : 'Refusé');
     setOccupe('');
     if (error) { setMsg(messageErreur(error)); return; }
-    setMsg(data === 'decide' ? `Remboursement accordé : ${eur(r.montant)} rendus (reçu ${r.numero_recu}).` : data === 'refuse' ? 'Remboursement refusé.'
+    setMsg(data === 'decide' ? `Remboursement accordé : ${eur(r.montant)} rendus. Le reçu A- est au registre, relié au reçu ${r.numero_recu}.` : data === 'refuse' ? 'Remboursement refusé.'
       : 'Votre accord est noté. Il manque celui de l’autre côté.');
     await charger(); apres();
   };
