@@ -47,6 +47,7 @@ export default function OrganiserAccueil() {
   // Le compteur compte toute la maison : un pôle ne voit que ses contenus dans la liste, mais la une est commune (3 places).
   const max = d.max ?? 3;
   const total = typeof d.places === 'number' ? Math.max(max - d.places, ordre.length) : ordre.length;
+  const autres = total - ordre.length;
 
   return (
     <section className="oa" aria-labelledby="oa-t">
@@ -58,9 +59,13 @@ export default function OrganiserAccueil() {
       <h3 className="oa-sous">À la une maintenant · {total} sur {max}</h3>
       {!d.peut_ordonner && total > ordre.length && (
         <p className="oa-aide">{ordre.length === 0
-          ? 'Aucun ne vient de votre pôle : ils ont été mis à la une par d’autres pôles ou par la Communication.'
-          : `${ordre.length} ${ordre.length > 1 ? 'viennent' : 'vient'} de votre pôle, les autres d’autres pôles ou de la Communication.`}</p>)}
-      {ordre.length === 0 ? <p className="oa-vide">Rien n’est mis en avant pour l’instant.</p> : (
+          ? (autres === 1
+            ? 'Ce contenu ne vient pas de votre pôle : il a été mis à la une par un autre pôle ou par la Communication.'
+            : 'Aucun ne vient de votre pôle : ils ont été mis à la une par d’autres pôles ou par la Communication.')
+          : `${ordre.length} ${ordre.length > 1 ? 'viennent' : 'vient'} de votre pôle ; ${autres === 1
+            ? 'l’autre vient d’un autre pôle ou de la Communication.'
+            : `les ${autres} autres viennent d’autres pôles ou de la Communication.`}`}</p>)}
+      {ordre.length === 0 ? (total === 0 && <p className="oa-vide">Rien n’est mis en avant pour l’instant.</p>) : (
         <ol className="oa-liste">
           {ordre.map((x, k) => (
             <li key={x.cle} className="oa-ligne">
