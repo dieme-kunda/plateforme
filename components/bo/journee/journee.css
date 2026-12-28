@@ -1,0 +1,82 @@
+/* « Ma journée » (maquettes 04a, 04b) : une colonne de cartes numérotées ; à droite sur grand écran (dessous sur téléphone)
+   la légende, « Vous avez donné », « Plus tard cette semaine » et les lignes repliées. Préfixe bo-j-. */
+.bo-journee { max-width: 1120px; }
+.bo-j-grille { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (min-width: 1200px) { .bo-j-grille { grid-template-columns: minmax(0, 730px) minmax(300px, 342px); gap: 24px; } }
+.bo-j-liste { display: grid; gap: 14px; min-width: 0; }
+.bo-j-cote { display: grid; gap: 16px; min-width: 0; }
+@media (min-width: 1200px) { .bo-j-cote { position: sticky; top: 92px; } .bo-j-legende-tel { display: none; } }
+@media (max-width: 1199.98px) { .bo-j-legende-ordi { display: none; } }
+
+/* Groupes */
+.bo-j-groupe { display: grid; gap: 10px; }
+.bo-j-groupe-t { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 8px 0 0 4px; font: 700 var(--t-fort)/1.2 var(--f-titre);
+  font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.bo-j-groupe-t small { font: 400 var(--t-meta)/1.3 var(--f-texte); color: var(--encre-2); }
+.bo-j-compte { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 7px; border-radius: var(--r-rond); font: 700 15px/1 var(--f-texte);
+  background: var(--riziere); color: #fff; }
+.bo-j-compte.lat { background: var(--laterite); color: #fff; }
+.bo-j-compte.neutre { background: var(--banco); color: var(--nuit); }
+.bo-j-cartes { display: grid; gap: 10px; }
+.bo-j-cartes > .bo-carte + .bo-carte { margin-top: 0; }
+.bo-j-titre { color: inherit; text-decoration: none; }
+.bo-j-titre:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bo-j-titre:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; border-radius: 4px; }
+.bo-carte-tete .bo-pastille { min-height: 26px; }
+
+/* Écran vide, chargement, erreur */
+.bo-j-vide { background: var(--blanc); border-radius: var(--r-carte); box-shadow: var(--ombre-1); padding: 28px 24px; display: grid; justify-items: center; gap: 8px; text-align: center; }
+.bo-j-vide .rond { width: 56px; height: 56px; border-radius: var(--r-rond); display: grid; place-items: center; background: var(--riziere-fond); color: var(--riziere); }
+.bo-j-vide h2 { margin: 0; font: 700 var(--t-fort)/1.25 var(--f-titre); color: var(--nuit); }
+.bo-j-vide p { margin: 0; color: var(--encre-2); max-width: 52ch; }
+.bo-j-sq { display: grid; gap: 10px; }
+.bo-j-sq i { display: block; height: 116px; border-radius: var(--r-carte); background: linear-gradient(90deg, var(--banco) 0%, var(--kapok) 50%, var(--banco) 100%); background-size: 200% 100%; animation: bo-j-lueur 1.4s linear infinite; }
+@keyframes bo-j-lueur { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .bo-j-sq i { animation: none; } }
+.bo-j-erreur { margin: 0; color: var(--laterite); font-weight: 600; }
+
+/* Encarts de côté */
+.bo-j-encart { background: var(--blanc); border-radius: 20px; box-shadow: var(--ombre-1); padding: 18px 20px; }
+.bo-j-donne h2 { margin: 0; font: 700 19px/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.bo-j-donne dl { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 12px; flex-wrap: wrap; }
+.bo-j-donne dl div { display: flex; flex-direction: column-reverse; }
+.bo-j-donne dd { margin: 0; font: 700 30px/1.1 var(--f-titre); color: var(--nuit); }
+.bo-j-donne dt { font-size: var(--t-meta); color: var(--encre-2); }
+.bo-j-donne p { margin: 0; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.45; }
+.bo-j-donne .bo-lien { min-height: 0; display: inline; }
+.bo-j-replis { padding: 4px 16px; }
+.bo-j-replie { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 4px; border: 0; background: none; color: var(--encre);
+  font: 600 var(--t-texte)/1.3 var(--f-texte); text-align: left; cursor: pointer; }
+.bo-j-replie + .bo-j-replie, .bo-j-replis > ul + .bo-j-replie { border-top: 1px solid var(--trait); }
+.bo-j-replie:disabled { cursor: default; }
+.bo-j-replie > .bo-i:first-child { color: var(--bronze-texte); }
+.bo-j-replie .txt { flex: 1; min-width: 0; }
+.bo-j-replie small { display: block; font-weight: 400; font-size: var(--t-meta); color: var(--encre-2); }
+.bo-j-replie .chev { color: var(--encre-2); transition: transform var(--m-court); }
+.bo-j-replie[aria-expanded=true] .chev { transform: rotate(180deg); }
+.bo-j-replie:focus-visible, .bo-j-prochaines a:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; border-radius: 10px; }
+.bo-j-prochaines { list-style: none; margin: 0; padding: 0 0 10px; display: grid; gap: 4px; }
+.bo-j-prochaines[hidden] { display: none; }
+.bo-j-prochaines a { display: grid; gap: 2px; min-height: 48px; padding: 8px 6px; border-radius: 10px; color: var(--encre); text-decoration: none; }
+.bo-j-prochaines a:hover { background: var(--kapok); }
+.bo-j-prochaines b { font-weight: 600; }
+.bo-j-prochaines span { font-size: var(--t-meta); color: var(--encre-2); }
+
+/* Feuilles */
+.bo-j-feuille { display: grid; gap: 12px; }
+.bo-j-feuille p { margin: 0; }
+.bo-j-label { font-weight: 700; }
+.bo-j-champ { width: 100%; min-height: 120px; padding: 12px 14px; border: 1.5px solid var(--trait-fort); border-radius: var(--r-champ); background: var(--blanc);
+  font: 400 var(--t-texte)/1.45 var(--f-texte); color: var(--encre); resize: vertical; }
+.bo-j-champ:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }
+.bo-j-inscrits { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bo-j-inscrits li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: var(--blanc); border-radius: 14px; }
+.bo-j-inscrits .txt { flex: 1 1 160px; min-width: 0; }
+.bo-j-inscrits small { display: block; font-size: var(--t-meta); color: var(--encre-2); }
+
+/* Téléphone : comme la maquette 04b, les cartes prennent toute la largeur */
+@media (max-width: 720px) {
+  .bo-j-groupe-t { margin-left: 2px; }
+  .bo-j-encart { padding: 16px; }
+  .bo-j-replis { padding: 2px 14px; }
+}
