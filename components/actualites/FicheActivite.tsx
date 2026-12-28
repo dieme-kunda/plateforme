@@ -156,9 +156,9 @@ export default function FicheActivite({ slug }: { slug: string }) {
         {e.demo && (billets || moi) && <p className="act-essai-mention fa-essai no-print"><span className="etq-demo">Démo</span> {MENTION_ESSAI}</p>}
         {billets ? (<>
           <div className="billets-imprimables">
-            <p className="imprime-seul"><b>{e.titre}</b> · {quandBillet}{ouBillet ? ` · ${ouBillet}` : ''}</p>
+            <p className="imprime-seul">{e.demo ? 'Démo (essai, sans valeur à l’entrée) · ' : ''}<b>{e.titre}</b> · {quandBillet}{ouBillet ? ` · ${ouBillet}` : ''}</p>
             <div className="billets">{(billets.billets as R[]).map((b) => (
-              <div className="billet" key={b.code}><span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={b.code} taille={170} /><div className="code">{b.code}</div><span>{b.nom}</span>
+              <div className="billet" key={b.code}>{e.demo && <span className="etq-demo" style={{ justifySelf: 'center', alignSelf: 'center' }}>Démo</span>}<span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={b.code} taille={170} /><div className="code">{b.code}</div><span>{b.nom}</span>
                 <small className="billet-quand">{quandBillet}{ouBillet ? <><br />{ouBillet}</> : null}</small></div>))}
             </div>
           </div>
