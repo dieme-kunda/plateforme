@@ -85,6 +85,10 @@ export default function EspaceDemande({ demande, ouverte, sante, mineur, ecrire,
   const acc = e.demande.accompagnant ?? undefined;
   const pp = e.demande.prochain_point;
   const cestA = e.demande.c_est_a;
+  // « Comment on vous accompagne » : ce qui est fait, puis ce qui est prévu ; un seul point de suivi à venir (le prochain)
+  const accomp = (e.accompagnement ?? []).filter((a, i, l) => a.etat === 'fait' || a.type !== 'point_suivi'
+    || l.findIndex((x) => x.etat !== 'fait' && x.type === 'point_suivi') === i)
+    .sort((a, b) => Number(a.etat !== 'fait') - Number(b.etat !== 'fait'));
   const ecrireA = () => {
     const t = document.getElementById('dm-texte') as HTMLTextAreaElement | null;
     if (!t) return;
@@ -122,11 +126,11 @@ export default function EspaceDemande({ demande, ouverte, sante, mineur, ecrire,
 
       {!sante && <SectionAnnonces demande={demande} demarches={toutes} annonces={e.annonces ?? []} mineur={mineur} recharger={charger} />}
 
-      {!!e.accompagnement?.length && (
+      {!!accomp.length && (
         <section className="ed-sec" aria-labelledby="ed-accomp">
           <h2 className="ed-h" id="ed-accomp">{ZONES.famille_accompagnement}</h2>
           <div className="ed-accomp"><ul>
-            {e.accompagnement.map((a) => (
+            {accomp.map((a) => (
               <li key={a.id} className={a.etat}>
                 <I n={a.etat === 'fait' ? 'coche' : ICONE_ACC[a.type] ?? 'horloge'} />
                 <div><b>{majuscule(a.libelle)}</b><small>{a.etat === 'fait' ? `${a.type === 'expliquer' || a.type === 'orienter' ? 'Envoyé' : 'Fait'} ${a.mots}` : majuscule(a.mots)}</small></div>

@@ -95,7 +95,6 @@ export default function BonnesNouvelles({ moi, limite = 2 }: { moi: string; limi
               <div className="ab-tete"><span className="ty ty-mobiliser"><I n="couple" />Bonne nouvelle</span><span>{jourMots(p.publie_le)}</span></div>
               <h3 id={`ed-bn-${p.id}`}>{p.titre}</h3>
               {p.resume && <p>{p.resume}</p>}
-              {e && <p className="ed-bn-quand"><I n="calendrier" /><span>{jourMots(e.debut, true)}{e.lieu ? `, ${e.lieu}` : ''}</span></p>}
               <p className="ed-bn-accord"><I n="coche" /><span>Annoncé à la demande de la famille, qui a relu ce texte. Visible des membres seulement.</span></p>
             </div>
             {e && <div style={{ padding: '0 12px 12px' }}><Evenement e={e} inscrit={inscrits.has(e.id)} basculer={basculer} /></div>}

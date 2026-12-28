@@ -23,12 +23,15 @@ export type Actions = {
 };
 
 /** Une étape : sa case, son titre, « Comment faire », et ce qu'il faut pour la faire. */
-export function Etape({ d, n, actions, accompagnant, lectureSeule }: { d: Demarche; n: number; actions: Actions; accompagnant?: string; lectureSeule?: boolean }) {
+export function Etape({ d, n, actions, accompagnant, lectureSeule, active }: { d: Demarche; n: number; actions: Actions; accompagnant?: string; lectureSeule?: boolean;
+  /** L'étape en cours (en cours, bloquée, ou la prochaine à faire) : ses boutons sont visibles ; les autres s'ouvrent d'un toucher. */
+  active?: boolean }) {
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const [motifOuvert, setMotifOuvert] = useState(false);
   const [motif, setMotif] = useState(d.bloque_motif ?? '');
   const [modifier, setModifier] = useState(false);
+  const [ouvrir, setOuvrir] = useState(false);
   const cocher = async (etat: EtatDemarche, m?: string) => {
     setEnvoi(true); setErr('');
     const e = await actions.cocher(d, etat, m);
@@ -45,7 +48,7 @@ export function Etape({ d, n, actions, accompagnant, lectureSeule }: { d: Demarc
     if (etat === 'bloque') { setMotifOuvert(true); return; }
     cocher(etat === d.etat ? 'a_faire' : etat);
   };
-  const montrerBoutons = !lectureSeule && (d.etat !== 'fait' || modifier);
+  const montrerBoutons = !lectureSeule && ((d.etat !== 'fait' && (active || ouvrir || d.etat === 'en_cours' || d.etat === 'bloque')) || modifier);
   const idT = `ed-t-${d.id}`;
   return (
     <article className={`ed-etape ${d.etat}`} aria-labelledby={idT}>
@@ -83,6 +86,8 @@ export function Etape({ d, n, actions, accompagnant, lectureSeule }: { d: Demarc
           </div>)}
         {!lectureSeule && d.etat === 'fait' && !modifier && (
           <button type="button" className="ed-lien" onClick={() => setModifier(true)}>Changer ma réponse</button>)}
+        {!lectureSeule && !montrerBoutons && d.etat !== 'fait' && (
+          <button type="button" className="ed-lien" onClick={() => setOuvrir(true)}>Où en êtes-vous pour cette étape ?</button>)}
         {motifOuvert && (
           <div className="ed-motif">
             <label htmlFor={`ed-m-${d.id}`}>Qu’est-ce qui bloque ? <span style={{ fontWeight: 400 }}>(facultatif)</span></label>
@@ -116,6 +121,9 @@ export function AvancementBesoin({ b }: { b: BesoinEspace }) {
   return <div className="ed-avance"><Avancement etats={b.demarches.map((d) => d.etat)} texte={`${f} ${f > 1 ? 'étapes faites' : 'étape faite'} sur ${t}`} /></div>;
 }
 
+/** La prochaine étape à faire (la première « à faire », sinon la première « plus tard ») : ses boutons sont visibles d'office. */
+const prochaine = (b: BesoinEspace) => (b.demarches.find((d) => d.etat === 'a_faire') ?? b.demarches.find((d) => d.etat === 'plus_tard'))?.id;
+
 /** Le guide principal : toutes ses étapes, ouvertes (maquette 11). */
 export function GuidePrincipal({ b, actions, accompagnant, lectureSeule }: { b: BesoinEspace; actions: Actions; accompagnant?: string; lectureSeule?: boolean }) {
   return (
@@ -126,7 +134,7 @@ export function GuidePrincipal({ b, actions, accompagnant, lectureSeule }: { b: 
       </div>
       <AvancementBesoin b={b} />
       {b.a_savoir && <p className="ed-savoir"><I n="cadenas" /><span>{b.a_savoir}</span></p>}
-      {b.demarches.map((d, i) => <Etape key={d.id} d={d} n={i + 1} actions={actions} accompagnant={accompagnant} lectureSeule={lectureSeule} />)}
+      {b.demarches.map((d, i) => <Etape key={d.id} d={d} n={i + 1} actions={actions} accompagnant={accompagnant} lectureSeule={lectureSeule} active={d.id === prochaine(b)} />)}
     </section>
   );
 }
@@ -159,7 +167,7 @@ export function AutresDemarches({ besoins, actions, accompagnant, lectureSeule }
                 <div className="ed-replie-corps" id={`ed-r-${b.id}`}>
                   {b.sous_titre && <p className="ed-chapo" style={{ margin: 0 }}>{b.sous_titre}</p>}
                   {b.a_savoir && <p className="ed-savoir"><I n="cadenas" /><span>{b.a_savoir}</span></p>}
-                  {b.demarches.map((d, i) => <Etape key={d.id} d={d} n={i + 1} actions={actions} accompagnant={accompagnant} lectureSeule={lectureSeule} />)}
+                  {b.demarches.map((d, i) => <Etape key={d.id} d={d} n={i + 1} actions={actions} accompagnant={accompagnant} lectureSeule={lectureSeule} active={d.id === prochaine(b)} />)}
                 </div>)}
             </div>);
         })}

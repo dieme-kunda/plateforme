@@ -36,7 +36,7 @@ export default function Avis({ demande, bilan, recharger }: { demande: string; b
   const poser = !choix || changer;
   return (
     <section className="ed-avis" aria-labelledby="ed-avis-q">
-      {bilan.phrase && <p className="ed-meta">{RESULTATS_BILAN[bilan.resultat]} : {bilan.phrase}</p>}
+      <p className="ed-meta">{RESULTATS_BILAN[bilan.resultat]}.{bilan.phrase ? ` ${bilan.phrase}` : ''}</p>
       <p className="ed-avis-q" id="ed-avis-q">{question}</p>
       {poser ? (<>
         <div className="ed-pilules" role="group" aria-labelledby="ed-avis-q">

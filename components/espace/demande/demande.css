@@ -69,7 +69,7 @@
 .ed-case.bloque { background: var(--laterite-fond); border-color: var(--laterite); color: var(--laterite); }
 .ed-case.plus_tard { border-style: dashed; }
 .ed-n { font: 600 var(--t-meta)/1.3 var(--f-texte); color: var(--encre-2); }
-.ed-t { font-weight: 700; font-size: var(--t-texte); line-height: 1.35; padding-top: 3px; overflow-wrap: anywhere; }
+.ed-t { font-family: var(--f-texte); font-weight: 700; font-size: var(--t-texte); line-height: 1.35; padding-top: 3px; overflow-wrap: anywhere; }
 .ed-etape.fait .ed-t { color: var(--encre-2); }
 .ed-etq { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 8px; font: 700 15px/1.35 var(--f-texte); white-space: nowrap; }
 .ed-etq .ed-i { width: 16px; height: 16px; stroke-width: 2.2; }
