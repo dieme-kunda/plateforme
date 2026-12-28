@@ -3,7 +3,7 @@
  * bandeau « carte en attente » et « Comment payer » (repris par les autres rubriques). */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { CartePass, PhotoCarte, type CarteInfos } from '@/components/CarteMembre';
+import CarteMembre, { type CarteInfos } from '@/components/CarteMembre';
 import QR from '@/components/QR';
 import { createPortal } from 'react-dom';
 import { ChoixPhoto, PHOTOS_ACTIVES, usePhotos } from '@/components/famille/Photo';
@@ -284,7 +284,8 @@ function FaireUnDon() {
 }
 
 export function MaCarte({ p, aller, lignee }: { p: R; aller: Aller; lignee?: string | null }) {
-  // La carte seule, prête à être montrée (format « pass », vertical). Le reste est dans « Mes paiements ».
+  // La carte seule, prête à être montrée : format carte bancaire, métal nuit et bronze (retour du format paysage, président 28/12).
+  // Le reste est dans « Mes paiements ».
   const sb = createClient();
   const valide = carteValable(p);
   // La photo vient du profil (ma fiche de personne, même rangement que l'avatar) ; sans photo : les initiales
@@ -299,7 +300,7 @@ export function MaCarte({ p, aller, lignee }: { p: R; aller: Aller; lignee?: str
   return (
     <div className="es-carte-seule">
       <h2 className="sr-only">Ma carte</h2>
-      <CartePass c={c} onPresenter={valide && p.carte_jeton ? () => setPresenter(true) : undefined} />
+      <CarteMembre c={c} onPresenter={valide && p.carte_jeton ? () => setPresenter(true) : undefined} />
       <div className="actions-carte">
         {valide && p.carte_jeton
           ? <button type="button" className="btn" onClick={() => setPresenter(true)}><Picto n="qr" />Présenter ma carte</button>
@@ -314,13 +315,14 @@ export function MaCarte({ p, aller, lignee }: { p: R; aller: Aller; lignee?: str
       {valide
         ? <button type="button" className="lien" onClick={() => aller('paiements')}>Ma cotisation et mes reçus</button>
         : <button type="button" className="lien" onClick={() => aller('paiements')}>Comment activer ma carte</button>}
-      {presenter && <Presenter c={c} fermer={() => setPresenter(false)} />}
+      {presenter && <CartePresenter c={c} fermer={() => setPresenter(false)} />}
     </div>
   );
 }
 
-/** « Présenter ma carte » : plein écran nuit pour l'entrée (photo, nom, numéro, grand QR), l'écran reste allumé. */
-function Presenter({ c, fermer }: { c: CarteInfos; fermer: () => void }) {
+/** « Présenter ma carte » : plein écran nuit pour l'entrée. En haut la carte (photo, nom, numéro), en dessous le grand QR
+ *  sur son panneau blanc, lisible au scan ; l'écran reste allumé si le téléphone le permet. */
+function CartePresenter({ c, fermer }: { c: CarteInfos; fermer: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const avant = document.activeElement as HTMLElement | null;
@@ -340,12 +342,10 @@ function Presenter({ c, fermer }: { c: CarteInfos; fermer: () => void }) {
     <div className="pres" role="dialog" aria-modal="true" aria-label={`Carte de ${nom}, à présenter`} ref={ref}>
       <div className="pres-haut"><button type="button" className="pres-fermer" onClick={fermer}><Picto n="retour" />Ma carte</button></div>
       <div className="pres-corps">
-        <PhotoCarte c={c} taille={120} />
-        <h1>{nom}</h1>
-        <p className="num">{c.numero}</p>
-        {c.jeton && <span className="pres-qr"><QR valeur={`https://diemekunda.com/verif/${c.jeton}`} taille={228} alt="Code QR de vérification de la carte" /></span>}
+        <div className="pres-carte"><CarteMembre c={c} sansQr /></div>
+        {c.jeton && <span className="pres-qr"><QR valeur={`https://diemekunda.com/verif/${c.jeton}`} taille={300} alt="Code QR de vérification de la carte" /></span>}
         {annee && <span className="valide"><Picto n="coche" />Carte valable en {annee}</span>}
-        <p className="aide">Montrez cet écran à la personne de l’accueil00a0: elle scanne le code.</p>
+        <p className="aide">Montrez cet écran à la personne de l’accueil&nbsp;: elle scanne le code.</p>
       </div>
     </div>, document.body);
 }

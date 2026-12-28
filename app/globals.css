@@ -201,54 +201,64 @@ textarea.input { min-height: 120px; resize: vertical; }
 /* !important ci-dessus : réglage d'accessibilité qui doit l'emporter sur toute animation, y compris en ligne. */
 
 /* ---------- Carte de membre ---------- */
-/* Paysage (site, entrée guidée, PDF à imprimer) */
-.carte-3d { perspective: 1100px; display: flex; justify-content: center; }
-.cm { width: min(460px, 100%); aspect-ratio: 1.586; border-radius: 24px; color: var(--encre-sur-nuit); padding: 22px 24px; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
-  background-color: var(--nuit);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='none' stroke='%23243450' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M3 8h10M19 24h10M8 19v10M24 3v10'/%3E%3C/g%3E%3C/svg%3E");
-  box-shadow: var(--ombre-2); transition: transform .2s; transform-style: preserve-3d; }
-.cm::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 42%, rgba(216,195,165,.22) 50%, transparent 58%); transform: translateX(var(--sh, -60%)); transition: transform .2s; pointer-events: none; }
-.cm.inactive { background-color: #2A3443; }
-.cm-haut { display: flex; align-items: center; gap: 12px; position: relative; }
-.cm-haut img { width: 44px; height: 44px; border-radius: 10px; background: var(--kapok); padding: 2px; }
-.cm-haut b { display: block; font: 700 20px/1.1 var(--f-titre); }
-.cm-haut span { font: 400 var(--t-meta)/1.3 var(--f-texte); color: var(--sable); }
-.cm-haut em { margin-left: auto; font: 600 var(--t-meta)/1.3 var(--f-texte); font-style: normal; color: var(--sable); background: rgba(216,195,165,.16); padding: 4px 12px; border-radius: var(--r-rond); white-space: nowrap; }
-.cm.inactive .cm-haut em { background: var(--mil-fond); color: var(--mil); }
-.cm-bas { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; position: relative; }
-.cm-nom b { display: block; font: 700 clamp(21px, 4vw, 26px)/1.1 var(--f-titre); }
-.cm-nom span { font: 400 var(--t-meta)/1.4 var(--f-texte); color: var(--sable); }
-.cm-qr img, .cm-qr div { background: #fff; border-radius: 10px; padding: 5px; width: 96px; height: 96px; }
-
-/* Format « pass », vertical (onglet Ma carte de l'espace) : fond nuit tressé, photo du profil, QR 156 px */
-.pass { width: min(390px, 100%); margin: 0 auto; border-radius: 24px; background-color: var(--nuit); color: var(--encre-sur-nuit); box-shadow: var(--ombre-2); overflow: hidden; position: relative;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cg fill='none' stroke='%23243450' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M3 8h10M19 24h10M8 19v10M24 3v10'/%3E%3C/g%3E%3C/svg%3E"); }
-.pass.attente { background-color: #2A3443; }
-.pass-tete { display: flex; align-items: center; gap: 10px; padding: 16px 18px 0; }
-.pass-tete img { width: 36px; height: 36px; border-radius: 9px; background: var(--kapok); padding: 2px; }
-.pass-tete b { display: block; font: 700 18px/1.1 var(--f-titre); }
-.pass-tete span { display: block; font: 400 var(--t-meta)/1.3 var(--f-texte); color: var(--sable); }
-.pass-tete .annee { margin-left: auto; font: 700 24px/1 var(--f-titre); color: var(--sable); }
-.pass-qui { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 16px; align-items: center; padding: 20px 18px 18px; }
-.pass-photo { width: 96px; height: 96px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px var(--kapok), 0 0 0 4.5px var(--bronze); display: grid; place-items: center; font: 600 36px/1 var(--f-titre); font-variation-settings: "SOFT" 100; }
-.pass-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pass-qui h2 { margin: 0; font: 700 26px/1.08 var(--f-titre); letter-spacing: -0.01em; color: var(--encre-sur-nuit); overflow-wrap: anywhere; }
-.pass-qui .formule { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: var(--r-rond); background: rgba(216,195,165,.16); color: var(--sable); font: 600 var(--t-meta)/1.35 var(--f-texte); }
-.pass-qui .formule.att { background: var(--mil-fond); color: var(--mil); }
-.pass-fil { height: 2px; margin: 0 18px; background: var(--bronze); border-radius: 2px; opacity: .9; }
-.pass-infos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin: 0; padding: 16px 18px 4px; }
-.pass-infos dt { font: 400 var(--t-meta)/1.3 var(--f-texte); color: var(--sable); }
-.pass-infos dd { margin: 2px 0 0; font: 600 var(--t-texte)/1.3 var(--f-texte); }
-.pass-infos dd.num { font-size: 19px; letter-spacing: .03em; }
-.pass-infos .large { grid-column: 1 / -1; }
-.pass-qr { display: grid; justify-items: center; gap: 10px; padding: 16px 18px 20px; }
-.pass-qr button { background: #fff; border: 0; border-radius: 16px; padding: 12px; width: 156px; height: 156px; cursor: zoom-in; display: block; }
-.pass-qr button img { width: 100% !important; height: 100% !important; padding: 0 !important; display: block; }
-/* !important ci-dessus : le composant QR pose une taille en ligne ; dans le pass le code remplit son cadre blanc. */
-.pass-qr small { font: 400 var(--t-meta)/1.3 var(--f-texte); color: var(--sable); }
-.pass-sans-qr { margin: 16px 18px 20px; padding: 14px 16px; border-radius: 16px; background: rgba(216,195,165,.12); display: grid; grid-template-columns: 24px minmax(0,1fr); gap: 12px; font-size: var(--t-meta); line-height: 1.4; color: var(--encre-sur-nuit); }
-.pass-sans-qr svg { width: 24px; height: 24px; color: var(--sable); fill: none; stroke: currentColor; stroke-width: var(--icone-trait); stroke-linecap: round; stroke-linejoin: round; }
-.pass-sans-qr b { display: block; font-size: var(--t-texte); }
+/* Format carte bancaire (ISO 85,6 × 54 mm), métal nuit et bronze : dégradé, reflet de lumière, brossé diagonal,
+   liseré or intérieur, ombre portée profonde. Les tailles suivent la largeur de la carte (cqw de .carte-3d). */
+.carte-3d { perspective: 1100px; display: flex; justify-content: center; width: 100%; container-type: inline-size; }
+.cm { --p: min(5.4cqw, 26px); width: min(460px, 100%); min-height: min(290px, 63.08cqw); border-radius: min(5.4cqw, 24px); color: var(--encre-sur-nuit); padding: var(--p) calc(var(--p) + 2px);
+  position: relative; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  background:
+    radial-gradient(120% 95% at 100% 0%, rgba(194,158,120,.30), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgba(8,13,22,.55), transparent 62%),
+    linear-gradient(140deg, #1B283B 0%, #273A5A 47%, #1C2A40 66%, #131C2B 100%);
+  box-shadow: 0 34px 70px -34px rgba(27,40,59,.85), 0 3px 8px rgba(27,40,59,.16), inset 0 0 0 1px rgba(226,199,166,.30), inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.35);
+  transition: transform .2s; transform-style: preserve-3d; }
+/* Contrastes mesurés sur le fond sans texte (le plus clair sous chaque ligne) : nom et numéro 8,6:1, lignée 5,2:1,
+   « valable » 6,5:1, titre or (dégradé, teinte la plus sombre #D6BA90) 4,6:1, formule nuit sur or > 7:1. */
+/* brossé du métal */
+.cm::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: repeating-linear-gradient(115deg, rgba(226,199,166,.055) 0 2px, transparent 2px 14px), linear-gradient(180deg, rgba(255,255,255,.07), transparent 38%); }
+/* reflet : passe une fois à l'ouverture, puis suit la souris (rien si l'animation est réduite) */
+.cm::after { content: ""; position: absolute; inset: -40%; z-index: 0; pointer-events: none; background: linear-gradient(115deg, transparent 42%, rgba(232,210,176,.26) 50%, transparent 58%);
+  transform: translateX(var(--sh, -60%)); transition: transform .2s; animation: cm-reflet 1.8s .3s var(--m-sortie, ease-out) backwards; }
+@keyframes cm-reflet { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+@media (prefers-reduced-motion: reduce) { .cm, .cm::after { animation: none; transition: none; } }
+.cm-lisere { position: absolute; inset: min(1.8cqw, 8px); border-radius: min(4cqw, 17px); border: 1px solid rgba(216,195,165,.24); pointer-events: none; z-index: 0; }
+.cm > div { position: relative; z-index: 1; }
+.cm.inactive { background: radial-gradient(120% 95% at 100% 0%, rgba(194,158,120,.16), transparent 55%), linear-gradient(140deg, #2A3443 0%, #36414F 50%, #242C38 100%); }
+.cm-haut { display: flex; align-items: center; gap: min(2.6cqw, 12px); min-width: 0; }
+.cm-haut img { width: min(10.5cqw, 46px); height: min(10.5cqw, 46px); border-radius: 22%; background: var(--kapok); padding: 2px; flex: none; box-shadow: 0 0 0 1px rgba(216,195,165,.5), 0 4px 10px rgba(0,0,0,.3); }
+.cm-maison { min-width: 0; }
+/* Ratio ISO 85,6 × 54 tenu par la hauteur minimale (largeur ÷ 1,586) : en « texte grand », la carte s'allonge au lieu de couper.
+   Carte étroite (téléphone de 360 px) et formule longue : le monogramme s'efface pour que la formule tienne sur sa ligne. */
+@container (max-width: 345px) { .cm-haut.long img { display: none; } }
+.cm-maison b { display: block; font: 700 clamp(18px, 5.2cqw, 22px)/1.1 var(--f-titre); letter-spacing: .005em; white-space: nowrap;
+  background: linear-gradient(180deg, #F6E9D2 0%, #E8D2AC 55%, #D6BA90 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.cm-maison span { display: block; font: 400 var(--t-meta)/1.3 var(--f-texte); color: var(--sable); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cm-formule { margin-left: auto; flex: none; font: 700 var(--t-meta)/1.2 var(--f-texte); font-style: normal; color: var(--nuit); padding: 5px 12px; border-radius: var(--r-rond); white-space: nowrap;
+  background: linear-gradient(180deg, #EBD9BC, #D3B88F); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 6px rgba(0,0,0,.25); }
+.cm.inactive .cm-formule { background: var(--mil-fond); color: var(--mil); }
+.cm-bas { display: flex; align-items: flex-end; gap: min(3cqw, 14px); min-width: 0; }
+.cm-photo { width: min(17cqw, 78px); height: min(17cqw, 78px); flex: none; border-radius: 50%; overflow: hidden; display: grid; place-items: center; align-self: center;
+  font: 600 min(6.4cqw, 29px)/1 var(--f-titre); font-variation-settings: "SOFT" 100;
+  box-shadow: 0 0 0 2px #EAD8B9, 0 0 0 3.5px var(--bronze), 0 8px 16px -4px rgba(0,0,0,.5); }
+.cm-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cm-photo svg { width: 64%; height: 64%; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
+.cm-nom { flex: 1; min-width: 0; display: grid; gap: 1px; align-self: center; }
+.cm-nom b { font: 700 clamp(18px, 5.4cqw, 25px)/1.08 var(--f-titre); letter-spacing: -0.01em; color: var(--encre-sur-nuit); overflow-wrap: anywhere; margin-bottom: 3px; text-shadow: 0 1px 2px rgba(0,0,0,.35); }
+.cm-nom span { font: 400 var(--t-meta)/1.3 var(--f-texte); color: var(--sable); }
+.cm-nom .cm-date { white-space: nowrap; }
+.cm-nom .cm-num { font-size: max(15px, min(var(--t-meta), 4.6cqw)); white-space: nowrap; font-weight: 700; letter-spacing: .04em; color: var(--encre-sur-nuit); font-variant-numeric: tabular-nums; }
+.cm-qr { flex: none; display: block; width: min(27cqw, 124px); height: min(27cqw, 124px); padding: min(1.6cqw, 7px); background: #fff; border: 0; border-radius: min(3cqw, 13px); cursor: zoom-in;
+  box-shadow: 0 0 0 1px rgba(216,195,165,.55), 0 6px 14px -4px rgba(0,0,0,.45); }
+.cm-qr:disabled { cursor: default; opacity: 1; }
+.cm-qr img, .cm-qr > div { width: 100% !important; height: 100% !important; display: block; border-radius: 4px; }
+/* !important ci-dessus : le composant QR pose une taille en ligne ; ici le code remplit son cadre blanc. */
+.cm-qr:focus-visible { outline: 3px solid var(--sable); outline-offset: 3px; }
+.cm-sans-qr { flex: none; width: min(27cqw, 124px); min-height: min(27cqw, 124px); box-sizing: border-box; display: grid; place-content: center; justify-items: center; gap: 6px; text-align: center;
+  padding: 8px; border-radius: min(3cqw, 13px); border: 1.5px dashed rgba(216,195,165,.45); font: 600 var(--t-meta)/1.25 var(--f-texte); color: var(--encre-sur-nuit); }
+.cm-sans-qr svg { width: 24px; height: 24px; fill: none; stroke: var(--sable); stroke-width: var(--icone-trait); stroke-linecap: round; }
+.cm-annee { flex: none; align-self: flex-end; font: 700 clamp(30px, 10cqw, 46px)/.9 var(--f-titre); letter-spacing: -0.01em;
+  background: linear-gradient(180deg, #F6E9D2 0%, #E0C7A0 55%, #C8A77C 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 /* ---------- Champ village (suggestions) ---------- */
 .champ.village { position: relative; }
