@@ -1,12 +1,16 @@
 'use client';
 // Cagnottes de recueillement (décès) : ouverture avec un référent membre, dons sur place, sorties d'argent
-// validées par le président ET le trésorier, puis notées payées par la trésorerie. Tout est tracé.
+// sur la règle unique du double accord (fin1) : la présidence ET la trésorière, l'accord de celui qui propose compte pour
+// son rôle, personne ne donne les deux ; puis notées payées par la trésorerie. Tout est tracé.
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { ENVELOPPES, nomEnveloppe } from '@/lib/rubriques';
 import { Chargement, Feuille, Ico, eur, messageErreur, useAdmin, type R } from '../outils';
 import { dateFr } from './commun';
 import ChoixMembre from '../ChoixMembre';
+import { peutDecider, placeArgent, texteAttente, type Sortie } from './accords';
+
+const sortieCagnotte = (s: R): Sortie => ({ enAttente: s.statut === 'a_valider', double: true, propose: s.demande_par, presidence: s.president_par, tresorerie: s.tresorier_par });
 
 const MOYENS: [string, string][] = [['especes', 'Espèces'], ['cheque', 'Chèque'], ['virement', 'Virement'], ['carte_bancaire', 'Carte bancaire']];
 const STATUTS: Record<string, string> = { a_valider: 'À valider', validee: 'Validée, à payer', payee: 'Payée', refusee: 'Refusée' };
@@ -83,7 +87,7 @@ function FormCagnotte({ fermer, fini }: { fermer: () => void; fini: (slug: strin
 
 function DetailCagnotte({ slug, retour }: { slug: string; retour: () => void }) {
   const sb = createClient();
-  const { moi, tresorerie, gouv } = useAdmin();
+  const { moi, tresorerie, finances } = useAdmin();
   const [e, setE] = useState<R | null>(null);
   const [sorties, setSorties] = useState<R[]>([]);
   const [dons, setDons] = useState<R[]>([]);
@@ -133,7 +137,7 @@ function DetailCagnotte({ slug, retour }: { slug: string; retour: () => void }) 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <a className="btn o sm" href={`/cagnotte/${e.slug}`} target="_blank" rel="noopener">Voir la page</a>
           <button className="btn o sm" onClick={() => navigator.clipboard?.writeText(lien).then(() => setMsg('Lien copié.'))}>Copier le lien</button>
-          {(gouv || tresorerie) && <button className="btn o sm" onClick={clore}>{e.statut === 'close' ? 'Rouvrir' : 'Clore la cagnotte'}</button>}
+          {finances && <button className="btn o sm" onClick={clore}>{e.statut === 'close' ? 'Rouvrir' : 'Clore la cagnotte'}</button>}
         </div>
       </div>
       <h2 className="fin-h2" style={{ marginTop: 0 }}>{e.titre}</h2>
@@ -154,20 +158,21 @@ function DetailCagnotte({ slug, retour }: { slug: string; retour: () => void }) 
       </div>
 
       <h3 className="fin-h2">Sorties d’argent</h3>
-      {!fonction || !['president', 'tresorier'].includes(fonction) ? <p className="small muted" style={{ margin: 0 }}>Les validations sont faites par le président et le trésorier, depuis leur propre compte.</p> : null}
+      {!placeArgent(fonction) ? <p className="small muted" style={{ margin: 0 }}>Chaque sortie demande deux accords, la présidence et la trésorière, chacune depuis son propre compte.</p> : null}
       {!sorties.length ? <p className="panneau muted" style={{ margin: 0 }}>Aucune sortie demandée.</p> : (
         <ul className="fin-campagnes">{sorties.map((s) => (
           <li key={s.id}>
             <div><b>{eur(s.montant)} · {nomEnveloppe(s.enveloppe)}</b>
               <span className="muted">{s.mode === 'facture' ? 'Paiement d’une facture' : 'Virement au référent'} à {s.beneficiaire}{s.motif ? ` · ${s.motif}` : ''} · demandée le {dateFr(s.demande_le)}</span>
-              <span className="small">Président : {s.president_le ? `validé le ${dateFr(s.president_le)}` : 'en attente'} · Trésorier : {s.tresorier_le ? `validé le ${dateFr(s.tresorier_le)}` : 'en attente'}{s.refus_motif ? ` · Refus : ${s.refus_motif}` : ''}{s.paye_le ? ` · payée le ${dateFr(s.paye_le)}` : ''}</span></div>
+              <span className="small">Présidence : {s.president_le ? `accord le ${dateFr(s.president_le)}` : 'en attente'} · Trésorerie : {s.tresorier_le ? `accord le ${dateFr(s.tresorier_le)}` : 'en attente'}{s.refus_motif ? ` · Refus : ${s.refus_motif}` : ''}{s.paye_le ? ` · payée le ${dateFr(s.paye_le)}` : ''}</span>
+              {s.statut === 'a_valider' && <span className="small" role="status"><b>{texteAttente(sortieCagnotte(s), moi)}</b></span>}</div>
             <span className={`fin-pastille ${s.statut === 'payee' ? 'ok' : s.statut === 'refusee' ? 'err' : 'att'}`}>{STATUTS[s.statut] ?? s.statut}</span>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {s.statut === 'a_valider' && ((fonction === 'president' && !s.president_par) || (fonction === 'tresorier' && !s.tresorier_par)) && (<>
-                <button className="btn sm" onClick={() => faire(sb.rpc('valider_sortie_cagnotte', { p_sortie: s.id, p_accord: true }), 'Votre validation est enregistrée.')}>Valider</button>
+              {peutDecider(sortieCagnotte(s), moi) && (<>
+                <button className="btn sm" onClick={() => faire(sb.rpc('valider_sortie_cagnotte', { p_sortie: s.id, p_accord: true }), 'Votre accord est enregistré.')}>Accorder</button>
                 <button className="btn o sm" onClick={() => { const m = prompt('Motif du refus (facultatif)') ?? ''; faire(sb.rpc('valider_sortie_cagnotte', { p_sortie: s.id, p_accord: false, p_motif: m }), 'Sortie refusée.'); }}>Refuser</button>
               </>)}
-              {s.statut === 'validee' && tresorerie && <button className="btn sm" onClick={() => faire(sb.rpc('marquer_sortie_payee', { p_sortie: s.id }), 'Sortie notée payée.')}>Noter payée</button>}
+              {s.statut === 'validee' && finances && <button className="btn sm" onClick={() => faire(sb.rpc('marquer_sortie_payee', { p_sortie: s.id }), 'Sortie notée payée.')}>Noter payée</button>}
             </div>
           </li>))}
         </ul>
@@ -236,12 +241,13 @@ function FeuilleDon({ cagnotte, fermer, faire }: { cagnotte: R; fermer: () => vo
 
 function FeuilleSortie({ cagnotte, fermer, faire }: { cagnotte: R; fermer: () => void; faire: Faire }) {
   const sb = createClient();
+  const { moi } = useAdmin();
   const [v, setV] = useState({ enveloppe: 'obseques', montant: '', mode: 'facture', beneficiaire: '', motif: '' });
   const m = Number(v.montant.replace(',', '.'));
   const ok = m > 0 && (v.mode === 'virement_referent' || v.beneficiaire.trim().length >= 2);
   return (
     <Feuille titre="Demander une sortie d’argent" ouverte fermer={fermer}
-      pied={<button className="btn xl plein" disabled={!ok} onClick={async () => { if (await faire(sb.rpc('demander_sortie_cagnotte', { p_cagnotte: cagnotte.id, p_enveloppe: v.enveloppe, p_montant: m, p_mode: v.mode, p_beneficiaire: v.beneficiaire.trim(), p_motif: v.motif.trim() }), 'Demande enregistrée : elle attend la validation du président et du trésorier.')) fermer(); }}>Envoyer pour validation</button>}>
+      pied={<button className="btn xl plein" disabled={!ok} onClick={async () => { if (await faire(sb.rpc('demander_sortie_cagnotte', { p_cagnotte: cagnotte.id, p_enveloppe: v.enveloppe, p_montant: m, p_mode: v.mode, p_beneficiaire: v.beneficiaire.trim(), p_motif: v.motif.trim() }), placeArgent(moi?.fonction_bureau) ? 'Demande enregistrée : votre proposition vaut l’accord de votre rôle ; il manque l’autre accord.' : 'Demande enregistrée : elle attend l’accord de la présidence et de la trésorière.')) fermer(); }}>Envoyer pour validation</button>}>
       <div className="ad-pile">
         <fieldset className="ad-fs"><legend className="lab">Enveloppe</legend><div className="puces">{ENVELOPPES.map(([k, t]) => <button key={k} type="button" className="puce-choix" aria-pressed={v.enveloppe === k} onClick={() => setV({ ...v, enveloppe: k })}>{t}</button>)}</div></fieldset>
         <label className="champ"><span>Montant (€)</span><input className="input" inputMode="decimal" value={v.montant} onChange={(e) => setV({ ...v, montant: e.target.value.replace(/[^\d,.]/g, '') })} /></label>

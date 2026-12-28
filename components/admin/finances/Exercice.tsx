@@ -63,7 +63,7 @@ export function CartesARenouveler() {
   );
 }
 
-/** Exercices : en cours, clos ; clôture par le gouvernement après la dernière journée. */
+/** Exercices : en cours, clos ; clôture par la trésorerie ou la présidence (fin1) après la dernière journée. */
 export function Exercices() {
   const sb = createClient();
   const [liste, setListe] = useState<R[] | null>(null);

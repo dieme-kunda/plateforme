@@ -62,6 +62,16 @@ export default function Argent({ dossier, recharger }: { dossier: R; recharger: 
   );
 }
 
+// fin1 : règle unique du double accord. La base dit ce qu'on attend (attente) et si c'est à moi de décider
+// (a_moi_de_decider) ; sur une base d'avant fin1, on retombe sur l'affichage « présidence oui / trésorerie … ».
+const QUI: Record<string, string> = { presidence: 'la présidence', tresorerie: 'la trésorière', presidence_tresorerie: 'la présidence et de la trésorière' };
+function attenteDeuil(m: R): string {
+  if (!m.attente) return `à décider (présidence ${m.accord_presidence ? 'oui' : '…'}, trésorerie ${m.accord_tresorerie ? 'oui' : '…'})`;
+  const lui = `en attente de l’accord de ${QUI[m.attente] ?? 'l’autre partie'}`;
+  if (m.propose_par_moi && m.attente !== 'presidence_tresorerie') return `votre proposition vaut l’accord de ${m.attente === 'presidence' ? 'la trésorerie' : 'la présidence'}, ${lui}`;
+  return lui;
+}
+
 function Mouvements({ c, fait }: { c: R; fait: () => void }) {
   const sb = createClient();
   const decider = async (m: R, oui: boolean) => {
@@ -69,7 +79,7 @@ function Mouvements({ c, fait }: { c: R; fait: () => void }) {
     if (!oui) { motif = window.prompt('Pourquoi refuser ?') ?? ''; if (!motif.trim()) return; }
     const { data, error } = await sb.rpc('deuil_decider', { p_mouvement: m.id, p_accord: oui, p_motif: motif });
     if (error) { toast(msg(error), { type: 'err' }); return; }
-    toast(data === 'decide' ? 'Décision prise : la sortie est accordée.' : data === 'refuse' ? 'Sortie refusée.' : 'Votre accord est noté ; il faut encore celui de l’autre partie (présidence ou trésorerie).'); fait();
+    toast(data === 'decide' ? 'Décision prise : la sortie est accordée.' : data === 'refuse' ? 'Sortie refusée.' : (m.attente === 'presidence_tresorerie' ? 'Votre accord est noté ; il faut encore celui de l’autre partie (présidence ou trésorière).' : 'Votre accord est noté.')); fait();
   };
   const annuler = async (m: R) => {
     const motif = window.prompt('Pourquoi annuler cette ligne ? (le reçu reste dans le registre)') ?? '';
@@ -86,7 +96,7 @@ function Mouvements({ c, fait }: { c: R; fait: () => void }) {
           <li key={m.id} className={`s-${m.statut}`}>
             <span><b>{m.sens === 'entree' ? '+' : '−'} {eurD(m.montant)}</b> {NATURES_ARGENT[m.nature] ?? m.nature}{m.nature === 'depense' && m.au_profit_famille ? ' au profit de la famille' : ''}{m.origine ? ` · ${m.origine}` : ''}</span>
             <small>{m.recu ? `${m.recu} · ` : ''}{new Date(m.le).toLocaleDateString('fr-FR')} · {m.saisi_par}{m.confie_a === 'famille' ? ' · remis à la famille' : ''}{m.accord_montrer ? ' · montant visible de la famille' : ''}
-              {m.statut === 'a_decider' ? ` · à décider (présidence ${m.accord_presidence ? 'oui' : '…'}, trésorerie ${m.accord_tresorerie ? 'oui' : '…'})` : m.statut === 'annule' ? ` · annulé : ${m.motif_refus}` : m.statut === 'refuse' ? ` · refusé : ${m.motif_refus}` : m.statut === 'decide' ? ' · décidé' : ''}</small>
+              {m.statut === 'a_decider' ? ` · ${attenteDeuil(m)}` : m.statut === 'annule' ? ` · annulé : ${m.motif_refus}` : m.statut === 'refuse' ? ` · refusé : ${m.motif_refus}` : m.statut === 'decide' ? ' · décidé' : ''}</small>
             <span className="dl-mvt-actions">
               {m.a_moi_de_decider && <><button type="button" className="btn sm" onClick={() => decider(m, true)}>Accorder</button><button type="button" className="btn o sm" onClick={() => decider(m, false)}>Refuser</button></>}
               {(m.statut === 'enregistre' || m.statut === 'a_decider') && <button type="button" className="lien" onClick={() => annuler(m)}>Annuler la ligne</button>}
@@ -156,14 +166,14 @@ function FormSortie({ caisse, fait }: { caisse: R; fait: () => void }) {
     const { error } = await sb.rpc('deuil_noter_sortie', args);
     if (error && args.p_famille && (error.code === 'PGRST202' || error.code === '42883')) { setErr('Pour une dépense au profit de la famille, choisissez « Remboursement à la famille » ou « Soulagement de la famille » : deux accords.'); return; }
     if (error) { setErr(msg(error)); return; }
-    toast(famille ? 'Proposition notée : la présidence et la trésorerie décident.' : 'Dépense notée. Si le bénéficiaire est la famille, elle attend les deux accords (voir le détail).'); fait();
+    toast(famille ? 'Proposition notée : votre proposition vaut l’accord de votre rôle, il manque l’autre accord (présidence ou trésorière).' : 'Dépense notée. Si elle va à la famille, ou à partir de 150 €, elle attend les deux accords (voir le détail).'); fait();
   };
   return (
     <form className="ad-pile" onSubmit={(e) => { e.preventDefault(); envoyer(); }}>
       <div className="puces" role="group" aria-label="Nature de la sortie">
         {(['depense', 'remboursement', 'soulagement'] as const).map((k) => <button key={k} type="button" className="puce-choix" aria-pressed={f.nature === k} onClick={() => setF({ ...f, nature: k })}>{NATURES_ARGENT[k]}</button>)}
       </div>
-      <p className="small">{!famille ? 'Une dépense payée à un tiers pour la caisse (courses, location…) : gardez le ticket.' : 'Argent versé ou rendu à la famille : sur décision, deux accords, la présidence et la trésorerie, et jamais la personne qui propose.'}</p>
+      <p className="small">{!famille ? 'Une dépense payée à un tiers pour la caisse (courses, location…) : gardez le ticket. À partir de 150 €, elle demande aussi deux accords, la présidence et la trésorière.' : 'Argent versé ou rendu à la famille : sur décision, deux accords, la présidence et la trésorière. Votre proposition vaut l’accord de votre rôle ; personne ne donne les deux.'}</p>
       <label className="champ"><span>Montant (€)</span><input className="input" inputMode="decimal" required value={f.montant} onChange={(e) => setF({ ...f, montant: e.target.value })} /></label>
       <label className="champ"><span>À qui va l’argent</span><input className="input" required value={f.beneficiaire} maxLength={160} onChange={(e) => setF({ ...f, beneficiaire: e.target.value })} /></label>
       <label className="champ"><span>Pourquoi</span><input className="input" value={f.motif} maxLength={300} onChange={(e) => setF({ ...f, motif: e.target.value })} /></label>

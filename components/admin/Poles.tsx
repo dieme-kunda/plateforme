@@ -176,7 +176,7 @@ function PageActivitesPole({ pole, vue, sous, retourListe }: { pole: string; vue
 /* ---------------------------------------------------------------- Tableau d'un pôle */
 function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demande?: string; vue: Vue; retourListe?: boolean }) {
   const sb = createClient();
-  const { aller, gouv, poles, tresorerie } = useAdmin();
+  const { aller, gouv, poles, finances } = useAdmin();
   const noms = useNomsPoles();
   const [v, setV] = useState<R | null>(null);
   const [err, setErr] = useState('');
@@ -294,7 +294,7 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
 
         {!['communication', 'finances'].includes(pole) && <RessourcesPole pole={pole} />}
 
-        {(gouv || tresorerie || moi?.dirige) && <DepensesPole pole={pole} />}
+        {(gouv || finances || moi?.dirige) && <DepensesPole pole={pole} />}{/* fin1 : finances_pole() — direction, trésorerie, présidence ; le gouvernement voit les totaux */}
 
         <Demandes dans={dans} />
       </>)}

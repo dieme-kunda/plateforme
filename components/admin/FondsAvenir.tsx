@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
-import { Chargement, Feuille, Vide, messageErreur, type R } from './outils';
+import { Chargement, Feuille, Vide, messageErreur, useAdmin, type R } from './outils';
+import { placeArgent } from './finances/accords';
 import { CRITERES, STATUTS_AIDE, euros, libStatut, libType, mensualite, nombre, resteACharge, tonStatut, type Aide } from '@/components/avenir/commun';
 import '@/components/avenir/avenir.css';
 import { confirmer } from '@/components/Confirmer';
@@ -202,16 +203,19 @@ function Decision({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
 }
 
 function Versements({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
+  // fin1 : la règle unique du double accord. Qui prépare et qui valide : l'un de la présidence, l'autre de la trésorerie.
+  const { moi } = useAdmin();
+  const place = placeArgent(moi?.fonction_bureau);
   const [part, setPart] = useState(Number(d.montant_aide) > 0 ? 'aide' : 'pret');
   const [montant, setMontant] = useState(''); const [presta, setPresta] = useState(d.prestataire ?? ''); const [ref, setRef] = useState('');
   return (
     <section className="panneau ad-pile">
       <h3 style={{ margin: 0 }}>Versement au prestataire</h3>
-      <p className="small" style={{ margin: 0 }}>Virement direct à l’auto-école, l’école, le bailleur ou le fournisseur, sur facture ou devis signé, en une ou deux fois. Jamais d’espèces. Une deuxième personne (président ou trésorerie) valide.</p>
+      <p className="small" style={{ margin: 0 }}>Virement direct à l’auto-école, l’école, le bailleur ou le fournisseur, sur facture ou devis signé, en une ou deux fois. Jamais d’espèces. Deux accords : la personne qui prépare et celle qui valide sont l’une de la présidence, l’autre de la trésorerie.</p>
       {(d.versements ?? []).map((v: R) => (
         <div key={v.id} className="av-vote"><b>{v.part === 'aide' ? 'Part donnée' : 'Part prêtée'} · {euros(v.montant)} → {v.prestataire}</b>
           <span>Préparé par {v.prepare_par}{v.valide_le ? ` · validé par ${v.valide_par} le ${fmtDate(v.valide_le, { dateStyle: 'short' })}` : ''}</span>
-          {!v.valide_le && (v.prepare_moi ? <span className="small">En attente de la validation d’une autre personne.</span> : <button className="btn sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={() => agir('valider_versement_avenir', { p_versement: v.id }, 'Versement validé.')}>Valider ce versement</button>)}
+          {!v.valide_le && (v.prepare_moi ? <span className="small">En attente de l’accord de {place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span> : !place ? <span className="small">En attente de la validation (présidence ou trésorière).</span> : <button className="btn sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={() => agir('valider_versement_avenir', { p_versement: v.id }, 'Versement validé.')}>Valider ce versement</button>)}
         </div>))}
       <div className="puces" role="radiogroup" aria-label="Part">
         {Number(d.montant_aide) > 0 && <button type="button" className="puce-choix" aria-pressed={part === 'aide'} onClick={() => setPart('aide')}>Part donnée ({euros(d.montant_aide)})</button>}
@@ -222,7 +226,7 @@ function Versements({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
         <label className="champ"><span>Payé à</span><input className="input" value={presta} onChange={(e) => setPresta(e.target.value)} /></label>
       </div>
       <label className="champ"><span>Référence (facture, devis)</span><input className="input" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
-      <button className="btn" disabled={envoi || nombre(montant) <= 0 || !presta.trim()} onClick={() => agir('preparer_versement_avenir', { p_id: d.id, p_part: part, p_montant: nombre(montant), p_prestataire: presta, p_reference: ref || null }, 'Versement préparé : il attend la validation d’une deuxième personne.')}>Préparer le versement</button>
+      {place && <button className="btn" disabled={envoi || nombre(montant) <= 0 || !presta.trim()} onClick={() => agir('preparer_versement_avenir', { p_id: d.id, p_part: part, p_montant: nombre(montant), p_prestataire: presta, p_reference: ref || null }, 'Versement préparé : il attend l’accord de l’autre partie (présidence ou trésorière).')}>Préparer le versement</button>}
     </section>
   );
 }
