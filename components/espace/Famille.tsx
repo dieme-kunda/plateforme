@@ -271,7 +271,7 @@ export function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lign
     ['Ma situation', [['Aujourd’hui', ACTIVITES.find(([k]) => k === p.activite)?.[1]], ['Logement', LOGEMENTS.find(([k]) => k === p.logement)?.[1]]]],
     ['Ce que j’apporte', [['Langues', liste(p.langues_codes, langues, p.langues)], ['Métier', p.metier], ['Compétences', liste(p.competences_codes, comp, p.competences)],
       ['Disponibilités', liste(p.disponibilites_codes, DISPOS, p.disponibilites)], ['Je peux apporter', liste(p.apport_codes, APPORTS, p.apport)]]],
-    ['Mes choix', [['Apparaître dans le répertoire', oui(p.visible_annuaire)], ['Photos et vidéos', oui(p.consentement_image)], ['Nouvelles par e-mail', oui(p.consentement_nouvelles)],
+    ['Mes choix', [['Dans le répertoire des membres', estMineurDate(p.date_naissance) ? 'Non (mineur : visible de ma famille seulement)' : 'Oui, comme chaque membre adulte'], ['Photos et vidéos', oui(p.consentement_image)], ['Nouvelles par e-mail', oui(p.consentement_nouvelles)],
       ['Partage avec les pôles', p.consentement_poles_le ? `Oui, depuis le ${fmtDate(p.consentement_poles_le, { dateStyle: 'long' })}` : 'Non'],
       ['Charte signée le', p.charte_signee_le && fmtDate(p.charte_signee_le, { dateStyle: 'long' })]]],
   ];

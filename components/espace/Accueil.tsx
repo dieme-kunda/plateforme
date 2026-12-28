@@ -15,6 +15,9 @@ import { BandeauCarte } from './Paiements';
 import { BoutonDeces } from './Demandes';
 import { UneEspace } from './ui';
 import DeuilAccueil from '@/components/deuil/DeuilAccueil';
+// Refonte (D) : « X a rejoint la maison » et les bonnes nouvelles annoncées par les familles (rien sans le socle)
+import Arrivees from './Arrivees';
+import BonnesNouvelles from './demande/BonnesNouvelles';
 
 /** Activer les notifications sur ce téléphone (nouvelles activités, sorties, réponses de la maison). */
 export function Notifications({ toujours }: { toujours?: boolean }) {
@@ -212,7 +215,13 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
           </>)}
         </section>)}
 
+      {/* Refonte (D) : les nouveaux membres (coucou, message) */}
+      <Arrivees prenom={p.prenom} />
+
       <UneEspace liste={actus} ouvrirEvenement={(e) => ouvrirActivite(e.slug)} ouvrirOffre={() => aller('demandes')} ouvrirAnnonce={() => aller('actualites')} />
+
+      {/* Refonte (D) : les bonnes nouvelles des familles, « Je serai présent », « Ajouter à mon agenda » */}
+      <BonnesNouvelles moi={p.id} />
 
       <PourMoi aller={aller} absente={() => setPourMoiActif(false)} />
 

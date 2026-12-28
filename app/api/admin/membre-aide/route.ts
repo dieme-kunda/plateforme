@@ -59,7 +59,8 @@ export async function POST(req: Request) {
   const champs = {
     prenom, nom, telephone: telephone || null, date_naissance: naissance, ville: ville || null,
     saisie_aidee_par: a.id, charte_signee_le: new Date().toISOString(), charte_signature: 'papier (signée devant le secrétariat)',
-    visible_annuaire: false, telephone_visible: false, consentement_rgpd: true,
+    // Décision du président (28/12, 2 h 23) : tout adulte inscrit apparaît au répertoire (interne) ; le téléphone reste caché
+    visible_annuaire: true, telephone_visible: false, consentement_rgpd: true,
   };
   // La fiche profils est créée par le déclencheur de la base à la création du compte ; on la complète.
   let maj = await adm.from('profils').update(champs).eq('id', id).select('id, numero_membre');
