@@ -148,7 +148,7 @@ export function EcranNotifications({ p, recharger }: { p: R; recharger: () => Pr
                 <label className="champ"><span>Sonneries par jour, au plus</span>
                   <select className="input" value={r.plafond_jour} onChange={(e) => general({ plafond_jour: Number(e.target.value) })}>
                     {[1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
-                <small className="muted">Au-delà, le reste va dans le résumé de 18 h.</small>
+                <small className="muted">Au-delà, le reste va dans le résumé de 18 h. Les messages privés et les réponses à vos demandes passent toujours.</small>
               </div></li>
             </ul>
           </section>
