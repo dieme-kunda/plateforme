@@ -29,11 +29,12 @@ export async function POST(req: Request) {
   const liste = (data ?? []) as { bucket: string; chemin: string; raison: string }[];
   const { data: mode } = await sb.from('reglages').select('valeur').eq('cle', 'menage_mode').maybeSingle();
   const essai = (mode?.valeur ?? 'essai') !== 'reel';
-  // Période d'essai terminée (demo_visible_membres = 'non') : plus aucune inscription d'essai ne doit rester
+  // Période d'essai terminée (demo_visible_membres autre que « oui ») : plus aucune inscription d'essai ne doit rester
   // (la base les efface déjà au changement de réglage ; ceci rattrape tout reste). Sans la fonction : rien.
   let essais = 0;
   const { data: demo } = await sb.from('reglages').select('valeur').eq('cle', 'demo_visible_membres').maybeSingle();
-  if (demo?.valeur === 'non') { const { data: n, error: ep } = await sb.rpc('purger_inscriptions_essai'); if (!ep) essais = Number(n ?? 0); }
+  // même règle que la base (_demo_membres) : tout sauf « oui » masque la démo
+  if ((demo?.valeur ?? 'oui') !== 'oui') { const { data: n, error: ep } = await sb.rpc('purger_inscriptions_essai'); if (!ep) essais = Number(n ?? 0); }
   const PIECES_MESSAGES = ['vocaux', 'pieces_messages'];
   const aEffacer = essai ? liste.filter((f) => PIECES_MESSAGES.includes(f.bucket)) : liste;
   if (essai && !aEffacer.length) return NextResponse.json({ essai: true, fichiers: liste.length, inscriptions_essai: essais });
