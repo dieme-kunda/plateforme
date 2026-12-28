@@ -357,6 +357,10 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
   const echelle = toutVoir && taille.w > 0 && largeur > 0 ? Math.min(1, (largeur - 2) / taille.w) : 1;
   const reduit = echelle < 0.98;
 
+  // Dans le fromager d'un autre (son épouse…, aussi depuis le répertoire), sa propre carte ramène à son fromager ; jamais en back-office
+  const estMoi = (id: string) => !!centre && !vueEquipe && !!moi.current && id === moi.current;
+  const versMoi = () => { setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre(null); };
+
   const ouvrirCase = (c: Case) => {
     setMsg('');
     if (vueEquipe) return;
@@ -367,10 +371,7 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
     }
     const p = c.p;
     if (p.niveau === 'masque' || p.masque || (p.id === data?.racine && !centre)) return;
-    if (centre && !ancre && !vueEquipe && moi.current && p.id === moi.current) {
-      setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre(null);
-      return;
-    }
+    if (estMoi(p.id)) { versMoi(); return; }
     // Entré(e) dans la famille par le mariage (conjoint d'une personne du fromager, sans parents ici) : son arbre à lui, à elle
     if (p.id !== data?.racine && !sang.has(p.id) && (conjointsDe.get(p.id) ?? []).some((c) => sang.has(c)) && p.niveau !== 'mineur') {
       setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre({ id: p.id, nom: beauNom(p) || 'cette personne' });
@@ -405,9 +406,10 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
           <button type="button" className="puce-choix" aria-pressed={!toutVoir} onClick={() => setToutVoir(false)}>Agrandir</button>
         </div>
         {centre && !(ancre && depart) && <button type="button" className="btn o sm" onClick={() => { setCentre(null); setDeplies(new Set()); }}>Revenir à mon fromager</button>}
-        {ancre && depart && centre && centre.id !== depart.id && <button type="button" className="btn o sm" onClick={() => { setCentre(depart); setDeplies(new Set()); }}>Revenir à {depart.nom}</button>}
+        {ancre && depart && centre?.id !== depart.id && <button type="button" className="btn o sm" onClick={() => { setCentre(depart); setDeplies(new Set()); }}>Revenir à {depart.nom}</button>}
       </div>
-      {centre && <p className="fa-arbre-centre">Vous regardez le fromager de <b>{centre.nom}</b>.</p>}
+      {centre ? <p className="fa-arbre-centre">Vous regardez le fromager de <b>{centre.nom}</b>.</p>
+        : ancre && depart && <p className="fa-arbre-centre">Vous regardez <b>votre fromager</b>.</p>}
       <p className="small" style={{ margin: 0 }}>{toutVoir && reduit ? 'Tout le fromager tient dans l’écran : touchez une personne pour agrandir autour d’elle.' : 'Faites glisser le fromager de côté avec le doigt. Touchez une personne pour ouvrir sa fiche (qui l’a remplie, compléter, ajouter son enfant…), ou « Voir son fromager » pour ouvrir sa famille.'}</p>
       {msg && <p className="succes" role="status">{msg}</p>}
 
@@ -437,7 +439,7 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
                     onDeplier={() => setDeplies((d) => { const n = new Set(d); if (n.has(c.p.id)) n.delete(c.p.id); else n.add(c.p.id); return n; })}
                     bande={bande.get(c.p.id)} teinte={teinte.get(c.p.id)}
                     onFiche={onMembre && c.p.est_membre && c.p.id !== data.racine && c.p.niveau !== 'masque' && !c.p.masque ? () => onMembre(c.p, beauNom(c.p) || 'ce membre') : undefined}
-                    onVoirArbre={c.p.id === data.racine || c.p.niveau === 'masque' || c.p.masque ? undefined : () => { setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre({ id: c.p.id, nom: beauNom(c.p) || 'cette personne' }); }} />)}
+                    onVoirArbre={c.p.id === data.racine || c.p.niveau === 'masque' || c.p.masque ? undefined : () => { if (estMoi(c.p.id)) { versMoi(); return; } setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre({ id: c.p.id, nom: beauNom(c.p) || 'cette personne' }); }} />)}
                 </div>
               </div>))}
           </div>
