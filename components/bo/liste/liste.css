@@ -1,0 +1,122 @@
+/* La liste des demandes (maquette 05) : tuiles, vues, tableau groupé ; cartes de 3 lignes sur téléphone. Préfixe bo-l-. */
+.bo-liste { max-width: 1120px; }
+
+/* Tuiles */
+.bo-l-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.bo-l-tuile { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 88px; padding: 14px 18px; border: 2px solid transparent;
+  border-radius: 20px; background: var(--blanc); box-shadow: var(--ombre-1); color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
+.bo-l-tuile:hover { border-color: var(--trait-fort); }
+.bo-l-tuile[aria-pressed=true] { border-color: var(--nuit); }
+.bo-l-tuile:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }
+.bo-l-tuile:disabled { cursor: default; }
+.bo-l-tuile-ic { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; }
+.bo-l-tuile-ic.t-appel { background: var(--ty-appel-f); color: var(--ty-appel); }
+.bo-l-tuile-ic.t-lire { background: var(--ty-lire-f); color: var(--ty-lire); }
+.bo-l-tuile-ic.t-urgence { background: var(--ty-urgence-f); color: var(--ty-urgence); }
+.bo-l-tuile .txt b { display: block; font-weight: 700; line-height: 1.3; }
+.bo-l-tuile .txt small { display: block; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.3; }
+.bo-l-tuile .nb { font: 700 36px/1 var(--f-titre); color: var(--nuit); }
+.bo-l-tuile .court { display: none; }
+
+/* Vues et filtres */
+.bo-l-barre { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-top: 18px; }
+.bo-l-vues, .bo-l-pilules { display: flex; gap: 8px; flex-wrap: wrap; }
+.bo-l-vue { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--trait-fort); border-radius: var(--r-rond);
+  background: var(--blanc); color: var(--encre); font: 600 var(--t-meta)/1.2 var(--f-texte); cursor: pointer; }
+.bo-l-vue:hover { border-color: var(--nuit); }
+.bo-l-vue[aria-pressed=true] { background: var(--nuit); border-color: var(--nuit); color: var(--encre-sur-nuit); }
+.bo-l-vue:focus-visible, .bo-l-actif:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }
+.bo-l-vue .nb, .bo-l-filtres .nb { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 6px; border-radius: var(--r-rond); background: var(--banco); color: var(--nuit); font: 700 15px/1 var(--f-texte); }
+.bo-l-vue[aria-pressed=true] .nb { background: var(--encre-sur-nuit); color: var(--nuit); }
+.bo-l-filtres { margin-left: auto; }
+.bo-l-actifs { list-style: none; margin: 12px 0 0; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.bo-l-actif { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 16px; border: 0; border-radius: var(--r-rond); background: var(--nuit);
+  color: var(--encre-sur-nuit); font: 600 var(--t-meta)/1.2 var(--f-texte); cursor: pointer; text-align: left; }
+.bo-l-actif .bo-i { width: 18px; height: 18px; }
+
+/* Tableau groupé */
+.bo-l-tableau { margin-top: 18px; background: var(--blanc); border-radius: 20px; box-shadow: var(--ombre-1); }
+.bo-l-cols, .bo-l-ligne { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1.2fr) 184px; gap: 16px; align-items: center; padding: 0 22px; }
+.bo-l-cols { min-height: 48px; font: 700 var(--t-meta)/1.2 var(--f-texte); color: var(--encre-2); border-bottom: 1px solid var(--trait); }
+.bo-l-groupe-t { position: sticky; top: 72px; z-index: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding: 14px 22px 10px; background: var(--kapok);
+  border-bottom: 1px solid var(--trait); border-top: 1px solid var(--trait); }
+.bo-l-groupe:first-of-type .bo-l-groupe-t { border-top: 0; }
+.bo-l-groupe-t h2 { margin: 0; font: 700 19px/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.bo-l-groupe-t p { margin: 0; font-size: var(--t-meta); color: var(--encre-2); }
+.bo-l-lignes { list-style: none; margin: 0; padding: 0; }
+.bo-l-ligne { position: relative; min-height: 84px; padding-top: 14px; padding-bottom: 14px; }
+.bo-l-ligne + .bo-l-ligne { border-top: 1px solid var(--trait); }
+.bo-l-ligne::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--bord, transparent); }
+.bo-l-ligne:hover { background: #FCFAF6; }
+.bo-l-qui { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.bo-l-qui > div { min-width: 0; }
+.bo-l-nom { font-weight: 700; line-height: 1.3; color: var(--encre); text-decoration: none; }
+.bo-l-nom::after { content: ""; position: absolute; inset: 0; z-index: 0; }
+.bo-l-nom:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bo-l-nom:focus-visible { outline: none; }
+.bo-l-nom:focus-visible::after { outline: 3px solid var(--bo-focus); outline-offset: -3px; border-radius: 4px; }
+.bo-l-quoi, .bo-l-pole { margin: 0; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.35; }
+.bo-l-quoi b { color: var(--encre); white-space: nowrap; }
+.bo-l-pole { color: var(--bronze-texte); font-weight: 600; }
+.bo-l-suivi { margin-top: 4px; }
+.bo-l-suivi .bo-qui { font-weight: 400; color: var(--encre-2); }
+.bo-l-ou { display: grid; gap: 8px; min-width: 0; }
+.bo-l-cestaqui { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.bo-l-cestaqui .bo-pastille { white-space: normal; }
+.bo-l-proch { display: grid; gap: 4px; justify-items: start; font-size: var(--t-meta); line-height: 1.4; color: var(--encre-2); min-width: 0; }
+.bo-l-proch b { font-size: 16px; color: var(--encre); }
+.bo-l-act { position: relative; z-index: 1; justify-self: end; }
+.bo-l-act .bo-btn { max-width: 184px; }
+.bo-l-pied { display: flex; justify-content: space-between; align-items: center; gap: 8px 16px; flex-wrap: wrap; padding: 10px 22px; font-size: var(--t-meta); color: var(--encre-2);
+  border-top: 1px solid var(--trait); }
+.bo-l-vide { padding: 28px 22px; display: grid; gap: 8px; }
+.bo-l-vide p { margin: 0; }
+.bo-l-vide-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.bo-l-erreur { margin: 16px 0 0; color: var(--laterite); font-weight: 600; }
+.bo-l-sq { margin-top: 18px; display: grid; gap: 10px; }
+.bo-l-sq i { display: block; height: 84px; border-radius: 16px; background: var(--banco); }
+
+/* Feuille des filtres */
+.bo-l-filtres-corps { display: grid; gap: 18px; }
+.bo-l-champ { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.bo-l-champ label, .bo-l-champ legend { font-weight: 700; padding: 0; margin-bottom: 8px; }
+.bo-l-champ label { margin-bottom: 0; }
+.bo-l-champ select { min-height: 48px; padding: 0 12px; border: 1.5px solid var(--trait-fort); border-radius: var(--r-champ); background: var(--blanc); font: 400 var(--t-texte)/1.2 var(--f-texte); color: var(--encre); max-width: 100%; }
+.bo-l-champ select:focus-visible, .bo-l-case input:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }
+.bo-l-case { display: flex; gap: 12px; align-items: flex-start; min-height: 48px; padding: 12px 14px; background: var(--blanc); border-radius: var(--r-champ); cursor: pointer; }
+.bo-l-case input { width: 24px; height: 24px; margin: 0; flex: none; accent-color: var(--nuit); }
+.bo-l-case small { display: block; font-size: var(--t-meta); color: var(--encre-2); }
+
+/* Moyen écran : les tuiles passent en colonne compacte */
+@media (max-width: 1100px) {
+  .bo-l-tuiles { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .bo-l-tuile { min-height: 72px; grid-template-columns: 44px minmax(0, 1fr) auto; padding: 10px 14px; }
+  .bo-l-tuile-ic { width: 44px; height: 44px; border-radius: 12px; }
+  .bo-l-tuile .nb { font-size: 30px; }
+}
+/* Téléphone et tablette : chaque ligne devient une carte de 3 lignes */
+@media (max-width: 900px) {
+  .bo-l-cols { display: none; }
+  .bo-l-tableau { background: transparent; box-shadow: none; border-radius: 0; }
+  .bo-l-groupe-t { position: static; background: transparent; border: 0; padding: 14px 2px 8px; }
+  .bo-l-lignes { display: grid; gap: 10px; }
+  .bo-l-ligne { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 16px 14px 20px; background: var(--blanc); border-radius: 18px; box-shadow: var(--ombre-1); overflow: hidden; }
+  .bo-l-ligne + .bo-l-ligne { border-top: 0; }
+  .bo-l-ligne::before { width: 6px; }
+  .bo-l-act { justify-self: stretch; }
+  .bo-l-act .bo-btn { width: 100%; max-width: none; min-height: 48px; }
+  .bo-l-act:empty { display: none; }
+  .bo-l-pied { padding: 14px 2px; border-top: 0; }
+  .bo-l-filtres { margin-left: 0; }
+}
+/* Petit téléphone : les 3 tuiles tiennent sur une ligne (le nombre, puis un mot court ; le titre complet reste lu par les lecteurs d'écran) */
+@media (max-width: 600px) {
+  .bo-l-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .bo-l-tuile { grid-template-columns: minmax(0, 1fr); grid-template-areas: "nb" "txt"; gap: 4px; min-height: 84px; padding: 10px 10px 12px; align-content: start; }
+  .bo-l-tuile-ic, .bo-l-tuile .txt small { display: none; }
+  .bo-l-tuile .nb { grid-area: nb; font-size: 28px; }
+  .bo-l-tuile .txt { grid-area: txt; }
+  .bo-l-tuile .txt b { font-size: 15px; line-height: 1.25; }
+  .bo-l-tuile .long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bo-l-tuile .court { display: inline; }
+}

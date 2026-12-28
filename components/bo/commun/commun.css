@@ -137,6 +137,8 @@
   .bo-carte-action.deux { display: flex; align-items: center; gap: 14px; }
   .bo-carte-action.deux > .bo-btn { flex: 1; width: auto; }
   .bo-carte-action.deux > .bo-lien { flex: none; padding: 0 6px; }
+  .bo-arrivee .bo-carte-action.deux { flex-wrap: wrap; }
+  .bo-arrivee .bo-carte-action.deux > .bo-btn { flex: 1 1 100%; }
 }
 
 /* ---------- Pastilles d'état ---------- */
