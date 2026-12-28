@@ -604,6 +604,14 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
         : 'C’est enregistré. La personne qui avait ajouté l’autre fiche confirmera depuis son espace que c’est la même personne.';
       signalerChangementFamille();
     }
+    // famille_proches (vérification du 28/12) : une valeur notée par un autre proche ne se remplace pas ;
+    // l'ancien formulaire le dit aussi, au lieu d'annoncer « Fiche mise à jour ».
+    if (initial && !note) {
+      const r = await sb.rpc('mes_desaccords');
+      const tenus = ((r.data as { de_moi?: boolean; personne_id?: string; libelle: string; le: string }[] | null) ?? [])
+        .filter((x) => x.de_moi && x.personne_id === initial.id && Date.now() - +new Date(x.le) < 120000);
+      if (tenus.length) note = `Pour ${tenus.map((x) => x.libelle).join(', ')}, une autre personne avait déjà noté autre chose : votre version lui est proposée et la fiche est « à vérifier ». Rien n’est remplacé en silence.`;
+    }
     setEnvoi(false);
     onFini(id, note);
   };
