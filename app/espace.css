@@ -55,7 +55,7 @@
 .es-bas { display: none; }
 @media (max-width: 959px) {
   .es-bas { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; bottom: 0; left: 0; right: 0; z-index: 45; background: rgba(255,255,255,.96); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-top: 1px solid var(--trait); padding: 6px 4px max(10px, env(safe-area-inset-bottom)); }
-  .es-bas button { background: none; border: 0; min-height: 56px; padding: 0; font: 600 14px/1.1 var(--f-texte); color: var(--encre-2); display: grid; justify-items: center; align-content: start; gap: 3px; cursor: pointer; }
+  .es-bas button { background: none; border: 0; min-height: 56px; padding: 0; font: 600 15px/1.1 var(--f-texte); letter-spacing: -0.01em; color: var(--encre-2); display: grid; justify-items: center; align-content: start; gap: 3px; cursor: pointer; }
   .es-bas .porte { width: 58px; height: 32px; border-radius: var(--r-rond); display: grid; place-items: center; position: relative; transition: background var(--m-court); }
   .es-bas button svg { width: var(--icone); height: var(--icone); stroke: currentColor; fill: none; stroke-width: var(--icone-trait); stroke-linecap: round; stroke-linejoin: round; }
   .es-bas button[aria-current=page] { color: var(--nuit); }
