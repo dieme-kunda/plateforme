@@ -15,7 +15,7 @@ import { fmtDate, carteValable } from '@/lib/donnees';
 import { type Aller, initialesDe, type Lignee, Picto, type R, texteLignee, URGENCE, URGENCE_TEL } from './base';
 import { Installer } from './Accueil';
 import { CompleterFiche } from './Famille';
-import { EcranActivites, EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
+import { EcranActivites, EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSonnerie, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
 import MesBesoins from '@/components/besoins/MesBesoins';
 import { ReglagesMessagerie } from './ReglagesMessagerie';
 
@@ -92,6 +92,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
       {ecran === 'securite' && <EcranSecurite p={p} recharger={recharger} />}
       {ecran === 'aidant' && <EcranAidant moiPersonne={moiP?.id ?? null} />}
       {ecran === 'activites' && <EcranActivites />}
+      {ecran === 'sonnerie' && <EcranSonnerie />}
     </>
   );
   return (

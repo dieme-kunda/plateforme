@@ -114,9 +114,17 @@ self.addEventListener('fetch', (e) => {
 self.addEventListener('push', (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { corps: e.data ? e.data.text() : '' }; }
-  e.waitUntil(self.registration.showNotification(d.titre || 'Diémé Kunda', {
-    body: d.corps || '', icon: '/img/icon-192.png', badge: '/img/icon-192.png', tag: d.tag, data: { url: d.url || '/espace' }, lang: 'fr',
-  }));
+  // notifications_activation (28/12) : le téléphone sonne et vibre (vibrate : Android ; l'iPhone suit ses propres réglages).
+  // renotify : une notification qui remplace une autre (même tag) sonne de nouveau. requireInteraction : seulement pour un deuil
+  // ou une urgence (la notification reste affichée jusqu'à ce qu'on la touche). Le son lui-même, c'est le téléphone qui le choisit.
+  const tag = d.tag || 'dk';
+  const options = {
+    body: d.corps || '', icon: '/img/icon-192.png', badge: '/img/icon-192.png', tag, renotify: true, silent: false,
+    vibrate: d.urgente ? [300, 120, 300, 120, 300] : [200, 100, 200], data: { url: d.url || '/espace' }, lang: 'fr',
+  };
+  if (d.urgente === true) options.requireInteraction = true;
+  e.waitUntil(self.registration.showNotification(d.titre || 'Diémé Kunda', options)
+    .catch(() => self.registration.showNotification(d.titre || 'Diémé Kunda', { body: d.corps || '', icon: '/img/icon-192.png', tag: d.tag, data: { url: d.url || '/espace' }, lang: 'fr' })));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

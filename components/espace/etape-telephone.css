@@ -1,0 +1,29 @@
+/* Étape « Ce téléphone sonne » (notifications_activation) : feuille du bas sur téléphone, panneau à droite sur ordinateur.
+   Texte jamais sous 15 px (--t-meta), cibles de 48 px, lisible à 360, 390 et 1440 px. */
+.es-feuille.et { display: grid; gap: 14px; align-content: start; }
+.es-feuille.et .es-feuille-tete { margin-bottom: 0; }
+.et-picto { width: 48px; height: 48px; border-radius: 50%; background: var(--mil-fond, var(--banco)); display: grid; place-items: center; }
+.et-picto svg { width: 26px; height: 26px; stroke: var(--nuit); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.es-feuille.et h2 { font: 700 var(--t-h3)/1.18 var(--f-titre); color: var(--nuit); margin: 0; outline: none; }
+.es-feuille.et p { margin: 0; font: 400 var(--t-texte)/1.5 var(--f-texte); color: var(--encre); }
+.et-fil { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.et-fil li { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--t-meta)/1.2 var(--f-texte); color: var(--encre-2);
+  padding: 6px 10px 6px 6px; border-radius: 999px; background: var(--blanc); box-shadow: var(--ombre-1); }
+.et-fil li span { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--banco); color: var(--nuit); font-size: var(--t-meta); }
+.et-fil li[aria-current=step] { color: var(--nuit); }
+.et-fil li[aria-current=step] span { background: var(--nuit); color: var(--encre-sur-nuit); }
+.et-fil li.fait span { background: var(--ok, #2f6b3a); color: #fff; }
+/* Les gestes : de gros numéros, une phrase chacun */
+.es-feuille.et ol.et-gestes { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; background: none; box-shadow: none; border-radius: 0; overflow: visible; }
+.es-feuille.et ol.et-gestes li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; background: var(--blanc); border-radius: var(--r-champ);
+  box-shadow: var(--ombre-1); padding: 12px 14px; font: 400 var(--t-texte)/1.45 var(--f-texte); color: var(--encre); border: 0; }
+.es-feuille.et ol.et-gestes li + li { border-top: 0; }
+.et-n { width: 36px; height: 36px; border-radius: 50%; background: var(--nuit); color: var(--encre-sur-nuit); display: grid; place-items: center; font: 700 var(--t-fort)/1 var(--f-titre); }
+.es-feuille.et ol.et-gestes svg { width: 22px; height: 22px; vertical-align: -5px; stroke: var(--nuit); fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.es-feuille.et .et-ensuite { font-size: var(--t-texte); color: var(--encre-2); }
+.et-actions { display: grid; gap: 10px; }
+.et-actions .btn { width: 100%; min-height: 52px; }
+.es-feuille.et .et-ok { background: var(--ok-bg, #e7f1e4); color: var(--encre); border-radius: var(--r-champ); padding: 12px 14px; font-weight: 600; }
+.es-feuille.et .lien { font-size: var(--t-texte); }
+.et-plus-tard { justify-self: center; }
+@media (min-width: 700px) { .es-feuille.et { padding-top: 22px; } }

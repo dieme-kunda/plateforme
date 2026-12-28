@@ -14,10 +14,11 @@ import { messageErreur } from '@/components/famille/commun';
 import { fmtDate } from '@/lib/donnees';
 import { type Aller, Picto, type R, URGENCE, URGENCE_TEL } from './base';
 import { Notifications as EtatTelephone } from './Accueil';
+import { envoyerNotificationTest } from '@/lib/push';
 import './moi.css';
 
-export type EcranMoi = 'notifications' | 'donnees' | 'supprimer' | 'securite' | 'aidant' | 'activites';
-export const ECRANS_MOI: EcranMoi[] = ['notifications', 'donnees', 'supprimer', 'securite', 'aidant', 'activites'];
+export type EcranMoi = 'notifications' | 'donnees' | 'supprimer' | 'securite' | 'aidant' | 'activites' | 'sonnerie';
+export const ECRANS_MOI: EcranMoi[] = ['notifications', 'donnees', 'supprimer', 'securite', 'aidant', 'activites', 'sonnerie'];
 const CONTACT = 'contactdiemekunda@gmail.com';
 
 /** La fonction n'existe pas (encore) en base : on montre le repli, pas une erreur. */
@@ -74,14 +75,17 @@ export function EcranNotifications({ p, recharger }: { p: R; recharger: () => Pr
       p_calme_debut: x.calme_debut ?? null, p_calme_fin: x.calme_fin ?? null, p_plafond_jour: x.plafond_jour ?? null,
     }), avant);
   };
+  // notifications_activation : « M'envoyer une notification de test » (envoyer_notification_test + envoi immédiat par
+  // /api/notifier/essai ; repli : notification_essai, dans les 2 minutes). L'essai sonne même la nuit : c'est vous qui le demandez.
   const essai = async () => {
     setEnvoi(true);
-    const { data, error } = await sb.rpc('notification_essai');
+    try {
+      const r = await envoyerNotificationTest(sb);
+      toast(!r.appareils ? 'Aucun téléphone n’est encore abonné : activez d’abord les notifications ci-dessus. La notification est dans la cloche.'
+        : r.direct ? 'C’est parti : elle arrive dans quelques secondes. Votre téléphone doit sonner ou vibrer.'
+        : 'C’est parti : elle arrive dans les 2 minutes. Elle est aussi dans la cloche.');
+    } catch (e: any) { toast(e?.message || 'L’essai n’a pas pu partir. Réessayez dans un instant.', { type: 'err' }); }
     setEnvoi(false);
-    if (error) { toast(absente(error) ? 'L’essai n’est pas encore disponible.' : messageErreur(error), { type: 'err' }); return; }
-    const n = Number((data as R)?.appareils ?? 0);
-    toast(n ? 'C’est parti : la notification arrive sur votre téléphone dans les 2 minutes. Elle est aussi dans la cloche.'
-      : 'Aucun téléphone n’est encore abonné : activez d’abord les notifications ci-dessus. La notification est dans la cloche.');
   };
 
   // Repli : SQL du lot pas encore appliqué → l'interrupteur d'avant (« Nouvelles par e-mail »)
@@ -100,7 +104,9 @@ export function EcranNotifications({ p, recharger }: { p: R; recharger: () => Pr
       <Titre t="Notifications et e-mails" d="Choisissez ce qui sonne sur votre téléphone et ce qui arrive par e-mail. Tout reste aussi dans la cloche, en haut de l’écran." />
       <section aria-labelledby="nt-tel"><p className="es-lab" id="nt-tel">Ce téléphone</p>
         <div className="moi-blocs"><EtatTelephone toujours /></div>
-        {!repli && <button type="button" className="btn o moi-essai" disabled={envoi} onClick={essai}>{envoi ? 'Envoi…' : 'M’envoyer une notification d’essai'}</button>}
+        {!repli && <button type="button" className="btn o moi-essai" disabled={envoi} onClick={essai}>{envoi ? 'Envoi…' : 'M’envoyer une notification de test'}</button>}
+        <ul className="moi-liste" style={{ marginTop: 12 }}><li><button type="button" onClick={() => { location.hash = 'moi/sonnerie'; }}>
+          <Picto n="cloche" /><span><b>Sonnerie, vibreur ou silencieux</b><small>Ça n’a pas sonné ? Les réglages du téléphone, pas à pas</small></span><Picto n="chevron" className="chev" /></button></li></ul>
       </section>
 
       {err && <p className="erreur" role="alert">{err}</p>}
@@ -157,6 +163,60 @@ export function EcranNotifications({ p, recharger }: { p: R; recharger: () => Pr
           <p className="moi-urgences" role="note">{r.urgences}</p>
         </>
       )}
+    </div>
+  );
+}
+
+/* ================================================================ Sonnerie, vibreur ou silencieux (notifications_activation) */
+/** Page d'aide simple : un site ne choisit pas la sonnerie, c'est le téléphone. Les gestes pour iPhone et Android, puis l'appli. */
+export function EcranSonnerie() {
+  const sb = useMemo(() => createClient(), []);
+  const [envoi, setEnvoi] = useState(false);
+  const ios = typeof navigator !== 'undefined' && (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+  const essai = async () => {
+    setEnvoi(true);
+    try {
+      const r = await envoyerNotificationTest(sb);
+      toast(!r.appareils ? 'Ce téléphone n’est pas encore abonné : activez d’abord les notifications (Moi, Notifications et e-mails).'
+        : r.direct ? 'C’est parti : elle arrive dans quelques secondes.' : 'C’est parti : elle arrive dans les 2 minutes.');
+    } catch (e: any) { toast(e?.message || 'L’essai n’a pas pu partir. Réessayez dans un instant.', { type: 'err' }); }
+    setEnvoi(false);
+  };
+  const iphone = (
+    <section aria-labelledby="so-ios" className="moi-sonnerie"><h3 id="so-ios">Sur iPhone</h3>
+      <ol className="moi-gestes">
+        <li>Ouvrez <b>Réglages</b>, puis <b>Notifications</b>.</li>
+        <li>Touchez <b>Diémé Kunda</b> dans la liste. Il n’y est pas ? Ajoutez d’abord l’icône à l’écran d’accueil et ouvrez-la une fois.</li>
+        <li>Activez <b>« Autoriser les notifications »</b>.</li>
+        <li>À <b>« Distribution »</b>, choisissez <b>« Immédiate »</b>, pas « Résumé programmé » (sinon elles attendent l’heure du résumé, sans sonner).</li>
+        <li>Activez <b>Sons</b> et cochez <b>Bannières</b> (et « Écran verrouillé »).</li>
+        <li>Vérifiez le <b>bouton silence</b> sur le côté du téléphone (ou le bouton Action) : en mode silence, l’iPhone vibre mais ne sonne pas.</li>
+        <li>Vérifiez la <b>Concentration</b> (la lune, « Ne pas déranger », Sommeil) : dans le Centre de contrôle, elle doit être éteinte, ou laisser passer Diémé Kunda.</li>
+      </ol>
+      <p className="muted small">Le son est celui des notifications de votre iPhone : un site ne peut pas en choisir un autre.</p>
+    </section>);
+  const android = (
+    <section aria-labelledby="so-and" className="moi-sonnerie"><h3 id="so-and">Sur Android</h3>
+      <ol className="moi-gestes">
+        <li>Le plus simple : quand une notification Diémé Kunda arrive, <b>appuyez longtemps</b> dessus.</li>
+        <li>Choisissez <b>« Par défaut »</b> (son et vibreur), ou <b>« Silencieux »</b> si vous préférez.</li>
+        <li>Sinon : <b>Paramètres</b>, <b>Applications</b> (ou <b>Notifications</b>), <b>Diémé Kunda</b> (ou <b>Chrome</b>), <b>Notifications</b>.</li>
+        <li>Là, réglez <b>Son</b>, <b>Vibreur</b> ou <b>Silencieux</b>, et autorisez l’affichage en haut de l’écran.</li>
+        <li>Vérifiez que <b>« Ne pas déranger »</b> est éteint, et que le volume des notifications n’est pas à zéro.</li>
+      </ol>
+    </section>);
+  return (
+    <div className="es-pile moi moi-ecran">
+      <Titre t="Sonnerie, vibreur ou silencieux" d="Diémé Kunda envoie la notification. C’est votre téléphone qui décide s’il sonne, s’il vibre ou s’il reste silencieux." />
+      {ios ? <>{iphone}{android}</> : <>{android}{iphone}</>}
+      <section aria-labelledby="so-app" className="moi-sonnerie"><h3 id="so-app">Dans l’appli</h3>
+        <p>Trop de sonneries ? Dans <b>Moi</b>, <b>Notifications et e-mails</b>, coupez une catégorie (par exemple les annonces) ou choisissez « Dans le résumé du soir ». Rien ne sonne la nuit (21 h – 8 h), sauf un deuil ou une urgence.</p>
+        <button type="button" className="btn o" onClick={() => { location.hash = 'moi/notifications'; }}>Régler mes notifications</button>
+      </section>
+      <section aria-labelledby="so-test" className="moi-sonnerie"><h3 id="so-test">Essayer</h3>
+        <p>Après un réglage, faites un essai : la notification arrive tout de suite, même la nuit.</p>
+        <button type="button" className="btn" disabled={envoi} onClick={essai}>{envoi ? 'Envoi…' : 'M’envoyer une notification de test'}</button>
+      </section>
     </div>
   );
 }

@@ -12,6 +12,8 @@ import { timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
 import { VAPID_PUBLIC } from '@/lib/push';
+// Une seule règle pour « sonne tout de suite » ('high') ou « peut attendre » ('normal') : lib/push-urgence.ts
+import { urgencePush } from '@/lib/push-urgence';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,6 +31,8 @@ type AEnvoyer = {
   desabonnement?: string | null;
   categorie?: string | null;
   urgente?: boolean | null;
+  /** notifications_activation : le type (deuil.*, message.*, resume.nuit…) pour la règle de sonnerie (lib/push-urgence.ts) */
+  type?: string | null;
 };
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || 'https://diemekunda.com').replace(/\/+$/, '');
@@ -141,10 +145,12 @@ export async function POST(req: Request) {
     let pousse = false, tous_expires = abonnements.length > 0;
     if (abonnements.length && prive) {
       // Sensible : le titre est déjà neutre en base ; on n'envoie pas non plus le texte sur l'écran verrouillé
-      const charge = JSON.stringify({ titre: n.titre, corps: n.sensible ? '' : (n.corps ?? ''), url: n.url || '/espace', tag: `dk-${n.id}` });
+      // notifications_activation : priorite et urgente servent au téléphone (vibreur, notification qui reste à l'écran pour un deuil)
+      const charge = JSON.stringify({ titre: n.titre, corps: n.sensible ? '' : (n.corps ?? ''), url: n.url || '/espace', tag: `dk-${n.id}`,
+        priorite: n.priorite ?? 1, urgente: !!(n.urgente ?? false) });
       for (const a of abonnements) {
         try {
-          await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, charge, { TTL: 86400, urgency: n.priorite === 2 ? 'high' : 'normal' });
+          await webpush.sendNotification({ endpoint: a.endpoint, keys: { p256dh: a.p256dh, auth: a.auth } }, charge, { TTL: 86400, urgency: urgencePush(n) });
           pousse = true; tous_expires = false;
         } catch (e: any) {
           if (e?.statusCode === 404 || e?.statusCode === 410) expires.add(a.endpoint); else tous_expires = false;

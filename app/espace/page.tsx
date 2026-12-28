@@ -31,6 +31,8 @@ import { usePresenceMoi } from '@/components/espace/messagerie';
 import { Organigramme } from '@/components/organigramme/Organigramme';
 import EspaceDeuil from '@/components/deuil/EspaceDeuil';
 import Coutumes from '@/components/deuil/Coutumes';
+// notifications_activation (28/12) : l'étape « écran d'accueil + notifications + essai », proposée tant que ce téléphone ne sonne pas
+import EtapeTelephone from '@/components/espace/EtapeTelephone';
 
 /* ================================================================ Page */
 export default function Espace() {
@@ -259,6 +261,7 @@ export default function Espace() {
       </nav>
 
       {menu && <Feuille onglet={groupe.k} aller={aller} fermer={fermerMenu} gouv={gouv} backOffice={backOffice} sortir={sortir} />}
+      <EtapeTelephone installEvt={installEvt} aller={aller} />
     </>
   );
 }

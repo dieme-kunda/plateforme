@@ -1,0 +1,25 @@
+/* « Qui reçoit les notifications » (#telephones) : texte jamais sous 15 px, lisible à 360, 390 et 1440 px. */
+.tn { display: grid; gap: 22px; max-width: 860px; }
+.tn-chiffre { background: var(--blanc); box-shadow: var(--ombre-1); border-radius: var(--r-carte); padding: 20px 22px; display: grid; gap: 8px; }
+.tn-chiffre p { margin: 0; font-size: var(--t-texte); line-height: 1.45; color: var(--encre); }
+.tn-grand { font: 400 var(--t-fort)/1.1 var(--f-titre) !important; color: var(--encre-2) !important; }
+.tn-grand b { font: 700 var(--t-h1)/1 var(--f-titre); color: var(--nuit); margin-right: 6px; }
+.tn-barre { height: 12px; border-radius: 999px; background: var(--banco); overflow: hidden; }
+.tn-barre span { display: block; height: 100%; background: var(--nuit); border-radius: 999px; min-width: 4px; }
+.tn-petit { font-size: var(--t-meta) !important; color: var(--encre-2) !important; }
+.tn-liste-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.tn-liste-tete h2 { margin: 0; font: 700 var(--t-h3)/1.2 var(--f-titre); color: var(--nuit); display: flex; align-items: center; gap: 10px; }
+.tn-compte { font: 700 var(--t-meta)/1 var(--f-texte); background: var(--banco); color: var(--nuit); border-radius: 999px; padding: 5px 10px; }
+.tn-liste { list-style: none; margin: 0; padding: 0; background: var(--blanc); box-shadow: var(--ombre-1); border-radius: var(--r-carte); overflow: hidden; }
+.tn-liste li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 16px; min-height: 64px; }
+.tn-liste li + li { border-top: 1px solid var(--trait); }
+.tn-qui { display: grid; gap: 2px; min-width: 0; }
+.tn-qui b { font: 600 var(--t-texte)/1.25 var(--f-texte); color: var(--encre); overflow-wrap: anywhere; }
+.tn-qui small { font: 400 var(--t-meta)/1.35 var(--f-texte); color: var(--encre-2); }
+.tn-bouton { min-height: 44px; padding: 8px 16px; }
+.tn-vide { margin: 0; background: var(--ok-bg, #e7f1e4); border-radius: var(--r-carte); padding: 16px 18px; font-size: var(--t-texte); }
+.tn-regles { margin: 12px 0 0; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.45; }
+@media (max-width: 420px) {
+  .tn-liste li { grid-template-columns: auto minmax(0, 1fr); }
+  .tn-bouton { grid-column: 2; justify-self: start; }
+}
