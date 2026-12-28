@@ -9,16 +9,15 @@ import type { R, Sources } from './types';
 
 type Sb = ReturnType<typeof createClient>;
 const VIE = 5 * 60e3;
-let cache: { t: number; p: Promise<Sources> } | null = null;
+// Vérification du 28/12 : le cache est attaché au compte (un téléphone partagé ne montre jamais le fil du compte précédent).
+let cache: { t: number; uid: string; p: Promise<Sources> } | null = null;
 const ecouteurs = new Set<() => void>();
 
 const liste = async (p: PromiseLike<{ data: unknown; error: unknown }>): Promise<R[]> => {
   try { const { data, error } = await p; return error || !Array.isArray(data) ? [] : (data as R[]); } catch { return []; }
 };
 
-async function lire(sb: Sb): Promise<Sources> {
-  const { data: s } = await sb.auth.getSession();
-  const moi = s.session?.user.id ?? '';
+async function lire(sb: Sb, moi: string): Promise<Sources> {
   const [actualites, deuils, bonnesNouvelles, arrivees, pourMoi, sollicitations, evenementsDemo, inscriptions] = await Promise.all([
     lireActualites(false).catch(() => [] as Actu[]),
     liste(sb.rpc('deuils_espace')),
@@ -36,10 +35,13 @@ async function lire(sb: Sb): Promise<Sources> {
 }
 
 /** Le fil, lu une fois et partagé (5 minutes) ; `force` relit. */
-export function lireFil(force = false): Promise<Sources> {
-  if (!force && cache && Date.now() - cache.t < VIE) return cache.p;
-  const p = lire(createClient());
-  cache = { t: Date.now(), p };
+export async function lireFil(force = false): Promise<Sources> {
+  const sb = createClient();
+  const { data: s } = await sb.auth.getSession();
+  const uid = s.session?.user.id ?? '';
+  if (!force && cache && cache.uid === uid && Date.now() - cache.t < VIE) return cache.p;
+  const p = lire(sb, uid);
+  cache = { t: Date.now(), uid, p };
   p.catch(() => { if (cache?.p === p) cache = null; });
   return p;
 }

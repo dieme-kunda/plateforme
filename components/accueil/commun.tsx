@@ -81,8 +81,8 @@ export function geste(x: ElementFil, aller: Aller, ouvrirActivite: (slug: string
   }
 }
 export function ouvrirLien(l: string) {
-  if (/^https:/i.test(l)) window.open(l, '_blank', 'noopener,noreferrer');
-  else location.href = l;
+  if (/^https:\/\//i.test(l)) window.open(l, '_blank', 'noopener,noreferrer');
+  else if (/^\/(?!\/)/.test(l)) location.href = l;   // seulement un chemin de la maison (jamais « javascript: » ni « //autre-site »)
 }
 
 /** « Féliciter » une bonne nouvelle (bo2 : un geste par personne). */

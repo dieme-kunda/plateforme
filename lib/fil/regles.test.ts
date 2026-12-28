@@ -110,10 +110,17 @@ test('priorité de la chose mise en avant', () => {
   const s = jeu();
   const fil = construireFil(s);
   const carte: ActionPerso = { cle: 'carte', titre: 'Activer ma carte', bouton: 'Voir comment', priorite: 3 };
-  // la carte passe avant un avis de la semaine… qui descend alors dans « Dans la famille »
+  // décision du président (28/12) : l'avis de moins de 72 h reste en grand pour tous, même avec une carte à activer (vérification du 28/12) ;
+  // la carte passe alors en tête d'« Aussi pour vous », et l'avis n'est pas répété dans « Dans la famille »
   const a = repartirAujourdhui(fil, [carte, ...ACTIONS], s.maintenant);
-  assert.equal(a.uneChose?.genre === 'action' && a.uneChose.a.cle, 'carte');
-  assert.ok(a.dansLaFamille.some((x) => x.cle === `deuil:${DEUIL}`));
+  assert.equal(a.uneChose?.genre === 'element' && a.uneChose.el.cle, `deuil:${DEUIL}`);
+  assert.equal(a.aussiPourVous[0]?.genre === 'action' && a.aussiPourVous[0].a.cle, 'carte');
+  assert.ok(!a.dansLaFamille.some((x) => x.cle === `deuil:${DEUIL}`));
+  // après 72 h, la carte passe en grand et l'avis descend dans « Dans la famille »
+  const t4 = s.maintenant + 80 * 3600e3;
+  const a4 = repartirAujourdhui(fil, [carte, ...ACTIONS], t4);
+  assert.equal(a4.uneChose?.genre === 'action' && a4.uneChose.a.cle, 'carte');
+  assert.ok(a4.dansLaFamille.some((x) => x.cle === `deuil:${DEUIL}`));
   // …mais jamais avant le deuil de ma famille
   const s2 = jeu(); s2.deuils[0].role = 'famille';
   assert.equal(choisirUneChose(construireFil(s2), [carte], s2.maintenant)?.genre, 'element');

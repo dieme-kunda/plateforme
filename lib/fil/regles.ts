@@ -247,16 +247,18 @@ export function etiquettes(x: ElementFil, now: number): string[] {
 /* ------------------------------------------------------------------------------------------------ 4. La chose mise en avant */
 export type Choix = Aujourdhui['uneChose'];
 /** La première qui existe gagne : 1. un deuil de ma famille ou un avis à relire ; 2. une demande où c'est à moi ; 3. la carte ;
- *  4. un avis de décès diffusé il y a moins de 72 h ; 5. le premier contenu à la une dans moins de 30 jours où je ne suis pas inscrit ;
+ *  (vérification du 28/12 : l'avis de moins de 72 h passe avant 2 et 3, décision du président) ; 5. le premier contenu à la une dans moins de 30 jours où je ne suis pas inscrit ;
  *  6. sinon, la première chose à faire (fiche, famille). */
 export function choisirUneChose(fil: ElementFil[], actions: ActionPerso[], now: number): Choix {
   const act = [...actions].sort((a, b) => a.priorite - b.priorite);
   const deuilMoi = fil.find((x) => x.type === 'deuil' && x.aMoi);
   if (deuilMoi) return { genre: 'element', el: deuilMoi };
-  const p2 = act.find((a) => a.priorite <= 2); if (p2) return { genre: 'action', a: p2 };
-  const p3 = act.find((a) => a.priorite === 3); if (p3) return { genre: 'action', a: p3 };
+  // Décision du président (28/12) : un avis de décès s'affiche 72 h en grand pour tous les membres. Il passe donc avant la carte
+  // (en décembre, « Renouveler ma carte » concerne presque tout le monde) et avant une demande : elles restent en tête d'« Aussi pour vous ».
   const deuil = fil.filter((x) => deuilDiffuse(x) && now - x.publieLe <= DUREES.deuilEnGrand).sort((a, b) => b.publieLe - a.publieLe)[0];
   if (deuil) return { genre: 'element', el: deuil };
+  const p2 = act.find((a) => a.priorite <= 2); if (p2) return { genre: 'action', a: p2 };
+  const p3 = act.find((a) => a.priorite === 3); if (p3) return { genre: 'action', a: p3 };
   const une = fil.filter((x) => x.une && x.type === 'activite' && x.date && x.date >= now && x.date - now <= DUREES.datesProches && !x.inscrit).sort(triUne)[0];
   if (une) return { genre: 'element', el: une };
   return act[0] ? { genre: 'action', a: act[0] } : null;
