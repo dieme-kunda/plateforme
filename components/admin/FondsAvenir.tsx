@@ -215,7 +215,10 @@ function Versements({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
       {(d.versements ?? []).map((v: R) => (
         <div key={v.id} className="av-vote"><b>{v.part === 'aide' ? 'Part donnée' : 'Part prêtée'} · {euros(v.montant)} → {v.prestataire}</b>
           <span>Préparé par {v.prepare_par}{v.valide_le ? ` · validé par ${v.valide_par} le ${fmtDate(v.valide_le, { dateStyle: 'short' })}` : ''}</span>
-          {!v.valide_le && (v.prepare_moi ? <span className="small">En attente de l’accord de {place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span> : !place ? <span className="small">En attente de la validation (présidence ou trésorière).</span> : <button className="btn sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={() => agir('valider_versement_avenir', { p_versement: v.id }, 'Versement validé.')}>Valider ce versement</button>)}
+          {!v.valide_le && (v.prepare_moi ? <span className="small">En attente de l’accord de {place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span>
+            : !place ? <span className="small">En attente de la validation (présidence ou trésorière).</span>
+            : v.prepare_place && v.prepare_place === place ? <span className="small">Préparé par {v.prepare_place === 'presidence' ? 'la présidence' : 'la trésorerie'} : en attente de l’accord de {v.prepare_place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span>
+            : <button className="btn sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={() => agir('valider_versement_avenir', { p_versement: v.id }, 'Versement validé.')}>Valider ce versement</button>)}
         </div>))}
       <div className="puces" role="radiogroup" aria-label="Part">
         {Number(d.montant_aide) > 0 && <button type="button" className="puce-choix" aria-pressed={part === 'aide'} onClick={() => setPart('aide')}>Part donnée ({euros(d.montant_aide)})</button>}
