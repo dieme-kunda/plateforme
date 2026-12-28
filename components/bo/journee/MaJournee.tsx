@@ -31,6 +31,10 @@ import { quandMots } from '@/components/bo/liste/actions';
 import { CarteAncienne, CarteElement, CarteLigne } from './Cartes';
 import { FeuilleInscrits, FeuillePermanence, FeuilleRelais } from './Feuilles';
 import { ancienneGardee, rechargerJournee, useMaJournee } from './donnees';
+// accueil_fil : les tâches de diffusion du pôle Communication (et, pour le bureau, les messages proposés à envoyer)
+import { cartesJournee, useDiffusion } from '@/components/bo/diffusion/donnees';
+import { CartesDiffusion } from '@/components/bo/diffusion/Diffusion';
+import '@/components/bo/diffusion/diffusion.css';
 import './journee.css';
 
 export const ACCROCHE = false;
@@ -77,8 +81,12 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
   const [inscritsOuverts, setInscritsOuverts] = useState(false);
   const [relaisEnCours, setRelaisEnCours] = useState(false);
 
+  const communication = poles.some((p) => p.id === 'communication' && p.fonction !== 'jeune_releve');
+  const { data: diff } = useDiffusion(socle === 'oui' && (communication || bureau));
+  const cartesDiff = cartesJournee(diff, { communication, bureau }, j);
   const blocs = useMemo(() => construire(j, anciennes ?? [], deces ?? [], suppr), [j, anciennes, deces, suppr]);
-  const total = blocs.reduce((n, b) => n + b.cartes.length, 0);
+  const totalBlocs = blocs.reduce((n, b) => n + b.cartes.length, 0);
+  const total = totalBlocs + cartesDiff.length;
   const inscrits = (anciennes ?? []).filter((l) => l.type === 'nouvel_inscrit');
 
   if (socle === 'non' || socle === 'hors') return <>{repli}</>;
@@ -167,6 +175,13 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
               </div>
             </section>
           ))}
+          {cartesDiff.length > 0 && (
+            <section className="bo-j-groupe bo-j-diffusion" aria-labelledby="bo-j-diffusion">
+              <h2 id="bo-j-diffusion" className="bo-j-groupe-t">Diffusion <span className="bo-j-compte neutre">{cartesDiff.length}<span className="bo-sr"> {cartesDiff.length > 1 ? 'choses' : 'chose'}</span></span>
+                <small>{communication ? 'pôle Communication' : 'messages proposés par la Communication'}</small></h2>
+              <div className="bo-j-cartes"><CartesDiffusion cartes={cartesDiff} peutEnvoyer={!!diff?.peut_envoyer} depart={totalBlocs} /></div>
+              {communication && <a className="bo-lien bo-j-semaine-lien" href="#diffusion">La semaine de diffusion</a>}
+            </section>)}
           {ordreArrivees.length > 0 && <Arrivees liste={ordreArrivees} coucou={coucou} ecrire={ecrire} />}
         </div>
 

@@ -183,7 +183,7 @@ const ETAPES = ['L’essentiel', 'Quand et où', 'Qui et combien', 'Prix et paie
 const VIDE: R = {
   type: 'sortie', titre: '', accroche: '', description: '', photo_url: '', debut: '', fin: '', seances: [] as string[], format: 'sur_place', lieu: '', adresse: '',
   rendez_vous: '', lien_visio: '', public_cible: '', age_min: '', age_max: '', capacite: '', reserve_porteurs: false, public: true,
-  prix_carte: '', prix_cotisant: '', lien_paiement: '', a_apporter: '', infos_participants: '', inscriptions_ouvertes: true, statut: 'brouillon', pole_id: '', a_la_une: false,
+  prix_carte: '', prix_cotisant: '', lien_paiement: '', a_apporter: '', infos_participants: '', inscriptions_ouvertes: true, statut: 'brouillon', pole_id: '',
 };
 const versForm = (e: R): R => ({
   ...VIDE,
@@ -273,7 +273,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
       seances: (f.seances as string[]).filter(Boolean).map((s) => versIso(s)).filter((s) => s !== versIso(f.debut)),
       format: f.format || 'sur_place', lieu: f.lieu.trim() || null, adresse: f.adresse.trim() || null, rendez_vous: f.rendez_vous.trim() || null, lien_visio: f.lien_visio.trim() || null,
       public_cible: f.public_cible.trim() || null, age_min: amin, age_max: amax, capacite: cap,
-      reserve_porteurs: !!f.reserve_porteurs, public: !!f.public, a_la_une: !!f.a_la_une,
+      reserve_porteurs: !!f.reserve_porteurs, public: !!f.public,
       prix_carte: pc, prix_cotisant: pc == null ? null : (pk ?? pc), lien_paiement: f.lien_paiement.trim() || null,
       a_apporter: f.a_apporter.trim() || null, infos_participants: f.infos_participants.trim() || null,
       pole_id: poleId, inscriptions_ouvertes: !!f.inscriptions_ouvertes,

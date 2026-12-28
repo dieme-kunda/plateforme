@@ -80,7 +80,7 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
   const now = s?.maintenant || Date.now();
   const a = useMemo(() => repartirAujourdhui(fil, actions, now), [fil, actions, now]);
   const couleur = (x: ElementFil) => poles.find((q) => q.id === x.pole)?.couleur;
-  const nomPole = (id?: string | null) => { const q = poles.find((x) => x.id === id); return q ? nomCourt(q.nom) : null; };
+  const nomPole = (id?: string | null) => { const q = poles.find((x) => x.id === id); return q ? nomCourt(q.nom).split(' & ')[0] : null; };
   const faire = (cle: string) => actions.find((x) => cleAction(x) === cle)?.f();
 
   // Les activités « pensées pour vous » vues sur l'accueil sont marquées vues (comme avant)
@@ -110,13 +110,13 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
       <div className="ac-bloc-tete"><h2 id="ac-t-aussi">Aussi pour vous</h2></div>
       <ul className="ac-rangees">
         {a.aussiPourVous.map((v) => v.genre === 'action' ? (
-          <li key={v.a.cle} className="ac-rangee">
+          <li key={v.a.cle} className="ac-rangee" data-cle={`act:${v.a.cle}`}>
             {(() => { const [ic, ton] = ICONE_ACTION[v.a.cle] ?? [v.a.icone ?? 'horloge', '']; return <span className={`ac-ic ${ton}`} aria-hidden="true"><Picto n={ic} /></span>; })()}
             <span className="ac-txt"><b>{v.a.titre}</b>{v.a.texte && <small>{v.a.texte}</small>}</span>
             <button type="button" className="btn o sm" onClick={() => faire(cleAction(v.a))}>{v.a.bouton}<span className="sr"> : {v.a.titre}</span></button>
           </li>
         ) : v.el.type === 'ressource' ? (
-          <li key={v.el.cle} className="ac-rangee">
+          <li key={v.el.cle} className="ac-rangee" data-cle={v.el.cle}>
             <span className="ac-ic riz" aria-hidden="true"><Picto n="doc" /></span>
             <span className="ac-txt"><b>{v.el.nouveau && <span className="ac-nouveau">Nouveau</span>}{nomPole(v.el.pole) ? `Un bon plan du pôle ${nomPole(v.el.pole)}` : 'Un bon plan pour vous'}</b><small>{v.el.titre}</small></span>
             <button type="button" className="btn o sm" onClick={() => {
@@ -125,7 +125,7 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
             }}>Voir<span className="sr"> : {v.el.titre}</span></button>
           </li>
         ) : (
-          <li key={v.el.cle} className="ac-rangee">
+          <li key={v.el.cle} className="ac-rangee" data-cle={v.el.cle}>
             <span className="ac-ic mil" aria-hidden="true"><Picto n="calendrier" /></span>
             <span className="ac-txt"><b>{v.el.nouveau && <span className="ac-nouveau">Nouveau</span>}{v.el.ref.sollicitation?.raison === 'accompagner' ? 'Une sortie cherche des accompagnants' : 'Pensé pour votre famille'}</b>
               <small>{v.el.titre}{v.el.date ? `, ${quandMots(v.el.date, now, true)}` : ''}</small></span>
@@ -143,13 +143,13 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
       <div className="ac-bloc-tete"><h2 id="ac-t-famille">Dans la famille</h2><button type="button" className="lien" onClick={() => aller('actualites', { filtre: 'famille' })}>Tout voir<span className="sr"> dans la famille</span></button></div>
       <ul className="ac-rangees">
         {a.dansLaFamille.map((x) => (
-          <li key={x.cle} className="ac-rangee">
+          <li key={x.cle} className="ac-rangee" data-cle={x.cle}>
             {x.type === 'arrivees' ? <PileAvatars liste={x.ref.arrivees ?? []} />
               : <span className={`ac-ic ${x.type === 'deuil' ? 'lat' : 'mil'}`} aria-hidden="true"><Picto n={x.type === 'deuil' ? 'deuil' : 'groupe'} /></span>}
             <span className="ac-txt">
               <b>{x.titre}</b>
               <small>{x.type === 'arrivees'
-                ? `${listeMots(((x.ref.arrivees ?? []) as R[]).slice(0, 3).map((r) => r.prenom).filter(Boolean))}${(x.ref.arrivees ?? []).length > 3 ? ' et d’autres' : ''}, ${quandMots(x.publieLe, now)}`
+                ? `${listeMots(((x.ref.arrivees ?? []) as R[]).slice(0, 3).map((r) => r.prenom).filter(Boolean))}${(x.ref.arrivees ?? []).length > 3 ? ' et d’autres' : ''}, ${(x.ref.arrivees ?? []).length > 1 ? 'cette semaine' : quandMots(x.publieLe, now)}`
                 : x.type === 'deuil' ? [x.ref.defunt_village, `diffusé ${quandMots(x.publieLe, now)}`].filter(Boolean).join(', ')
                 : [x.lieu, x.date ? `${jourSemaine(x.date).toLowerCase()} ${jourMois(x.date)}` : quandMots(x.publieLe, now)].filter(Boolean).join(', ')}</small>
             </span>
@@ -174,7 +174,7 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
                 <small><span className="sr">{jourSemaine(x.date!)} {jourMois(x.date!)}. </span>{x.inscrit ? (x.demo ? 'Inscription d’essai confirmée' : 'Vous êtes inscrit, votre billet est prêt') : `${jourSemaine(x.date!)} à ${heure(x.date!)}${x.lieu ? `, ${x.lieu}` : ''}`}</small></span>
               <Picto n="chevron" className="ac-chev" />
             </>);
-            return <li key={x.cle} className="ac-rangee">{g ? <button type="button" className="ac-zone" onClick={g}>{corps}</button> : corps}</li>;
+            return <li key={x.cle} className="ac-rangee" data-cle={x.cle}>{g ? <button type="button" className="ac-zone" onClick={g}>{corps}</button> : corps}</li>;
           })}
         </ul>
       ) : <p className="ac-vide">Rien de prévu pour l’instant. Les rendez-vous de la maison s’afficheront ici.</p>}
@@ -193,7 +193,7 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
               <small>{libelleType(x)}, {x.type === 'activite' && x.date ? quandMots(x.date, now, true) : quandMots(x.publieLe, now)}</small></span>
             {g && <Picto n="chevron" className="ac-chev" />}
           </>);
-          return <li key={x.cle} className="ac-rangee">{g ? <button type="button" className="ac-zone" onClick={g}>{corps}</button> : corps}</li>;
+          return <li key={x.cle} className="ac-rangee" data-cle={x.cle}>{g ? <button type="button" className="ac-zone" onClick={g}>{corps}</button> : corps}</li>;
         })}
       </ul>
     </section>
@@ -216,12 +216,15 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
   return <div className="ac">{salut}{blocUne}{blocAussi}{blocFamille}{blocDates}{blocNouvelles}{blocAcces}{urgence}</div>;
 }
 
+/** Le dernier avis lu (dates, « Je serai présent ») : gardé le temps de la session, pour qu'un nouvel affichage ne clignote pas. */
+const DEUILS_LUS = new Map<string, R>();
+
 /** Bloc 1, un contenu : un avis de décès (en grand 72 h ; pour la famille du défunt, tant que le dossier est ouvert), ou l'activité à la une. */
 function UneChoseElement({ x, aller, ouvrirActivite, now, nomPole }: { x: ElementFil; aller: Aller; ouvrirActivite: (slug: string) => void; now: number; nomPole: (id?: string | null) => string | null }) {
-  const [d, setD] = useState<R | null>(null);
-  const [envoi, setEnvoi] = useState(false);
   const deuil = x.type === 'deuil' ? (x.ref.deuil as string) : null;
-  const lire = () => { if (deuil) createClient().rpc('deuil_espace', { p_dossier: deuil }).then(({ data }) => setD((data as R) ?? null), () => {}); };
+  const [d, setD] = useState<R | null>(() => (deuil ? DEUILS_LUS.get(deuil) ?? null : null));
+  const [envoi, setEnvoi] = useState(false);
+  const lire = () => { if (deuil) createClient().rpc('deuil_espace', { p_dossier: deuil }).then(({ data }) => { if (data) DEUILS_LUS.set(deuil, data as R); setD((data as R) ?? null); }, () => {}); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(lire, [deuil]);
   if (deuil) {
@@ -237,7 +240,7 @@ function UneChoseElement({ x, aller, ouvrirActivite, now, nomPole }: { x: Elemen
       toast(oui ? 'La famille saura que vous serez présent.' : 'C’est noté : vous ne viendrez pas ce jour-là.'); lire();
     };
     return (
-      <section className="ac-une" aria-labelledby="ac-t-une">
+      <section className="ac-une" aria-labelledby="ac-t-une" data-cle={x.cle}>
         <p className="lab">{lab}</p>
         <h2 id="ac-t-une">{x.ref.defunt_nom ? (role && role !== 'membre' ? x.ref.defunt_nom : `${x.ref.defunt_nom} nous a quittés`) : x.titre}</h2>
         {role && role !== 'membre' ? <p>La maison est avec vous.</p> : x.texte && <p>{x.texte}</p>}
@@ -253,7 +256,7 @@ function UneChoseElement({ x, aller, ouvrirActivite, now, nomPole }: { x: Elemen
   }
   const pole = nomPole(x.pole);
   return (
-    <section className="ac-une" aria-labelledby="ac-t-une">
+    <section className="ac-une" aria-labelledby="ac-t-une" data-cle={x.cle}>
       <p className="lab">{x.demo ? 'Démo · ' : ''}{libelleType(x)}{x.date ? ` · ${quandMots(x.date, now, true)}` : ''}{pole ? ` · pôle ${pole}` : ''}</p>
       <h2 id="ac-t-une">{x.titre}</h2>
       {x.texte && <p>{x.texte}</p>}
@@ -267,7 +270,7 @@ function UneChoseElement({ x, aller, ouvrirActivite, now, nomPole }: { x: Elemen
 
 function UneChoseAction({ a, faire }: { a: ActionPerso; faire: () => void }) {
   return (
-    <section className="ac-une" aria-labelledby="ac-t-une">
+    <section className="ac-une" aria-labelledby="ac-t-une" data-cle={`act:${a.cle}`}>
       <p className="lab">À vous de jouer</p>
       <h2 id="ac-t-une">{a.titre}</h2>
       {a.texte && <p>{a.texte}</p>}

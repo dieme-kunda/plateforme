@@ -34,7 +34,7 @@ export default function Nouvelles({ aller, ouvrirActivite, equipe, filtreInitial
           <section aria-labelledby="ac-t-alaune">
             <h2 className="ac-sec" id="ac-t-alaune">À la une</h2>
             <ul className="ac-grandes">
-              {uneVue.map((x) => <li key={x.cle}><Grande x={x} now={now} couleur={pole(x.pole)?.couleur} nomPole={pole(x.pole) ? nomCourt(pole(x.pole)!.nom) : null} aller={aller} ouvrirActivite={ouvrirActivite} /></li>)}
+              {uneVue.map((x) => <li key={x.cle} data-cle={x.cle}><Grande x={x} now={now} couleur={pole(x.pole)?.couleur} nomPole={pole(x.pole) ? nomCourt(pole(x.pole)!.nom).split(' & ')[0] : null} aller={aller} ouvrirActivite={ouvrirActivite} /></li>)}
             </ul>
           </section>)}
         <section aria-labelledby="ac-t-recent">
@@ -92,7 +92,7 @@ function Ligne({ x, now, couleur, aller, ouvrirActivite }: { x: ElementFil; now:
   const titre = x.type === 'arrivees' ? `${listeMots(((x.ref.arrivees ?? []) as R[]).slice(0, 3).map((r) => r.prenom).filter(Boolean))}${(x.ref.arrivees ?? []).length > 3 ? ' et d’autres' : ''} ${(x.ref.arrivees ?? []).length > 1 ? 'ont' : 'a'} rejoint la maison` : x.titre;
   const texte = x.type === 'arrivees' ? 'Faites-leur coucou, ou écrivez-leur.' : x.type === 'ressource' && x.pourMoi && x.ref.organisme ? `${x.texte ?? ''}`.trim() || x.ref.organisme : x.texte;
   return (
-    <li>
+    <li data-cle={x.cle}>
       {x.type === 'arrivees' ? <PileAvatars liste={x.ref.arrivees ?? []} /> : <Vignette x={x} couleur={couleur} />}
       <div className="ac-txt">
         <p className="ac-meta">{e1 === 'Démo' ? <span className="ac-etq demo">Démo</span> : <span className="type">{e1}</span>}{e2 ? `${e1 === 'Démo' ? '' : ', '}${e2}` : ''}{x.pourMoi && x.type === 'ressource' ? ', envoyé pour vous' : ''}</p>

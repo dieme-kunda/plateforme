@@ -25,16 +25,18 @@ export default function Communication({ param }: { param?: string }) {
       <header className="ad-titre"><div><p className="lab">Communication</p><h1>Annonces et événements</h1></div></header>
       {/* L4 (D30) : le secrétariat et la présidence ont les annonces seulement ; le reste demeure au gouvernement */}
       {gouv && <Puces<Onglet> label="Rubrique" valeur={onglet} changer={setOnglet} options={[['annonces', 'Annonces'], ['activites', 'Activités et événements'], ['contacts', 'Contacts'], ['evenements', 'Événements (ancien formulaire)'], ['reglages', 'Remise et âge senior']]} />}
-      {!gouv || onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} /> : onglet === 'contacts' ? <Contacts /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <><ReglagesTarifs /><ReglagesAccompagnement /></> : <Activites vue="communication" prefixe="activites" />}
+      {!gouv || onglet === 'annonces' ? <Annonces nouvelle={param === 'annonce-nouvelle'} ouvrir={param?.startsWith('annonce/') ? param.slice('annonce/'.length) : undefined} /> : onglet === 'contacts' ? <Contacts /> : onglet === 'evenements' ? <Evenements nouveau={param === 'evenement-nouveau'} /> : onglet === 'reglages' ? <><ReglagesTarifs /><ReglagesAccompagnement /></> : <Activites vue="communication" prefixe="activites" />}
     </div>
   );
 }
 
 // ---------------- Annonces ----------------
 const ACTIONS: [string, string][] = [['aucune', 'Aucun bouton'], ['inscription', 'S’inscrire à un événement'], ['lien', 'Ouvrir un lien'], ['paiement', 'Payer'], ['formulaire', 'Répondre à un formulaire'], ['presence', 'Confirmer sa présence']];
-const VIDE_ANNONCE: R = { rubrique: 'information', titre: '', resume: '', contenu: '', public: true, publie: true, a_la_une: false, image_url: '', pole_id: '', action: 'aucune', action_libelle: '', action_url: '', evenement_id: '' };
+// « À la une » ne se règle plus ici (décision du président, 28/12) : seulement dans Organiser la une, avec une date de fin, 3 contenus au plus
+const VIDE_ANNONCE: R = { rubrique: 'information', titre: '', resume: '', contenu: '', public: true, publie: true, image_url: '', pole_id: '', action: 'aucune', action_libelle: '', action_url: '', evenement_id: '' };
+const versEdition = (p: R): R => ({ ...VIDE_ANNONCE, ...p, resume: p.resume ?? '', contenu: p.contenu ?? '', pole_id: p.pole_id ?? '', evenement_id: p.evenement_id ?? '', action_libelle: p.action_libelle ?? '', action_url: p.action_url ?? '', image_url: p.image_url ?? '' });
 
-function Annonces({ nouvelle }: { nouvelle: boolean }) {
+function Annonces({ nouvelle, ouvrir }: { nouvelle: boolean; ouvrir?: string }) {
   const sb = createClient();
   const [l, setL] = useState<R[] | null>(null);
   const [edit, setEdit] = useState<R | null>(nouvelle ? { ...VIDE_ANNONCE } : null);
@@ -43,6 +45,8 @@ function Annonces({ nouvelle }: { nouvelle: boolean }) {
   const charger = useCallback(async () => { const { data } = await sb.from('publications').select('*').order('created_at', { ascending: false }); setL(data ?? []); }, [sb]);
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { if (nouvelle) setEdit({ ...VIDE_ANNONCE }); }, [nouvelle]);
+  // #communication/annonce/<id> (tâche de diffusion « Relire et publier », « Ajouter un visuel ») : l'annonce s'ouvre en modification
+  useEffect(() => { const p = ouvrir && l?.find((x) => x.id === ouvrir); if (p) setEdit(versEdition(p)); }, [ouvrir, l]);
   const basculer = async (p: R) => {
     const { data, error } = await sb.from('publications').update({ publie: !p.publie, publie_le: !p.publie ? new Date().toISOString() : p.publie_le }).eq('id', p.id).select('id');
     setMsg(error ? messageErreur(error) : !data?.length ? RIEN_ENREGISTRE : !p.publie ? 'Annonce publiée.' : 'Annonce retirée.'); charger();
@@ -68,7 +72,7 @@ function Annonces({ nouvelle }: { nouvelle: boolean }) {
               </div>
               <div className="ad-item-actions">
                 <button className="btn sm" onClick={() => basculer(p)}>{p.publie ? 'Retirer' : 'Publier'}</button>
-                <button className="btn o sm" onClick={() => setEdit({ ...VIDE_ANNONCE, ...p, pole_id: p.pole_id ?? '', evenement_id: p.evenement_id ?? '', action_libelle: p.action_libelle ?? '', action_url: p.action_url ?? '' })}>Modifier</button>
+                <button className="btn o sm" onClick={() => setEdit(versEdition(p))}>Modifier</button>
                 <BoutonCopier texte={whatsapp(p)} libelle="Copier pour WhatsApp" />
                 {p.slug && p.publie && <a className="btn o sm" href={`/actualites/${p.slug}`} target="_blank" rel="noopener">Voir la fiche</a>}
                 <button className="btn o sm ad-danger-o" onClick={() => setSupp(p)}>Supprimer</button>
@@ -111,7 +115,7 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
       action_libelle: a.action === 'aucune' ? null : (a.action_libelle.trim() || ACTIONS.find(([k]) => k === a.action)?.[1]),
       action_url: besoinUrl ? a.action_url.trim() : a.action === 'inscription' && ev ? `${SITE.url}/#evenements` : null,
       evenement_id: a.action === 'inscription' || a.evenement_id ? (a.evenement_id || null) : null,
-      a_la_une: !!a.a_la_une, image_url: a.image_url || null, rubrique: a.rubrique || 'information',
+      image_url: a.image_url || null, rubrique: a.rubrique || 'information',
     };
     const { data, error } = a.id ? await sb.from('publications').update(ligne).eq('id', a.id).select('id') : await sb.from('publications').insert({ ...ligne, auteur_id: moi.id }).select('id');
     setEnvoi(false);
@@ -150,8 +154,7 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
             {a.image_url && <button type="button" className="btn o" onClick={() => ch('image_url', '')}>Retirer l’image</button>}
           </div>
         </div>
-        <button type="button" className="tuile" aria-pressed={!!a.a_la_une} onClick={() => ch('a_la_une', !a.a_la_une)}>
-          <b>Mettre à la une</b><span>L’annonce passe en premier dans la bannière « À la une » du site et de l’espace des membres.</span></button>
+        <p className="small">« À la une » : dans Activités et annonces, <a href="#une">Organiser la une</a> (3 contenus au plus, chacun avec une date de fin).</p>
         <label className="champ"><span>Pôle (facultatif)</span>
           <select className="input" value={a.pole_id} onChange={(e) => ch('pole_id', e.target.value)}><option value="">Le gouvernement</option>{POLES.map((p) => <option key={p.id} value={p.id}>{p.nom}</option>)}</select></label>
         <fieldset className="ad-fs"><legend className="lab">Bouton d’action</legend>

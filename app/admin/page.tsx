@@ -69,6 +69,9 @@ import * as ModEngagement from '@/components/bo/engagement/MonEngagement';
 import * as ModBilan from '@/components/bo/bilan/RubriqueBilan';
 import * as ModBenevolat from '@/components/admin/finances/Benevolat';
 import * as ModAnnonces from '@/components/bo/annonces/AnnoncesBo';
+// accueil_fil (refonte de l'accueil, 28/12) : les tâches de diffusion du pôle Communication
+import Diffusion from '@/components/bo/diffusion/Diffusion';
+import { cartesJournee, useDiffusion } from '@/components/bo/diffusion/donnees';
 import './admin.css';
 import './finances.css';
 import '@/components/admin/bureau.css';
@@ -80,7 +83,7 @@ const RubriqueBilan = ModBilan.default, Benevolat = ModBenevolat.default, Annonc
 const accroche = (m: object) => (m as { ACCROCHE?: boolean }).ACCROCHE === true;
 
 /** Les écrans du nouveau back-office, en plus des écrans actuels (Vue de components/admin/outils). */
-type VueBo = Vue | 'journee' | 'demande' | 'bilan' | 'benevolat' | 'engagement' | 'maison' | 'annonces' | 'trier';
+type VueBo = Vue | 'journee' | 'demande' | 'bilan' | 'benevolat' | 'engagement' | 'maison' | 'annonces' | 'trier' | 'diffusion';
 
 /** mes_acces() (BACKOFFICE_CONTRAT §3.10) : role, gouvernement, admin, benevole, intervenant, consentement_poles, fonction_bureau,
  *  tresorerie (= encaisser), secretariat, direction, finances (voit_finances : trésorier, adjoint, présidence ; PAS tout admin),
@@ -109,9 +112,9 @@ const RUBRIQUES: { k: CleRubrique | 'organisation' | 'reglages' | 'moi'; l: stri
   // Demandes : la liste (liste_demandes ; sans le socle, la file actuelle), « Mon pôle », deuils, courrier ; « demande » = l'adresse unique #demande/DOS-…
   { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole', 'deuil', 'courrier', 'demande'] },
   { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'deces', 'dossier'] },
-  // Activités et annonces : annonces et événements, bonnes nouvelles à publier (D), écrire aux membres, accueil, ressources et contenus
-  // à trier (le tri de l'ancien « À traiter », quand Ma journée le remplace), accueil et scan du forum
-  { k: 'activites', l: 'Activités et annonces', i: 'annonce', sous: ['communication', 'annonces', 'ecrire', 'une', 'trier', 'forum'] },
+  // Activités et annonces : la diffusion (tâches du pôle Communication, accueil_fil), annonces et événements, bonnes nouvelles à publier (D),
+  // écrire aux membres, « À la une » (Organiser la une), ressources et contenus à trier, accueil et scan du forum
+  { k: 'activites', l: 'Activités et annonces', i: 'annonce', sous: ['diffusion', 'communication', 'annonces', 'ecrire', 'une', 'trier', 'forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'benevolat', 'avenir'] },
   { k: 'bilan', l: 'Bilan', i: 'cible', sous: ['bilan', 'tableau'] },
   // Réglages de la maison
@@ -130,19 +133,19 @@ const CACHES: VueBo[] = [...(accroche(ModAnnonces) ? ['annonces' as const] : [])
 function libelle(v: VueBo, d: Droits): string {
   const L: Partial<Record<VueBo, string>> = {
     journee: 'Ma journée', demande: 'Demande', bilan: 'Bilan', benevolat: 'Bénévolat et frais', engagement: 'Mon engagement',
-    maison: 'Réglages de la maison', annonces: 'Bonnes nouvelles à publier', trier: 'Ressources à trier',
+    maison: 'Réglages de la maison', annonces: 'Bonnes nouvelles à publier', trier: 'Ressources à trier', diffusion: 'Diffusion',
     accueil: 'À traiter', tableau: 'Tableau de bord', personnes: 'Répertoire', membres: 'Registre et fiches', villages: 'Villages', dossier: 'Dossier',
     demandes: 'Demandes', pole: d.listeBo ? (d.poles.length > 1 ? 'Tableaux de mes pôles' : 'Tableau du pôle') : d.poles.length > 1 ? 'Mes pôles' : 'Mon pôle', forum: 'Accueil et scan',
     finances: 'Finances', avenir: 'Fonds d’avenir', communication: 'Annonces et événements',
     poles: 'Pôles', equipe: 'Équipe et rôles', guides: 'Guides d’accompagnement', documents: 'Documents',
     administratif: 'Documents administratifs', offres: 'Offres de la famille', mots: 'Mots en joola', journal: 'Journal',
-    'a-revoir': 'Contenus à revoir', contenus: 'Contenus des réponses', essai: 'Période d’essai', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés', une: 'Organiser l’accueil', donnees: 'Données personnelles', organigramme: 'Organigramme',
+    'a-revoir': 'Contenus à revoir', contenus: 'Contenus des réponses', essai: 'Période d’essai', listes: 'Listes à enrichir', ecrire: 'Écrire aux membres', deces: 'Décès signalés', une: 'Organiser la une', donnees: 'Données personnelles', organigramme: 'Organigramme',
     courrier: 'Courrier à trier', 'courrier-service': 'Mise en service du courrier', deuil: 'Deuils',
   };
   return L[v] ?? v;
 }
 const ICONE: Partial<Record<VueBo, string>> = {
-  journee: 'tableau', trier: 'taches', bilan: 'cible', benevolat: 'caisse', engagement: 'cible', annonces: 'annonce', maison: 'reglages',
+  journee: 'tableau', trier: 'taches', diffusion: 'annonce', bilan: 'cible', benevolat: 'caisse', engagement: 'cible', annonces: 'annonce', maison: 'reglages',
   accueil: 'tableau', tableau: 'cible', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
   administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', contenus: 'guide', essai: 'reglages', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal', organigramme: 'equipe', courrier: 'mail', 'courrier-service': 'mail', deuil: 'dossier',
@@ -159,6 +162,7 @@ function permis(v: VueBo, d: Droits): boolean {
     case 'benevolat': return d.finances;                 // finances_benevolat : voit_finances() seulement
     case 'engagement': case 'maison': return true;       // mon_engagement : chacun pour soi ; Réglages de la maison : la liste de ce qui est ouvert
     case 'annonces': return bureau || d.dirige || d.communication; // publier_annonce : direction du pôle ou Communication
+    case 'diffusion': return bureau || d.communication;   // taches_communication (accueil_fil) : la Communication, le secrétariat, la présidence, le gouvernement
     case 'tableau': return d.gouv;                       // chiffres de la maison (stats_gouvernement)
     case 'personnes': case 'dossier': return d.registre || d.finances || d.actifPole || d.suivi;
     case 'membres': return bureau;                       // L4 (A7) : liste_membres_bo l'autorise déjà au secrétariat et à la présidence
@@ -199,7 +203,7 @@ function permis(v: VueBo, d: Droits): boolean {
 
 /** À qui une rubrique est réservée (écran « Accès réservé »). */
 const RESERVE: Partial<Record<VueBo, string>> = {
-  bilan: 'au bureau et aux directions de pôle', trier: 'aux pôles et au bureau', benevolat: 'au trésorier, à son adjoint et à la présidence', annonces: 'aux directions de pôle et à la Communication',
+  diffusion: 'au pôle Communication et au bureau', bilan: 'au bureau et aux directions de pôle', trier: 'aux pôles et au bureau', benevolat: 'au trésorier, à son adjoint et à la présidence', annonces: 'aux directions de pôle et à la Communication',
   demande: 'au pôle qui suit la demande et au bureau',
   membres: 'au bureau (présidence, secrétariat) et au gouvernement', villages: 'au bureau et au gouvernement', listes: 'au bureau et au gouvernement',
   deces: 'au bureau et à la direction du pôle Solidarité', demandes: 'au bureau et au gouvernement', finances: 'au trésorier, à son adjoint et à la présidence',
@@ -220,7 +224,7 @@ function lireHash(ok: (v: VueBo) => boolean, depart: VueBo): [VueBo, string | un
   // Ancien lien #demandes/<identifiant> ouvert par un membre de pôle : l'écran actuel de son pôle, comme avant
   if (v === 'demandes' && reste[0] && /^[0-9a-f-]{36}$/i.test(reste[0]) && !ok('membres') && !ok('tableau') && ok('pole')) v = 'pole';
   if (v === 'bilan' && !ok('bilan')) v = 'engagement';                                   // bilan_maison : un bénévole est renvoyé à « Mon engagement »
-  if (v === 'activites') v = (['communication', 'ecrire', 'une', 'forum'] as VueBo[]).find(ok) ?? 'activites';
+  if (v === 'activites') v = (['diffusion', 'communication', 'ecrire', 'une', 'forum'] as VueBo[]).find(ok) ?? 'activites';
   if (v === 'demande') { // #demande/DOS-AAAA-NNNN[/suite libre pour la fiche]
     const n = numeroDossier(reste[0] ?? '');
     return n && ok('demande') ? ['demande', [n, ...reste.slice(1)].join('/'), undefined] : [depart, undefined, ok('demande') ? undefined : 'demande'];
@@ -317,7 +321,11 @@ export default function Admin() {
 
   // Compteur « À traiter » (mes_a_traiter) sur Ma journée
   const { lignes: lignesAT } = useATraiter(etat === 'ok');
-  const nbAT = droits.journeeBo ? compteJournee(journee.data, lignesAT) : lignesAT?.length ?? 0;
+  // accueil_fil : les tâches de diffusion comptent dans Ma journée (pôle Communication ; pour le bureau, les messages proposés)
+  const bureauDiff = droits.gouv || droits.secretariat || droits.direction;
+  const { data: diff } = useDiffusion(droits.journeeBo && (droits.communication || bureauDiff));
+  const nbDiff = cartesJournee(diff, { communication: droits.communication, bureau: bureauDiff }, journee.data).length;
+  const nbAT = droits.journeeBo ? compteJournee(journee.data, lignesAT) + nbDiff : lignesAT?.length ?? 0;
 
   // Liste des membres : liste_membres_bo() (BACKOFFICE_CONTRAT §3.9), jamais le lien d'alliance ; formule et cotisation
   // seulement pour voit_finances(). V5 (I5) : repli sur la table profils SEULEMENT si la fonction n'existe pas encore
@@ -469,9 +477,10 @@ export default function Admin() {
           })()}
           {vue === 'trier' && ok('trier') && <RessourcesATrier />}
           {vue === 'communication' && ok('communication') && <Communication param={param} />}
+          {vue === 'diffusion' && ok('diffusion') && <Diffusion />}
           {vue === 'ecrire' && ok('ecrire') && <EcrireAuxMembres param={param} />}
           {vue === 'deces' && ok('deces') && <DecesSignales />}
-          {vue === 'une' && ok('une') && <div className="ad-page"><h1 className="sr">Organiser l’accueil</h1><OrganiserAccueil /></div>}
+          {vue === 'une' && ok('une') && <div className="ad-page"><h1 className="sr">Organiser la une</h1><OrganiserAccueil /></div>}
           {vue === 'donnees' && ok('donnees') && <DonneesPersonnelles />}
           {vue === 'villages' && ok('villages') && <Villages />}
           {vue === 'journal' && ok('journal') && <Journal />}

@@ -1,6 +1,6 @@
 'use client';
 /**
- * Bouton « Mettre en avant sur l'accueil » (avec date de fin), réutilisable dans tout écran d'équipe :
+ * Bouton « Mettre à la une » (avec date de fin), réutilisable dans tout écran d'équipe :
  *   <MettreEnAvant objet="ressource" id={r.id} titre={r.titre} />          // L2 : « À trier », bibliothèque du pôle
  *   <MettreEnAvant objet="evenement" id={e.id} titre={e.titre} />          // L1 : Activités
  *   <MettreEnAvant objet="publication" id={a.id} titre={a.titre} />        // L5 : Communication
@@ -56,7 +56,7 @@ export default function MettreEnAvant({ objet, id, titre, enAvantJusquau, dateLi
       setErr(/function .* does not exist|PGRST202|Could not find the function/i.test(error.message) ? 'La mise en avant arrive avec la prochaine mise à jour de la base.' : messageErreur(error));
       return;
     }
-    toast(`Sur l’accueil jusqu’au ${new Date(jusqu).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}. La Communication en fixe l’ordre.`);
+    toast(`À la une jusqu’au ${new Date(jusqu).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}. La Communication en fixe l’ordre.`);
     fermer(); onFait?.();
   };
   const retirer = async () => {
@@ -64,28 +64,28 @@ export default function MettreEnAvant({ objet, id, titre, enAvantJusquau, dateLi
     const { error } = await sb.rpc('retirer_de_l_accueil', { p_objet: objet, p_id: id });
     setEnvoi(false);
     if (error) { toast(messageErreur(error), { type: 'err' }); return; }
-    toast('Retiré de l’accueil. Le contenu reste publié.'); onFait?.();
+    toast('Retiré de la une. Le contenu reste publié.'); onFait?.();
   };
 
   return (
     <>
       {enAvantJusquau ? (
         <span className="mea-etat">
-          <span className="mea-badge">Sur l’accueil jusqu’au {new Date(enAvantJusquau).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
+          <span className="mea-badge">À la une jusqu’au {new Date(enAvantJusquau).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</span>
           <button ref={bouton} type="button" className="lien" onClick={() => setOuvert(true)}>Changer la date</button>
-          <button type="button" className="lien" disabled={envoi} onClick={retirer}>Retirer de l’accueil</button>
+          <button type="button" className="lien" disabled={envoi} onClick={retirer}>Retirer de la une</button>
         </span>
       ) : (
-        <button ref={bouton} type="button" className={`btn o ${compact ? 'sm' : ''} mea-btn`} onClick={() => setOuvert(true)}>Mettre en avant sur l’accueil</button>
+        <button ref={bouton} type="button" className={`btn o ${compact ? 'sm' : ''} mea-btn`} onClick={() => setOuvert(true)}>Mettre à la une</button>
       )}
       {ouvert && createPortal(
         <>
           <div className="mea-voile" onClick={fermer} />
           <div className="mea-feuille" role="dialog" aria-modal="true" aria-labelledby={`mea-t-${id}`} ref={feuille}>
             <form onSubmit={valider} className="mea-form">
-              <h2 id={`mea-t-${id}`}>Mettre en avant sur l’accueil</h2>
+              <h2 id={`mea-t-${id}`}>Mettre à la une</h2>
               {titre && <p className="mea-titre">« {titre} »</p>}
-              <p className="mea-aide">Le contenu apparaît dans « À la une », sur l’accueil du site et de l’espace membre, jusqu’à la date choisie. La Communication décide de l’ordre.</p>
+              <p className="mea-aide">Le contenu passe en tête des Nouvelles (« À la une »), sur le site et dans l’espace membre, jusqu’à la date choisie. 3 contenus au plus ; la Communication décide de l’ordre.</p>
               <label className="mea-champ">Jusqu’au (inclus)
                 <input className="input" type="date" required min={auj()} max={max} value={jusqu} onChange={(e) => setJusqu(e.target.value)} />
               </label>

@@ -1,8 +1,9 @@
 'use client';
 /**
- * « Organiser l'accueil » : pour les pôles (ce qu'ils peuvent pousser), la Communication, le secrétariat et le gouvernement
- * (l'ordre de « À la une »). Base : accueil_a_organiser(), ordonner_accueil(cles), mettre_sur_accueil, retirer_de_l_accueil.
- * Monté dans l'espace (rubrique Actualités) ; le back-office peut le monter tel quel (note pour L4).
+ * « Organiser la une » (back-office, Activités et annonces) : le seul outil de « À la une » (décision du président, 28/12) : 3 contenus au
+ * plus, chacun avec une date de fin ; ils passent en tête des Nouvelles. Les pôles proposent ce qui est à eux, la Communication, le
+ * secrétariat et le gouvernement fixent l'ordre. Base : accueil_a_organiser() (accueil_fil : une ligne par contenu, places),
+ * ordonner_accueil(cles), mettre_sur_accueil, retirer_de_l_accueil ; la base refuse un 4e contenu.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -20,7 +21,7 @@ const jour = (t?: string) => (t ? new Intl.DateTimeFormat('fr-CA', { timeZone: '
 export default function OrganiserAccueil() {
   const sb = createClient();
   const poles = usePolesCouleurs();
-  const [d, setD] = useState<{ peut_ordonner: boolean; en_avant: EnAvant[]; candidats: Candidat[] } | null | 'non'>(null);
+  const [d, setD] = useState<{ peut_ordonner: boolean; en_avant: EnAvant[]; candidats: Candidat[]; max?: number; places?: number } | null | 'non'>(null);
   const [ordre, setOrdre] = useState<EnAvant[]>([]);
   const [change, setChange] = useState(false);
   const [voirTout, setVoirTout] = useState(false);
@@ -46,12 +47,12 @@ export default function OrganiserAccueil() {
 
   return (
     <section className="oa" aria-labelledby="oa-t">
-      <h2 id="oa-t" className="oa-titre">Organiser l’accueil</h2>
+      <h2 id="oa-t" className="oa-titre">Organiser la une</h2>
       <p className="oa-aide">{d.peut_ordonner
-        ? 'Vous fixez l’ordre de « À la une » sur le site et dans l’espace. Les pôles proposent, vous arbitrez.'
-        : 'Ce que votre pôle veut pousser sur l’accueil, avec une date de fin. La Communication en fixe l’ordre.'}</p>
+        ? '« À la une » passe en tête des Nouvelles, sur le site et dans l’espace : 3 contenus au plus, chacun avec une date de fin. Les pôles proposent, vous arbitrez.'
+        : 'Ce que votre pôle veut mettre à la une, avec une date de fin (3 contenus au plus pour toute la maison). La Communication en fixe l’ordre.'}</p>
 
-      <h3 className="oa-sous">Sur l’accueil maintenant{ordre.length ? ` · ${ordre.length}` : ''}</h3>
+      <h3 className="oa-sous">À la une maintenant · {ordre.length} sur {d.max ?? 3}</h3>
       {ordre.length === 0 ? <p className="oa-vide">Rien n’est mis en avant pour l’instant.</p> : (
         <ol className="oa-liste">
           {ordre.map((x, k) => (
@@ -72,7 +73,8 @@ export default function OrganiserAccueil() {
         <div className="oa-enreg"><button type="button" className="btn" onClick={enregistrer}>Enregistrer l’ordre</button>
           <button type="button" className="btn o" onClick={() => { setOrdre(d.en_avant); setChange(false); }}>Annuler</button></div>)}
 
-      <h3 className="oa-sous">À pousser</h3>
+      <h3 className="oa-sous">À mettre à la une</h3>
+      {d.places === 0 && <p className="oa-vide">La une est pleine : retirez un contenu, ou attendez qu’il arrive à sa date de fin.</p>}
       {d.candidats.length === 0 ? <p className="oa-vide">Aucun contenu publié ou validé à pousser.</p> : (
         <ul className="oa-liste">
           {candidats.map((c) => (
