@@ -479,7 +479,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
 /* ---------------------------------------------------------------- Fiche organisateur */
 function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; vers: (s?: string) => void }) {
   const sb = createClient();
-  const { moi, aller, peutPointer, gouv, inscrire, tresorerie, poles: mesPoles, secretariat, direction } = useAdmin();
+  const { moi, aller, peutPointer, gouv, inscrire, tresorerie, finances, poles: mesPoles, secretariat, direction } = useAdmin();
   const { peutCreer, peutPublier } = useDroits();
   const [compteur, setCompteur] = useState<R | null>(null);
   const [merci, setMerci] = useState('');
@@ -557,8 +557,9 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
     const { data, error } = await sb.from('inscriptions').update(champs).eq('id', i.id).select('id');
     if (error || !data?.length) { setErr(error ? messageErreur(error) : RIEN_ENREGISTRE); chargerParts(); } else flash(libelle);
   };
-  // Rembourser : trésorerie, ou responsable / adjoint du pôle (la base vérifie)
-  const peutRembourser = tresorerie || mesPoles.some((p) => p.id === e.pole_id && p.dirige);
+  // Rembourser : trésorier, adjoint, présidence (voit_finances, fin1), ou responsable / adjoint du pôle (la base vérifie ;
+  // paiements_inscription et rembourser refusent le reste du gouvernement)
+  const peutRembourser = !!finances || mesPoles.some((p) => p.id === e.pole_id && p.dirige);
   const ouvrirRemboursement = async (i: R) => {
     setErr('');
     // V5 (I4) : le billet et le déjà-remboursé viennent de paiements_inscription() (trésorerie, direction du pôle qui
