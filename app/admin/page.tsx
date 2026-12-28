@@ -67,6 +67,8 @@ import DesaccordsFiches from '@/components/admin/DesaccordsFiches';
 import * as ModListe from '@/components/bo/liste/ListeDemandes';
 import * as ModEngagement from '@/components/bo/engagement/MonEngagement';
 import * as ModBilan from '@/components/bo/bilan/RubriqueBilan';
+// Registre des activités (rubrique Bilan, demande du président du 28/12) : registre_activites.sql
+import RegistreActivites from '@/components/bo/bilan/RegistreActivites';
 import * as ModBenevolat from '@/components/admin/finances/Benevolat';
 import * as ModAnnonces from '@/components/bo/annonces/AnnoncesBo';
 // accueil_fil (refonte de l'accueil, 28/12) : les tâches de diffusion du pôle Communication
@@ -83,7 +85,7 @@ const RubriqueBilan = ModBilan.default, Benevolat = ModBenevolat.default, Annonc
 const accroche = (m: object) => (m as { ACCROCHE?: boolean }).ACCROCHE === true;
 
 /** Les écrans du nouveau back-office, en plus des écrans actuels (Vue de components/admin/outils). */
-type VueBo = Vue | 'journee' | 'demande' | 'bilan' | 'benevolat' | 'engagement' | 'maison' | 'annonces' | 'trier' | 'diffusion';
+type VueBo = Vue | 'journee' | 'demande' | 'bilan' | 'registre' | 'benevolat' | 'engagement' | 'maison' | 'annonces' | 'trier' | 'diffusion';
 
 /** mes_acces() (BACKOFFICE_CONTRAT §3.10) : role, gouvernement, admin, benevole, intervenant, consentement_poles, fonction_bureau,
  *  tresorerie (= encaisser), secretariat, direction, finances (voit_finances : trésorier, adjoint, présidence ; PAS tout admin),
@@ -116,7 +118,7 @@ const RUBRIQUES: { k: CleRubrique | 'organisation' | 'reglages' | 'moi'; l: stri
   // écrire aux membres, « À la une » (Organiser la une), ressources et contenus à trier, accueil et scan (toutes les activités)
   { k: 'activites', l: 'Activités et annonces', i: 'annonce', sous: ['diffusion', 'communication', 'annonces', 'ecrire', 'une', 'trier', 'forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'benevolat', 'avenir'] },
-  { k: 'bilan', l: 'Bilan', i: 'cible', sous: ['bilan', 'tableau'] },
+  { k: 'bilan', l: 'Bilan', i: 'cible', sous: ['bilan', 'registre', 'tableau'] },
   // Réglages de la maison
   { k: 'organisation', l: 'Organisation', i: 'pole', sous: ['poles', 'equipe', 'organigramme', 'guides', 'documents', 'administratif', 'offres', 'mots'] },
   { k: 'reglages', l: 'Réglages', i: 'reglages', sous: ['essai', 'contenus', 'courrier-service', 'donnees', 'journal'] },
@@ -132,7 +134,7 @@ const CACHES: VueBo[] = [...(accroche(ModAnnonces) ? ['annonces' as const] : [])
 
 function libelle(v: VueBo, d: Droits): string {
   const L: Partial<Record<VueBo, string>> = {
-    journee: 'Ma journée', demande: 'Demande', bilan: 'Bilan', benevolat: 'Bénévolat et frais', engagement: 'Mon engagement',
+    journee: 'Ma journée', demande: 'Demande', bilan: 'Bilan', registre: 'Registre des activités', benevolat: 'Bénévolat et frais', engagement: 'Mon engagement',
     maison: 'Réglages de la maison', annonces: 'Bonnes nouvelles à publier', trier: 'Ressources à trier', diffusion: 'Diffusion',
     accueil: 'À traiter', tableau: 'Tableau de bord', personnes: 'Répertoire', membres: 'Registre et fiches', villages: 'Villages', dossier: 'Dossier',
     demandes: 'Demandes', pole: d.listeBo ? (d.poles.length > 1 ? 'Tableaux de mes pôles' : 'Tableau du pôle') : d.poles.length > 1 ? 'Mes pôles' : 'Mon pôle', forum: 'Accueil et scan',
@@ -145,7 +147,7 @@ function libelle(v: VueBo, d: Droits): string {
   return L[v] ?? v;
 }
 const ICONE: Partial<Record<VueBo, string>> = {
-  journee: 'tableau', trier: 'taches', diffusion: 'annonce', bilan: 'cible', benevolat: 'caisse', engagement: 'cible', annonces: 'annonce', maison: 'reglages',
+  journee: 'tableau', trier: 'taches', diffusion: 'annonce', bilan: 'cible', registre: 'agenda', benevolat: 'caisse', engagement: 'cible', annonces: 'annonce', maison: 'reglages',
   accueil: 'tableau', tableau: 'cible', personnes: 'carnet', membres: 'carnet', villages: 'maison', demandes: 'demande', pole: 'pole', forum: 'scan',
   finances: 'caisse', avenir: 'caisse', communication: 'annonce', poles: 'pole', equipe: 'equipe', guides: 'guide', documents: 'dossier',
   administratif: 'dossier', offres: 'pole', mots: 'mots', journal: 'journal', 'a-revoir': 'crayon', contenus: 'guide', essai: 'reglages', listes: 'carnet', ecrire: 'message', deces: 'dossier', une: 'annonce', donnees: 'journal', organigramme: 'equipe', courrier: 'mail', 'courrier-service': 'mail', deuil: 'dossier',
@@ -159,6 +161,7 @@ function permis(v: VueBo, d: Droits): boolean {
     // Refonte (B) : la base tranche toujours ; ces règles ne font que montrer ou cacher
     case 'demande': return permis('demandes', d) || permis('pole', d) || permis('deuil', d); // adresse unique #demande/DOS-…
     case 'bilan': return d.gouv || d.direction || d.secretariat || d.finances || d.dirige; // bilan_maison : bureau (toute la maison), direction de pôle (le sien)
+    case 'registre': return permis('bilan', d);          // registre_activites : mêmes personnes que le bilan (la base choisit les pôles)
     case 'benevolat': return d.finances;                 // finances_benevolat : voit_finances() seulement
     case 'engagement': case 'maison': return true;       // mon_engagement : chacun pour soi ; Réglages de la maison : la liste de ce qui est ouvert
     case 'annonces': return bureau || d.dirige || d.communication; // publier_annonce : direction du pôle ou Communication
@@ -203,7 +206,7 @@ function permis(v: VueBo, d: Droits): boolean {
 
 /** À qui une rubrique est réservée (écran « Accès réservé »). */
 const RESERVE: Partial<Record<VueBo, string>> = {
-  diffusion: 'au pôle Communication et au bureau', bilan: 'au bureau et aux directions de pôle', trier: 'aux pôles et au bureau', benevolat: 'au trésorier, à son adjoint et à la présidence', annonces: 'aux directions de pôle et à la Communication',
+  diffusion: 'au pôle Communication et au bureau', bilan: 'au bureau et aux directions de pôle', registre: 'au bureau et aux directions de pôle', trier: 'aux pôles et au bureau', benevolat: 'au trésorier, à son adjoint et à la présidence', annonces: 'aux directions de pôle et à la Communication',
   demande: 'au pôle qui suit la demande et au bureau',
   membres: 'au bureau (présidence, secrétariat) et au gouvernement', villages: 'au bureau et au gouvernement', listes: 'au bureau et au gouvernement',
   deces: 'au bureau et à la direction du pôle Solidarité', demandes: 'au bureau et au gouvernement', finances: 'au trésorier, à son adjoint et à la présidence',
@@ -223,7 +226,7 @@ function lireHash(ok: (v: VueBo) => boolean, depart: VueBo): [VueBo, string | un
   if (v === 'demandes' && !ok('demandes') && ok('pole')) v = 'pole';
   // Ancien lien #demandes/<identifiant> ouvert par un membre de pôle : l'écran actuel de son pôle, comme avant
   if (v === 'demandes' && reste[0] && /^[0-9a-f-]{36}$/i.test(reste[0]) && !ok('membres') && !ok('tableau') && ok('pole')) v = 'pole';
-  if (v === 'bilan' && !ok('bilan')) v = 'engagement';                                   // bilan_maison : un bénévole est renvoyé à « Mon engagement »
+  if ((v === 'bilan' || v === 'registre') && !ok('bilan')) v = 'engagement';                                   // bilan_maison : un bénévole est renvoyé à « Mon engagement »
   if (v === 'activites') v = (['diffusion', 'communication', 'ecrire', 'une', 'forum'] as VueBo[]).find(ok) ?? 'activites';
   if (v === 'demande') { // #demande/DOS-AAAA-NNNN[/suite libre pour la fiche]
     const n = numeroDossier(reste[0] ?? '');
@@ -459,6 +462,7 @@ export default function Admin() {
           {vue === 'demande' && demandeNum && <FicheDemande key={demandeNum} numero={demandeNum} sous={param!.split('/').slice(1).join('/') || undefined}
             repli={<RepliDemande key={demandeNum} numero={demandeNum} versAncien={versAncienneDemande} />} />}
           {vue === 'bilan' && ok('bilan') && <RubriqueBilan param={param} repli={ok('tableau') ? <Tableau /> : undefined} />}
+          {vue === 'registre' && ok('registre') && <RegistreActivites param={param} />}
           {vue === 'benevolat' && ok('benevolat') && <Benevolat param={param} />}
           {vue === 'engagement' && <MonEngagement param={param} />}
           {vue === 'annonces' && ok('annonces') && <AnnoncesBo param={param} repli={ok('communication') ? <Communication param={param} /> : null} />}

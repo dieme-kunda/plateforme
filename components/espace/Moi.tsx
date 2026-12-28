@@ -15,7 +15,7 @@ import { fmtDate, carteValable } from '@/lib/donnees';
 import { type Aller, initialesDe, type Lignee, Picto, type R, texteLignee, URGENCE, URGENCE_TEL } from './base';
 import { Installer } from './Accueil';
 import { CompleterFiche } from './Famille';
-import { EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
+import { EcranActivites, EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
 import MesBesoins from '@/components/besoins/MesBesoins';
 import { ReglagesMessagerie } from './ReglagesMessagerie';
 
@@ -91,6 +91,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
       {ecran === 'supprimer' && <EcranSupprimer p={p} />}
       {ecran === 'securite' && <EcranSecurite p={p} recharger={recharger} />}
       {ecran === 'aidant' && <EcranAidant moiPersonne={moiP?.id ?? null} />}
+      {ecran === 'activites' && <EcranActivites />}
     </>
   );
   return (
@@ -122,6 +123,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <Ligne n="organigramme" t="Ma présentation dans l’organigramme" d="Ce que je fais, mes qualités, ma photo" f={() => aller('organigramme', { personne: 'moi' })} />
           <Ligne n="carte" t="Ma carte" d={valide ? 'Prête à présenter' : 'À activer'} f={() => aller('carte')} />
           <Ligne n="paiements" t="Mes paiements et mes reçus" f={() => aller('paiements')} />
+          <Ligne n="agenda" t="Mes activités" d="Celles où j’étais, année par année" f={() => ouvrir('activites')} />
           <Ligne n="accompagne" t="Une personne m’aide" d="Un proche qui fait les démarches avec vous" f={() => ouvrir('aidant')} />
         </ul>
       </section>

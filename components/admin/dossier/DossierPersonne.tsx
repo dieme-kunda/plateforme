@@ -79,7 +79,7 @@ export default function DossierPersonne({ param }: { param?: string }) {
       {actif === 'famille' && <FamilleDossier personneId={d.identite.personne_id} nom={nom} foyers={d.foyers} />}
       {actif === 'fiche' && <FicheDossier d={d} />}
       {actif === 'chrono' && d.chronologie && <ChronologieDossier lignes={d.chronologie} />}
-      {actif === 'activites' && d.activites && <ActivitesDossier activites={d.activites} />}
+      {actif === 'activites' && d.activites && <ActivitesDossier activites={d.activites} personneId={d.identite.personne_id} />}
       {actif === 'suivi' && d.suivi && <SuiviDossier suivi={d.suivi} />}
       {actif === 'notes' && <NotesPersonne personneId={d.identite.personne_id} notes={notes} peutNoter={d.droits.peut_noter} recharger={charger} />}
       {actif === 'finances' && d.finances && <FinancesDossier f={d.finances} />}

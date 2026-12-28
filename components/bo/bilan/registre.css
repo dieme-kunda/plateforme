@@ -1,0 +1,55 @@
+/* Registre des activités (rubrique Bilan, #registre). Préfixe rg-. Même dessin que bilan.css (bl-) et engagement.css (cg-). Texte ≥ 15 px. */
+.rg-recettes { display: flex; gap: 10px; align-items: flex-start; margin: 16px 0 0; padding: 12px 16px; border-radius: 16px; background: var(--blanc); box-shadow: var(--ombre-1);
+  font-size: var(--t-meta); line-height: 1.45; color: var(--encre-2); }
+.rg-recettes .bo-i { flex: none; color: var(--bronze-texte); margin-top: 1px; }
+.rg-recettes b { color: var(--nuit); font-size: var(--t-fort); }
+.rg-poles { margin-top: 16px; }
+.rg-poles-l { list-style: none; padding: 0; }
+.rg-poles-l .bl-barre { grid-template-areas: "n v" "p p" "x x"; }
+.rg-detail { grid-area: x; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.35; overflow-wrap: anywhere; }
+
+.rg-liste { margin-top: 20px; }
+.rg-liste-tete { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.rg-liste-tete h2 { margin: 0; font: 700 var(--t-fort)/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.rg-titre { font-weight: 700; color: var(--nuit); line-height: 1.3; overflow-wrap: anywhere; }
+a.rg-titre { text-decoration: none; }
+a.rg-titre:hover { text-decoration: underline; }
+a.rg-titre:focus-visible, .rg-carte:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; border-radius: 6px; }
+.rg-sous { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.35; }
+.rg-sous .cg-etat { font-size: 15px; padding: 2px 9px 2px 7px; }
+.rg-pres small { display: block; font-size: 15px; color: var(--encre-2); font-weight: 500; line-height: 1.3; }
+.rg-attente { color: var(--encre-2); font-size: var(--t-meta); }
+
+/* Téléphone (par défaut) : des cartes */
+.rg-table-zone { display: none; }
+.rg-cartes { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.rg-carte { position: relative; display: grid; gap: 2px; padding: 14px 44px 14px 16px; border-radius: 18px; background: var(--blanc); box-shadow: var(--ombre-1);
+  color: var(--encre); text-decoration: none; min-height: 48px; }
+.rg-carte:hover { background: var(--kapok); }
+.rg-carte.annulee .rg-titre { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.rg-carte.demo { background: var(--banco); }
+.rg-carte-haut { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; font-size: var(--t-meta); color: var(--bronze-texte); font-weight: 600; }
+.rg-carte .rg-titre { font-size: var(--t-texte); margin-top: 4px; }
+.rg-chiffres { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.35; }
+.rg-chiffres b { color: var(--nuit); font-size: var(--t-texte); }
+.rg-chiffres .rg-pres small { display: inline; }
+.rg-chev { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--encre-2); }
+
+/* Ordinateur : un tableau, une ligne par activité, toute la ligne ouvre la fiche */
+@media (min-width: 900px) {
+  .rg-cartes { display: none; }
+  .rg-table-zone { display: block; margin-top: 12px; background: var(--blanc); border-radius: 20px; box-shadow: var(--ombre-1); overflow-x: auto; }
+  .rg-table { width: 100%; border-collapse: collapse; font-size: var(--t-meta); }
+  .rg-table th { text-align: left; padding: 12px 14px; font-weight: 700; color: var(--encre-2); border-bottom: 1.5px solid var(--trait-fort); white-space: nowrap; }
+  .rg-table td { padding: 12px 14px; border-top: 1px solid var(--trait); vertical-align: top; line-height: 1.4; }
+  .rg-table tbody tr:first-child td { border-top: 0; }
+  .rg-table tbody tr { cursor: pointer; }
+  .rg-table tbody tr:hover td { background: var(--kapok); }
+  .rg-table tr.demo td { background: var(--banco); }
+  .rg-table tr.annulee .rg-titre { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .rg-table .n { text-align: right; white-space: nowrap; }
+  .rg-table td.n b { font-size: var(--t-texte); color: var(--nuit); }
+  .rg-table td.d { white-space: nowrap; color: var(--bronze-texte); font-weight: 600; }
+  .rg-table td:nth-child(2) { min-width: 240px; }
+  .rg-table .rg-pres small { white-space: normal; max-width: 170px; margin-left: auto; }
+}

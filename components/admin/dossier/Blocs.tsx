@@ -1,7 +1,8 @@
 'use client';
 // Rubriques du dossier, chacune affichée seulement si dossier_personne la renvoie :
 // fiche (identité utile, engagements, journal), suivi, activités, finances, fonds d'avenir, chronologie.
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createClient } from '@/lib/supabase/client';
 import { FORMULES, MOYENS, OBJETS_PAIEMENT, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
 import { phraseJournal, useNomsJournal } from '../Journal';
 import { FONCTIONS_BUREAU, type Dossier, type LigneChrono } from '@/lib/dossier';
@@ -87,21 +88,41 @@ export function SuiviDossier({ suivi }: { suivi: NonNullable<Dossier['suivi']> }
   );
 }
 
-export function ActivitesDossier({ activites }: { activites: NonNullable<Dossier['activites']> }) {
+/** Registre des activités (registre_activites.sql) : « Venu » d'après le même calcul que le scanner, la fiche et le registre
+ *  (feuille de présence de chaque séance, pointage, accompagnants compris). Sans le lot en base : l'indication d'avant. */
+type Venue = { evenement_id: string; venu: boolean; seances: number; seances_venues: number; annulee: boolean };
+export function ActivitesDossier({ activites, personneId }: { activites: NonNullable<Dossier['activites']>; personneId?: string }) {
+  const sb = useMemo(() => createClient(), []);
+  const [venues, setVenues] = useState<Map<string, Venue> | null>(null);
+  useEffect(() => {
+    if (!personneId) return;
+    sb.rpc('activites_venues_personne', { p_personne: personneId }).then(({ data, error }) => {
+      if (!error && Array.isArray(data)) setVenues(new Map((data as Venue[]).map((v) => [v.evenement_id, v])));
+    });
+  }, [sb, personneId]);
+  const venu = (a: (typeof activites)[number]) => venues?.get(a.evenement_id)?.venu ?? a.present;
+  const nbVenues = new Set(activites.filter((a) => !a.annulee && venu(a)).map((a) => a.evenement_id)).size;
   return (
-    <ul className="ad-liste">
-      {activites.map((a, i) => (
-        <li key={`${a.evenement_id}-${i}`} className="ad-item">
-          <div className="ad-item-txt">
-            <b>{a.titre ?? 'Activité'}</b>
-            <span>{[jour(a.le), nomPole(a.pole_id), a.inscrit_par ? `inscrit par ${a.inscrit_par}` : ''].filter(Boolean).join(' · ')}</span>
-          </div>
-          <div className="ad-item-droite">
-            {a.annulee ? <span className="pastille">Annulée</span> : a.present ? <span className="pastille ok">Présent</span> : null}
-            {a.paye !== undefined && <span className={`pastille ${a.paye ? 'ok' : 'att'}`}>{a.paye ? `Payé${a.prix ? ` · ${eur(a.prix)}` : ''}` : 'Non payé'}</span>}
-          </div>
-        </li>))}
-    </ul>
+    <>
+      {venues && <p className="small" role="status" style={{ margin: '0 0 10px' }}>{nbVenues > 0 ? `Présence à ${nbVenues} activité${nbVenues > 1 ? 's' : ''} (scanner, pointage ou feuille d’émargement).` : 'Aucune présence notée à une activité pour l’instant.'}</p>}
+      <ul className="ad-liste">
+        {activites.map((a, i) => {
+          const v = venues?.get(a.evenement_id);
+          return (
+            <li key={`${a.evenement_id}-${i}`} className="ad-item">
+              <div className="ad-item-txt">
+                <b>{a.titre ?? 'Activité'}</b>
+                <span>{[jour(a.le), nomPole(a.pole_id), a.inscrit_par ? `inscrit par ${a.inscrit_par}` : ''].filter(Boolean).join(' · ')}</span>
+              </div>
+              <div className="ad-item-droite">
+                {a.annulee ? <span className="pastille">Annulée</span> : venu(a)
+                  ? <span className="pastille ok">{v && v.seances > 1 ? `Présent · ${v.seances_venues} séance${v.seances_venues > 1 ? 's' : ''} sur ${v.seances}` : 'Présent'}</span> : null}
+                {a.paye !== undefined && <span className={`pastille ${a.paye ? 'ok' : 'att'}`}>{a.paye ? `Payé${a.prix ? ` · ${eur(a.prix)}` : ''}` : 'Non payé'}</span>}
+              </div>
+            </li>);
+        })}
+      </ul>
+    </>
   );
 }
 

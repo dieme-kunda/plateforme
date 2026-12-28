@@ -16,8 +16,8 @@ import { type Aller, Picto, type R, URGENCE, URGENCE_TEL } from './base';
 import { Notifications as EtatTelephone } from './Accueil';
 import './moi.css';
 
-export type EcranMoi = 'notifications' | 'donnees' | 'supprimer' | 'securite' | 'aidant';
-export const ECRANS_MOI: EcranMoi[] = ['notifications', 'donnees', 'supprimer', 'securite', 'aidant'];
+export type EcranMoi = 'notifications' | 'donnees' | 'supprimer' | 'securite' | 'aidant' | 'activites';
+export const ECRANS_MOI: EcranMoi[] = ['notifications', 'donnees', 'supprimer', 'securite', 'aidant', 'activites'];
 const CONTACT = 'contactdiemekunda@gmail.com';
 
 /** La fonction n'existe pas (encore) en base : on montre le repli, pas une erreur. */
@@ -470,6 +470,46 @@ export function EcranAidant({ moiPersonne }: { moiPersonne: string | null }) {
           </section>
         </>
       )}
+    </div>
+  );
+}
+
+/* ================================================================ Mes activités : celles où je suis venu (registre_activites.sql)
+ * Pour soi seulement (mes_activites_venues) : mes inscriptions et celles où un proche m'a inscrit ; « avec 2 proches » = les
+ * personnes de MON inscription venues avec moi (je les ai inscrites). Jamais la démo, jamais le nom d'un autre. */
+type Venue = { evenement_id: string; titre: string; pole: string | null; lieu: string | null; debut: string; jours: string[]; seances: number;
+  venu: boolean; seances_venues: number; proches: number };
+const jourMoi = (j: string) => new Date(`${j.slice(0, 10)}T12:00:00Z`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+export function EcranActivites() {
+  const sb = useMemo(() => createClient(), []);
+  const [l, setL] = useState<Venue[] | null | undefined>(undefined);
+  useEffect(() => {
+    sb.rpc('mes_activites_venues').then(({ data, error }) => { setL(error ? (absente(error) ? null : []) : ((data ?? []) as Venue[])); });
+  }, [sb]);
+  const annees = useMemo(() => {
+    const m = new Map<string, Venue[]>();
+    for (const v of l ?? []) { const a = v.debut.slice(0, 4); m.set(a, [...(m.get(a) ?? []), v]); }
+    return Array.from(m.entries());
+  }, [l]);
+  return (
+    <div className="es-pile moi moi-ecran">
+      <Titre t="Mes activités" d="Les sorties, cours et rencontres de la maison où vous étiez, d’après l’accueil (carte, billet) et la feuille de présence. Vous seul voyez cette liste ici." />
+      {l === undefined ? <p className="muted" role="status">Chargement…</p> : l === null ? (
+        <div className="panneau moi-texte"><p>Bientôt, vous retrouverez ici toutes les activités où vous étiez.</p></div>
+      ) : !l.length ? (
+        <div className="panneau moi-texte"><p>Pas encore d’activité notée. Quand l’équipe vous accueille (votre carte ou votre billet scanné, ou la feuille de présence), l’activité apparaît ici.</p></div>
+      ) : annees.map(([a, vs]) => (
+        <section key={a} aria-labelledby={`moi-act-${a}`}>
+          <p className="es-lab" id={`moi-act-${a}`}>{a} · {vs.length} activité{vs.length > 1 ? 's' : ''}</p>
+          <ul className="moi-liste">
+            {vs.map((v) => (
+              <li key={v.evenement_id}><div className="moi-ligne-action"><span><b>{v.titre}</b>
+                <small>{[v.seances > 1 ? `${v.seances} séances, à partir du ${jourMoi(v.jours[0] ?? v.debut)}` : jourMoi(v.jours[0] ?? v.debut), v.pole, v.lieu].filter(Boolean).join(' · ')}</small>
+                <small>{[v.venu ? (v.seances > 1 ? `Vous étiez là : ${v.seances_venues} séance${v.seances_venues > 1 ? 's' : ''} sur ${v.seances}` : 'Vous étiez là') : 'Vos proches inscrits sont venus',
+                  v.proches > 0 ? `${v.venu ? 'avec ' : ''}${v.proches} proche${v.proches > 1 ? 's' : ''} inscrit${v.proches > 1 ? 's' : ''} par vous` : ''].filter(Boolean).join(', ')}</small></span>
+                <Picto n="coche" /></div></li>))}
+          </ul>
+        </section>))}
     </div>
   );
 }
