@@ -7,7 +7,7 @@ export type CarteInfos = {
   statut?: string | null; valide_jusquau?: string | null; jeton?: string | null; exemple?: boolean;
   /** « Diémé Kunda · Assempoul Badji » : « Assempoul Badji » s'écrit sous « Diémé Kunda » en tête de carte (la carte a un format fixe). */
   lignee?: string | null;
-  /** Format « pass » (V9.1) : identifiant de la personne (teinte des initiales), photo du profil déjà signée, foyer, mineur. */
+  /** Identifiant de la personne (teinte des initiales), photo du profil déjà signée, foyer. */
   id?: string | null; photoUrl?: string | null; foyer?: string | null;
 };
 
@@ -15,57 +15,26 @@ const LIB: Record<string, string> = { carte_seule: 'Carte d’adhérent', cotisa
 const teinte = (c: string) => { let h = 0; for (let i = 0; i < c.length; i++) h = (h * 31 + c.charCodeAt(i)) >>> 0; return h % 6; };
 const AV = ['riziere', 'laterite', 'indigo', 'mangrove', 'mil', 'karite'];
 export const initialesCarte = (c: CarteInfos) => `${(c.prenom ?? '').trim().charAt(0)}${(c.nom ?? '').trim().charAt(0)}`.toUpperCase() || '·';
-/** Photo du profil en rond (halo kapok puis bronze) ; à défaut, les initiales dans la teinte de la personne. */
-export function PhotoCarte({ c, taille = 96 }: { c: CarteInfos; taille?: number }) {
+
+/** Photo du profil en médaillon (cerclé or et bronze) ; à défaut, les initiales dans la teinte de la personne.
+ *  Carte d'exemple (site) : une silhouette plutôt que des initiales inventées. */
+export function PhotoCarte({ c, taille }: { c: CarteInfos; taille?: number }) {
   const t = AV[teinte(c.id ?? `${c.prenom} ${c.nom}`)];
+  const dim = taille ? { width: taille, height: taille, fontSize: Math.round(taille * .38) } : {};
+  const nom = [c.prenom, c.nom].filter(Boolean).join(' ');
   return (
-    <span className="pass-photo" style={{ width: taille, height: taille, fontSize: Math.round(taille * .37), background: `var(--av-${t}-f)`, color: `var(--av-${t}-t)` }}
-      role={c.photoUrl ? 'img' : undefined} aria-label={c.photoUrl ? `Photo de ${[c.prenom, c.nom].filter(Boolean).join(' ')}` : undefined} aria-hidden={c.photoUrl ? undefined : true}>
-      {c.photoUrl ? <img src={c.photoUrl} alt="" /> : initialesCarte(c)}
+    <span className="cm-photo" style={{ ...dim, background: `var(--av-${t}-f)`, color: `var(--av-${t}-t)` }}
+      role={c.photoUrl ? 'img' : undefined} aria-label={c.photoUrl ? `Photo de ${nom}` : undefined} aria-hidden={c.photoUrl ? undefined : true}>
+      {c.photoUrl ? <img src={c.photoUrl} alt="" />
+        : c.exemple ? <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="18" r="8" /><path d="M9 42c1.5-8 7.6-12 15-12s13.5 4 15 12" /></svg>
+          : initialesCarte(c)}
     </span>);
 }
 
-/** Carte de membre au format « pass », vertical (onglet Ma carte de l'espace, décision du président 27/12).
- *  Le format paysage ci-dessous reste pour le PDF à imprimer, le site et l'entrée guidée. */
-export function CartePass({ c, onPresenter }: { c: CarteInfos; onPresenter?: () => void }) {
-  const active = c.statut === 'active' || c.exemple;
-  const nom = [c.prenom, c.nom].filter(Boolean).join(' ') || 'Votre nom';
-  const annee = c.valide_jusquau ? c.valide_jusquau.slice(0, 4) : '';
-  const valable = c.valide_jusquau ? new Date(c.valide_jusquau).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
-  const url = c.jeton ? `https://diemekunda.com/verif/${c.jeton}` : '';
-  return (
-    <article className={`pass${active ? '' : ' attente'}`} aria-label={`Carte de membre de ${nom}${c.numero ? `, numéro ${c.numero}` : ''}${active && annee ? `, valable en ${annee}` : ''}`}>
-      <div className="pass-tete"><img src="/img/monogramme-96.webp" alt="" width={36} height={36} /><div><b>Diémé Kunda</b><span>Carte de membre</span></div>{annee && active && <span className="annee">{annee}</span>}</div>
-      <div className="pass-qui">
-        <PhotoCarte c={c} />
-        <div><h2>{nom}</h2><span className={`formule${active ? '' : ' att'}`}>{active ? LIB[c.formule || 'carte_seule'] : 'En attente de paiement'}</span></div>
-      </div>
-      <div className="pass-fil" aria-hidden="true" />
-      <dl className="pass-infos">
-        <div><dt>Numéro</dt><dd className="num">{c.numero || '—'}</dd></div>
-        {c.foyer && <div><dt>Foyer</dt><dd>{c.foyer}</dd></div>}
-        {c.lignee && <div className="large"><dt>Lignée</dt><dd>{c.lignee}</dd></div>}
-        {active && valable && <div className="large"><dt>Valable</dt><dd>jusqu’au {valable}</dd></div>}
-      </dl>
-      {url && active ? (
-        <div className="pass-qr">
-          <button type="button" onClick={onPresenter} disabled={!onPresenter} aria-label="Agrandir le code QR : présenter ma carte">
-            <QR valeur={url} taille={132} alt="Code QR de vérification de la carte" />
-          </button>
-          {onPresenter && <small>Touchez le code pour l’agrandir</small>}
-        </div>
-      ) : (
-        <div className="pass-sans-qr" role="note">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
-          <div><b>Votre code arrive avec le paiement</b>Au forum, à l’accueil, ou auprès de la trésorerie : la carte s’active tout de suite.</div>
-        </div>
-      )}
-    </article>
-  );
-}
-
-/** Carte de membre. Le QR mène à /verif/{jeton} : l'équipe y lit « valide » ou « non valide ». */
-export default function CarteMembre({ c, onPresenter }: { c: CarteInfos; onPresenter?: () => void }) {
+/** Carte de membre, format carte bancaire (ISO 85,6 × 54 mm), métal nuit et bronze.
+ *  Le QR mène à /verif/{jeton} : l'équipe y lit « valide » ou « non valide ».
+ *  `sansQr` : la carte affichée au-dessus du grand QR (Présenter ma carte) ; l'année prend la place du code. */
+export default function CarteMembre({ c, onPresenter, sansQr }: { c: CarteInfos; onPresenter?: () => void; sansQr?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const bouge = (e: React.PointerEvent) => {
     const el = ref.current; if (!el || e.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
@@ -73,30 +42,47 @@ export default function CarteMembre({ c, onPresenter }: { c: CarteInfos; onPrese
     el.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 9}deg)`; el.style.setProperty('--sh', `${x * 120}%`);
   };
   const repos = () => { const el = ref.current; if (el) { el.style.transform = ''; el.style.setProperty('--sh', '-60%'); } };
-  const active = c.statut === 'active' || c.exemple;
-  const url = c.jeton ? `https://diemekunda.com/verif/${c.jeton}` : 'https://diemekunda.com';
-  const annee = c.valide_jusquau ? new Date(c.valide_jusquau).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : '';
-  // QR agrandi : 30 % de la largeur de la carte, entre 104 et 140 px, toujours sur fond blanc
-  const qrTaille = 'clamp(104px, 30cqw, 140px)';
+  const active = c.statut === 'active' || !!c.exemple;
+  const nom = [c.prenom, c.nom].filter(Boolean).join(' ') || 'Votre nom';
+  const url = c.jeton ? `https://diemekunda.com/verif/${c.jeton}` : c.exemple ? 'https://diemekunda.com' : '';
+  const annee = c.valide_jusquau ? String(c.valide_jusquau).slice(0, 4) : '';
+  const jusquau = c.valide_jusquau ? new Date(c.valide_jusquau).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
+  const expiree = c.statut === 'expiree';
+  const formule = active ? LIB[c.formule || 'carte_seule'] : expiree ? 'Expirée' : 'En attente';
+  const lignee = c.lignee ? c.lignee.replace(/^.*·\s*/, '') : 'Carte de membre';
   return (
-    <div className="carte-3d" onPointerMove={bouge} onPointerLeave={repos} style={{ width: '100%' }}>
-      <div className={`cm ${active ? '' : 'inactive'}`} ref={ref} style={{ containerType: 'inline-size' }}>
-        <div className="cm-haut"><img src="/img/monogramme-192.webp" alt="" /><div><b>Diémé Kunda</b><span>{c.lignee ? c.lignee.replace(/^.*·\s*/, '') : 'Kunda · la maison'}</span></div>
-          <em>{active ? LIB[c.formule || 'carte_seule'] : 'En attente de paiement'}</em></div>
-        <div className="cm-bas">
-          <div className="cm-nom"><b>{[c.prenom, c.nom].filter(Boolean).join(' ') || 'Votre nom'}</b>
-            <span style={{ display: 'block' }}>{c.numero || 'DK-2027-0001'}</span>
-            {annee && <span style={{ display: 'block' }}>valable jusqu’en {annee}</span>}</div>
-          <button type="button" className="cm-qr" onClick={onPresenter} disabled={!onPresenter}
-            aria-label={onPresenter ? 'Agrandir le QR : présenter ma carte' : undefined}
-            style={{ background: 'none', border: 0, padding: 0, cursor: onPresenter ? 'zoom-in' : 'default', flex: 'none' }}>
-            <span style={{ display: 'block', background: '#fff', borderRadius: 12, padding: 6, width: qrTaille, height: qrTaille }}>
-              <QR valeur={url} taille={140} alt="QR de vérification de la carte" className="cm-qr-img" />
-            </span>
-          </button>
+    <div className="carte-3d" onPointerMove={bouge} onPointerLeave={repos}>
+      <article ref={ref} className={`cm${active ? '' : ' inactive'}`}
+        aria-label={`Carte de membre Diémé Kunda de ${nom}${c.numero ? `, numéro ${c.numero}` : ''}${active && jusquau ? `, valable jusqu’au ${jusquau}` : active ? '' : expiree ? ', expirée' : ', en attente de paiement'}`}>
+        <span className="cm-lisere" aria-hidden="true" />
+        <div className={`cm-haut${formule.length > 10 ? ' long' : ''}`}>
+          <img src="/img/monogramme-96.webp" alt="" width={40} height={40} />
+          <div className="cm-maison"><b>Diémé Kunda</b><span>{lignee}</span></div>
+          <em className="cm-formule">{formule}</em>
         </div>
-      </div>
-      <style>{`.cm-qr .cm-qr-img{width:100%!important;height:100%!important;padding:0!important;border-radius:6px!important;display:block}.cm-qr:disabled{opacity:1}`}</style>
+        <div className="cm-bas">
+          <PhotoCarte c={c} />
+          <div className="cm-nom">
+            <b>{nom}</b>
+            <span className="cm-num">{c.numero || (c.exemple ? 'DK-2027-0001' : '—')}</span>
+            {active && jusquau && <span>valable jusqu’au <span className="cm-date">{jusquau}</span></span>}
+            {!active && <span>{expiree ? 'à renouveler' : 'activée au paiement'}</span>}
+          </div>
+          {sansQr ? (annee && active ? <span className="cm-annee" aria-hidden="true">{annee}</span> : null)
+            : url && active ? (
+              <button type="button" className="cm-qr" onClick={onPresenter} disabled={!onPresenter}
+                aria-label={onPresenter ? 'Agrandir le code QR : présenter ma carte' : undefined} tabIndex={onPresenter ? 0 : -1}>
+                <QR valeur={url} taille={124} alt="Code QR de vérification de la carte" />
+              </button>
+            ) : (
+              <span className="cm-sans-qr" role="note">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>
+                <span aria-hidden="true">{expiree ? 'Code inactif' : 'Code en attente'}</span>
+                <span className="sr-only">{expiree ? 'Le code revient avec le renouvellement.' : 'Le code arrive avec le paiement.'}</span>
+              </span>
+            )}
+        </div>
+      </article>
     </div>
   );
 }

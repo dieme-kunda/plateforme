@@ -578,8 +578,9 @@ main.pc { min-height: 100dvh; background: radial-gradient(90% 60% at 50% 0%, #2f
 .es-pourvous .pv-pour { color: var(--bronze-texte); font-weight: 600; }
 .es-pourvous .pastille { justify-self: start; }
 
-/* ---------- Ma carte : le pass vertical, comme un billet dans le téléphone ---------- */
-.es-carte-seule { display: grid; gap: 14px; justify-items: stretch; max-width: 430px; margin: 0 auto; padding: 4px 0 12px; }
+/* ---------- Ma carte : la carte de membre au format carte bancaire, métal nuit et bronze ---------- */
+.es-carte-seule { display: grid; gap: 14px; justify-items: stretch; max-width: 460px; margin: 0 auto; padding: 8px 0 12px; }
+.es-carte-seule > .carte-3d { margin-bottom: 10px; }
 .actions-carte { display: grid; gap: 10px; }
 .actions-carte .btn { width: 100%; }
 .es-carte-note { margin: 0; font-size: var(--t-meta); color: var(--encre-2); text-align: center; }
@@ -590,10 +591,10 @@ main.pc { min-height: 100dvh; background: radial-gradient(90% 60% at 50% 0%, #2f
 .pres-fermer { display: inline-flex; align-items: center; gap: 2px; min-height: 48px; padding: 0 12px 0 4px; border: 0; background: none; color: var(--encre-sur-nuit); font: 600 var(--t-texte) var(--f-texte); cursor: pointer; border-radius: var(--r-rond); }
 .pres-fermer svg { width: 24px; height: 24px; stroke-width: 2; }
 .pres-fermer:focus-visible { outline: 3px solid var(--sable); }
-.pres-corps { display: grid; justify-items: center; align-content: center; gap: 12px; text-align: center; padding: 8px 0 12px; }
-.pres h1 { margin: 6px 0 0; font: 700 32px/1.05 var(--f-titre); color: var(--encre-sur-nuit); }
-.pres .num { margin: 0; font: 600 20px/1.2 var(--f-texte); letter-spacing: .03em; color: var(--sable); }
-.pres-qr { width: min(264px, 72vw); aspect-ratio: 1; border-radius: 22px; background: #fff; padding: 18px; margin-top: 4px; display: block; }
+.pres-corps { display: grid; justify-items: center; align-content: center; gap: 14px; text-align: center; padding: 4px 0 12px; }
+/* La carte en haut (sans son petit QR), le grand QR en dessous sur un panneau blanc : lisible à 30 cm comme de loin */
+.pres-carte { width: min(400px, 100%); text-align: left; }
+.pres-qr { width: min(300px, 80vw, 44dvh); aspect-ratio: 1; border-radius: 22px; background: #fff; padding: 16px; margin-top: 6px; display: block; position: relative; box-shadow: 0 0 0 1px rgba(216,195,165,.5), 0 18px 40px -18px rgba(0,0,0,.6); }
 .pres-qr img { width: 100% !important; height: 100% !important; display: block; image-rendering: pixelated; }
 /* !important : le composant QR pose une taille en ligne ; ici le code remplit son cadre blanc. */
 .pres .valide { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: var(--r-rond); background: var(--riziere); color: #fff; font: 700 var(--t-texte)/1 var(--f-texte); }
