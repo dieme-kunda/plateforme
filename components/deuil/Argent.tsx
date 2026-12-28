@@ -64,9 +64,12 @@ export default function Argent({ dossier, recharger }: { dossier: R; recharger: 
 
 // fin1 : règle unique du double accord. La base dit ce qu'on attend (attente) et si c'est à moi de décider
 // (a_moi_de_decider) ; sur une base d'avant fin1, on retombe sur l'affichage « présidence oui / trésorerie … ».
+// Vérif. fin1 : attente « une » = petite sortie sans famille, un accord d'une autre personne que celle qui l'a notée.
 const QUI: Record<string, string> = { presidence: 'la présidence', tresorerie: 'la trésorière', presidence_tresorerie: 'la présidence et de la trésorière' };
 function attenteDeuil(m: R): string {
   if (!m.attente) return `à décider (présidence ${m.accord_presidence ? 'oui' : '…'}, trésorerie ${m.accord_tresorerie ? 'oui' : '…'})`;
+  if (m.attente === 'une') return m.propose_par_moi ? 'vous l’avez notée : en attente de l’accord d’une autre personne (trésorière ou présidence)'
+    : 'en attente d’un accord (trésorière ou présidence)';
   const lui = `en attente de l’accord de ${QUI[m.attente] ?? 'l’autre partie'}`;
   if (m.propose_par_moi && m.attente !== 'presidence_tresorerie') return `votre proposition vaut l’accord de ${m.attente === 'presidence' ? 'la trésorerie' : 'la présidence'}, ${lui}`;
   return lui;
@@ -166,20 +169,20 @@ function FormSortie({ caisse, fait }: { caisse: R; fait: () => void }) {
     const { error } = await sb.rpc('deuil_noter_sortie', args);
     if (error && args.p_famille && (error.code === 'PGRST202' || error.code === '42883')) { setErr('Pour une dépense au profit de la famille, choisissez « Remboursement à la famille » ou « Soulagement de la famille » : deux accords.'); return; }
     if (error) { setErr(msg(error)); return; }
-    toast(famille ? 'Proposition notée : votre proposition vaut l’accord de votre rôle, il manque l’autre accord (présidence ou trésorière).' : 'Dépense notée. Si elle va à la famille, ou à partir de 150 €, elle attend les deux accords (voir le détail).'); fait();
+    toast(famille ? 'Proposition notée : votre proposition vaut l’accord de votre rôle, il manque l’autre accord (présidence ou trésorière).' : 'Dépense notée : elle attend l’accord d’une autre personne (trésorière ou présidence) ; si elle va à la famille, ou à partir de 150 €, deux accords (voir le détail).'); fait();
   };
   return (
     <form className="ad-pile" onSubmit={(e) => { e.preventDefault(); envoyer(); }}>
       <div className="puces" role="group" aria-label="Nature de la sortie">
         {(['depense', 'remboursement', 'soulagement'] as const).map((k) => <button key={k} type="button" className="puce-choix" aria-pressed={f.nature === k} onClick={() => setF({ ...f, nature: k })}>{NATURES_ARGENT[k]}</button>)}
       </div>
-      <p className="small">{!famille ? 'Une dépense payée à un tiers pour la caisse (courses, location…) : gardez le ticket. À partir de 150 €, elle demande aussi deux accords, la présidence et la trésorière.' : 'Argent versé ou rendu à la famille : sur décision, deux accords, la présidence et la trésorière. Votre proposition vaut l’accord de votre rôle ; personne ne donne les deux.'}</p>
+      <p className="small">{!famille ? 'Une dépense payée à un tiers pour la caisse (courses, location…) : gardez le ticket. Elle est accordée par une autre personne que vous (trésorière ou présidence) ; à partir de 150 €, deux accords, la présidence et la trésorière.' : 'Argent versé ou rendu à la famille : sur décision, deux accords, la présidence et la trésorière. Votre proposition vaut l’accord de votre rôle ; personne ne donne les deux.'}</p>
       <label className="champ"><span>Montant (€)</span><input className="input" inputMode="decimal" required value={f.montant} onChange={(e) => setF({ ...f, montant: e.target.value })} /></label>
       <label className="champ"><span>À qui va l’argent</span><input className="input" required value={f.beneficiaire} maxLength={160} onChange={(e) => setF({ ...f, beneficiaire: e.target.value })} /></label>
       <label className="champ"><span>Pourquoi</span><input className="input" value={f.motif} maxLength={300} onChange={(e) => setF({ ...f, motif: e.target.value })} /></label>
       {f.nature === 'depense' && <label className="dl-bascule"><input type="checkbox" checked={f.famille} onChange={(e) => setF({ ...f, famille: e.target.checked })} /><span className="dl-bascule-txt"><span>Cet argent va à la famille</span><small>Une avance, un achat pour elle, de l’argent qu’on lui remet : il faut alors deux accords. Si le bénéficiaire écrit désigne la famille, la maison le demande aussi d’elle-même.</small></span></label>}
       {err && <p className="erreur" role="alert">{err}</p>}
-      <button className="btn">{famille ? 'Proposer la décision' : 'Noter la dépense'}</button>
+      <button className="btn">{famille ? 'Proposer la décision' : 'Proposer la dépense'}</button>
     </form>
   );
 }
