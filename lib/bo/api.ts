@@ -106,6 +106,8 @@ export const retirerHeures = (sb: Sb, id: Uuid) => rpc<void>(sb, 'retirer_heures
 export const declarerFrais = (sb: Sb, f: { montant: number; libelle: string; le?: Jour; justificatif?: string; demande?: Uuid; nature?: NatureFrais; pole?: string }) =>
   rpc<Uuid>(sb, 'declarer_frais', { p_montant: f.montant, p_libelle: f.libelle, p_le: f.le ?? null, p_justificatif: f.justificatif ?? null,
     p_demande: f.demande ?? null, p_nature: f.nature ?? 'autre', p_pole: f.pole ?? null });
+/** 'valide' à partir du seuil (150 €) : le premier accord laisse le frais « en_attente » (premier_accord rempli) ; le second
+ *  vient de l'autre côté (présidence / trésorerie). 'rembourse' exige la pièce (justificatif). */
 export const deciderFrais = (sb: Sb, id: Uuid, decision: 'valide' | 'refuse' | 'ticket_demande' | 'rembourse', motif?: string) =>
   rpc<void>(sb, 'decider_frais', { p_id: id, p_decision: decision, p_motif: motif ?? null });
 export const reglerTaux = (sb: Sb, du: Jour, taux: number, source: string) => rpc<void>(sb, 'regler_taux', { p_du: du, p_taux: taux, p_source: source });
@@ -124,7 +126,8 @@ export const arriveesRecentes = (sb: Sb) => rpc<Arrivee[]>(sb, 'arrivees_recente
 export const faireCoucou = (sb: Sb, profil: Uuid) => rpc<{ coucou: true; canal_id: Uuid | null }>(sb, 'faire_coucou', { p_profil: profil });
 export const mesCoucous = (sb: Sb) => rpc<Coucou[]>(sb, 'mes_coucous');
 export const monArrivee = (sb: Sb) => rpc<MonArrivee>(sb, 'mon_arrivee');
-export const reglerMonArrivee = (sb: Sb, r: Partial<Pick<MonArrivee, 'annoncer' | 'montrer_nom' | 'montrer_famille' | 'montrer_village'>>) =>
+/** @deprecated Décision du président (28/12, 2 h 23) : plus de case « Annoncer mon arrivée ». La base ignore ce réglage et renvoie l'état. */
+export const reglerMonArrivee = (sb: Sb, r: Record<string, boolean> = {}) =>
   rpc<MonArrivee>(sb, 'regler_mon_arrivee', { p: r });
 
 // ---------- Une seule adresse par demande ----------

@@ -136,6 +136,12 @@ export const MESSAGES = {
   envoye: 'Message parti.',
   pas_parti: 'Le message n’est pas parti : la famille n’a rien reçu. Réessayez.',
   a_completer: 'Il reste un [à compléter] dans votre message.',
+  /** hint dk_envoi_par_reponse (réglage bo_envoi_par_reponse = oui) : l'équipe n'écrit plus en direct. */
+  par_repondre: 'Écrivez à la famille avec « Répondre » : le message part relu, avec le bon modèle.',
+  /** Vérif. 28/12 : un relais vers un autre pôle sans l'accord de la famille attend en « si besoin » (hint dk_accord_manquant). */
+  accord_pole: 'Notez d’abord l’accord de la famille pour en parler à un autre pôle.',
+  /** Heures comptées seules au-delà du raisonnable (réglages bo_auto_max_min, bo_auto_max_jour_min). */
+  heures_a_valider: 'Au-delà d’une heure pour une seule tâche, ou de 8 heures dans la journée, votre temps attend une validation.',
   trop_long: (mots: number) => `Message un peu long pour un téléphone : ${mots} mots, environ ${Math.round(mots / 2.4)} secondes à l’écoute. Visez 90.`,
   nuit: 'Il est tard : le message partira demain à 8 h. Deuil ou urgence : envoyer maintenant.',
   interdit: 'Cette phrase touche à un sujet qu’on ne demande jamais (religion, nationalité, titre de séjour, santé hors Solidarité). Reformulez.',
