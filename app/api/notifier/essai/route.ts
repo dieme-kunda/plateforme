@@ -21,9 +21,18 @@ type Essai = { id: number; titre: string; corps: string | null; url: string | nu
   abonnements: { endpoint: string; p256dh: string; auth: string }[] | null };
 
 export async function POST(req: Request) {
-  // Même origine seulement (pas d'appel depuis un autre site avec les cookies de la personne)
+  // Même origine seulement (pas d'appel depuis un autre site avec les cookies de la personne).
+  // Vérification : on compare l'Origin envoyée par le navigateur à l'hôte auquel la requête est adressée (Host, ou
+  // X-Forwarded-Host derrière Vercel) et non à req.url, dont l'hôte peut être « localhost » côté serveur (constaté avec
+  // next start : toute requête légitime était refusée). Origin illisible ou « null » : refusé. Sec-Fetch-Site cross-site : refusé.
+  if (req.headers.get('sec-fetch-site') === 'cross-site') return NextResponse.json({ erreur: 'origine' }, { status: 403 });
   const origine = req.headers.get('origin');
-  if (origine && new URL(origine).host !== new URL(req.url).host) return NextResponse.json({ erreur: 'origine' }, { status: 403 });
+  if (origine) {
+    const hote = (req.headers.get('x-forwarded-host') ?? req.headers.get('host') ?? '').split(',')[0].trim().toLowerCase();
+    let hoteOrigine = '';
+    try { hoteOrigine = new URL(origine).host.toLowerCase(); } catch { /* « null » ou illisible */ }
+    if (!hote || !hoteOrigine || hoteOrigine !== hote) return NextResponse.json({ erreur: 'origine' }, { status: 403 });
+  }
 
   const jeton = process.env.PUSH_SECRET;
   const prive = process.env.VAPID_PRIVATE_KEY;
