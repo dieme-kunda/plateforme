@@ -2,12 +2,14 @@
 /**
  * Briques V9 de l'espace membre : « À la une » au doigt, état vide, avatar teinté.
  * Aucune donnée nouvelle : ces composants affichent ce que les écrans lisent déjà.
- * Règle du président (27/12) : images réelles uniquement pour les actualités et activités ; les affiches
- * fabriquées ne sont pas montrées ici. Sans vraie photo, la carte reste typographique (titre, date, pôle).
+ * Règle du président (27-28/12) : pas d'illustration fabriquée ; « À la une » montre le même visuel que la page
+ * Actualités (affiche validée, sinon vraie photo, sinon visuel de marque) et seulement les contenus mis à la une.
  */
 import { useEffect, useRef, useState } from 'react';
 import { nomCourt, usePolesCouleurs, type R } from '@/components/activites/commun';
-import { lienActu, trierFil, trierUne, type Actu } from '@/components/actualites/actualites';
+import { lienActu, trierUne, type Actu } from '@/components/actualites/actualites';
+import Affiche, { afficheValidee } from '@/components/affiches/Affiche';
+import VisuelMarque from '@/components/VisuelMarque';
 import { Avatar as AvatarPhoto } from '@/components/famille/Photo';
 import { initialesDe, Picto, teinteDe } from './base';
 
@@ -39,7 +41,8 @@ export function UneEspace({ liste, ouvrirEvenement, ouvrirOffre, ouvrirAnnonce }
   const piste = useRef<HTMLDivElement>(null);
   const [i, setI] = useState(0);
   const une = trierUne(liste ?? []);
-  const vus = une.length >= 3 ? une.slice(0, 8) : [...une, ...trierFil(liste ?? []).filter((x) => !x.une)].slice(0, 6);
+  // Seulement les contenus mis « à la une » : la liste « Les nouvelles de la maison » (sansUne) montre le reste, sans doublon.
+  const vus = une.slice(0, 8);
   useEffect(() => {
     const el = piste.current; if (!el) return;
     const surScroll = () => { const w = (el.children[0] as HTMLElement | undefined)?.offsetWidth || 1; setI(Math.round(el.scrollLeft / (w + 12))); };
@@ -63,8 +66,11 @@ export function UneEspace({ liste, ouvrirEvenement, ouvrirOffre, ouvrirAnnonce }
             : it.genre === 'offre' && ouvrirOffre ? { t: 'Voir l’offre', f: () => ouvrirOffre(it.src) }
               : !l && it.genre === 'annonce' && ouvrirAnnonce ? { t: 'Lire l’annonce', f: () => ouvrirAnnonce(it.src) } : null;
           return (
-            <article key={it.cle} className={`une${it.image ? ' avec-photo' : ''}`} aria-label={`${k + 1} sur ${vus.length} : ${it.titre}`}>
-              {it.image && <img src={it.image} alt="" loading={k ? 'lazy' : 'eager'} decoding="async" />}
+            <article key={it.cle} className="une avec-photo" aria-label={`${k + 1} sur ${vus.length} : ${it.titre}`}>
+              {/* Même visuel que la page Actualités : affiche validée, sinon vraie photo, sinon visuel de marque */}
+              {it.genre === 'evenement' && afficheValidee(it.src) ? <div className="une-affiche"><Affiche a={it.src.affiche} e={it.src as any} /></div>
+                : it.image ? <img src={it.image} alt="" loading={k ? 'lazy' : 'eager'} decoding="async" />
+                  : <div className="une-marque"><VisuelMarque pole={pole ? nomCourt(pole.nom) : null} couleur={pole?.couleur} date={it.quand} demo={it.demo} /></div>}
               <div className="une-corps">
                 <p className="une-par">{pole ? `Mis en avant par le pôle ${nomCourt(pole.nom)}` : 'Mis en avant par la maison'}</p>
                 <h3>{it.titre}</h3>
