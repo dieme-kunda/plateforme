@@ -488,7 +488,7 @@ export function EcranActivites() {
   }, [sb]);
   const annees = useMemo(() => {
     const m = new Map<string, Venue[]>();
-    for (const v of l ?? []) { const a = v.debut.slice(0, 4); m.set(a, [...(m.get(a) ?? []), v]); }
+    for (const v of l ?? []) { const a = (v.jours[0] ?? v.debut).slice(0, 4); m.set(a, [...(m.get(a) ?? []), v]); }   // l'année du premier jour (heure de Paris)
     return Array.from(m.entries());
   }, [l]);
   return (
@@ -505,8 +505,10 @@ export function EcranActivites() {
             {vs.map((v) => (
               <li key={v.evenement_id}><div className="moi-ligne-action"><span><b>{v.titre}</b>
                 <small>{[v.seances > 1 ? `${v.seances} séances, à partir du ${jourMoi(v.jours[0] ?? v.debut)}` : jourMoi(v.jours[0] ?? v.debut), v.pole, v.lieu].filter(Boolean).join(' · ')}</small>
-                <small>{[v.venu ? (v.seances > 1 ? `Vous étiez là : ${v.seances_venues} séance${v.seances_venues > 1 ? 's' : ''} sur ${v.seances}` : 'Vous étiez là') : 'Vos proches inscrits sont venus',
-                  v.proches > 0 ? `${v.venu ? 'avec ' : ''}${v.proches} proche${v.proches > 1 ? 's' : ''} inscrit${v.proches > 1 ? 's' : ''} par vous` : ''].filter(Boolean).join(', ')}</small></span>
+                <small>{v.venu
+                  ? [v.seances > 1 ? `Vous étiez là : ${v.seances_venues} séance${v.seances_venues > 1 ? 's' : ''} sur ${v.seances}` : 'Vous étiez là',
+                     v.proches > 0 ? `avec ${v.proches} proche${v.proches > 1 ? 's' : ''} inscrit${v.proches > 1 ? 's' : ''} par vous` : ''].filter(Boolean).join(', ')
+                  : `${v.proches} proche${v.proches > 1 ? 's' : ''} inscrit${v.proches > 1 ? 's' : ''} par vous ${v.proches > 1 ? 'sont venus' : 'est venu'}`}</small></span>
                 <Picto n="coche" /></div></li>))}
           </ul>
         </section>))}

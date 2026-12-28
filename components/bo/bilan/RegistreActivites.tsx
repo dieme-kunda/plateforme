@@ -27,6 +27,8 @@ export type LigneRegistre = {
 type Totaux = {
   activites: number; passees: number; a_venir: number; inscrits: number; presents: number; venus_inscrits: number; sans_billet: number;
   personnes_reconnues: number; sans_nom: number; familles: Masque; benevoles: number; heures: number | null; recettes: number | null;
+  /** Taux des inscrits venus, sur les activités commencées seulement (une activité à venir n'a pas d'absents). */
+  taux?: number | null; inscrits_commencees?: number;
 };
 type Registre = {
   annee: number; annees: number[]; pole: string | null; poles_dirige: string[] | null; voit_finances: boolean; seuil: number;
@@ -52,7 +54,9 @@ const val = (m: Masque | undefined) => (m == null ? '0' : m.valeur == null ? m.t
 /** « 0 famille », « 1 famille », « moins de 3 familles », « 4 familles ». */
 const familles = (m: Masque | undefined) => `${val(m)} ${m?.valeur != null && m.valeur <= 1 ? 'famille' : 'familles'}`;
 const taux = (t: number | null | undefined) => (t == null ? '—' : `${t} %`);
-const tauxGlobal = (t: Pick<Totaux, 'inscrits' | 'venus_inscrits'>) => (t.inscrits > 0 ? Math.round((100 * t.venus_inscrits) / t.inscrits) : null);
+const tauxGlobal = (t: Pick<Totaux, 'inscrits' | 'venus_inscrits' | 'taux'>) => (t.taux !== undefined ? t.taux : t.inscrits > 0 ? Math.round((100 * t.venus_inscrits) / t.inscrits) : null);
+/** Tableur : une cellule de texte qui commence par = + - @ (ou une tabulation) serait lue comme une formule : on la neutralise. */
+const cellule = (x: string | null | undefined) => { const v = x ?? ''; return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v; };
 const nombre = (n: number | null | undefined) => (n == null ? '—' : String(n));
 /** Pas encore commencée ou annulée : ni taux ni équipe (ce serait un faux 0). */
 const compte = (l: LigneRegistre) => !l.demo && l.statut !== 'annulee' && !(l.statut === 'a_venir' && !l.presents);
@@ -133,10 +137,10 @@ function Registre() {
   function exporter() {
     const entetes = ['Date(s)', 'Activité', 'Pôle', 'Lieu', 'Statut', 'Séances', 'Inscrits (personnes)', 'Présents', 'Dont sans billet', 'Taux de présence des inscrits (%)',
       'Présences, toutes séances', 'Équipe à l’accueil', 'Heures données', ...(fin ? ['Recettes (€)'] : [])];
-    const ligne = (l: LigneRegistre) => [datesRegistre(l), l.titre, l.pole ?? 'Le gouvernement', l.lieu ?? '', STATUT[l.statut]?.[0] ?? '', l.seances,
+    const ligne = (l: LigneRegistre) => [datesRegistre(l), cellule(l.titre), cellule(l.pole ?? 'Le gouvernement'), cellule(l.lieu), STATUT[l.statut]?.[0] ?? '', l.seances,
       nombre(l.inscrits), l.presents ?? '', l.sans_billet ?? '', l.taux ?? '', l.seances > 1 ? (l.presences ?? '') : '', l.benevoles ?? '',
       r!.heures_reliees ? (l.heures ?? '') : 'pas encore reliées', ...(fin ? [l.recettes ?? ''] : [])];
-    const total = (nom: string, x: Totaux) => [`${x.activites} activités`, nom, '', '', '', '', x.inscrits, x.presents, x.sans_billet, tauxGlobal(x) ?? '', '', x.benevoles,
+    const total = (nom: string, x: Totaux) => [`${x.activites} activités`, cellule(nom), '', '', '', '', x.inscrits, x.presents, x.sans_billet, tauxGlobal(x) ?? '', '', x.benevoles,
       r!.heures_reliees ? (x.heures ?? '') : 'pas encore reliées', ...(fin ? [x.recettes ?? ''] : [])];
     exporterCsv(`registre-activites-${r!.annee}${r!.pole ? `-${r!.pole === SANS_POLE ? 'sans-pole' : r!.pole}` : ''}.csv`, entetes, [
       ...reelles.map(ligne), [],
@@ -181,7 +185,7 @@ function Registre() {
 
       <div className="bl-autres">
         <div><b>{t.inscrits}</b><span>personnes inscrites</span></div>
-        <div><b>{tg == null ? '—' : `${tg} %`}</b><span>des inscrits sont venus</span></div>
+        <div><b>{tg == null ? '—' : `${tg} %`}</b><span>des inscrits sont venus (activités passées ou en cours)</span></div>
         <div><b>{t.benevoles}</b><span>{t.benevoles > 1 ? 'personnes de l’équipe' : 'personne de l’équipe'} à l’accueil et à l’émargement</span></div>
         <div><b>{r.heures_reliees && t.heures != null ? t.heures : '—'}</b><span>{r.heures_reliees ? 'heures données' : 'heures données : pas encore reliées aux activités'}</span></div>
       </div>
