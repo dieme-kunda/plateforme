@@ -120,6 +120,12 @@
 .act-billet .btn.o { background: transparent; color: var(--creme); border-color: var(--sable); }
 .act-billet .btn.act-payer { background: var(--sable); color: var(--navy); border-color: var(--sable); }
 .act-billet p { margin: 0; color: var(--creme); }
+/* Période d'essai : inscription d'essai à une activité « Démo » (même parcours, rien à payer) */
+.act-essai-mention { margin: 0; font: 400 var(--t-meta)/1.45 var(--f-texte); overflow-wrap: anywhere; min-width: 0; }
+.act-inscrire .act-essai-mention, .act-essai-mention.fa-essai { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--mil-fond); color: var(--mil); border-radius: 12px; padding: 10px 12px; }
+.act-billet .etq-demo { background: var(--sable); color: var(--nuit); justify-self: center; }
+.act-billet p.act-essai-mention { color: var(--sable); max-width: 38ch; }
+.act-fait { scroll-margin-top: 96px; }   /* sous la barre du haut, après l'inscription */
 .act-pratique { display: grid; gap: 10px; }
 .act-pratique > div { display: flex; gap: 12px; align-items: flex-start; background: var(--creme); border-radius: 14px; padding: 14px 16px; }
 .act-pratique .act-picto { stroke: var(--pole); flex: none; margin-top: 3px; }

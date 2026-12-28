@@ -141,7 +141,8 @@ export function lienActu(x: Actu): { href: string; externe?: boolean; libelle: s
 }
 
 /** Activités de démonstration (période d'essai) pour l'agenda et les fiches de l'espace membre : evenements_demo()
- *  (v9_demo_membres.sql : membres connectés, réglage demo_visible_membres). Vide si la base n'a pas la fonction. */
+ *  (v9_demo_membres.sql : membres connectés, réglage demo_visible_membres). Vide si la base n'a pas la fonction.
+ *  L'inscription y est un essai (v9_demo_inscriptions_essai.sql) : les écrans testent `demo` avant `inscriptions_ouvertes`. */
 export async function lireEvenementsDemo(sb: ReturnType<typeof createClient>): Promise<R[]> {
   const { data, error } = await sb.rpc('evenements_demo');
   if (error || !Array.isArray(data)) return [];
