@@ -16,7 +16,7 @@ export function useActionLigne(apres: () => void) {
   const [enCours, setEnCours] = useState<string | null>(null);
   const agir = useCallback(async (l: Pick<LigneDemande, 'demande_id' | 'numero' | 'prenom' | 'prochaine'>) => {
     const g = gesteDe(l.prochaine.regle);
-    if (g === 'prendre') {
+    if (g === 'prendre' && l.prochaine.peut_prendre !== false) {
       setEnCours(l.demande_id);
       const { error } = await prendreDemande(createClient(), l.demande_id);
       setEnCours(null);

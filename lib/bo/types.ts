@@ -64,6 +64,9 @@ export type ProchaineChose = {
   urgent: boolean; deuil: boolean; elle_doit: CompteElle; nous_devons: CompteNous;
   regle: RegleProchaine; titre: string; raison: string | null; bouton: string; type: TypeChose;
   c_est_a: CestA | null; c_est_a_mot: string | null; cible_id?: Uuid | null; echeance?: Horodatage | null; en_retard_jours?: number | null;
+  /** presidence_prendre : la base dit si la personne connectée peut la prendre (« Je m'en occupe ») et la confier.
+   *  Absent (base d'avant) : l'écran fait comme avant. */
+  peut_prendre?: boolean; peut_confier?: boolean;
 };
 
 // ---------- La fiche d'une demande ----------
@@ -130,7 +133,8 @@ export type FicheDemande = {
 export type LigneDemande = {
   demande_id: Uuid; numero: string; prenom: string | null; pour?: string; motif: string; ville?: string; pole_id: string; pole_nom: string;
   etat: EtatDemande; etat_mot: string; suivie_par: Personne | null; c_est_a: CestA | null; c_est_a_mot: string | null; elle_doit: CompteElle;
-  prochaine: { regle: RegleProchaine; type: TypeChose; titre: string; raison?: string; bouton: string; cible_id?: Uuid; echeance?: Horodatage };
+  prochaine: { regle: RegleProchaine; type: TypeChose; titre: string; raison?: string; bouton: string; cible_id?: Uuid; echeance?: Horodatage;
+    /** presidence_prendre (voir ProchaineChose) */ peut_prendre?: boolean; peut_confier?: boolean };
   urgent: boolean; /** bo2 : un deuil (le mot « Deuil » plutôt que « Urgent ») */ deuil?: boolean; en_retard_jours?: number; groupe: GroupeListe; cree_le: Horodatage;
 };
 export type GroupeDemandes = { cle: GroupeListe; titre: string; aide: string; nombre: number; lignes: LigneDemande[] };

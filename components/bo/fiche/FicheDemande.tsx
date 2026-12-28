@@ -141,6 +141,10 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
   const ouverte = f.prochaine.etat !== 'terminee';
   const dirige = poles.some((p) => p.id === f.demande.pole_id && p.dirige);
   const referent = f.prochaine.suivie_par?.id ?? null;
+  // presidence_prendre : la base dit si l'on peut la prendre (l'équipe du pôle, ou la présidence pour une demande non confidentielle)
+  // et la confier (la direction du pôle, ou la présidence qui la suit). Base d'avant (champ absent) : comme avant.
+  const peutPrendre = !referent && ouverte && f.prochaine.peut_prendre !== false;
+  const peutConfier = f.prochaine.peut_confier ?? dirige;
   const peutClore = complet && ouverte && (referent === moiId || dirige);
   const ctx: CtxFiche = { sb, id, fiche: f, numero, prenom, tel, messages, notes, moiId, dirige, peutClore, complet, ouverte, recharger, ouvrir, fermer,
     montrer: (t, a) => montrer(t, a), surligner: setSurbrillance, surbrillance };
@@ -182,7 +186,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
   const aller = (idEl: string) => { const el = document.getElementById(idEl); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); (el as HTMLElement).focus?.({ preventScroll: true }); } };
   const principal = async () => {
     switch (p.regle) {
-      case 'sans_referent': await prendre(); return;
+      case 'sans_referent': if (peutPrendre) await prendre(); else montrer('Seule l’équipe du pôle prend cette demande.'); return;
       case 'plan_a_valider': ouvrir('plan'); return;
       case 'famille_a_repondu': if (telephone) setOnglet('demarches'); setTimeout(() => aller('fd-echanges'), 60); return;
       case 'premiere_reponse': ouvrir(`repondre/${p.titre && /appel/i.test(p.bouton) ? 'appelez-moi' : 'accuse'}`); return;
@@ -216,8 +220,8 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
     ...(!f.demande.sante ? [{ cle: 'relais', mot: 'Passer le relais à un pôle', icone: 'pole', faire: () => go('relais') }] : []),
     { cle: 'orienter', mot: 'Orienter vers l’extérieur', icone: 'lien-ext', faire: () => go('orienter') },
     { cle: 'ajout', mot: 'Ajouter une explication, un point, une mobilisation', icone: 'plus', faire: () => go('ajout/expliquer') },
-    ...(!referent ? [{ cle: 'prendre', mot: 'Je m’en occupe', icone: 'moi', faire: () => { avant(); void prendre(); } }] : []),
-    ...(dirige ? [{ cle: 'confier', mot: 'Confier à…', icone: 'groupe', faire: () => go('confier') }] : []),
+    ...(peutPrendre ? [{ cle: 'prendre', mot: 'Je m’en occupe', icone: 'moi', faire: () => { avant(); void prendre(); } }] : []),
+    ...(peutConfier ? [{ cle: 'confier', mot: 'Confier à…', icone: 'groupe', faire: () => go('confier') }] : []),
     ...(peutClore ? [{ cle: 'bilan', mot: 'Terminer avec le bilan', icone: 'cible', danger: true, faire: () => go('bilan') }] : []),
   ]);
   const actions = actionsPour(ouvrir);
@@ -239,7 +243,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
     else if (cle === 'ajout') feuille = <FeuilleAjout type={(['expliquer', 'point_suivi', 'mobiliser', 'rdv'].includes(reste[0]) ? reste[0] : 'expliquer') as 'expliquer'} besoinId={reste[1]} fermer={fermer} />;
     else if (cle === 'tache' && reste[0]) feuille = <FeuilleTache key={reste[0]} tacheId={reste[0]} fermer={fermer} />;
     else if (cle === 'plan') feuille = <FeuillePlan fermer={fermer} />;
-    else if (cle === 'confier' && dirige) feuille = <FeuilleConfier fermer={fermer} />;
+    else if (cle === 'confier' && peutConfier) feuille = <FeuilleConfier fermer={fermer} />;
     else if (cle === 'autre') feuille = <FeuilleChoix titre="Autre chose" actions={actionsPour(remplacer, fermer)} fermer={fermer} />;
     else if (cle === 'aide') {
       const dm = f.besoins.flatMap((b) => b.demarches ?? []).find((d) => d.id === reste[0]) ?? premierBloque;
@@ -276,7 +280,8 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
     <FicheCtx.Provider value={ctx}>
       <div className={`fd-fiche${telephone ? ' tel' : ''}`}>
         <a className="bo-entete-retour bo-focus" href="#demandes"><Icone n="retour" />Demandes</a>
-        <EnTeteFiche f={f} tel={tel} principal={() => { void principal(); }} actions={actions} telephone={telephone} lienDossier={lienDossier} lectureSeule={!complet} />
+        <EnTeteFiche f={f} tel={tel} principal={() => { void principal(); }} actions={actions} telephone={telephone} lienDossier={lienDossier} lectureSeule={!complet}
+          prendre={!complet && peutPrendre ? () => { void prendre(); } : undefined} />
         {blocBilan}
 
         {!telephone ? <>
@@ -343,6 +348,11 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
             </>}
             {ongletOuvert === 'historique' && <ChronoComplete autoCharger />}
           </div>
+          {!complet && peutPrendre && (
+            <div className="fd-barre-action">
+              <button type="button" className="bo-btn fd-grand" onClick={() => { void prendre(); }}><Icone n="moi" />Je m’en occupe</button>
+            </div>
+          )}
           {complet && (
             <div className="fd-barre-action">
               {estAppel && tel && ouverte

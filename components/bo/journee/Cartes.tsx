@@ -11,7 +11,7 @@ import CarteAction, { type ActionCarte } from '@/components/bo/commun/CarteActio
 import { QuiFait } from '@/components/bo/commun/Avatar';
 import { PastilleAlerte } from '@/components/bo/commun/Pastilles';
 import type { LigneATraiter } from '@/components/admin/ATraiter';
-import { adresseFiche, gesteDe, iconeDe, motEtiquette, quandMots, retardMots } from '@/components/bo/liste/actions';
+import { adresseFiche, gesteDe, iconeDe, motEtiquette, prendreInterdit, quandMots, retardMots } from '@/components/bo/liste/actions';
 
 const lienTitre = (numero: string | undefined, titre: ReactNode) =>
   numero ? <a className="bo-j-titre" href={`#demande/${numero}`}>{titre}</a> : titre;
@@ -33,7 +33,9 @@ export function CarteLigne({ l, n, moi, principale, agir, enCours, aPrendre }: {
   return (
     <CarteAction type={type} motType={motEtiquette(l, type)} numero={n} precision={precision}
       titre={lienTitre(l.numero, p.titre)} texte={[p.raison, `${quoi(l)}.`].filter(Boolean).join(' ')} qui={suivi}
-      action={{ mot: p.bouton, icone: iconeDe(g), principale: principale || type === 'urgence', onClick: () => agir(l), desactivee: enCours }} />
+      action={prendreInterdit(l)
+        ? { mot: 'Voir la demande', href: adresseFiche(l.numero) }
+        : { mot: p.bouton, icone: iconeDe(g), principale: principale || type === 'urgence', onClick: () => agir(l), desactivee: enCours }} />
   );
 }
 

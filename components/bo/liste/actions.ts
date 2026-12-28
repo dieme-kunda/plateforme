@@ -28,8 +28,11 @@ export function adresseFiche(numero: string, geste?: Geste, cible?: string | nul
   return `#demande/${numero}${s}`;
 }
 
-/** Ce qui se passe « plus tard » n'a pas de bouton : la base dit « Rien à faire avant la date ». */
-export const sansBouton = (l: Pick<LigneDemande, 'groupe'>) => l.groupe === 'plus_tard' || l.groupe === 'terminees';
+/** Ce qui se passe « plus tard » n'a pas de bouton : la base dit « Rien à faire avant la date ».
+ *  presidence_prendre : « Je m'en occupe » seulement si la base dit qu'on peut la prendre (l'équipe du pôle, la présidence) ;
+ *  sinon pas de bouton (le nom ouvre la fiche, où l'on voit ce que l'on peut faire). */
+export const prendreInterdit = (l: Pick<LigneDemande, 'prochaine'>) => gesteDe(l.prochaine.regle) === 'prendre' && l.prochaine.peut_prendre === false;
+export const sansBouton = (l: Pick<LigneDemande, 'groupe' | 'prochaine'>) => l.groupe === 'plus_tard' || l.groupe === 'terminees' || prendreInterdit(l);
 
 /** Le mot de l'étiquette quand celui du type ne suffit pas : « Deuil », « À prendre ». */
 export function motEtiquette(l: Pick<LigneDemande, 'prochaine' | 'motif' | 'groupe'> & { deuil?: boolean }, type: TypeChose): string | undefined {

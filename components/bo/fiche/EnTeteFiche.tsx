@@ -111,8 +111,10 @@ export function nousDevons(f: FicheDemande): { premier?: string; suite?: string 
   return { premier, suite: second ? mot(second) : undefined };
 }
 
-export default function EnTeteFiche({ f, tel, principal, actions, telephone, lienDossier, lectureSeule }: {
+export default function EnTeteFiche({ f, tel, principal, actions, telephone, lienDossier, lectureSeule, prendre }: {
   f: FicheDemande; tel: string | null; principal: () => void; actions: ActionMenu[]; telephone: boolean; lienDossier?: string; lectureSeule: boolean;
+  /** presidence_prendre : en lecture seule, « Je m'en occupe » quand la base le permet (la présidence) */
+  prendre?: () => void;
 }) {
   const p = f.prochaine, d = f.demande, prenom = f.personne.prenom || 'La famille';
   const elle = phraseElleDoit(f);
@@ -166,8 +168,15 @@ export default function EnTeteFiche({ f, tel, principal, actions, telephone, lie
             <div className="lab">{termine ? 'La demande est terminée' : `Prochaine chose : ${ARTICLE_TYPE[p.type]}`}{p.en_retard_jours ? <> <PastilleAlerte mot={`En retard de ${p.en_retard_jours} j`} /></> : null}</div>
             <h2 id="fd-prochaine-titre">{p.titre}</h2>
             {p.raison && <p>{p.raison}</p>}
-            {lectureSeule && <p className="fd-lecture"><Icone n="cadenas" />Lecture seule : les échanges avec la famille sont lus seulement par le pôle qui suit.</p>}
+            {lectureSeule && <p className="fd-lecture"><Icone n="cadenas" />{prendre
+              ? 'Lecture seule tant que vous ne la suivez pas. En la prenant, vous en devenez le référent : vous lisez les échanges avec la famille et vous pouvez la confier ensuite à un membre du pôle.'
+              : 'Lecture seule : les échanges avec la famille sont lus seulement par le pôle qui suit.'}</p>}
           </div>
+          {lectureSeule && prendre && !telephone && (
+            <div className="cta">
+              <button type="button" className="bo-btn fd-grand" onClick={prendre}><Icone n="moi" />Je m’en occupe</button>
+            </div>
+          )}
           {!lectureSeule && !telephone && (
             <div className="cta">
               <button type="button" className={`bo-btn fd-grand${termine ? ' contour' : ''}`} onClick={principal}>

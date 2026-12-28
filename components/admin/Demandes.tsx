@@ -164,11 +164,12 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const [contact, setContact] = useState<R | null>(null);
   useEffect(() => {
     setContact(null);
-    if (!d?.id) return;
+    // presidence_prendre : on ne demande le contact qu'à la base qui le donnera (plus d'erreur 400 pour le bureau qui regarde)
+    if (!d?.id || !peutTraiter) return;
     let fini = false;
     sb.rpc('contact_demande', { p_demande: d.id }).then(({ data, error }) => { if (!fini && !error && data) setContact(data as R); });
     return () => { fini = true; };
-  }, [sb, d?.id]);
+  }, [sb, d?.id, peutTraiter]);
   // Hors bureau, les fiches des membres ne sont pas lisibles : seuls les noms de l'équipe du pôle sont demandés à la base
   const [nomsHors, setNomsHors] = useState<Record<string, string>>({});
   useEffect(() => {
