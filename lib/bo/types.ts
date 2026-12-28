@@ -236,7 +236,9 @@ export type FinancesBenevolat = {
   par_pole: { pole: string; minutes: number }[];
   comptes: { '864': number; '875': number; note: string };
   frais: { id: Uuid; nom: string; profil_id: Uuid; le: Jour; montant: number; libelle: string; justificatif: string | null; statut: StatutFrais;
-    nature: NatureFrais; pole_id: string | null; demande_id: Uuid | null; depense_id: Uuid | null }[];
+    nature: NatureFrais; pole_id: string | null; demande_id: Uuid | null; depense_id: Uuid | null;
+    /** Vérif. 28/12 : à partir du seuil (150 €), deux accords : présidence ET trésorerie, jamais deux fois du même côté. */
+    deux_accords: boolean; premier_accord?: { id: Uuid; prenom: string | null; le: Horodatage } }[];
   frais_a_rembourser: number; methode: string;
 };
 export type Attestation = { profil_id: Uuid; nom: string; du: Jour; au: Jour; minutes: number; par_nature: Partial<Record<NatureTemps, number>>;
@@ -270,6 +272,8 @@ export type AnnoncePreparee = { id: Uuid; etat: EtatAnnonce; titre: string; text
 // ---------- Arrivées ----------
 export type Arrivee = { profil_id: Uuid; prenom: string; nom?: string; famille?: string; village?: string; arrive_le: Horodatage;
   coucou_fait: boolean; peut_ecrire: boolean };
-export type MonArrivee = { annoncer: boolean; montrer_nom: boolean; montrer_famille: boolean; montrer_village: boolean;
-  arrive_le: Horodatage | null; mineur: boolean; coucous_recus?: number };
+/** Décision du président (28/12, 2 h 23) : l'arrivée n'est plus un choix. annoncer et montrer_* valent toujours true ;
+ *  nom_rempli dit si la carte part (un adulte est annoncé dès que son prénom et son nom sont remplis ; un mineur, à sa famille seulement). */
+export type MonArrivee = { annoncer: true; montrer_nom: true; montrer_famille: true; montrer_village: true;
+  arrive_le: Horodatage | null; mineur: boolean; nom_rempli: boolean; coucous_recus?: number };
 export type Coucou = { de: Uuid; prenom: string | null; nom: string; le: Horodatage; canal_id: Uuid | null };
