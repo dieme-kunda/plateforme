@@ -329,3 +329,128 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-arbre-scroll { background: radial-gradient(circle at 1px 1px, rgba(148,115,82,.12) 1px, transparent 0) 0 0/22px 22px, var(--blanc); }
 /* La fiche s'ouvre comme une page : le titre de la rubrique s'efface */
 .es-pile:has(> .fa-repertoire-page) > .es-titre, .es-pile:has(.fa-fiche-page) > .es-titre { display: none; }
+/* =====================================================================
+   Mes proches dans le fromager (famille_proches, 28/12) : feuille, 3 étapes, fiche, « à vérifier »
+   ===================================================================== */
+.pr-voile { position: fixed; inset: 0; background: rgba(27,40,59,.45); z-index: 80; animation: apparait var(--m-moyen, .2s) both; }
+.pr-feuille { position: fixed; z-index: 81; left: 0; right: 0; bottom: 0; max-height: 92dvh; overflow: auto; overscroll-behavior: contain; background: var(--kapok); border-radius: var(--r-carte, 20px) var(--r-carte, 20px) 0 0; padding: 10px var(--marge, 20px) calc(24px + env(safe-area-inset-bottom)); box-shadow: 0 -16px 36px -14px rgba(27,40,59,.30); display: grid; gap: 16px; align-content: start; }
+@media (min-width: 760px) { .pr-feuille { left: auto; top: 0; bottom: 0; width: 460px; max-height: none; border-radius: 0; padding-top: 22px; } .pr-feuille.large { width: 560px; } .pr-poignee { display: none; } }
+.pr-poignee { width: 40px; height: 5px; border-radius: 5px; background: var(--trait-fort); margin: 0 auto -6px; }
+.pr-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: -10px; background: var(--kapok); padding: 4px 0 6px; z-index: 2; }
+.pr-tete h2 { margin: 0; font: 700 var(--t-h3)/1.15 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); overflow-wrap: anywhere; }
+.pr-fermer { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--banco); font: 400 26px/1 var(--f-texte); cursor: pointer; color: var(--nuit); display: grid; place-items: center; flex: none; }
+.pr-fermer:hover { background: var(--banco-2); }
+.pr-ajout, .pr-fiche, .pr-completer { display: grid; gap: 16px; align-content: start; }
+.pr-etapes { margin: 0; display: grid; gap: 6px; font-size: var(--t-meta); color: var(--encre-2); }
+.pr-etapes b { color: var(--bronze-texte); font-weight: 700; }
+.pr-barre { display: block; height: 6px; border-radius: 6px; background: var(--banco); overflow: hidden; }
+.pr-barre i { display: block; height: 100%; background: var(--bronze); border-radius: 6px; transition: width .25s; }
+.pr-q { margin: 0; font: 700 var(--t-fort)/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.pr-sous { margin: 4px 0 0; font: 600 var(--t-texte)/1.3 var(--f-texte); color: var(--encre); }
+.pr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.pr-actions .btn { min-height: 52px; }
+.pr-actions.serre .btn { min-height: 44px; }
+.pr-recap { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: center; padding: 16px; background: var(--blanc); border-radius: var(--r-champ, 14px); box-shadow: var(--ombre-1); }
+.pr-recap b { font: 700 var(--t-fort)/1.2 var(--f-titre); color: var(--nuit); overflow-wrap: anywhere; }
+.pr-recap p { margin: 4px 0 0; color: var(--encre-2); }
+.pr-av { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--av-karite-f); color: var(--av-karite-t); font: 700 20px var(--f-texte); flex: none; }
+.pr-av img { width: 100%; height: 100%; object-fit: cover; }
+.pr-av > * { width: 100%; height: 100%; display: grid; place-items: center; }
+.pr-promesses { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.pr-promesses li { position: relative; padding-left: 26px; color: var(--encre); }
+.pr-promesses li::before { content: ""; position: absolute; left: 4px; top: .55em; width: 10px; height: 10px; border-radius: 50%; background: var(--riziere); }
+.pr-fait { display: grid; gap: 14px; padding: 18px; border-radius: var(--r-champ, 14px); background: var(--riziere-fond); }
+.pr-fait-t { margin: 0; font-size: var(--t-fort); color: var(--riziere); }
+.pr-fait-t b { color: var(--riziere); }
+.pr-photo { display: grid; gap: 6px; }
+/* Le petit signe : a un compte / ajouté par la famille */
+.pr-signe { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; padding: 4px 12px 4px 8px; border-radius: var(--r-rond, 999px); font: 600 var(--t-meta)/1.25 var(--f-texte); }
+.pr-signe i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.pr-signe.compte { background: var(--riziere-fond); color: var(--riziere); }
+.pr-signe.compte i { background: var(--riziere); }
+.pr-signe.famille { background: var(--banco); color: var(--bronze-texte); }
+.pr-signe.famille i { border: 2.5px solid var(--bronze-texte); }
+.pr-signe.famille small { font-weight: 400; color: var(--encre-2); font-size: var(--t-meta); }
+.pr-signe.mineur { background: var(--mil-fond); color: var(--mil); }
+.pr-signe.mineur i { background: var(--mil); }
+.pr-entete { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 14px; align-items: center; }
+.pr-entete .pr-av { width: 64px; height: 64px; font-size: 22px; }
+.pr-sous-titre { margin: 0; color: var(--encre-2); }
+.pr-faits { margin: 0; display: grid; background: var(--blanc); border-radius: var(--r-champ, 14px); box-shadow: var(--ombre-1); padding: 4px 16px; }
+.pr-faits div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 11px 0; }
+.pr-faits div + div { border-top: 1px solid var(--trait); }
+.pr-faits dt { color: var(--encre-2); font-size: var(--t-meta); padding-top: 2px; }
+.pr-faits dd { margin: 0; overflow-wrap: anywhere; }
+.pr-gestes { list-style: none; margin: 0; padding: 0; display: grid; background: var(--blanc); border-radius: var(--r-champ, 14px); box-shadow: var(--ombre-1); overflow: hidden; }
+.pr-gestes li + li { border-top: 1px solid var(--trait); }
+.pr-gestes button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 10px 16px; border: 0; background: none; font: 600 var(--t-texte)/1.25 var(--f-texte); color: var(--encre); text-align: left; cursor: pointer; }
+.pr-gestes button:hover { background: var(--kapok); }
+.pr-gestes button:focus-visible { outline: 3px solid var(--bronze); outline-offset: -3px; }
+.pr-gestes svg { width: 24px; height: 24px; stroke: var(--nuit); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.pr-gestes small { display: block; font: 400 var(--t-meta)/1.35 var(--f-texte); color: var(--encre-2); margin-top: 2px; }
+.pr-h3 { margin: 0 0 8px; font: 700 var(--t-texte)/1.3 var(--f-texte); color: var(--encre); }
+.pr-histo { margin: 0; padding: 0 0 0 18px; list-style: none; display: grid; gap: 10px; border-left: 2px solid var(--banco-2); }
+.pr-histo li { position: relative; display: grid; gap: 1px; }
+.pr-histo li::before { content: ""; position: absolute; left: -24px; top: .45em; width: 10px; height: 10px; border-radius: 50%; background: var(--kapok); border: 2px solid var(--bronze); }
+.pr-histo small { color: var(--encre-2); font-size: var(--t-meta); }
+.pr-note { margin: 0; padding: 12px 14px; border-radius: var(--r-champ, 14px); background: var(--banco); color: var(--encre); font-size: var(--t-meta); line-height: 1.45; }
+.pr-info { margin: 0; padding: 12px 14px; border-radius: var(--r-champ, 14px); background: var(--mil-fond); color: var(--mil); }
+/* « À vérifier » : mil (à vous de jouer) */
+.pr-verifier { display: grid; gap: 12px; padding: 16px; border-radius: var(--r-champ, 14px); background: var(--mil-fond); border: 1.5px solid #E7D3A4; }
+.pr-verifier h3 { margin: 0; display: flex; align-items: center; gap: 8px; font: 700 var(--t-texte)/1.2 var(--f-texte); color: var(--mil); }
+.pr-verifier h3 i { width: 12px; height: 12px; border-radius: 3px; background: var(--mil); transform: rotate(45deg); }
+.pr-desaccord { display: grid; gap: 10px; padding: 14px; background: var(--blanc); border-radius: 12px; }
+.pr-d-t { margin: 0; font-weight: 600; }
+.pr-versions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pr-versions div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--kapok); border: 1px solid var(--trait); }
+.pr-versions div + div { background: var(--mil-fond); border-color: #E7D3A4; }
+.pr-versions small { color: var(--encre-2); font-size: var(--t-meta); }
+.pr-versions b { overflow-wrap: anywhere; }
+.pr-mes-d .pr-md-ligne { display: grid; gap: 6px; }
+.pr-mes-d .pr-md-ligne > .lien { justify-self: start; }
+.pr-mes-d .pr-desaccord { background: var(--mil-fond); }
+.pr-deces { display: grid; gap: 14px; }
+/* Bouton « Ajouter un proche » de « Ma famille » */
+.pr-ajout-principal { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; padding: 16px; border-radius: var(--r-carte, 20px); border: 0; background: var(--nuit); color: var(--encre-sur-nuit); text-align: left; cursor: pointer; font: inherit; }
+.pr-ajout-principal:hover { background: var(--nuit-2); }
+.pr-ajout-principal:focus-visible { outline: 3px solid var(--bronze); outline-offset: 3px; }
+.pr-ajout-principal .rond { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: rgba(243,234,223,.14); }
+.pr-ajout-principal svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+.pr-ajout-principal b { display: block; font: 700 var(--t-fort)/1.2 var(--f-titre); font-variation-settings: var(--titre-axes); }
+.pr-ajout-principal small { display: block; margin-top: 3px; color: var(--sable); font-size: var(--t-meta); line-height: 1.35; }
+/* Le signe dans le fromager : point plein = a un compte, cercle = ajouté par la famille */
+.fa-noeud .pr-n-signe { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font: 600 var(--t-meta)/1.2 var(--f-texte); padding: 3px 10px 3px 7px; border-radius: 999px; }
+.fa-noeud .pr-n-signe i { width: 10px; height: 10px; border-radius: 50%; }
+.fa-noeud .pr-n-signe.compte { background: var(--riziere-fond); color: var(--riziere); }
+.fa-noeud .pr-n-signe.compte i { background: var(--riziere); }
+.fa-noeud .pr-n-signe.famille { background: var(--banco); color: var(--bronze-texte); }
+.fa-noeud .pr-n-signe.famille i { border: 2px solid var(--bronze-texte); }
+.fa-noeud.racine .pr-n-signe { display: none; }
+.mf-n .mf-signe { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; }
+.mf-n .mf-signe.compte { background: var(--riziere); }
+.mf-n .mf-signe.famille { border: 2px solid var(--bronze-texte); background: var(--kapok); }
+.mf-n.centre .mf-signe.famille { border-color: var(--sable); background: transparent; }
+.mf-n.centre .mf-signe.compte { background: var(--sable); }
+.mf-legende .mf-l-signe { display: block; width: 12px; height: 12px; border-radius: 50%; margin-left: 14px; }
+.mf-legende .mf-l-signe.compte { background: var(--riziere); }
+.mf-legende .mf-l-signe.famille { border: 2px solid var(--bronze-texte); }
+.fa-legende-signes { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; font-size: var(--t-meta); color: var(--encre-2); }
+.fa-legende-signes span { display: inline-flex; align-items: center; gap: 6px; }
+.fa-legende-signes i { width: 11px; height: 11px; border-radius: 50%; }
+.fa-legende-signes i.compte { background: var(--riziere); }
+.fa-legende-signes i.famille { border: 2px solid var(--bronze-texte); }
+.fa-carte-gestes { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+@media (prefers-reduced-motion: reduce) { .pr-voile, .pr-barre i { animation: none !important; transition: none !important; } }
+
+/* Retours du 28/12, 3 h 54 : « en attente de confirmation » (sans bouton), conjoint déjà inscrit, notre enfant */
+.pr-attente { margin: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-champ, 14px); background: var(--mil-fond); color: var(--mil); }
+.pr-attente i { width: 10px; height: 10px; border-radius: 50%; background: var(--mil); flex: none; animation: pr-pouls 1.6s ease-in-out infinite; }
+@keyframes pr-pouls { 50% { opacity: .35; } }
+.pr-confirme { margin: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-champ, 14px); background: var(--riziere-fond); color: var(--riziere); }
+.pr-confirme i { width: 10px; height: 10px; border-radius: 50%; background: var(--riziere); flex: none; }
+.pr-conjoint { display: grid; gap: 12px; padding: 16px; border-radius: var(--r-carte, 20px); background: var(--blanc); box-shadow: var(--ombre-1); }
+.pr-conjoint h3 { margin: 0; font: 700 var(--t-fort)/1.25 var(--f-titre); color: var(--nuit); }
+.pr-notre { background: var(--riziere-fond); color: var(--riziere); }
+.f-foyer { stroke: var(--fil-couple-foyer, var(--bronze)); stroke-width: 3; stroke-dasharray: 7 5; }
+.fa-arbre-svg path.foyer { stroke-dasharray: .035 .025; stroke-dashoffset: 0; stroke-width: 3; animation: apparait .6s both .3s; }
+@media (prefers-reduced-motion: reduce) { .pr-attente i { animation: none; } }

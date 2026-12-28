@@ -6,7 +6,10 @@ import { teinteDe } from '@/components/espace/base';
    retirer_du_foyer, demander_rattachement, repondre_rattachement, annuler_rattachement.
    L4 (cas limites) : situation du couple (modifier_lien), « Je quitte ce foyer » avec ses enfants (quitter_foyer),
    « Retirer de mon foyer » (retirer_du_foyer), « Signaler un décès » (signaler_deces : la maison appelle puis confirme).
-   Une fiche partagée (autre parent, suivi, inscription) ne s'efface plus : le message de la base le dit. */
+   Une fiche partagée (autre parent, suivi, inscription) ne s'efface plus : le message de la base le dit.
+   famille_proches (28/12) : « Ajouter un proche » (frère, neveu, ancêtre… sans compte, en 3 étapes), « Voir sa fiche »
+   (qui l'a remplie, compléter ou corriger, à vérifier), « À vérifier dans votre famille ». Une fiche que je ne gère pas
+   mais qui est de ma famille proche s'ouvre dans FicheProche (completer_proche), jamais dans l'ancien formulaire. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ChercherProche, Champ, Fiche, FichePersonne, type Proche, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
@@ -14,6 +17,7 @@ import {
   decedeTexte,
 } from './commun';
 import { DejaDansLArbre, PropositionsFusion, useChangementFamille } from './Doublons';
+import { AjouterProche, FicheProche, MesDesaccords, type LienProche } from './Proches';
 
 type Editeur = { zone: 'foyer' | 'racines' | 'fratrie'; role: RolePersonne; initial?: Personne | null; pour?: string | null; titre?: string; prefill?: { prenom?: string; nom?: string } } | null;
 
@@ -21,7 +25,9 @@ const INVERSE: Record<string, string> = { parent: 'votre enfant', enfant: 'votre
 const STATUTS: Record<string, [string, string]> = { en_attente: ['En attente', 'att'], acceptee: ['Confirmée', 'ok'], refusee: ['Refusée', 'err'], annulee: ['Annulée', ''] };
 
 /** `ouvrir` (facultatif) : ouvre directement une fiche — 'pere', 'mere', 'conjoint', 'enfant' ou l'id d'une personne. */
-export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<string, any>; ouvrir?: string | null }) {
+type FeuilleFamille = { t: 'fiche'; id: string; lien?: string } | { t: 'ajout'; depuis?: string | null; nom?: string; lien?: LienProche } | null;
+
+export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { profil: Record<string, any>; ouvrir?: string | null; voirFromager?: (p: { id: string; nom: string }) => void }) {
   const sb = sbClient();
   const [fiche, setFiche] = useState<Fiche | null>(null);
   const [errChargement, setErrChargement] = useState('');
@@ -31,6 +37,9 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
   const [occupe, setOccupe] = useState(false);
   const [deces, setDeces] = useState<{ id: string; date: string; message: string } | null>(null);
   const [quitter, setQuitter] = useState<{ enfants: string[]; qualite: 'separes' | 'divorces' } | null>(null);
+  const [feuille, setFeuille] = useState<FeuilleFamille>(null);
+  // Les enfants de mon conjoint (même nés d'une autre union) : nos enfants (retours du président, 28/12)
+  const [duConjoint, setDuConjoint] = useState<Personne[]>([]);
   const VIDE = { ouvert: false, numero: '', cible: null as Proche | null, relation: '', message: '' };
   const [demande, setDemande] = useState(VIDE);
   const [errDemande, setErrDemande] = useState<Record<string, string>>({});
@@ -41,6 +50,8 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
     const { data, error } = await sb.rpc('ma_fiche_famille');
     if (error) return setErrChargement(messageErreur(error));
     setErrChargement(''); setFiche(data as Fiche);
+    const r = await sb.rpc('enfants_du_conjoint');
+    setDuConjoint(r.error ? [] : ((r.data as Personne[]) ?? []));
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
   useChangementFamille(charger);
@@ -120,7 +131,9 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
 
   const carte = ({ p, role, moiMeme, zone, roleFiche, extra }: { p: Personne; role: string; moiMeme?: boolean; zone: 'foyer' | 'racines' | 'fratrie'; roleFiche?: RolePersonne; extra?: React.ReactNode }) => {
     const masque = p.niveau === 'masque' || p.masque;
-    const modifiable = !moiMeme && !masque && p.modifiable !== false && !p.est_membre;
+    // L'ancien formulaire complet seulement pour les fiches que je gère (niveau « complet ») ;
+    // une fiche de ma famille proche que je ne gère pas s'ouvre dans « Voir sa fiche » (completer_proche).
+    const modifiable = !moiMeme && !masque && p.niveau === 'complet' && p.modifiable !== false && !p.est_membre;
     const aCompleter = modifiable && !!roleFiche && manquesPersonne(p).length > 0;
     const sous = [role, !masque ? datesTexte(p) : null].filter(Boolean).join(' · ');
     // Une personne = une ligne, comme les contacts du téléphone ; le détail s'ouvre au toucher
@@ -151,6 +164,12 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
             <div className="fa-boutons">
               <button className="btn o sm" onClick={() => ouvrir({ zone, role: roleFiche, initial: p, titre: role })}>Modifier</button>
               <button className="lien" onClick={() => { setEditeur(null); setARetirer(p.id); }}>Retirer</button>
+            </div>)}
+          {!moiMeme && !masque && p.niveau !== 'mineur' && (
+            <div className="fa-carte-gestes">
+              <button className="lien" onClick={() => setFeuille({ t: 'fiche', id: p.id, lien: role })}>Voir sa fiche{p.est_membre ? '' : ', qui l’a remplie'}</button>
+              {zone === 'fratrie' && !p.est_membre && !mineur && (
+                <button className="lien" onClick={() => setFeuille({ t: 'ajout', depuis: p.id, nom: p.prenom ?? '', lien: 'enfant' })}>Ajouter son enfant</button>)}
             </div>)}
           {aRetirer === p.id && (
             <div className="fa-confirmer" role="alertdialog" aria-label="Confirmer le retrait">
@@ -189,7 +208,8 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
   };
 
   // Le lien « alliance » (enfant de mon conjoint) n'est jamais affiché : décision du président.
-  const libEnfant = (e: Personne) => `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}${e.qualite && e.qualite !== 'naissance' && QUALITES_ENFANT[e.qualite] ? ` · ${QUALITES_ENFANT[e.qualite].toLowerCase()}` : ''}`;
+  // Retours du 28/12 : l'enfant de mon conjoint est « notre enfant » (mot réservé à la famille, jamais montré aux autres membres)
+  const libEnfant = (e: Personne) => `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}${e.qualite === 'alliance' ? ' · notre enfant' : e.qualite && e.qualite !== 'naissance' && QUALITES_ENFANT[e.qualite] ? ` · ${QUALITES_ENFANT[e.qualite].toLowerCase()}` : ''}`;
 
   return (
     <div className="fa-famille">
@@ -197,6 +217,12 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
 
       {!mineur && <DejaDansLArbre />}
       {!mineur && <PropositionsFusion />}
+      {!mineur && <MesDesaccords onOuvrir={(id) => setFeuille({ t: 'fiche', id })} />}
+      {!mineur && (
+        <button type="button" className="pr-ajout-principal" onClick={() => setFeuille({ t: 'ajout' })}>
+          <span className="rond" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
+          <span><b>Ajouter un proche</b><small>Un frère, une sœur, un neveu, un grand-parent… même s’il ne s’inscrira jamais. Le fromager de la famille sera complet.</small></span>
+        </button>)}
 
       {/* ---------- Demandes de rattachement ---------- */}
       {(recues.length > 0 || envoyees.length > 0) && (
@@ -264,6 +290,7 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
             </div>)}
           {fiche.enfants.map((e) => carte({ p: e, zone: 'foyer', roleFiche: 'enfant', role: libEnfant(e),
             extra: auFoyer.has(e.id) && !e.decede ? <span className="fa-detail">Vit au foyer{e.mineur ? ' · couvert par ma carte' : ''}</span> : null }))}
+          {duConjoint.filter((e) => !fiche.enfants.some((x) => x.id === e.id)).map((e) => carte({ p: e, zone: 'foyer', role: `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'} · notre enfant` }))}
           {!mineur && <>
             <button className="fa-ajout" onClick={() => ouvrir({ zone: 'foyer', role: 'conjoint' })}>{PICTOS.anneaux}Ajouter mon conjoint</button>
             <button className="fa-ajout" onClick={() => ouvrir({ zone: 'foyer', role: 'enfant' })}>{PICTOS.plus}Ajouter un enfant</button>
@@ -343,6 +370,9 @@ export default function Famille({ profil, ouvrir: aOuvrir }: { profil: Record<st
               </div>
             </div>)}
         </section>)}
+
+      {feuille?.t === 'fiche' && <FicheProche id={feuille.id} lien={feuille.lien} onFermer={() => { setFeuille(null); charger(); }} onVoirFromager={voirFromager} />}
+      {feuille?.t === 'ajout' && <AjouterProche depuis={feuille.depuis ?? null} nomDepuis={feuille.nom} lien={feuille.lien} onFini={() => charger()} onFermer={() => { setFeuille(null); charger(); }} />}
 
       <div className="fa-actions">
         <button className="btn o sm" onClick={exporter}>Télécharger mes données famille</button>

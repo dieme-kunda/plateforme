@@ -59,6 +59,8 @@ function demarrer() {
         recompterNotifications();
         // UPDATE : un fil regroupé (« (3) ») remonte ; le panneau ouvert se recharge aussi
         if (pl?.eventType === 'INSERT' || pl?.eventType === 'UPDATE') window.dispatchEvent(new Event(EVT_NOTIF));
+        // famille_proches : un lien confirmé, une fiche reliée, un désaccord… les écrans de la famille se mettent à jour seuls
+        if (pl?.eventType === 'INSERT' && /^(famille|fiche)\./.test(String(pl?.new?.type ?? ''))) window.dispatchEvent(new Event('dk-famille-change'));
       })
       .subscribe();
   };
@@ -71,7 +73,7 @@ function demarrer() {
     poserFuseau(sb); // heures calmes dans le fuseau du téléphone (une fois par session)
   });
   const visibilite = () => {
-    if (document.visibilityState === 'visible') { recompterNotifications(); brancher(); window.dispatchEvent(new Event(EVT_NOTIF)); }
+    if (document.visibilityState === 'visible') { recompterNotifications(); brancher(); window.dispatchEvent(new Event(EVT_NOTIF)); window.dispatchEvent(new Event('dk-famille-change')); }
     else debrancher();
   };
   document.addEventListener('visibilitychange', visibilite);

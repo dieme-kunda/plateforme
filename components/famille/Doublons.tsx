@@ -3,7 +3,9 @@
    - DejaDansLArbre : « Est-ce bien vous ? » quand un proche a déjà ajouté le membre à la main.
    - PropositionsFusion : « Est-ce la même personne ? » quand quelqu'un a ajouté une fiche presque pareille à la vôtre.
    - AvisDoublon : prévient, au moment d'ajouter quelqu'un, qu'une fiche presque pareille existe déjà.
-   RPC : fiches_qui_me_ressemblent, c_est_moi, pas_moi, mes_propositions_fusion, repondre_fusion, doublons_probables. */
+   RPC : fiches_qui_me_ressemblent, c_est_moi, pas_moi, mes_propositions_fusion, repondre_fusion, doublons_probables.
+   famille_proches (28/12) : fiches_a_reclamer (les mêmes fiches, avec leur village, « même village » en premier) ;
+   repli sur fiches_qui_me_ressemblent tant que la base n'a pas famille_proches.sql. */
 import { useCallback, useEffect, useState } from 'react';
 import { messageErreur, sbClient } from './commun';
 
@@ -17,7 +19,7 @@ export function useChangementFamille(f: () => void) {
   useEffect(() => { window.addEventListener('dk-famille-change', f); return () => window.removeEventListener('dk-famille-change', f); }, [f]);
 }
 
-type Ressemble = { id: string; nom: string | null; annee: number | null; ajoute_par: string | null; comme: string | null };
+type Ressemble = { id: string; nom: string | null; annee: number | null; ajoute_par: string | null; comme: string | null; village?: string | null; meme_village?: boolean; en_attente?: boolean; attend?: string | null };
 
 export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
   const sb = sbClient();
@@ -25,33 +27,41 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
   const [occupe, setOccupe] = useState('');
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   const charger = useCallback(async () => {
-    const { data, error } = await sb.rpc('fiches_qui_me_ressemblent');
+    let { data, error } = await sb.rpc('fiches_a_reclamer');
+    if (error && /Could not find the function|PGRST202|42883/i.test(`${error.code ?? ''} ${error.message ?? ''}`)) ({ data, error } = await sb.rpc('fiches_qui_me_ressemblent'));
     if (!error) setListe((data as Ressemble[]) ?? []);
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
+  useChangementFamille(charger);   // l'autre confirme : la ligne « en attente » disparaît d'elle-même (temps réel ou retour sur l'écran)
 
   const repondre = async (r: Ressemble, oui: boolean) => {
     setOccupe(r.id); setMsg(null);
     const { data, error } = oui ? await sb.rpc('c_est_moi', { p_fiche: r.id }) : await sb.rpc('pas_moi', { p_fiche: r.id });
     setOccupe('');
     if (error) return setMsg({ t: messageErreur(error), ok: false });
+    // La carte disparaît tout de suite (retours du président, 3 h 54) : plus de « Oui, c'est moi » qui reste affiché
+    setListe((l) => oui && data === 'proposee' ? l.map((x) => x.id === r.id ? { ...x, en_attente: true, attend: joli(r.ajoute_par) } : x) : l.filter((x) => x.id !== r.id));
     // L4 (usurpation) : une fiche tenue par un autre membre (foyer, suivi, besoin noté) n'est reliée qu'avec son accord
     const proposee = oui && data === 'proposee';
-    setMsg({ t: proposee ? 'Votre demande est partie à la personne qui a ajouté cette fiche : elle confirme, puis vous êtes relié.'
+    setMsg({ t: proposee ? 'C’est noté. Vous pouvez continuer : la personne qui a ajouté cette fiche confirme, et votre fromager se met à jour tout seul.'
       : oui ? 'C’est fait : vous êtes relié au fromager de votre famille. Vos parents, vos frères et vos sœurs apparaissent dans votre fromager.' : 'C’est noté : nous ne vous la proposerons plus.', ok: true });
     await charger();
     if (oui && !proposee) { signalerChangementFamille(); onRelie?.(); }
   };
 
+  const aRepondre = liste.filter((r) => !r.en_attente);
+  const enAttente = liste.filter((r) => r.en_attente);
   if (!liste.length && !msg) return null;
   return (
     <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-deja">
-      {liste.length > 0 && <header><div><h2 id="fa-t-deja">Vous êtes peut-être déjà dans le fromager</h2>
-        <p>Un proche vous a déjà ajouté à sa famille. Si c’est bien vous, votre fiche prend sa place. Quand la fiche est dans le foyer d’un autre membre, il confirme d’abord.</p></div></header>}
+      {aRepondre.length > 0 && <header><div><h2 id="fa-t-deja">Vous êtes peut-être déjà dans le fromager</h2>
+        <p>Un proche vous a déjà ajouté à sa famille. Si c’est bien vous, la fiche devient la vôtre : vous seul la modifiez désormais, vos enfants déjà ajoutés restent rattachés, et ceux qui l’avaient remplie sont prévenus. Rien n’est relié sans votre « Oui ». Quand la fiche est dans le foyer d’un autre membre, il confirme d’abord.</p></div></header>}
       {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status" aria-live="polite">{msg.t}</p>}
-      {liste.map((r) => (
+      {enAttente.map((r) => (
+        <p className="pr-attente" key={r.id} role="status"><i aria-hidden="true" />« {r.nom} » : en attente de la confirmation de {joli(r.attend) || 'la personne qui l’a ajoutée'}. Vous pouvez continuer.</p>))}
+      {aRepondre.map((r) => (
         <div className="fa-demande" key={r.id}>
-          <p><b>{joli(r.ajoute_par) || 'Un membre'}</b> a ajouté {r.comme ? <>« <b>{r.nom}</b>{nee(r.annee)} » comme {r.comme}</> : <>« <b>{r.nom}</b>{nee(r.annee)} » à sa famille</>}.</p>
+          <p><b>{joli(r.ajoute_par) || 'Un membre'}</b> a ajouté {r.comme ? <>« <b>{r.nom}</b>{nee(r.annee)} » comme {r.comme}</> : <>« <b>{r.nom}</b>{nee(r.annee)} » à sa famille</>}{r.village ? <>, village de <b>{r.village}</b>{r.meme_village ? ' (le vôtre)' : ''}</> : null}.</p>
           <p className="small">Est-ce bien vous ? Une année de naissance un peu différente n’empêche pas : on se trompe souvent.</p>
           <div className="fa-boutons fa-actions">
             <button className="btn sm" disabled={!!occupe} onClick={() => repondre(r, true)}>{occupe === r.id ? 'Un instant…' : 'Oui, c’est moi'}</button>

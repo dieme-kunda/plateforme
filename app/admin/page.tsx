@@ -63,6 +63,7 @@ import { rubriquesVisibles, BAS_TELEPHONE, type CleRubrique } from '@/components
 // Points d'accroche : leurs propriétaires (A, B, C, D) remplacent ces fichiers ; `ACCROCHE` vaut true tant que c'est l'accroche.
 import * as ModFiche from '@/components/bo/fiche/FicheDemande';
 import * as ModJournee from '@/components/bo/journee/MaJournee';
+import DesaccordsFiches from '@/components/admin/DesaccordsFiches';
 import * as ModListe from '@/components/bo/liste/ListeDemandes';
 import * as ModEngagement from '@/components/bo/engagement/MonEngagement';
 import * as ModBilan from '@/components/bo/bilan/RubriqueBilan';
@@ -445,6 +446,8 @@ export default function Admin() {
             </div>)}
           {/* Nouveau back-office : chaque point d'accroche reçoit l'écran actuel équivalent en repli */}
           {vue === 'journee' && <MaJournee repli={<Accueil raccourcis={raccourcis} />} />}
+          {/* famille_proches : fiches de famille à vérifier (pôle Culture, secrétariat, gouvernement), rien si vide ou sans droit */}
+          {vue === 'journee' && <DesaccordsFiches masquerSiVide />}
           {vue === 'demande' && demandeNum && <FicheDemande key={demandeNum} numero={demandeNum} sous={param!.split('/').slice(1).join('/') || undefined}
             repli={<RepliDemande key={demandeNum} numero={demandeNum} versAncien={versAncienneDemande} />} />}
           {vue === 'bilan' && ok('bilan') && <RubriqueBilan param={param} repli={ok('tableau') ? <Tableau /> : undefined} />}
