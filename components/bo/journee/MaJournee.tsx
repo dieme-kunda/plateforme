@@ -61,10 +61,13 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
       .then(({ data }) => setSuppr((data as R[]) ?? []), () => setSuppr([]));
   }, [socle, gouv, secretariat]);
   const [arrivees, setArrivees] = useState<Arrivee[] | null>(null);
+  // bo2 : ma_journee() donne déjà les cartes (arrivees_liste) ; sans bo2, un second appel
+  const listeJournee = j?.arrivees_liste;
   useEffect(() => {
     if (socle !== 'oui') return;
+    if (listeJournee) { setArrivees(listeJournee); return; }
     arriveesRecentes(createClient()).then(({ data, error }) => setArrivees(error ? [] : data ?? []));
-  }, [socle]);
+  }, [socle, listeJournee]);
 
   const recharger = useCallback(() => { rechargerJournee(); }, []);
   const { agir, enCours } = useActionLigne(recharger);

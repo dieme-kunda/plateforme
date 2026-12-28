@@ -10,6 +10,50 @@ import { usePolesCouleurs } from '@/components/activites/commun';
 import { Chargement, Feuille, Ico, Puces, Vide, correspond, eur, exporterCsv, jourDe, messageErreur, useAdmin, vibrer, type R } from '../outils';
 import { ChoixPeriode, MOYENS_TOUS, dateFr, eur2, infoPole, periodeDe, toutesLesLignes, libMoyen, libObjet, lireMontant, montantCsv, saisieMontant, useNoms, usePeriode } from './commun';
 import type { Onglet } from './Finances';
+import { remboursementsEnAttente, deciderRemboursement, fonctionManquante } from '@/lib/bo/api';
+import type { RemboursementAttente } from '@/lib/bo/types';
+
+/** bo2 : les remboursements de 150 € ou plus attendent deux accords (présidence et trésorerie), comme toute sortie d'argent. */
+function RemboursementsAAccorder({ apres }: { apres: () => void }) {
+  const sb = createClient();
+  const [l, setL] = useState<RemboursementAttente[]>([]);
+  const [msg, setMsg] = useState('');
+  const [occupe, setOccupe] = useState('');
+  const charger = useCallback(async () => {
+    const { data, error } = await remboursementsEnAttente(sb);
+    setL(error || !data ? [] : data);
+    if (error && !fonctionManquante(error)) setMsg(messageErreur(error));
+  }, [sb]);
+  useEffect(() => { charger(); }, [charger]);
+  const decider = async (r: RemboursementAttente, accord: boolean) => {
+    setOccupe(r.id); setMsg('');
+    const { data, error } = await deciderRemboursement(sb, r.id, accord, accord ? undefined : 'Refusé');
+    setOccupe('');
+    if (error) { setMsg(messageErreur(error)); return; }
+    setMsg(data === 'decide' ? `Remboursement accordé : ${eur(r.montant)} rendus (reçu ${r.numero_recu}).` : data === 'refuse' ? 'Remboursement refusé.'
+      : 'Votre accord est noté. Il manque celui de l’autre côté.');
+    await charger(); apres();
+  };
+  if (!l.length && !msg) return null;
+  return (
+    <div className="ad-pile" role="region" aria-label="Remboursements à accorder" style={{ border: "2px solid var(--laterite, #b4532a)", borderRadius: 14, padding: 14 }}>
+      <h3 className="ad-h2" style={{ margin: 0 }}>Remboursements à accorder ({l.length})</h3>
+      <p className="small">À partir de 150 €, un remboursement demande deux accords : la présidence et la trésorerie. L’accord de qui le propose compte pour sa place.</p>
+      {msg && <p className="succes" role="status">{msg}</p>}
+      <ul className="ad-liste">
+        {l.map((r) => (
+          <li key={r.id} className="fin-ligne rembourse" style={{ display: 'grid', gap: 6 }}>
+            <span className="fin-ligne-txt"><b className="fin-num">{r.numero_recu}</b><span>{libObjet(r.objet)} · {libMoyen(r.moyen)} · proposé par {r.propose_par ?? '—'}</span><span>Motif : {r.motif}</span>
+              <span>{r.accord_presidence ? 'Présidence : accord donné' : 'Présidence : en attente'} · {r.accord_tresorerie ? 'Trésorerie : accord donné' : 'Trésorerie : en attente'}</span></span>
+            <b className="ad-montant negatif">− {eur(r.montant)}</b>
+            {r.a_moi && <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="btn plein" disabled={occupe === r.id} onClick={() => decider(r, true)}>Donner mon accord</button>
+              <button className="btn o" disabled={occupe === r.id} onClick={() => decider(r, false)}>Refuser</button></span>}
+          </li>))}
+      </ul>
+    </div>
+  );
+}
 
 const decaler = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 
@@ -76,6 +120,7 @@ export default function Registre({ recu, vers }: { recu?: string; vers: (o: Ongl
 
   return (
     <section className="ad-pile" aria-label="Registre des reçus">
+      <RemboursementsAAccorder apres={charger} />
       <div className="fin-entete">
         <ChoixPeriode p={p} changer={setP} />
         <button className="btn o sm" onClick={charger}>Actualiser</button>
@@ -254,6 +299,7 @@ export function FeuilleRembourser({ paiement, reste, fermer, fait }: { paiement:
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const [numero, setNumero] = useState('');
+  const [attente, setAttente] = useState(false);
   const m = partiel ? lireMontant(montant) : reste;
   const ok = motif.trim().length >= 3 && Number.isFinite(m) && m > 0 && m <= reste + 1e-9 && !envoi;
   const valider = async () => {
@@ -262,8 +308,18 @@ export function FeuilleRembourser({ paiement, reste, fermer, fait }: { paiement:
     const { data, error } = await sb.rpc('rembourser', { p_paiement: paiement.id, p_motif: motif.trim(), p_montant: partiel ? m : null, p_moyen: moyen });
     setEnvoi(false);
     if (error) { setErr(messageErreur(error)); return; }
-    vibrer(60); setNumero(String(data));
+    vibrer(60);
+    // bo2 : à partir de 150 €, la base garde la demande pour un second accord (« attente:<id> »)
+    if (String(data).startsWith('attente:')) { setAttente(true); setNumero('attente'); return; }
+    setNumero(String(data));
   };
+  if (attente) return (
+    <Feuille titre="Remboursement proposé" ouverte fermer={() => fait('')} pied={<button className="btn xl plein" onClick={() => fait('')}>Terminé</button>}>
+      <div className="ad-fait"><Ico n="ok" taille={44} /><b>{eur(m)} à rendre à {paiement.payeur_nom || 'la personne'}</b>
+        <p>À partir de 150 €, il faut deux accords : la présidence et la trésorerie. {moi.fonction_bureau ? 'Votre accord compte pour votre place. ' : ''}L’autre côté est prévenu ; le reçu A- est créé au second accord.</p>
+        <p className="small">La demande attend en tête du registre, dans « Remboursements à accorder ».</p></div>
+    </Feuille>
+  );
   if (numero) return (
     <Feuille titre="Remboursement enregistré" ouverte fermer={() => fait(numero)} pied={<button className="btn xl plein" onClick={() => fait(numero)}>Terminé</button>}>
       <div className="ad-fait"><Ico n="ok" taille={44} /><b>Reçu {numero}</b><p>{eur(m)} rendus à {paiement.payeur_nom || 'la personne'} ({libMoyen(moyen)}), par {moi.prenom ?? ''} {moi.nom ?? ''}.</p>

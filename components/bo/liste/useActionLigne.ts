@@ -2,7 +2,7 @@
 // Le geste d'une ligne de demande (liste ou Ma journée). Un seul chemin pour les deux écrans.
 import { useCallback, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { prendreDemande, messageBase } from '@/lib/bo/api';
+import { prendreDemande, annulerPrise, fonctionManquante, messageBase } from '@/lib/bo/api';
 import type { LigneDemande } from '@/lib/bo/types';
 import { useAdmin } from '@/components/admin/outils';
 import { useBandeau } from '@/components/bo/commun/Bandeau';
@@ -21,7 +21,13 @@ export function useActionLigne(apres: () => void) {
       const { error } = await prendreDemande(createClient(), l.demande_id);
       setEnCours(null);
       if (error) { toast(messageBase(error, 'La demande n’a pas pu être prise.'), { type: 'err' }); apres(); return; }
-      montrer(`Vous suivez la demande ${l.numero}${l.prenom ? ` de ${l.prenom}` : ''}. Elle est dans « À moi ».`);
+      // bo2 : « Annuler » défait la prise (10 minutes, tant que rien n'est fait) ; sans bo2 en base, le bandeau n'a pas d'Annuler
+      montrer(`Vous suivez la demande ${l.numero}${l.prenom ? ` de ${l.prenom}` : ''}. Elle est dans « À moi ».`, async () => {
+        const a = await annulerPrise(createClient(), l.demande_id);
+        if (a.error) { toast(fonctionManquante(a.error) ? 'L’annulation n’est pas encore possible ici.' : messageBase(a.error, 'La prise n’a pas pu être annulée.'), { type: 'err' }); return; }
+        montrer(`La demande ${l.numero} est de nouveau « à prendre ».`);
+        apres();
+      });
       apres();
       return;
     }

@@ -8,6 +8,13 @@ import { BOUTONS } from '@/lib/bo/lexique';
 import Avatar from '@/components/bo/commun/Avatar';
 import Icone from '@/components/bo/commun/Icone';
 
+/** « Mariama Badji, famille Badji, village Thionck-Essyl, a rejoint la maison » (la famille et le village quand ils sont connus). */
+export function phraseArrivee(a: Pick<Arrivee, 'prenom' | 'nom' | 'famille' | 'village'>): string {
+  const nom = [a.prenom, a.nom].filter(Boolean).join(' ');
+  const morceaux = [a.famille && `famille ${a.famille}`, a.village && `village ${a.village}`].filter(Boolean);
+  return morceaux.length ? `${nom}, ${morceaux.join(', ')}, a rejoint la maison` : `${nom} a rejoint la maison`;
+}
+
 export default function CarteArrivee({ arrivee: a, coucou, message }: {
   arrivee: Arrivee;
   /** « Faire un coucou » : renvoie une phrase d'erreur à afficher, ou rien si c'est fait. */
@@ -20,11 +27,12 @@ export default function CarteArrivee({ arrivee: a, coucou, message }: {
   const nom = [a.prenom, a.nom].filter(Boolean).join(' ');
   const quand = new Date(a.arrive_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
   return (
-    <article className="bo-carte bo-arrivee bord-lire" aria-label={`${nom} a rejoint la maison`}>
+    <article className="bo-carte bo-arrivee bord-lire" aria-label={phraseArrivee(a)}>
       <Avatar cle={a.profil_id} prenom={a.prenom} nom={a.nom} taille="m" />
       <div>
-        <h3>{nom} a rejoint la maison</h3>
-        <p className="bo-carte-texte">{[a.famille && `famille ${a.famille}`, a.village && `village ${a.village}`, `le ${quand}`].filter(Boolean).join(', ')}</p>
+        {/* Demande du président : une seule phrase, « X, famille Y, village Z, a rejoint la maison » */}
+        <h3>{phraseArrivee(a)}</h3>
+        <p className="bo-carte-texte">le {quand}</p>
         {err && <p className="bo-carte-texte" role="alert" style={{ color: 'var(--laterite)' }}>{err}</p>}
       </div>
       <div className={`bo-carte-action${message && a.peut_ecrire ? ' deux' : ''}`}>

@@ -143,7 +143,7 @@ export const MESSAGES = {
   /** Heures comptées seules au-delà du raisonnable (réglages bo_auto_max_min, bo_auto_max_jour_min). */
   heures_a_valider: 'Au-delà d’une heure pour une seule tâche, ou de 8 heures dans la journée, votre temps attend une validation.',
   trop_long: (mots: number) => `Message un peu long pour un téléphone : ${mots} mots, environ ${Math.round(mots / 2.4)} secondes à l’écoute. Visez 90.`,
-  nuit: 'Il est tard : le message partira demain à 8 h. Deuil ou urgence : envoyer maintenant.',
+  nuit: 'Il est tard : le message partira à 8 h, quand la famille est réveillée. Un deuil ou une urgence part tout de suite.',
   interdit: 'Cette phrase touche à un sujet qu’on ne demande jamais (religion, nationalité, titre de séjour, santé hors Solidarité). Reformulez.',
   pas_de_recu: 'La maison ne délivre pas de reçu fiscal. Votre temps est compté et remercié dans le rapport annuel.',
   valorisation: (taux: number) => `Valorisé dans les comptes de la maison, au SMIC horaire en vigueur (${taux.toFixed(2).replace('.', ',')} € de l’heure). Ce n’est ni un salaire ni un reçu fiscal : c’est la preuve que votre temps compte.`,

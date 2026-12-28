@@ -153,7 +153,7 @@ export function OngletOncles({ valide, aller }: { valide: boolean; aller: Aller 
         ) : (
           <div className="es-vide"><p>Aucun {nom} n’apparaît encore dans le répertoire. La liste grandit au fil des inscriptions : parlez de la maison autour de vous.</p></div>
         )}
-        <p className="small" style={{ margin: 0 }}>N’apparaissent ici que les membres majeurs, porteurs de la carte, qui ont accepté le répertoire.</p>
+        <p className="small" style={{ margin: 0 }}>N’apparaissent ici que les membres majeurs porteurs de la carte : chaque membre adulte est au répertoire.</p>
       </>)}
     </div>
   );

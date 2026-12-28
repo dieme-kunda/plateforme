@@ -25,6 +25,19 @@ async function preparerPhoto(f: File): Promise<Blob> {
   return await new Promise<Blob>((ok, ko) => c.toBlob((b) => (b ? ok(b) : ko(new Error('photo'))), 'image/jpeg', 0.82));
 }
 
+/** Déposer la photo (ou le PDF) d'un ticket dans le dossier de la personne ; renvoie le chemin, ou lève une phrase à afficher. */
+export async function deposerTicket(sb: ReturnType<typeof createClient>, fichier: File, le: string): Promise<string> {
+  const { data: u } = await sb.auth.getUser();
+  if (!u.user) throw new Error('Votre session a expiré : reconnectez-vous.');
+  let corps: Blob;
+  try { corps = await preparerPhoto(fichier); } catch { throw new Error('Cette photo n’a pas pu être lue. Prenez une nouvelle photo, ou choisissez un PDF.'); }
+  const ext = corps.type === 'application/pdf' ? 'pdf' : corps.type === 'image/png' ? 'png' : corps.type === 'image/webp' ? 'webp' : 'jpg';
+  const chemin = `${u.user.id}/frais/${le}-${Date.now().toString(36)}.${ext}`;
+  const { error: eu } = await sb.storage.from('justificatifs').upload(chemin, corps, { contentType: corps.type || 'image/jpeg', upsert: false });
+  if (eu) throw new Error('La photo du ticket n’est pas partie. Vérifiez le réseau et réessayez.');
+  return chemin;
+}
+
 export default function FeuilleFrais({ ouverte, fermer, fait }: { ouverte: boolean; fermer: () => void; fait: (texte: string) => void }) {
   const sb = createClient();
   const id = useId();
@@ -47,14 +60,8 @@ export default function FeuilleFrais({ ouverte, fermer, fait }: { ouverte: boole
     try {
       let chemin: string | undefined;
       if (fichier) {
-        const { data: u } = await sb.auth.getUser();
-        if (!u.user) { setErreur('Votre session a expiré : reconnectez-vous.'); return; }
-        let corps: Blob;
-        try { corps = await preparerPhoto(fichier); } catch { setErreur('Cette photo n’a pas pu être lue. Prenez une nouvelle photo, ou choisissez un PDF.'); return; }
-        const ext = corps.type === 'application/pdf' ? 'pdf' : corps.type === 'image/png' ? 'png' : corps.type === 'image/webp' ? 'webp' : 'jpg';
-        chemin = `${u.user.id}/frais/${le}-${Date.now().toString(36)}.${ext}`;
-        const { error: eu } = await sb.storage.from('justificatifs').upload(chemin, corps, { contentType: corps.type || 'image/jpeg', upsert: false });
-        if (eu) { setErreur('La photo du ticket n’est pas partie. Vérifiez le réseau et réessayez, ou déclarez le frais sans la photo.'); return; }
+        try { chemin = await deposerTicket(sb, fichier, le); }
+        catch (e) { setErreur(`${(e as Error).message} Vous pouvez aussi déclarer le frais sans la photo, et la joindre ensuite.`); return; }
       }
       const { error } = await declarerFrais(sb, { montant: m, libelle: libelle.trim(), le, justificatif: chemin, nature });
       if (error) { setErreur(messageBase(error)); return; }

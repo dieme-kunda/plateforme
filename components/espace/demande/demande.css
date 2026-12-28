@@ -226,3 +226,8 @@ textarea.ed-champ { min-height: 88px; resize: vertical; }
 @media (max-width: 560px) { .ab-actions .ed-btn { width: 100%; } }
 .ab-apercus { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
 @media (min-width: 900px) { .ab-apercus { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+
+/* bo2 : « Féliciter » (un geste par personne) et le nombre de membres qui ont félicité la famille */
+.ed-bn-felic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
+.ed-bn-felic .ed-btn { min-height: 44px; }
+.ed-bn-felic .ed-sous { margin: 0; font-size: var(--t-meta); color: var(--encre-2); }

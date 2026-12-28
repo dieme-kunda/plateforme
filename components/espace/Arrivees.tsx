@@ -47,8 +47,11 @@ export default function Arrivees({ prenom, limite = 3, titre = 'Ils ont rejoint 
   useEffect(() => { charger(); }, [charger]);
   // Le lien de la notification (/espace#arrivees) : la section apparaît après le chargement, on y descend
   useEffect(() => {
-    if (liste === null || location.hash !== '#arrivees') return;
-    requestAnimationFrame(() => document.getElementById('arrivees')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    if (liste === null) return;
+    const descendre = () => { if (location.hash === '#arrivees') requestAnimationFrame(() => document.getElementById('arrivees')?.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
+    descendre();
+    addEventListener('hashchange', descendre);   // le lien touché alors que l'accueil est déjà ouvert
+    return () => removeEventListener('hashchange', descendre);
   }, [liste]);
 
   const recent = !!moi?.arrive_le && Date.now() - +new Date(moi.arrive_le) < RECENT;

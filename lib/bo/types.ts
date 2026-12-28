@@ -131,7 +131,7 @@ export type LigneDemande = {
   demande_id: Uuid; numero: string; prenom: string | null; pour?: string; motif: string; ville?: string; pole_id: string; pole_nom: string;
   etat: EtatDemande; etat_mot: string; suivie_par: Personne | null; c_est_a: CestA | null; c_est_a_mot: string | null; elle_doit: CompteElle;
   prochaine: { regle: RegleProchaine; type: TypeChose; titre: string; raison?: string; bouton: string; cible_id?: Uuid; echeance?: Horodatage };
-  urgent: boolean; en_retard_jours?: number; groupe: GroupeListe; cree_le: Horodatage;
+  urgent: boolean; /** bo2 : un deuil (le mot « Deuil » plutôt que « Urgent ») */ deuil?: boolean; en_retard_jours?: number; groupe: GroupeListe; cree_le: Horodatage;
 };
 export type GroupeDemandes = { cle: GroupeListe; titre: string; aide: string; nombre: number; lignes: LigneDemande[] };
 export type ListeDemandes = {
@@ -153,6 +153,8 @@ export type MaJournee = {
   plus_tard: { nombre: number; prochaines: { libelle: string; echeance: Horodatage; numero: string }[] };
   bureau: { a_repartir: number; nouveaux_inscrits: number } | null;
   arrivees: number;
+  /** bo2 : les cartes d'arrivée (arrivees_recentes), sans second appel */
+  arrivees_liste?: Arrivee[];
   engagement: { minutes: number; familles: number; points: number };
 };
 
@@ -223,6 +225,8 @@ export type ClotureBilan = {
 // ---------- Mon engagement, Finances ----------
 export type MonEngagement = {
   prenom: string | null; taux: number;
+  /** bo2 : la fonction au bureau, les pôles et le rôle en clair (« Trésorerie · Bénévole du pôle Solidarité ») */
+  fonction?: string | null; poles?: { id: string; nom: string; fonction: string }[]; role?: string | null;
   mois: { debut: Jour; minutes: number; valeur: number }; exercice: { libelle: string; debut: Jour; minutes: number; valeur: number };
   compteurs: { depuis: Jour; familles: number; appels: number; points_suivi: number };
   pointage: { id?: Uuid; libelle: string; nature: NatureTemps; minutes: number; le: Jour; source: 'auto' | 'manuel'; statut: StatutTemps; lignes?: number }[];
@@ -237,6 +241,7 @@ export type FinancesBenevolat = {
   comptes: { '864': number; '875': number; note: string };
   frais: { id: Uuid; nom: string; profil_id: Uuid; le: Jour; montant: number; libelle: string; justificatif: string | null; statut: StatutFrais;
     nature: NatureFrais; pole_id: string | null; demande_id: Uuid | null; depense_id: Uuid | null;
+    /** bo2 : la dépense née du frais (déjà accordée avec les accords du frais) */ depense?: { id: Uuid; accordee: boolean; annulee: boolean } | null;
     /** Vérif. 28/12 : à partir du seuil (150 €), deux accords : présidence ET trésorerie, jamais deux fois du même côté. */
     deux_accords: boolean; premier_accord?: { id: Uuid; prenom: string | null; le: Horodatage } }[];
   frais_a_rembourser: number; methode: string;
@@ -277,3 +282,19 @@ export type Arrivee = { profil_id: Uuid; prenom: string; nom?: string; famille?:
 export type MonArrivee = { annoncer: true; montrer_nom: true; montrer_famille: true; montrer_village: true;
   arrive_le: Horodatage | null; mineur: boolean; nom_rempli: boolean; coucous_recus?: number };
 export type Coucou = { de: Uuid; prenom: string | null; nom: string; le: Horodatage; canal_id: Uuid | null };
+
+// ---------- bo2_complements.sql ----------
+/** L'avocate, pour proposer le relais nominatif (sans données sensibles). */
+export type AvocateRelais = { profil_id?: Uuid; prenom?: string; nom: string; role: string; pole: 'juridique'; a_un_compte: boolean };
+/** Une bonne nouvelle sur l'accueil de l'espace (bonnes_nouvelles()). */
+export type BonneNouvelleAccueil = {
+  id: Uuid; nature: string; titre: string; texte: string | null; publie_le: Horodatage; publication_id?: Uuid;
+  evenement?: { id: Uuid; slug: string | null; titre: string; lieu: string | null; debut: Horodatage; fin: Horodatage | null; accroche: string | null };
+  inscrit: boolean; felicitations: number; felicite: boolean; de_ma_famille: boolean; peut_feliciter: boolean;
+};
+export type RemboursementAttente = {
+  id: Uuid; paiement_id: Uuid; numero_recu: string; objet: string; montant: number; moyen: string; motif: string; propose_par: string | null;
+  propose_le: Horodatage; accord_presidence: boolean; accord_tresorerie: boolean; a_moi: boolean;
+};
+export type ReponseEnAttente = { id: Uuid; contenu: string; part_le: Horodatage; par: string | null; a_moi: boolean };
+export type CompteurInscriptions = { evenement_id: Uuid; personnes: number; payees: number; presents: number };

@@ -83,6 +83,8 @@ export default function Espace() {
     // #rubrique, ou #demandes/<id> (lien d'une notification) : la demande s'ouvre directement
     const lireHash = (): R | null => {
       const [h, ...reste] = decodeURIComponent(location.hash.slice(1) || 'accueil').split('/');
+      // « X a rejoint la maison » (lien de la notification groupée) : la section est sur l'accueil, depuis n'importe quelle rubrique
+      if (h === 'arrivees') { setOnglet('accueil'); return {}; }
       if (!RUB.some((r) => r.k === h)) return null;
       setOnglet(h);
       if (h === 'messages' && reste.join('/')) return { canal: reste.join('/') }; // « Écrire » depuis le back-office

@@ -9,6 +9,7 @@ import ChoixVillage from '@/components/ChoixVillage';
 import { FORUM_DATE } from '@/lib/donnees';
 import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
 import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
+import { emailsVisibles } from '@/lib/bo/api';
 
 type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null;
   cote_mere?: string | null; village2?: string | null; telephone?: string | null; personne_id?: string | null; photo?: string | null; fromager?: boolean };
@@ -232,6 +233,9 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
 /** Fiche d'un membre (V9) : une vraie page. « Écrire » et « Son fromager » côte à côte, ce qu'il partage, son mini-fromager. */
 function FicheMembre({ m, refs, moi, ecrire, fermer, autreMembre }: { m: Membre; refs: { competences: { code: string; libelle: string }[]; langues: { code: string; libelle: string }[] }; moi: { village?: string | null; village2?: string | null } | null; ecrire: (m: Membre) => void; fermer: () => void; autreMembre: (personneId: string, nom: string) => void }) {
   const [fromager, setFromager] = useState(false);
+  // bo2 : l'e-mail, seulement si la personne a choisi de le montrer (« Moi » › Montrer mon e-mail) ; sans bo2 en base, rien
+  const [email, setEmail] = useState<string | null>(null);
+  useEffect(() => { let vivant = true; void emailsVisibles(sbClient(), [m.id]).then(({ data }) => { if (vivant) setEmail(data?.[0]?.email ?? null); }); return () => { vivant = false; }; }, [m.id]);
   const titre = useRef<HTMLHeadingElement>(null);
   useEffect(() => { titre.current?.focus({ preventScroll: true }); }, [fromager]);
   const nom = [m.prenom, m.nom].filter(Boolean).join(' ');
@@ -272,9 +276,10 @@ function FicheMembre({ m, refs, moi, ecrire, fermer, autreMembre }: { m: Membre;
           {m.precisions && <div><dt>En plus</dt><dd>{m.precisions}</dd></div>}
         </dl>
         {m.telephone && <p className="fa-tel">{m.prenom ?? 'Ce membre'} a choisi de montrer son numéro : <a className="lien" href={`tel:${m.telephone.replace(/[^0-9+]/g, '')}`}>Appeler</a> · <a className="lien" target="_blank" rel="noopener noreferrer" href={lienWhatsapp(m.telephone)}>WhatsApp<span className="sr"> (nouvel onglet)</span></a></p>}
+        {email && <p className="fa-tel">{m.prenom ?? 'Ce membre'} a choisi de montrer son e-mail : <a className="lien" href={`mailto:${email}`}>{email}</a></p>}
       </section>
       {voitFromager && m.personne_id && <MiniFromager personne={m.personne_id} nom={nom} ouvrirTout={() => setFromager(true)} />}
-      <p className="note-discrete"><Picto n="cadenas" /><span>Téléphone, adresse et date de naissance ne sont jamais affichés. Écrivez dans l’appli : la personne choisit de donner son numéro.</span></p>
+      <p className="note-discrete"><Picto n="cadenas" /><span>Adresse et date de naissance ne sont jamais affichées ; le téléphone et l’e-mail, seulement si la personne l’a choisi. Écrivez dans l’appli : c’est le plus simple.</span></p>
     </div>
   );
 }

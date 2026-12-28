@@ -6,11 +6,11 @@
 // télécharge son attestation. Sans le socle en base (fonctionManquante), l'écran reste « bientôt ».
 import { useCallback, useEffect, useId, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { monEngagement, ajouterHeures, retirerHeures, attestationBenevolat, fonctionManquante, messageBase } from '@/lib/bo/api';
+import { monEngagement, ajouterHeures, retirerHeures, attestationBenevolat, joindreJustificatif, fonctionManquante, messageBase } from '@/lib/bo/api';
 import { NATURES_TEMPS, NATURES_A_AJOUTER, DUREES_POINTAGE, MESSAGES, heures } from '@/lib/bo/lexique';
 import type { MonEngagement as Donnees, NatureTemps } from '@/lib/bo/types';
 import { Avatar, Bientot, Icone, useBandeau } from '@/components/bo/commun';
-import FeuilleFrais from './FeuilleFrais';
+import FeuilleFrais, { deposerTicket } from './FeuilleFrais';
 import { StatutHeure, StatutFraisP } from './Statut';
 import { pageAttestation } from './documents';
 import {
@@ -24,6 +24,32 @@ const AIDE_VALIDATION: Partial<Record<NatureTemps, string>> = {
   bureau: 'Le temps du bureau est validé par la trésorerie ou la présidence.',
   forum: 'Le temps du forum est validé par la trésorerie ou la présidence.',
 };
+
+/** bo2 : joindre le ticket à un frais déjà déclaré (photo ou PDF ; la trésorerie est prévenue). */
+function JoindreTicket({ frais, le, libelle, fait }: { frais: string; le: string; libelle: string; fait: (texte: string) => void }) {
+  const sb = createClient();
+  const champ = useId();
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState('');
+  const choisir = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(''); setEnvoi(true);
+    try {
+      const chemin = await deposerTicket(sb, f, le);
+      const { error } = await joindreJustificatif(sb, frais, chemin);
+      if (error) { setErr(fonctionManquante(error) ? 'Remettez le ticket à la trésorerie.' : messageBase(error)); return; }
+      fait('Ticket joint. La trésorerie est prévenue.');
+    } catch (e) { setErr((e as Error).message); } finally { setEnvoi(false); }
+  };
+  return (
+    <span className="eg-joindre">
+      <input id={champ} type="file" accept="image/*,application/pdf" capture="environment" className="bo-sr"
+        onChange={(e) => { void choisir(e.target.files?.[0]); e.target.value = ''; }} disabled={envoi} />
+      <label htmlFor={champ} className="bo-btn petit contour"><Icone n="photo" />{envoi ? 'Envoi…' : 'Joindre le ticket'}<span className="bo-sr"> : {libelle}</span></label>
+      {err && <span className="cg-erreur" role="alert">{err}</span>}
+    </span>
+  );
+}
 
 export default function MonEngagement({ param }: { param?: string }) {
   const sb = createClient();
@@ -111,7 +137,7 @@ export default function MonEngagement({ param }: { param?: string }) {
     <div className="ad-page eg">
       <header className="eg-tete">
         <h1 className="eg-h1">Mon engagement</h1>
-        <div className="eg-qui"><Avatar prenom={prenom} taille="m" /><div><b>{prenom || 'Vous'}</b><span className="bo-meta">Ce que vous avez donné à la maison depuis {moisAnnee(d.compteurs.depuis || debutEx)}.</span></div></div>
+        <div className="eg-qui"><Avatar prenom={prenom} taille="m" /><div><b>{prenom || 'Vous'}</b>{d.role && <span className="eg-role">{d.role}</span>}<span className="bo-meta">Ce que vous avez donné à la maison depuis {moisAnnee(d.compteurs.depuis || debutEx)}.</span></div></div>
       </header>
 
       <div className="eg-grille">
@@ -212,9 +238,11 @@ export default function MonEngagement({ param }: { param?: string }) {
                   <b>{eurosCentimes(f.montant)}</b>
                   <span className="d">{f.statut === 'rembourse' && f.rembourse_le ? `remboursé le ${jourLong(f.rembourse_le)}`
                     : `${jourLong(f.le)}, ${f.justificatif ? 'ticket joint' : 'sans ticket'}`}
-                    {f.statut === 'ticket_demande' && <><br />La trésorerie demande le ticket : remettez-le-lui.</>}
+                    {f.statut === 'ticket_demande' && <><br />La trésorerie demande le ticket.</>}
                     {f.statut === 'refuse' && f.motif && <><br />{f.motif}</>}</span>
                   <span className="etq"><StatutFraisP s={f.statut} /></span>
+                  {!f.justificatif && f.statut !== 'rembourse' && f.statut !== 'refuse' && (
+                    <JoindreTicket frais={f.id} le={f.le} libelle={f.libelle} fait={(texte) => { montrer(texte); charger(mois); }} />)}
                 </div>))}
               {d.frais.length > 0 && <div className="eg-doit"><span>Ce que la maison vous doit</span><b>{eurosCentimes(d.du)}</b></div>}
             </div>

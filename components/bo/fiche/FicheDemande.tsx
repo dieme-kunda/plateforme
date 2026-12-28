@@ -10,7 +10,7 @@
 // Deuil : la fiche renvoie au dossier de deuil existant (components/deuil), qui garde sa page.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { demandeParNumero, ficheDemande, fonctionManquante, prendreDemande } from '@/lib/bo/api';
+import { demandeParNumero, ficheDemande, fonctionManquante, prendreDemande, annulerPrise } from '@/lib/bo/api';
 import type { Accompagnement as TAcc, FicheDemande as TFiche, Uuid } from '@/lib/bo/types';
 import { useBandeau } from '@/components/bo/commun/Bandeau';
 import Icone from '@/components/bo/commun/Icone';
@@ -198,7 +198,18 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
   const appelerAvant = () => { try { sessionStorage.setItem(`fd-appel-${id}`, String(Date.now())); } catch { /* rien */ } };
   const estAppel = ['urgence_sans_contact', 'prefere_appel', 'point_du_jour', 'attente_famille', 'sans_date', 'attente_organisme'].includes(p.regle);
 
-  const prendre = async () => { const r = await prendreDemande(sb, id); if (r.error) montrer(erreur(r.error)); else { await recharger(); montrer('Vous suivez cette demande. Le plan proposé vous est attribué.'); } };
+  const prendre = async () => {
+    const r = await prendreDemande(sb, id);
+    if (r.error) { montrer(erreur(r.error)); return; }
+    await recharger();
+    // bo2 : « Annuler » juste après (10 minutes, tant que rien n'est fait)
+    montrer('Vous suivez cette demande. Le plan proposé vous est attribué.', async () => {
+      const a = await annulerPrise(sb, id);
+      if (a.error) { montrer(fonctionManquante(a.error) ? 'L’annulation n’est pas encore possible ici.' : erreur(a.error)); return; }
+      await recharger();
+      montrer('C’est annulé : la demande est de nouveau « à prendre ».');
+    });
+  };
   const actionsPour = (go: (s: string) => void, avant: () => void = () => {}): ActionMenu[] => (!complet || !ouverte ? [] : [
     { cle: 'repondre', mot: 'Répondre par écrit', icone: 'bulle', aide: 'le seul chemin pour écrire', faire: () => go('repondre') },
     { cle: 'point', mot: 'Faire le point', icone: 'tel', aide: 'un appel avec elle', faire: () => go('point') },

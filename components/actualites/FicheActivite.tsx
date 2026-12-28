@@ -143,8 +143,9 @@ export default function FicheActivite({ slug }: { slug: string }) {
         <div><dt>Comment</dt><dd>{nomFormat(e.format)}{e.format !== 'sur_place' ? ' · le lien de la visio est donné aux inscrits' : ''}</dd></div>
         {(e.lieu || e.adresse) && <div><dt>Où</dt><dd>{[e.lieu, e.adresse].filter(Boolean).join(', ')}{e.adresse && <> · <a className="lien" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.lieu, e.adresse].filter(Boolean).join(' '))}`} target="_blank" rel="noopener">Itinéraire</a></>}</dd></div>}
         {publicDe(e) && <div><dt>Pour qui</dt><dd>{publicDe(e)}</dd></div>}
-        <div><dt>Prix</dt><dd>{prix ? (prix.plein === prix.reduit ? euros(prix.plein) : <>{euros(prix.plein)} avec la carte · <b>{euros(prix.reduit)}</b> pour les cotisants et les seniors</>) : (e.tarif || 'Gratuit')}{prix && dates.length > 1 ? ', pour l’ensemble des séances, par personne' : prix ? ', par personne' : ''}
-          {payant && <><br /><small>{REGLE}</small></>}{e.demo && <><br />Pour cet essai : rien à payer.</>}</dd></div>
+        {/* Une démo : jamais le vrai prix (l'essai ne coûte rien) */}
+        <div><dt>Prix</dt><dd>{e.demo ? 'Essai : rien à payer.' : <>{prix ? (prix.plein === prix.reduit ? euros(prix.plein) : <>{euros(prix.plein)} avec la carte · <b>{euros(prix.reduit)}</b> pour les cotisants et les seniors</>) : (e.tarif || 'Gratuit')}{prix && dates.length > 1 ? ', pour l’ensemble des séances, par personne' : prix ? ', par personne' : ''}
+          {payant && <><br /><small>{REGLE}</small></>}</>}</dd></div>
         {e.capacite && <div><dt>Places</dt><dd>{textePlaces(e, restantes)}</dd></div>}
         {e.rendez_vous && <div><dt>Rendez-vous</dt><dd>{e.rendez_vous}</dd></div>}
         {e.a_apporter && <div><dt>À apporter</dt><dd>{e.a_apporter}</dd></div>}

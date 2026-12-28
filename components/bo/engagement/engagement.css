@@ -204,3 +204,9 @@
   .bv-trois { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 }
 [data-texte="grand"] .bv-quatre { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* bo2 : le rôle sous le prénom (« Trésorerie · Bénévole du pôle Solidarité ») ; « Joindre le ticket » sur un frais sans pièce */
+.eg-qui .eg-role { display: block; font-size: 15px; color: var(--bronze-fonce, #6b4b1f); font-weight: 600; margin: 2px 0; }
+.eg-pt .eg-joindre { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.eg-pt .eg-joindre label { cursor: pointer; min-height: 44px; }
+.eg-pt .eg-joindre input:focus-visible + label { outline: 3px solid var(--bronze, #a87b3d); outline-offset: 2px; }

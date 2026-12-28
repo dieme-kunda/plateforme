@@ -32,8 +32,9 @@ export function adresseFiche(numero: string, geste?: Geste, cible?: string | nul
 export const sansBouton = (l: Pick<LigneDemande, 'groupe'>) => l.groupe === 'plus_tard' || l.groupe === 'terminees';
 
 /** Le mot de l'étiquette quand celui du type ne suffit pas : « Deuil », « À prendre ». */
-export function motEtiquette(l: Pick<LigneDemande, 'prochaine' | 'motif' | 'groupe'>, type: TypeChose): string | undefined {
-  if (type === 'urgence') return /d[ée]c[èe]s|deuil|fun[ée]ra/i.test(l.motif) ? 'Deuil' : 'Urgent';
+export function motEtiquette(l: Pick<LigneDemande, 'prochaine' | 'motif' | 'groupe'> & { deuil?: boolean }, type: TypeChose): string | undefined {
+  // bo2 : la base dit si c'est un deuil (ligne.deuil) ; sans bo2, on lit le motif
+  if (type === 'urgence') return (l.deuil ?? /d[ée]c[èe]s|deuil|fun[ée]ra/i.test(l.motif)) ? 'Deuil' : 'Urgent';
   if (l.prochaine.regle === 'sans_referent') return 'À prendre';
   return undefined;
 }

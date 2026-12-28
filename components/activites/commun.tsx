@@ -263,12 +263,12 @@ export function CarteActivite({ e, pole, cotisant, children, compacte, id, statu
         <ul className="act-infos">
           {(e.lieu || e.adresse || enLigne) && <li><Picto n={enLigne ? 'visio' : 'lieu'} taille={22} /><span>{enLigne ? 'En ligne (le lien est donné aux inscrits)' : [e.lieu, e.adresse].filter(Boolean).join(', ')}</span></li>}
           {pub && <li><Picto n="public" taille={22} /><span>Pour : {pub}</span></li>}
-          {e.capacite ? <li className={restantes === 0 ? 'act-complet' : undefined}><Picto n="places" taille={22} /><span>{textePlaces(e, restantes)}{e.reserve_porteurs ? ' · réservé aux porteurs de la carte' : ''}</span></li>
-            : e.reserve_porteurs ? <li><Picto n="places" taille={22} /><span>Réservé aux porteurs de la carte</span></li> : null}
+          {/* Une démo : ni le vrai prix ni « réservé aux porteurs de la carte » (l'essai est ouvert aux membres, sans rien payer) */}
+          {e.capacite && !e.demo ? <li className={restantes === 0 ? 'act-complet' : undefined}><Picto n="places" taille={22} /><span>{textePlaces(e, restantes)}{e.reserve_porteurs ? ' · réservé aux porteurs de la carte' : ''}</span></li>
+            : e.reserve_porteurs && !e.demo ? <li><Picto n="places" taille={22} /><span>Réservé aux porteurs de la carte</span></li> : null}
         </ul>
         <div className="act-prix">
-          {e.demo && <span className="pastille att">Essai : rien à payer</span>}
-          {px ? (<>
+          {e.demo ? <span className="pastille att">Essai : rien à payer</span> : px ? (<>
             <b>{euros(px.mien)}</b>
             {cotisant && px.reduit < px.plein && <><s>{euros(px.plein)}</s><span className="pastille ok">Prix cotisant ou senior</span></>}
             {!cotisant && px.reduit < px.plein && <span className="muted">Cotisant ou senior : {euros(px.reduit)}</span>}

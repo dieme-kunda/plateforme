@@ -5,7 +5,8 @@
 // Le transfert complet (« Ce pôle reprend toute la demande ») reste réservé au référent, à la direction et au bureau.
 import { useEffect, useMemo, useState } from 'react';
 import type { MoyenAccord, Uuid } from '@/lib/bo/types';
-import { noterAccord, passerRelais } from '@/lib/bo/api';
+import { noterAccord, passerRelais, avocateRelais } from '@/lib/bo/api';
+import type { AvocateRelais } from '@/lib/bo/types';
 import Feuille from '@/components/bo/commun/Feuille';
 import Icone from '@/components/bo/commun/Icone';
 import { useFiche } from './contexte';
@@ -49,6 +50,14 @@ export default function FeuilleRelais({ besoinId: besoinDepart, fermer }: { beso
   const [familleTouche, setFamilleTouche] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [msg, setMsg] = useState('');
+  // bo2 : le relais nominatif à l'avocate (nom, rôle, compte : rien d'autre), seulement si elle a un compte
+  const [avocate, setAvocate] = useState<AvocateRelais | null>(null);
+  const [aAvocate, setAAvocate] = useState(false);
+  useEffect(() => {
+    if (pole !== 'juridique' || avocate) return;
+    void avocateRelais(sb).then(({ data }) => { if (data?.a_un_compte && data.profil_id) setAvocate(data); });
+  }, [sb, pole, avocate]);
+  const versAvocate = pole === 'juridique' && aAvocate && !!avocate?.profil_id;
 
   const nomPole = poles.find((p) => p.id === pole)?.nom ?? '';
   const b = fiche.besoins.find((x) => x.id === besoin);
@@ -91,11 +100,12 @@ export default function FeuilleRelais({ besoinId: besoinDepart, fermer }: { beso
       fermer(); location.hash = '#demandes';
       return;
     }
-    const r = await passerRelais(sb, id, { pole, libelle, question: question.trim() || undefined, besoin_id: besoin ?? undefined, echeance, libelle_famille: famille.trim() || undefined });
+    const r = await passerRelais(sb, id, { pole, libelle, question: question.trim() || undefined, besoin_id: besoin ?? undefined, echeance, libelle_famille: famille.trim() || undefined,
+      ...(versAvocate && avocate?.profil_id ? { profil_id: avocate.profil_id } : {}) });
     setEnCours(false);
     if (r.error) { setMsg(r.error.hint === 'dk_accord_manquant' ? 'Notez d’abord l’accord de la famille pour en parler à un autre pôle.' : erreur(r.error)); return; }
     await recharger();
-    montrer(`Relais envoyé au pôle ${court(nomPole)}, pour ${quandMots(echeance, { le: false })}.`);
+    montrer(versAvocate && avocate ? `Relais envoyé à ${avocate.nom}, pour ${quandMots(echeance, { le: false })}.` : `Relais envoyé au pôle ${court(nomPole)}, pour ${quandMots(echeance, { le: false })}.`);
     fermer();
   };
 
@@ -118,6 +128,13 @@ export default function FeuilleRelais({ besoinId: besoinDepart, fermer }: { beso
       <Zone titre="À quel pôle" id="fr-pole">
         <Pilules etiquette="À quel pôle" valeur={pole} changer={(p) => { setPole(p); setQuoi(null); }} choix={poles.map((p) => ({ v: p.id, mot: court(p.nom) }))} />
       </Zone>
+      {pole === 'juridique' && avocate && (
+        <Zone titre="À qui, dans le pôle" id="fr-qui">
+          <Pilules etiquette="À qui, dans le pôle" valeur={aAvocate ? 'avocate' : 'pole'} changer={(v) => setAAvocate(v === 'avocate')}
+            choix={[{ v: 'pole', mot: 'Le pôle Juridique' }, { v: 'avocate', mot: avocate.nom }]} />
+          {aAvocate && <p className="bo-meta">{avocate.role}. Elle seule voit ce relais et y répond.</p>}
+        </Zone>
+      )}
       {pole && <>
         <Zone titre="Ce qu’on lui demande" id="fr-quoi">
           <Pilules etiquette="Ce qu’on lui demande" valeur={quoi} changer={setQuoi} choix={[...choix.map((c) => ({ v: c, mot: c })), { v: 'autre', mot: 'Autre' }]} />

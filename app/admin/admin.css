@@ -73,13 +73,13 @@
 /* ---------- Barre du bas (téléphone) : identique à celle de l'espace, pilule banco ---------- */
 .ad-bas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 4px calc(8px + env(safe-area-inset-bottom)); background: rgba(255,255,255,.97); border-top: 1px solid var(--trait); }
 .ad-bas > * { min-width: 0; }
-.ad-bas button { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-height: 56px; padding: 0 2px; border: 0; background: none; color: var(--encre-2); font: 600 14px/1.1 var(--f-texte); cursor: pointer; }
+.ad-bas button { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-height: 56px; padding: 0 2px; border: 0; background: none; color: var(--encre-2); font: 600 15px/1.1 var(--f-texte); cursor: pointer; }
 .ad-bas .ad-porte { position: relative; width: 58px; height: 32px; border-radius: var(--r-rond); display: grid; place-items: center; transition: background var(--m-court); }
 .ad-bas .ad-porte .ico { width: 24px; height: 24px; }
 .ad-bas button[aria-current=page] { color: var(--nuit); }
 .ad-bas button[aria-current=page] .ad-porte { background: var(--banco); }
 .ad-bas button[aria-current=page] .ico { stroke-width: 2.1; }
-.ad-bas .nt-bas-compte { position: absolute; top: -4px; right: 4px; left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--r-rond); background: var(--riziere); color: #fff; font: 700 14px/22px var(--f-texte); box-shadow: 0 0 0 2px #fff; }
+.ad-bas .nt-bas-compte { position: absolute; top: -4px; right: 4px; left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: var(--r-rond); background: var(--riziere); color: #fff; font: 700 15px/22px var(--f-texte); box-shadow: 0 0 0 2px #fff; }
 @media (min-width: 980px) { .ad-bas { display: none; } }
 .ad-mode-forum .ad-bas { display: none; }
 .ad-horsligne { display: flex; align-items: center; gap: 10px; background: var(--mil-fond); color: var(--mil); border-radius: var(--r-champ); padding: 12px 16px; font-size: var(--t-meta); font-weight: 600; margin: 0 0 18px; }

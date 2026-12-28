@@ -126,6 +126,14 @@ export default function Benevolat(_: { param?: string }) {
       montrer('Votre accord est noté. À partir de 150 €, il faut aussi celui de l’autre côté : présidence ou trésorerie.');
       return;
     }
+    // bo2 : la base crée elle-même la dépense, déjà accordée avec les accords du frais (frais_avances.depense_id) ;
+    // sans bo2 en base, l'écran la propose comme avant (ajouter_depense, puis decider_sortie)
+    const { data: lu } = await sb.from('frais_avances').select('depense_id').eq('id', f.id).maybeSingle();
+    if ((lu as { depense_id: Uuid | null } | null)?.depense_id) {
+      setOccupe(''); await recharger();
+      montrer(`Frais validé : ${eurosCentimes(f.montant)}. La dépense est enregistrée avec ${f.deux_accords ? 'ces deux accords' : 'votre accord'} : rien à redemander.`);
+      return;
+    }
     const e = await passerEnDepense(f);
     setOccupe(''); await recharger();
     montrer(e ? `Frais validé. La dépense n’a pas pu être proposée : ${e}` : `Frais validé : ${eurosCentimes(f.montant)}. La dépense est proposée dans les Dépenses.`);
@@ -161,7 +169,7 @@ export default function Benevolat(_: { param?: string }) {
   function etatDepense(dep: Depense | undefined): string {
     if (!dep) return fin1 === false ? '' : 'Pas encore proposée en dépense.';
     if (dep.annule_le) return 'La dépense a été refusée ou annulée.';
-    if (dep.valide_le) return 'Dépense accordée : à rembourser.';
+    if (dep.valide_le) return 'Dépense enregistrée et accordée : à rembourser.';
     if (dep.double_accord) {
       if (!dep.accord_presidence && !dep.accord_tresorerie) return 'Dépense proposée : en attente des accords de la présidence et de la trésorerie.';
       return !dep.accord_presidence ? 'Dépense proposée : en attente de l’accord de la présidence.' : 'Dépense proposée : en attente de l’accord de la trésorerie.';
@@ -317,7 +325,7 @@ export default function Benevolat(_: { param?: string }) {
                     {(f.statut === 'en_attente' || f.statut === 'ticket_demande') && !monAccord && (
                       <button type="button" className="bo-btn petit bv-btn-riz" disabled={enCours} onClick={() => valider(f)}>
                         {f.premier_accord ? 'Donner le second accord' : f.deux_accords ? 'Donner mon accord' : 'Valider'}<span className="bo-sr"> : {prenom}, {f.libelle}</span></button>)}
-                    {f.statut === 'en_attente' && !f.justificatif && (
+                    {(f.statut === 'en_attente' || f.statut === 'valide') && !f.justificatif && (
                       <button type="button" className="bo-btn petit contour" disabled={enCours} onClick={() => decider(f, 'ticket_demande')}>Demander le ticket</button>)}
                     {f.statut === 'valide' && !dep && fin1 !== false && (
                       <button type="button" className="bo-btn petit contour" disabled={enCours} onClick={() => enDepense(f)}>Passer en dépense</button>)}

@@ -122,7 +122,9 @@ const rubriqueDe = (v: VueBo) => RUBRIQUES.find((r) => r.sous.includes(v)) ?? RU
 /** Écrans jamais montrés en sous-onglet (ils demandent un paramètre, ou passent en plein écran). */
 const HORS_ONGLETS: VueBo[] = ['dossier', 'demande', 'maison', 'engagement'];
 /** Tant qu'un module est l'accroche et que l'écran actuel est déjà montré à sa place, son onglet est caché (pas de doublon). */
-const CACHES: VueBo[] = [...(accroche(ModAnnonces) ? ['annonces' as const] : []), ...(accroche(ModBilan) ? ['tableau' as const] : [])];
+// Intégration : le Tableau de bord n'a plus d'onglet sous Bilan (la rubrique Bilan l'affiche elle-même en repli sans le socle) ;
+// il reste ouvert par #tableau et dans « Les écrans d'avant » (Réglages de la maison).
+const CACHES: VueBo[] = [...(accroche(ModAnnonces) ? ['annonces' as const] : []), 'tableau'];
 
 function libelle(v: VueBo, d: Droits): string {
   const L: Partial<Record<VueBo, string>> = {
@@ -222,6 +224,7 @@ function lireHash(ok: (v: VueBo) => boolean, depart: VueBo): [VueBo, string | un
     const n = numeroDossier(reste[0] ?? '');
     return n && ok('demande') ? ['demande', [n, ...reste.slice(1)].join('/'), undefined] : [depart, undefined, ok('demande') ? undefined : 'demande'];
   }
+  if (v === 'finances' && reste[0] === 'benevolat') { v = 'benevolat'; reste.shift(); }   // anciens liens des notifications de frais
   if (v === 'caisse') { v = 'finances'; if (reste[0] === 'depot' || reste[0] === 'cloture') reste[0] = 'depots'; } // anciens liens « Caisse »
   if (v === 'tableau' && !ok('tableau')) v = ok('bilan') ? 'bilan' : 'journee';                                  // tableau de bord : gouvernement seulement
   if (v === 'pole' && !ok('pole') && ok('poles')) v = 'poles';                           // lien « Mes pôles » de l'espace, ouvert par le bureau

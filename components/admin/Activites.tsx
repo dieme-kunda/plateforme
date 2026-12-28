@@ -93,6 +93,12 @@ function ListeActivites({ pole, info, poles, vers }: { pole?: string; info: Pole
     setErr(''); setL(data ?? []);
     const ids = (data ?? []).map((e: R) => e.id);
     if (!ids.length) return;
+    // bo2 : des compteurs (inscriptions_compteurs), jamais les lignes : le gouvernement ne lit plus le payé de chacun
+    const cpt = await sb.rpc('inscriptions_compteurs', { p_ids: ids });
+    if (!cpt.error) {
+      setComptes(Object.fromEntries(((cpt.data as R[]) ?? []).map((x) => [x.evenement_id, { n: Number(x.personnes), paye: Number(x.payees), pres: Number(x.presents) }])));
+      return;
+    }
     const { data: ins } = await sb.from('inscriptions').select('evenement_id,nb_personnes,paye_le,pointe_le,annulee_le').in('evenement_id', ids);
     const c: Record<string, { n: number; paye: number; pres: number }> = {};
     for (const x of (ins as R[]) ?? []) {

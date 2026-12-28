@@ -7,7 +7,8 @@ import type {
   EspaceDemande, FaireLePoint, ResultatPoint, NouvelAccompagnement, NouveauRelais, Orientation, ReponseComposee, ModeleReponse,
   ChiffresDemande, ClotureBilan, ResultatBilan, Issue, MonEngagement, FinancesBenevolat, Attestation, BilanMaison, MaisonEnChiffres,
   PreparationAnnonce, AnnoncePreparee, Arrivee, MonArrivee, Coucou, EtatDemarche, EtatBesoin, ResultatTache, ObjetAccord, MoyenAccord,
-  BonneNouvelle, Avis, NatureTemps, NatureFrais,
+  BonneNouvelle, Avis, NatureTemps, NatureFrais, AvocateRelais, BonneNouvelleAccueil, RemboursementAttente, ReponseEnAttente,
+  CompteurInscriptions,
 } from './types';
 
 export { fonctionManquante, messageBase } from '../parcours';
@@ -34,6 +35,8 @@ export const relaisRecus = (sb: Sb) => rpc<RelaisRecu[]>(sb, 'relais_recus');
 
 // ---------- Prendre, confier, plan ----------
 export const prendreDemande = (sb: Sb, demande: Uuid) => rpc<ProchaineChose>(sb, 'prendre_demande', { p_demande: demande });
+/** bo2 : « Annuler » juste après « Je m'en occupe » (10 minutes, rien fait entre-temps). */
+export const annulerPrise = (sb: Sb, demande: Uuid) => rpc<ProchaineChose>(sb, 'annuler_prise', { p_demande: demande });
 export const confierDemande = (sb: Sb, demande: Uuid, profil: Uuid) => rpc<ProchaineChose>(sb, 'confier_demande', { p_demande: demande, p_profil: profil });
 /** garder = null : tout le proposé ; sinon seulement ces tâches (y compris des « si besoin »). */
 export const validerPlan = (sb: Sb, demande: Uuid, garder: Uuid[] | null = null, retirer: Uuid[] = []) =>
@@ -133,3 +136,19 @@ export const reglerMonArrivee = (sb: Sb, r: Record<string, boolean> = {}) =>
 // ---------- Une seule adresse par demande ----------
 /** #demande/DOS-2026-0001 → identifiant (null si la personne n'a pas le droit de la voir). */
 export const demandeParNumero = (sb: Sb, numero: string) => rpc<Uuid | null>(sb, 'demande_par_numero', { p_numero: numero });
+
+// ---------- bo2_complements.sql (sans bo2 en base : fonctionManquante(error) est vrai, l'écran garde son ancien chemin) ----------
+/** La pièce d'un frais déjà déclaré (chemin <mon id>/… dans le seau « justificatifs »). */
+export const joindreJustificatif = (sb: Sb, frais: Uuid, chemin: string) => rpc<void>(sb, 'joindre_justificatif', { p_id: frais, p_chemin: chemin });
+/** Les remboursements (reçus) de 150 € ou plus qui attendent leurs deux accords ; on décide par decider_sortie('remboursement', …). */
+export const remboursementsEnAttente = (sb: Sb) => rpc<RemboursementAttente[]>(sb, 'remboursements_en_attente');
+export const deciderRemboursement = (sb: Sb, id: Uuid, accord: boolean, motif?: string) =>
+  rpc<string>(sb, 'decider_sortie', { p_genre: 'remboursement', p_id: id, p_accord: accord, p_motif: motif ?? null });
+export const avocateRelais = (sb: Sb) => rpc<AvocateRelais | null>(sb, 'avocate_relais');
+/** Les messages relus la nuit, qui partent à 8 h. */
+export const reponsesEnAttente = (sb: Sb, demande: Uuid) => rpc<ReponseEnAttente[]>(sb, 'reponses_en_attente', { p_demande: demande });
+export const annulerReponseDifferee = (sb: Sb, id: Uuid) => rpc<void>(sb, 'annuler_reponse_differee', { p_id: id });
+export const bonnesNouvelles = (sb: Sb, limite = 4) => rpc<BonneNouvelleAccueil[]>(sb, 'bonnes_nouvelles', { p_limite: limite });
+export const feliciter = (sb: Sb, annonce: Uuid) => rpc<{ felicite: boolean; nombre: number; deja: boolean }>(sb, 'feliciter', { p_annonce: annonce });
+export const emailsVisibles = (sb: Sb, ids: Uuid[]) => rpc<{ id: Uuid; email: string }[]>(sb, 'emails_visibles', { p_ids: ids });
+export const inscriptionsCompteurs = (sb: Sb, ids: Uuid[]) => rpc<CompteurInscriptions[]>(sb, 'inscriptions_compteurs', { p_ids: ids });

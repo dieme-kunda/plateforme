@@ -4,7 +4,7 @@
 // Une variable vide reste « [à compléter] » et bloque l'envoi. Aperçu « tel qu'elle le lira » sur un téléphone. Aucune IA.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ModeleReponse, ReponseComposee, Uuid } from '@/lib/bo/types';
-import { composerReponse, envoyerReponse } from '@/lib/bo/api';
+import { composerReponse, envoyerReponse, annulerReponseDifferee } from '@/lib/bo/api';
 import { MESSAGES, MODELES } from '@/lib/bo/lexique';
 import Icone from '@/components/bo/commun/Icone';
 import Avatar from '@/components/bo/commun/Avatar';
@@ -91,7 +91,16 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
     setEnCours(false);
     if (e.error) { setMsg(`${MESSAGES.pas_parti} ${erreur(e.error, '')}`.trim()); return; }
     await recharger();
-    montrer(`${MESSAGES.envoye} ${prenom} le lit dans son espace.`);
+    // bo2 : la nuit (hors deuil et urgence), la base garde le message relu et l'envoie à 8 h ; on peut encore le retenir
+    if (r?.nuit && e.data) {
+      const differe = e.data;
+      montrer(`Message relu. Il partira à 8 h : ${prenom} le lira à son réveil.`, async () => {
+        const a = await annulerReponseDifferee(sb, differe);
+        montrer(a.error ? erreur(a.error, 'Le message n’a pas pu être retenu.') : 'Message retenu : il ne partira pas.');
+      });
+    } else {
+      montrer(`${MESSAGES.envoye} ${prenom} le lit dans son espace.`);
+    }
     retour();
   };
 
