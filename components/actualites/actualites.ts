@@ -99,10 +99,12 @@ export async function lireActualites(publicSeul: boolean): Promise<Actu[]> {
   else liste = (data as R[]).map((x) => depuisLigne(x, publicSeul)).filter((x): x is Actu => !!x);
   // Une annonce liée à une activité déjà présente fait doublon
   const evs = new Set(liste.filter((x) => x.genre === 'evenement').map((x) => x.id));
-  // Avis de deuil (L5) : un membre reçoit la version membres ET la version site, même titre, rubrique carnet ; on ne garde que la première
+  // accueil_fil.sql : la base donne la clé de groupe (src.groupe) et ne renvoie plus la version site d'un avis à un membre ;
+  // la comparaison des titres ne reste que pour une base d'avant (sans clé de groupe).
+  const avecGroupe = liste.some((x) => typeof x.src?.groupe === 'string');
   const avisMembres = new Set(liste.filter((x) => x.genre === 'annonce' && x.rubrique === 'carnet' && x.membres).map((x) => x.titre));
   return liste.filter((x) => !(x.genre === 'annonce' && x.src.evenement_id && evs.has(x.src.evenement_id))
-    && !(x.genre === 'annonce' && x.rubrique === 'carnet' && !x.membres && avisMembres.has(x.titre)));
+    && (avecGroupe || !(x.genre === 'annonce' && x.rubrique === 'carnet' && !x.membres && avisMembres.has(x.titre))));
 }
 
 /** « À la une » d'abord (ordre de la Communication, puis le plus récent), puis le reste : activités proches, nouvelles récentes. */

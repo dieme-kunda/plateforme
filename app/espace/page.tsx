@@ -13,7 +13,8 @@ import { estMineurDate } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, type BilletCache } from '@/app/carte/cache';
 import { SERVICES, carteValable } from '@/lib/donnees';
 import '../espace.css';
-import { type Acces, type Aller, BAS, groupeDe, GROUPES, lib, type Lignee, Picto, type R, RUB, texteLignee, URGENCE, URGENCE_TEL } from '@/components/espace/base';
+import '@/components/accueil/accueil.css';
+import { type Acces, type Aller, BAS, groupeDe, GROUPES, lib, type Lignee, Picto, type R, RUB, SEGMENTS_ACCUEIL, texteLignee, URGENCE, URGENCE_TEL } from '@/components/espace/base';
 import { Feuille } from '@/components/espace/commun';
 import { Accueil } from '@/components/espace/Accueil';
 import { Moi } from '@/components/espace/Moi';
@@ -83,8 +84,8 @@ export default function Espace() {
     // #rubrique, ou #demandes/<id> (lien d'une notification) : la demande s'ouvre directement
     const lireHash = (): R | null => {
       const [h, ...reste] = decodeURIComponent(location.hash.slice(1) || 'accueil').split('/');
-      // « X a rejoint la maison » (lien de la notification groupée) : la section est sur l'accueil, depuis n'importe quelle rubrique
-      if (h === 'arrivees') { setOnglet('accueil'); return {}; }
+      // « X a rejoint la maison » (lien de la notification groupée) : la liste des arrivées, ouverte depuis Aujourd'hui
+      if (h === 'arrivees') { setOnglet('accueil'); return { arrivees: true }; }
       if (!RUB.some((r) => r.k === h)) return null;
       setOnglet(h);
       if (h === 'messages' && reste.join('/')) return { canal: reste.join('/') }; // « Écrire » depuis le back-office
@@ -93,7 +94,7 @@ export default function Espace() {
       return h === 'demandes' && reste.join('/') ? { voir: reste.join('/') } : {};
     };
     const depart = lireHash();
-    if (depart?.voir || depart?.canal || depart?.personne || depart?.deuil) setExtra(depart);
+    if (depart?.voir || depart?.canal || depart?.personne || depart?.deuil || depart?.arrivees) setExtra(depart);
     // Changement d'ancre ensuite (lien #demandes, bouton retour, notification) : rubrique remontée à neuf, sans reliquat d'un autre service
     const surHash = () => { const x = lireHash(); if (x) { naviguee.current = true; setExtra(x); setNav((n) => n + 1); } };
     // Lien d'invitation d'une activité : /espace?activite=<slug> ouvre l'Agenda sur cette activité
@@ -213,16 +214,21 @@ export default function Espace() {
             <a className="es-cote-lien" href="/"><Picto n="accueil" />Voir le site de la maison</a>
           </nav>
 
-          <div key={`${onglet}:${nav}`} className="es-vue" data-sens={sens}>
-            {groupe.k !== 'moi' && sousVisibles.length > 1 && (
+          <div key={`${onglet}:${nav}`} className={`es-vue${onglet === 'accueil' || onglet === 'actualites' ? ' ac-large' : ''}`} data-sens={sens}>
+            {/* Les trois onglets du haut de l'accueil : Aujourd'hui · Nouvelles · Agenda (#actualites et #agenda restent valables) */}
+            {groupe.k === 'accueil' && (
+              <nav className="ac-segments" aria-label="Accueil">
+                {SEGMENTS_ACCUEIL.map(([k, l]) => <button key={k} type="button" aria-current={onglet === k || (k === 'agenda' && onglet === 'accompagner') ? 'page' : undefined} onClick={() => aller(k)}>{l}</button>)}
+              </nav>)}
+            {groupe.k !== 'moi' && groupe.k !== 'accueil' && sousVisibles.length > 1 && (
               <nav className="es-sous" aria-label={groupe.l}>
                 {sousVisibles.map((k) => <button key={k} type="button" aria-current={onglet === k ? 'page' : undefined} onClick={() => aller(k)}>{lib(k).l}</button>)}
               </nav>)}
             {groupe.k === 'moi' && onglet !== 'moi' && <button type="button" className="es-retour" onClick={() => aller('moi')}><Picto n="retour" />Moi</button>}
             {onglet === 'joola' && <ApprendreJoola membre={p.id} />}
             {onglet === 'moi' && <Moi p={p} lignee={lignee} aller={aller} benevole={benevole} installEvt={installEvt} sortir={sortir} recharger={async () => { await charger(); }} />}
-            {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} ouvrirActivite={ouvrirActivite} />}
-            {onglet === 'actualites' && <Actualites aller={aller} acces={acces} gouv={gouv} ouvrirActivite={ouvrirActivite} />}
+            {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} ouvrirActivite={ouvrirActivite} arrivees={!!extra.arrivees} />}
+            {onglet === 'actualites' && <Actualites aller={aller} acces={acces} gouv={gouv} ouvrirActivite={ouvrirActivite} filtre={extra.filtre} />}
             {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} aller={aller} />}
             {onglet === 'oncles' && <OngletOncles valide={valide} aller={aller} />}
             {onglet === 'carte' && <MaCarte p={p} aller={aller} lignee={texteLignee(lignee)} />}

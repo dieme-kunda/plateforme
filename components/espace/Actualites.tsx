@@ -1,17 +1,15 @@
 'use client';
 /**
- * Rubrique « Actualités » de l'espace membre : À la une, « Pour vous » (ce qu'un pôle vous a envoyé),
- * toutes les nouvelles de la maison, et, pour les pôles et la Communication, « Organiser l'accueil ».
- * « Pour vous » (PourMoi) est aussi monté sur l'Accueil.
+ * Onglet « Nouvelles » de l'accueil (ex-Actualités) : components/accueil/Nouvelles (une seule liste, À la une puis le plus récent,
+ * 5 filtres). « Organiser la une » est dans le back-office (Activités et annonces). PourMoi (ce qu'un pôle vous a envoyé) reste
+ * exporté pour qui en aurait besoin ; sur l'accueil, c'est une ligne « Aussi pour vous » et le filtre « Pour vous ».
  */
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import FilActualite from '@/components/FilActualite';
 import { domaineDe } from '@/lib/liens';
-import PageActualite from '@/components/actualites/PageActualite';
-import OrganiserAccueil from '@/components/actualites/OrganiserAccueil';
-import { lireActualites, type Actu } from '@/components/actualites/actualites';
 import { nomCourt, usePolesCouleurs } from '@/components/activites/commun';
+import Nouvelles from '@/components/accueil/Nouvelles';
+import type { Filtre } from '@/lib/fil/types';
 import type { Acces, Aller, R } from './base';
 
 /** Ce qu'un pôle a envoyé à la personne (recommandations ; envois ciblés du lot L2). */
@@ -56,19 +54,7 @@ export function PourMoi({ aller, limite = 3, titre = 'Pour vous', marquerVu = fa
   );
 }
 
-export function Actualites({ aller, acces, gouv, ouvrirActivite }: { aller: Aller; acces: Acces | null; gouv: boolean; ouvrirActivite: (slug: string) => void }) {
-  const [liste, setListe] = useState<Actu[] | null>(null);
-  useEffect(() => { lireActualites(false).then(setListe).catch(() => setListe([])); }, []);
+export function Actualites({ aller, acces, gouv, ouvrirActivite, filtre }: { aller: Aller; acces: Acces | null; gouv: boolean; ouvrirActivite: (slug: string) => void; filtre?: Filtre }) {
   const equipe = gouv || !!acces?.poles?.some((p) => p.fonction !== 'jeune_releve');
-  return (
-    <div className="es-pile">
-      <FilActualite publicSeul={false} liste={liste} titre="À la une"
-        ouvrirEvenement={(e) => ouvrirActivite(e.slug)} ouvrirOffre={() => aller('demandes')} />
-      <PourMoi aller={aller} limite={5} marquerVu />
-      <PageActualite publicSeul={false} liste={liste} niveau={1} titre="Les nouvelles de la maison"
-        sousTitre="Rendez-vous, annonces, bons plans et offres que les pôles diffusent."
-        ouvrirEvenement={(e) => ouvrirActivite(e.slug)} ouvrirOffre={() => aller('demandes')} />
-      {equipe && <OrganiserAccueil />}
-    </div>
-  );
+  return <Nouvelles aller={aller} ouvrirActivite={ouvrirActivite} equipe={equipe} filtreInitial={filtre} />;
 }

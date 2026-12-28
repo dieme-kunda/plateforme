@@ -137,8 +137,8 @@ export const pictoService = (id: string) => (id === 'famille' ? 'famille-s' : id
 
 /* ---------------------------------------------------------------- Rubriques */
 export const RUB: { k: string; l: string; court?: string; d: string }[] = [
-  { k: 'accueil', l: 'Accueil', d: 'Où j’en suis, ce qui se passe' },
-  { k: 'actualites', l: 'Actualités', d: 'Les nouvelles de la maison, ce que les pôles vous envoient' },
+  { k: 'accueil', l: 'Aujourd’hui', court: 'Accueil', d: 'Ce qui me concerne aujourd’hui' },
+  { k: 'actualites', l: 'Nouvelles', d: 'Tout ce que la maison publie, le plus récent en haut' },
   { k: 'famille', l: 'Mon foyer', court: 'Famille', d: 'Mon foyer, mes racines, mon fromager' },
   { k: 'oncles', l: 'Côté mère', d: 'La famille de ma mère' },
   { k: 'repertoire', l: 'Répertoire', d: 'Les membres de la famille : leur fiche, leur famille, leur écrire' },
@@ -163,18 +163,20 @@ export const RUB: { k: string; l: string; court?: string; d: string }[] = [
 ];
 /** Les entrées du menu ; chacune regroupe des rubriques (sous-onglets). */
 export const GROUPES: { k: string; l: string; court: string; d: string; sous: string[] }[] = [
-  { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Où j’en suis, les nouvelles de la maison', sous: ['accueil', 'actualites'] },
+  // Refonte de l'accueil (28/12, validée) : trois onglets Aujourd'hui · Nouvelles · Agenda ; « Accompagner des sorties » s'ouvre depuis l'Agenda
+  { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Aujourd’hui, les nouvelles de la maison, l’agenda', sous: ['accueil', 'actualites', 'agenda', 'accompagner'] },
   { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, mon fromager, côté mère, le suivi de mes proches', sous: ['famille', 'oncles', 'suivi'] },
   { k: 'repertoire', l: 'Répertoire', court: 'Répertoire', d: 'Retrouver un membre : sa fiche, sa famille, lui écrire', sous: ['repertoire'] },
   { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte et mes paiements', sous: ['carte', 'paiements'] },
   { k: 'demandes', l: 'Demandes', court: 'Demandes', d: 'Demander de l’aide, fonds d’avenir, bons plans', sous: ['demandes', 'projet', 'ressources', 'accompagne'] },
-  { k: 'agenda', l: 'Agenda', court: 'Agenda', d: 'Événements, billets, sorties à accompagner', sous: ['agenda', 'accompagner'] },
   { k: 'messages', l: 'Messages', court: 'Messages', d: 'Mes conversations et les salons de la maison', sous: ['messages'] },
   { k: 'organigramme', l: 'Organigramme', court: 'Organigramme', d: 'Qui fait vivre la maison : le bureau, les pôles, les bénévoles', sous: ['organigramme'] },
   { k: 'joola', l: 'Apprendre le joola', court: 'Joola', d: 'Mots, dialogues et phrases du diola fogny', sous: ['joola'] },
   { k: 'coutumes', l: 'Culture et coutumes', court: 'Coutumes', d: 'Les avis de deuil, accompagner un deuil chez nous', sous: ['deuil', 'coutumes'] },
   { k: 'moi', l: 'Moi', court: 'Moi', d: 'Mon profil, mes réglages, l’aide', sous: ['moi', 'fiche', 'benevole', 'aide'] },
 ];
+/** Les trois onglets du haut de l'accueil (téléphone et ordinateur). */
+export const SEGMENTS_ACCUEIL: [string, string][] = [['accueil', 'Aujourd’hui'], ['actualites', 'Nouvelles'], ['agenda', 'Agenda']];
 export const groupeDe = (k: string) => GROUPES.find((g) => g.sous.includes(k)) ?? GROUPES[0];
 /** Barre du bas (téléphone), arbitrage du président (27/12, maquettes V9 validées) : Accueil · Famille · Ma carte · Demandes · Moi.
  *  Messages s'ouvre depuis l'en-tête (bulle avec les non-lus, à côté de la cloche), comme une messagerie. */
