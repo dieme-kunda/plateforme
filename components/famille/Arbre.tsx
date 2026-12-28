@@ -57,6 +57,9 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
   const cadre = useRef<HTMLDivElement>(null);
   // Voir l'arbre d'une autre personne (frère, épouse, enfant…) ; null = le mien
   const [centre, setCentre] = useState<{ id: string; nom: string } | null>(depart ?? null);
+  // Qui regarde : toucher sa propre carte dans le fromager d'un autre (son épouse…) ramène à son fromager (retour du 28/12)
+  const moi = useRef<string | null>(null);
+  useEffect(() => { if (!moi.current) sb.rpc('ma_personne').then(({ data: id }) => { if (!moi.current && typeof id === 'string') moi.current = id; }); }, [sb]);
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -64,6 +67,7 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
     setChargement(false);
     if (error) { setErr(messageErreur(error)); setData(null); return; }
     const donnees = d as Donnees;
+    if (!centre) moi.current = donnees.racine;
     setErr(''); setData(donnees);
     // Fratrie : on prépare en arrière-plan la famille de chacun (pour le compteur « 3 enfants »)
     const R = donnees.racine, liens = donnees.liens ?? [];
@@ -363,6 +367,10 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
     }
     const p = c.p;
     if (p.niveau === 'masque' || p.masque || (p.id === data?.racine && !centre)) return;
+    if (centre && !ancre && !vueEquipe && moi.current && p.id === moi.current) {
+      setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre(null);
+      return;
+    }
     // Entré(e) dans la famille par le mariage (conjoint d'une personne du fromager, sans parents ici) : son arbre à lui, à elle
     if (p.id !== data?.racine && !sang.has(p.id) && (conjointsDe.get(p.id) ?? []).some((c) => sang.has(c)) && p.niveau !== 'mineur') {
       setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre({ id: p.id, nom: beauNom(p) || 'cette personne' });
