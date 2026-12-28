@@ -94,6 +94,11 @@ export function usePolesCouleurs() {
 /** Nom court du pôle pour les pastilles (« Éducation & Jeunesse » → « Éducation & Jeunesse », sans le reste après une virgule). */
 export const nomCourt = (nom?: string) => (nom ?? '').split(',')[0];
 
+/* ---------------------------------------------------------------- Période d'essai
+   Sur une activité « Démo », l'inscription est un essai (v9_demo_inscriptions_essai.sql) : même parcours, rien à payer,
+   aucune place réelle prise, effacée par la base à la fin de la période d'essai. */
+export const MENTION_ESSAI = 'Ceci est un essai : rien à payer, l’inscription sera effacée à la fin de la période d’essai.';
+
 /* ---------------------------------------------------------------- Prix */
 export const euros = (n: number) => `${Number(n).toFixed(Number(n) % 1 ? 2 : 0).replace('.', ',')} €`;
 /** Prix d'une activité : plein (carte), réduit (cotisant) ; null = entrée libre. Même règle que inscrire_activite(). */
@@ -262,6 +267,7 @@ export function CarteActivite({ e, pole, cotisant, children, compacte, id, statu
             : e.reserve_porteurs ? <li><Picto n="places" taille={22} /><span>Réservé aux porteurs de la carte</span></li> : null}
         </ul>
         <div className="act-prix">
+          {e.demo && <span className="pastille att">Essai : rien à payer</span>}
           {px ? (<>
             <b>{euros(px.mien)}</b>
             {cotisant && px.reduit < px.plein && <><s>{euros(px.plein)}</s><span className="pastille ok">Prix cotisant ou senior</span></>}

@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { COLS_EV, datesDe, dateLongue, dateLongueParis, euros, libType, prixDe, publicDe, textePlaces, useChezVous, usePolesCouleurs, type R } from '@/components/activites/commun';
+import { COLS_EV, MENTION_ESSAI, datesDe, dateLongue, dateLongueParis, euros, libType, prixDe, publicDe, textePlaces, useChezVous, usePolesCouleurs, type R } from '@/components/activites/commun';
 import { heureCourte } from '@/lib/donnees';
 import QR from '@/components/QR';
 import { nomFormat } from '@/lib/rubriques';
@@ -79,10 +79,10 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const pole = poles.find((p) => p.id === e.pole_id);
   const dates = datesDe(e);
   const prix = prixDe(e, cotisant);
-  const payant = !!prix && prix.plein > 0;
+  const payant = !!prix && prix.plein > 0 && !e.demo;   // période d'essai : un essai ne coûte rien
   const pourEnfants = e.age_max != null && e.age_max <= 17;
   const ouvertATous = e.public && !e.reserve_porteurs;
-  const complet = restantes !== undefined && restantes !== null && restantes <= 0;
+  const complet = !e.demo && restantes !== undefined && restantes !== null && restantes <= 0;
   const passe = dates.length && +new Date(dates[dates.length - 1]) < Date.now() - 12 * 3600e3;
   const autres = pourLaBase(avec);
   const nb = (participe ? 1 : 0) + autres.length;
@@ -144,7 +144,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
         {(e.lieu || e.adresse) && <div><dt>Où</dt><dd>{[e.lieu, e.adresse].filter(Boolean).join(', ')}{e.adresse && <> · <a className="lien" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([e.lieu, e.adresse].filter(Boolean).join(' '))}`} target="_blank" rel="noopener">Itinéraire</a></>}</dd></div>}
         {publicDe(e) && <div><dt>Pour qui</dt><dd>{publicDe(e)}</dd></div>}
         <div><dt>Prix</dt><dd>{prix ? (prix.plein === prix.reduit ? euros(prix.plein) : <>{euros(prix.plein)} avec la carte · <b>{euros(prix.reduit)}</b> pour les cotisants et les seniors</>) : (e.tarif || 'Gratuit')}{prix && dates.length > 1 ? ', pour l’ensemble des séances, par personne' : prix ? ', par personne' : ''}
-          {payant && <><br /><small>{REGLE}</small></>}</dd></div>
+          {payant && <><br /><small>{REGLE}</small></>}{e.demo && <><br />Pour cet essai : rien à payer.</>}</dd></div>
         {e.capacite && <div><dt>Places</dt><dd>{textePlaces(e, restantes)}</dd></div>}
         {e.rendez_vous && <div><dt>Rendez-vous</dt><dd>{e.rendez_vous}</dd></div>}
         {e.a_apporter && <div><dt>À apporter</dt><dd>{e.a_apporter}</dd></div>}
@@ -152,12 +152,13 @@ export default function FicheActivite({ slug }: { slug: string }) {
       {e.description && <div className="fa-texte no-print">{String(e.description).split(/\n{2,}/).map((p: string, k: number) => <p key={k}>{p}</p>)}</div>}
 
       <section className="panneau act-inscr" aria-labelledby="t-inscr">
-        <h2 id="t-inscr" className="no-print">{billets ? 'Vous êtes inscrit' : 'Je m’inscris'}</h2>
+        <h2 id="t-inscr" className="no-print">{billets ? (e.demo ? 'Vous êtes inscrit (essai)' : 'Vous êtes inscrit') : (e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris')}</h2>
+        {e.demo && (billets || moi) && <p className="act-essai-mention fa-essai no-print"><span className="etq-demo">Démo</span> {MENTION_ESSAI}</p>}
         {billets ? (<>
           <div className="billets-imprimables">
-            <p className="imprime-seul"><b>{e.titre}</b> · {quandBillet}{ouBillet ? ` · ${ouBillet}` : ''}</p>
+            <p className="imprime-seul">{e.demo ? 'Démo (essai, sans valeur à l’entrée) · ' : ''}<b>{e.titre}</b> · {quandBillet}{ouBillet ? ` · ${ouBillet}` : ''}</p>
             <div className="billets">{(billets.billets as R[]).map((b) => (
-              <div className="billet" key={b.code}><span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={b.code} taille={170} /><div className="code">{b.code}</div><span>{b.nom}</span>
+              <div className="billet" key={b.code}>{e.demo && <span className="etq-demo" style={{ justifySelf: 'center', alignSelf: 'center' }}>Démo</span>}<span className="lab" style={{ color: 'var(--sable)' }}>{e.titre}</span><QR valeur={b.code} taille={170} /><div className="code">{b.code}</div><span>{b.nom}</span>
                 <small className="billet-quand">{quandBillet}{ouBillet ? <><br />{ouBillet}</> : null}</small></div>))}
             </div>
           </div>
@@ -167,11 +168,13 @@ export default function FicheActivite({ slug }: { slug: string }) {
             : <>Chaque personne a son billet : montrez-les à l’entrée, imprimés ou sur le téléphone. Le billet du parent fait aussi entrer toute la famille inscrite.</>}</p>
           <div className="cg-partage no-print">
             <button type="button" className="btn" onClick={() => window.print()}>Imprimer les billets</button>
-            <a className="btn o" href={`https://wa.me/?text=${encodeURIComponent(`Mes billets pour « ${e.titre} » : ${lienBillets}`)}`} target="_blank" rel="noopener">Envoyer les billets sur WhatsApp</a>
+            {e.demo && moi && <a className="btn o" href="/espace#agenda">Voir dans « Mon agenda »</a>}
+            {/* Démo : le lien ne s'ouvre pas pour un visiteur, on ne le propose pas */}
+            {!e.demo && <a className="btn o" href={`https://wa.me/?text=${encodeURIComponent(`Mes billets pour « ${e.titre} » : ${lienBillets}`)}`} target="_blank" rel="noopener">Envoyer les billets sur WhatsApp</a>}
           </div>
           {!moi && <p className="small no-print" style={{ margin: 0 }}>Gardez ce lien pour retrouver vos billets et prévenir en cas de retard : <a className="lien" href={lienBillets}>{lienBillets.replace('https://', '')}</a></p>}
 
-          {!passe && (
+          {!passe && !e.demo && (
             <div className="act-prevenir no-print">
               <h3>Un empêchement ?</h3>
               <div className="cg-choix">
@@ -189,12 +192,12 @@ export default function FicheActivite({ slug }: { slug: string }) {
             </div>
           )}
         </>) : passe ? <p style={{ margin: 0 }}>Cette activité est terminée.</p>
-          : e.demo ? <p style={{ margin: 0 }}><span className="etq-demo">Démo</span> Démo : inscription fermée.</p>
-          : !e.inscriptions_ouvertes ? <p style={{ margin: 0 }}>Les inscriptions sont closes.</p>
+          : e.demo && !moi ? <p style={{ margin: 0 }}><span className="etq-demo">Démo</span> Connectez-vous pour essayer l’inscription.</p>
+          : !e.inscriptions_ouvertes && !e.demo ? <p style={{ margin: 0 }}>Les inscriptions sont closes.</p>
           : complet ? <p style={{ margin: 0 }}>C’est complet. Écrivez au pôle pour être prévenu si une place se libère.</p>
           : (moi || ouvertATous) ? (
             <form className="act-inscr-champs" onSubmit={moi ? (x) => { x.preventDefault(); sInscrireMembre(); } : sInscrireVisiteur} noValidate>
-              {moi ? <p style={{ margin: 0, gridColumn: '1 / -1' }}>Inscription au nom de <b>{moi.prenom} {moi.nom}</b>.{prix ? ` Votre prix : ${euros(prix.mien)} par personne${cotisant ? ' (prix cotisant)' : ''}.` : ''}</p> : (<>
+              {moi ? <p style={{ margin: 0, gridColumn: '1 / -1' }}>Inscription au nom de <b>{moi.prenom} {moi.nom}</b>.{prix && !e.demo ? ` Votre prix : ${euros(prix.mien)} par personne${cotisant ? ' (prix cotisant)' : ''}.` : ''}</p> : (<>
                 <label className="champ"><span>{participe ? 'Nom et prénom' : 'Votre nom et prénom (parent ou responsable)'}</span><input className="input" autoComplete="name" value={v.nom} onChange={(x) => setV({ ...v, nom: x.target.value })} /></label>
                 <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(x) => setV({ ...v, tel: x.target.value })} /></label>
                 <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(x) => setV({ ...v, email: x.target.value })} /></label>
@@ -209,10 +212,10 @@ export default function FicheActivite({ slug }: { slug: string }) {
               <Accompagnants liste={avec} changer={setAvec} enfants={enfants} avecAge={pourEnfants || !participe} libelle={pourEnfants ? 'Enfant' : participe ? 'Accompagnant' : 'Personne'} />
               {e.type === 'sortie' && <><label className="champ"><span>Personne à prévenir en cas de problème</span><input className="input" value={v.urgenceNom} onChange={(x) => setV({ ...v, urgenceNom: x.target.value })} /></label>
                 <label className="champ"><span>Son téléphone</span><input className="input" type="tel" value={v.urgenceTel} onChange={(x) => setV({ ...v, urgenceTel: x.target.value })} /></label></>}
-              <p style={{ margin: 0, gridColumn: '1 / -1' }}><b>{nb || 0} personne{nb > 1 ? 's' : ''}</b>{prix && nb ? ` · ${euros((moi ? prix.mien : prix.plein) * nb)} au total` : ''}</p>
+              <p style={{ margin: 0, gridColumn: '1 / -1' }}><b>{nb || 0} personne{nb > 1 ? 's' : ''}</b>{prix && nb && !e.demo ? ` · ${euros((moi ? prix.mien : prix.plein) * nb)} au total` : ''}</p>
               {payant && <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.nonRembourse} onChange={(x) => setV({ ...v, nonRembourse: x.target.checked })} /><span><b>J’ai compris :</b> {REGLE}</span></label>}
               <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.accord} onChange={(x) => setV({ ...v, accord: x.target.checked })} /><span>{autres.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison. Les coordonnées ne sont ni vendues ni transmises.</span></label>
-              <button className="btn xl" disabled={envoi}>{envoi ? 'Un instant…' : moi ? 'Je m’inscris' : 'Recevoir les billets'}</button>
+              <button className="btn xl" disabled={envoi}>{envoi ? 'Un instant…' : moi ? (e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris') : 'Recevoir les billets'}</button>
               {!moi && <p className="small muted" style={{ margin: 0, gridColumn: '1 / -1' }}>{prix && prix.plein !== prix.reduit ? `Membre cotisant ? Connectez-vous pour payer ${euros(prix.reduit)} au lieu de ${euros(prix.plein)}. ` : ''}<Link className="lien" href={`/connexion?suite=${encodeURIComponent(`/activites/${e.slug}`)}`}>Me connecter</Link></p>}
             </form>
           ) : (<>

@@ -20,7 +20,7 @@ export default function ReglageDemo() {
       .then(({ data, error }) => { if (error) { setOui(true); return; } if (!data) setAbsent(true); setOui(((data as { valeur?: string } | null)?.valeur ?? 'oui') !== 'non'); });
   }, [sb]);
   const changer = async (v: boolean) => {
-    if (!v && !(await confirmer({ question: 'Masquer toute la démonstration pour les membres ? Les activités et actualités « Démo » disparaissent de l’espace membre.', oui: 'Masquer la démo' }))) return;
+    if (!v && !(await confirmer({ question: 'Masquer toute la démonstration pour les membres ? Les activités et actualités « Démo » disparaissent de l’espace membre, et les inscriptions d’essai sont effacées.', oui: 'Masquer la démo' }))) return;
     setEnvoi(true);
     const { error } = await sb.rpc('regler_demo_membres', { p_oui: v });
     setEnvoi(false);
@@ -32,7 +32,7 @@ export default function ReglageDemo() {
       <header className="ad-titre"><div><p className="lab">Réglages</p><h1>Période d’essai</h1></div></header>
       <section className="panneau ad-pile">
         <h2 className="ad-h2">Démonstration visible des membres</h2>
-        <p>Les activités et actualités d’essai (titres qui commencent par « Essai ») s’affichent dans l’espace membre avec l’étiquette <span className="etq-demo">Démo</span> : fil d’actualités, À la une, agenda, fiches d’activité. Les inscriptions y sont fermées.</p>
+        <p>Les activités et actualités d’essai (titres qui commencent par « Essai ») s’affichent dans l’espace membre avec l’étiquette <span className="etq-demo">Démo</span> : fil d’actualités, À la une, agenda, fiches d’activité. Les membres peuvent s’y inscrire pour essayer : rien à payer, aucune place réelle prise, rien dans les chiffres. Masquer la démo efface ces inscriptions d’essai.</p>
         <p className="muted">Jamais sur le site public, ni pour les visiteurs, ni dans les aperçus de partage. À l’ouverture de l’application, masquez tout d’un coup ici.</p>
         {absent && <p className="muted">Le réglage n’existe pas encore en base : il sera créé avec la mise à jour (valeur « visible » par défaut).</p>}
         {oui === null ? <p className="muted" role="status">Chargement…</p> : (

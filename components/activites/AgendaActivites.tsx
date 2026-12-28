@@ -6,7 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import QR from '@/components/QR';
 import { ecrireCarte, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { fmtDate, carteValable } from '@/lib/donnees';
-import { COLS_EV, CarteActivite, Picto, TYPES, aVenir, euros, infosActivite, nomCourt, prixDe, prochaineDate, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
+import { COLS_EV, CarteActivite, MENTION_ESSAI, Picto, TYPES, aVenir, euros, infosActivite, nomCourt, prixDe, prochaineDate, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
 import { lireEvenementsDemo, titreEssai } from '@/components/actualites/actualites';
 
 type Aller = (k: string, extra?: R) => void;
@@ -49,7 +49,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
       sb.from('inscriptions').select('evenement_id,code,nb_personnes,prix_applique,paye_le,pointe_le,annulee_le,contact_urgence_nom,contact_urgence_tel,created_at').eq('profil_id', p.id),
       sb.from('tarifs').select('*').eq('actif', true).order('ordre'),
     ]);
-    // Période d'essai : activités « Démo » visibles des membres (inscription fermée), sans doublon avec la liste publiée
+    // Période d'essai : activités « Démo » visibles des membres (inscription d'essai), sans doublon avec la liste publiée
     // (vérif V9) le doublon se compare à la liste publiée SANS les « Essai » : comparée à la liste brute, une démo publiée
     // était retirée des deux côtés et disparaissait de l'agenda.
     const publiees = ((e ?? []) as R[]).filter((x) => !titreEssai(x.titre));
@@ -132,6 +132,8 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
     setEnvoi(false);
     if (error) { setErr({ id: e.id, m: messageErreur(error) }); return; }
     setOuvert(null); setFait(e.id); await charger(); rechargerPlaces();
+    // Pas de retour en haut : le billet remplace le formulaire au même endroit, on le garde à l'écran
+    requestAnimationFrame(() => document.getElementById(`fait-${e.id}`)?.scrollIntoView({ block: 'start' }));
   };
   const desinscrire = async (e: R) => {
     setEnvoi(true); setErr(null);
@@ -221,18 +223,21 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
               {erreur && <p className="erreur" role="alert">{erreur}</p>}
               {b ? (
                 <div style={{ display: 'grid', gap: 14 }}>
-                  {fait === e.id && <p className="succes" role="status">C’est fait ! Votre billet est prêt.</p>}
-                  <div className="act-billet">
-                    <span className="pastille ok">Vous êtes inscrit{b.nb_personnes > 1 ? ` · ${b.nb_personnes} personnes` : ''}</span>
+                  {fait === e.id && <p className="succes act-fait" id={`fait-${e.id}`} role="status">{e.demo ? 'C’est fait ! Votre billet d’essai est prêt, et l’activité est dans « Mon agenda ».' : 'C’est fait ! Votre billet est prêt.'}</p>}
+                  <div className={`act-billet${e.demo ? ' demo' : ''}`}>
+                    {e.demo && <span className="etq-demo">Démo</span>}
+                    <span className="pastille ok">Vous êtes inscrit{e.demo ? ' (essai)' : ''}{b.nb_personnes > 1 ? ` · ${b.nb_personnes} personnes` : ''}</span>
+                    {e.demo && <p className="act-essai-mention">{MENTION_ESSAI}</p>}
                     {annulee ? <p>Cette activité est annulée. {prixInscrit > 0 && b.paye_le ? 'L’organisateur vous contactera pour le remboursement.' : ''}</p> : (<>
                       <div className="qr-blanc"><QR valeur={b.code} taille={280} alt={`QR du billet ${b.code}`} /></div>
                       <div className="code">{b.code}</div>
-                      {prixInscrit > 0 && (b.paye_le ? <span className="pastille ok">Paiement reçu</span>
+                      {prixInscrit > 0 && !e.demo && (b.paye_le ? <span className="pastille ok">Paiement reçu</span>
                         : <p>À régler : <b>{euros(prixInscrit * (b.nb_personnes || 1))}</b>{b.nb_personnes > 1 ? ` (${euros(prixInscrit)} × ${b.nb_personnes})` : ''}{e.lien_paiement ? '' : ', sur place'}.</p>)}
                       <div className="es-actions" style={{ justifyContent: 'center' }}>
-                        {prixInscrit > 0 && !b.paye_le && e.lien_paiement && <a className="btn act-payer" href={e.lien_paiement} target="_blank" rel="noopener noreferrer"><Picto n="euro" taille={22} /> Payer maintenant</a>}
+                        {prixInscrit > 0 && !e.demo && !b.paye_le && e.lien_paiement && <a className="btn act-payer" href={e.lien_paiement} target="_blank" rel="noopener noreferrer"><Picto n="euro" taille={22} /> Payer maintenant</a>}
                         {inf?.lien_visio && <a className="btn" href={inf.lien_visio} target="_blank" rel="noopener noreferrer"><Picto n="visio" taille={22} /> Rejoindre le cours en ligne</a>}
-                        <a className="btn" href={`/carte?billet=${encodeURIComponent(e.slug)}`}>Présenter mon billet</a>
+                        {/* Une démo en brouillon n'est pas lisible depuis la carte : le QR ci-dessus suffit */}
+                        {(!e.demo || e.statut === 'publie') && <a className="btn" href={`/carte?billet=${encodeURIComponent(e.slug)}`}>Présenter mon billet</a>}
                         {b.nb_personnes > 1 && <a className="btn o" href={`/activites/${encodeURIComponent(e.slug)}`}>Les billets de toute la famille ({b.nb_personnes})</a>}
                         <button className="btn o" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button>
                       </div>
@@ -260,7 +265,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                   {!annulee && !b.pointe_le && (quitter === e.id ? (
                     <div className="act-inscrire">
                       <b>Vous ne pouvez plus venir ?</b>
-                      <p style={{ margin: 0 }}>Votre place sera libérée pour quelqu’un d’autre.{prixInscrit > 0 && b.paye_le ? ' Pour un remboursement, contactez l’organisateur.' : ''}</p>
+                      <p style={{ margin: 0 }}>{e.demo ? 'C’est un essai : votre billet d’essai sera retiré de « Mon agenda ».' : 'Votre place sera libérée pour quelqu’un d’autre.'}{prixInscrit > 0 && b.paye_le ? ' Pour un remboursement, contactez l’organisateur.' : ''}</p>
                       <div className="es-actions">
                         <button className="btn danger" disabled={envoi} onClick={() => desinscrire(e)}>{envoi ? '…' : 'Oui, me désinscrire'}</button>
                         <button className="btn o" onClick={() => setQuitter(null)}>Je garde ma place</button>
@@ -268,20 +273,19 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                     </div>
                   ) : <div><button className="lien" onClick={() => setQuitter(e.id)}>Me désinscrire</button></div>)}
                 </div>
-              ) : annulee ? null : e.demo ? (
-                <div className="es-actions"><span className="pastille att">Démo : inscription fermée</span></div>
-              ) : reserve ? (
+              ) : annulee ? null : reserve && !e.demo ? (
                 <div className="es-actions"><span className="pastille att">Réservé aux porteurs de la carte</span><button className="btn o sm" onClick={() => aller('paiements')}>Activer ma carte</button></div>
-              ) : complet && ouvert !== e.id ? (
+              ) : complet && !e.demo && ouvert !== e.id ? (
                 <div className="es-actions"><span className="pastille att">Complet</span><button className="btn o sm" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button></div>
-              ) : !e.inscriptions_ouvertes ? (
+              ) : !e.inscriptions_ouvertes && !e.demo ? (
                 <div className="es-actions"><span className="pastille">Inscriptions closes</span><button className="btn o sm" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button></div>
               ) : ouvert === e.id ? (
                 <div className="act-inscrire">
-                  <b>Je m’inscris</b>
+                  <b>{e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris'}</b>
+                  {e.demo && <p className="act-essai-mention"><span className="etq-demo">Démo</span> {MENTION_ESSAI}</p>}
                   <div className="champ"><span>Combien serez-vous ?</span>
                     <div className="puces" role="group" aria-label="Nombre de personnes">
-                      {[1, 2, 3, 4, 5, 6].filter((n) => n === 1 || reste == null || n <= reste).map((n) => <button key={n} type="button" className="puce-choix" aria-pressed={form.nb === n} onClick={() => setForm((f) => ({ ...f, nb: n }))}>{n === 1 ? 'Moi seul' : `${n} personnes`}</button>)}
+                      {[1, 2, 3, 4, 5, 6].filter((n) => n === 1 || e.demo || reste == null || n <= reste).map((n) => <button key={n} type="button" className="puce-choix" aria-pressed={form.nb === n} onClick={() => setForm((f) => ({ ...f, nb: n }))}>{n === 1 ? 'Moi seul' : `${n} personnes`}</button>)}
                     </div>
                   </div>
                   <div className="grille2">
@@ -290,18 +294,18 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                   </div>
                   <small className="aide">{urgence.nom || urgence.tel ? 'Repris de votre dernière inscription. ' : ''}Seul l’organisateur le voit, pour vous joindre ou joindre vos proches si besoin.</small>
                   <label className="champ"><span>Une remarque ? (facultatif)</span><input className="input" value={form.remarque} maxLength={300} onChange={(x) => setForm((f) => ({ ...f, remarque: x.target.value }))} placeholder="Allergie, poussette, besoin d’aide…" /></label>
-                  {px && <p style={{ margin: 0 }}>Prix pour vous : <b>{euros(px.mien)}</b> par personne{form.nb > 1 ? `, soit ${euros(px.mien * form.nb)}` : ''}.{e.lien_paiement ? ' Vous pourrez payer en ligne juste après.' : ''}</p>}
+                  {px && !e.demo && <p style={{ margin: 0 }}>Prix pour vous : <b>{euros(px.mien)}</b> par personne{form.nb > 1 ? `, soit ${euros(px.mien * form.nb)}` : ''}.{e.lien_paiement ? ' Vous pourrez payer en ligne juste après.' : ''}</p>}
                   {erreur && <p className="erreur" role="alert">{erreur}</p>}
                   <div className="es-actions">
-                    <button className="btn act-p" disabled={envoi} onClick={() => inscrire(e)}>{envoi ? 'Inscription…' : 'Confirmer mon inscription'}</button>
+                    <button className="btn act-p" disabled={envoi} onClick={() => inscrire(e)}>{envoi ? 'Inscription…' : e.demo ? 'Confirmer mon inscription (essai)' : 'Confirmer mon inscription'}</button>
                     <button className="btn o" onClick={() => setOuvert(null)}>Annuler</button>
                   </div>
                 </div>
               ) : (
                 <div className="es-actions">
                   {/* Entrée libre (le forum) : l'inscription se fait sur la fiche, qui nomme chaque enfant et donne un billet à chacun */}
-                  {entreeLibre(e) ? <a className="btn act-p" href={`/activites/${encodeURIComponent(e.slug)}`}>Je m’inscris (et ma famille)</a>
-                    : <button className="btn act-p" onClick={() => ouvrir(e)}>Je m’inscris</button>}
+                  {entreeLibre(e) ? <a className="btn act-p" href={`/activites/${encodeURIComponent(e.slug)}`}>{e.demo ? 'Je m’inscris, avec ma famille (essai)' : 'Je m’inscris (et ma famille)'}</a>
+                    : <button className="btn act-p" onClick={() => ouvrir(e)}>{e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris'}</button>}
                   <button className="btn o" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button>
                 </div>
               )}

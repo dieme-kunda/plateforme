@@ -227,7 +227,7 @@ export function Accueil({ p, aller, installEvt, ouvrirActivite }: { p: R; aller:
                   <button type="button" onClick={() => (e.slug ? ouvrirActivite(e.slug) : aller('agenda'))}>
                     <span className="date" aria-hidden="true"><b>{fmtDate(e.debut, { day: 'numeric' })}</b>{fmtDate(e.debut, { month: 'short' })}</span>
                     <span>{e.demo && <span className="etq-demo">Démo</span>}<b className="t">{e.titre}</b><small>{fmtDate(e.debut, { weekday: 'long', day: 'numeric', month: 'long' })}, {fmtHeure(e.debut)}{e.lieu ? `, ${e.lieu}` : ''}</small>
-                      {ins && <small className="ok">Inscription confirmée</small>}</span>
+                      {ins && <small className="ok">{e.demo ? 'Inscription d’essai confirmée' : 'Inscription confirmée'}</small>}</span>
                     <Picto n="chevron" className="chev" />
                   </button>
                 </li>);
