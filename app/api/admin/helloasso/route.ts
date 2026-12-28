@@ -1,4 +1,5 @@
-// Back-office : vue HelloAsso (paiements reçus, versements, campagnes). Réservé à la trésorerie.
+// Back-office : vue HelloAsso (paiements reçus, versements, campagnes). Noms et e-mails des payeurs : réservé à
+// voit_finances() (trésorier, adjoint, président, vice-président ; compte actif), vérifié ici côté serveur (fin1).
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { helloassoActif, helloassoEnPause, lireCampagnes, lirePaiements, modeTest } from '@/lib/helloasso';
@@ -9,8 +10,8 @@ export async function GET() {
   const sb = await createClient();
   const { data: u } = await sb.auth.getUser();
   if (!u.user) return NextResponse.json({ erreur: 'Connectez-vous.' }, { status: 401 });
-  const { data: ok } = await sb.rpc('est_tresorerie');
-  if (!ok) return NextResponse.json({ erreur: 'Réservé au bureau et au pôle Finances.' }, { status: 403 });
+  const { data: ok, error } = await sb.rpc('voit_finances');
+  if (error || ok !== true) return NextResponse.json({ erreur: 'Réservé au trésorier, à son adjoint et à la présidence.' }, { status: 403 });
   if (!helloassoActif()) return NextResponse.json({ actif: false, pause: helloassoEnPause() });
 
   const [p, c] = await Promise.allSettled([lirePaiements(), lireCampagnes()]);
