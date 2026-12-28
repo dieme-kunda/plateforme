@@ -38,7 +38,7 @@ function RemboursementsAAccorder({ apres }: { apres: () => void }) {
   return (
     <div className="ad-pile" role="region" aria-label="Remboursements à accorder" style={{ border: "2px solid var(--laterite, #b4532a)", borderRadius: 14, padding: 14 }}>
       <h3 className="ad-h2" style={{ margin: 0 }}>Remboursements à accorder ({l.length})</h3>
-      <p className="small">À partir de 150 €, un remboursement demande deux accords : la présidence et la trésorerie. L’accord de qui le propose compte pour sa place.</p>
+      <p className="small">À partir de 150 € rendus sur un même reçu (en une ou plusieurs fois), un remboursement demande deux accords : la présidence et la trésorerie. L’accord de qui le propose compte pour sa place.</p>
       {msg && <p className="succes" role="status">{msg}</p>}
       <ul className="ad-liste">
         {l.map((r) => (
@@ -316,7 +316,7 @@ export function FeuilleRembourser({ paiement, reste, fermer, fait }: { paiement:
   if (attente) return (
     <Feuille titre="Remboursement proposé" ouverte fermer={() => fait('')} pied={<button className="btn xl plein" onClick={() => fait('')}>Terminé</button>}>
       <div className="ad-fait"><Ico n="ok" taille={44} /><b>{eur(m)} à rendre à {paiement.payeur_nom || 'la personne'}</b>
-        <p>À partir de 150 €, il faut deux accords : la présidence et la trésorerie. {moi.fonction_bureau ? 'Votre accord compte pour votre place. ' : ''}L’autre côté est prévenu ; le reçu A- est créé au second accord.</p>
+        <p>À partir de 150 € rendus sur ce reçu, il faut deux accords : la présidence et la trésorerie. {moi.fonction_bureau ? 'Votre accord compte pour votre place. ' : ''}L’autre côté est prévenu ; le reçu A- est créé au second accord.</p>
         <p className="small">La demande attend en tête du registre, dans « Remboursements à accorder ».</p></div>
     </Feuille>
   );
