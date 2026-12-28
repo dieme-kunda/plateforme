@@ -25,6 +25,9 @@ import PageJuridique from '@/components/avocate/PageJuridique';
 import DemandeAvocate from '@/components/avocate/DemandeAvocate';
 import SuiviAvocate, { LigneAvocat } from '@/components/avocate/SuiviAvocate';
 import EspaceAvocate from '@/components/avocate/EspaceAvocate';
+// Refonte (D) : l'espace de la famille pour sa demande (étapes, prochain point, annonces, avis) ; repli silencieux sans le socle
+import EspaceDemande, { type EtatSocle } from './demande/EspaceDemande';
+import { estMineurDate } from '@/components/famille/commun';
 
 const MODES = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)'], ['email', 'Par e-mail']];
 const CRENEAUX = ['Le matin', 'L’après-midi', 'Le soir', 'Le week-end'];
@@ -718,6 +721,8 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
   const [msgs, setMsgs] = useState<R[]>([]);
   const [texte, setTexte] = useState(''); const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
   const [avis, setAvis] = useState(false);
+  // Le nouvel espace (socle) remplace le bandeau de suivi quand la demande a ses démarches, et l'avis quand il y a un bilan
+  const [socle, setSocle] = useState<EtatSocle>({ besoins: false, bilan: false });
   const s = services.find((x) => x.id === d.service_id);
   const deuil = estDeuil(d.service_id, d.motif);
   const deuilRecent = deuil && Date.now() - +new Date(d.created_at) < 7 * 86400e3;
@@ -789,14 +794,16 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
       </div>
       {d.sante && <div className="es-conf"><Picto n="cadenas" />{deuil ? 'Seul le pôle Solidarité lit votre demande. Rien n’est annoncé aux membres sans votre accord.' : 'Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.'}</div>}
       {deuil && OUVERTE(d.statut) && <p style={{ margin: 0 }}>Si personne ne vous a encore rappelé, appelez le <a href={URGENCE_TEL}>{URGENCE}</a>, même la nuit.</p>}
-      {suivi && OUVERTE(d.statut) && <BandeauSuivi s={suivi} statut={d.statut} />}
+      {suivi && OUVERTE(d.statut) && !socle.besoins && <BandeauSuivi s={suivi} statut={d.statut} />}
+      {/* Refonte (D) : l'espace de la famille (rien si la base n'a pas le socle ou si la demande n'a pas de démarches) */}
+      <EspaceDemande demande={d.id} ouverte={OUVERTE(d.statut)} sante={!!d.sante} mineur={estMineurDate(p.date_naissance)} ecrire={ecrire} surSocle={setSocle} repli={null} />
       {/* Parcours de réponse : « Nous nous en occupons », « Ce que vous devez faire », fiches et services (rien si la base n'est pas à jour) */}
       <SuiviParcours demande={d.id} ouverte={OUVERTE(d.statut)} onAgi={chargerSuivi} deuilRecent={deuil && Date.now() - +new Date(d.created_at) < 24 * 3600e3} />
       <section className="panneau dm-etapes-bloc" aria-labelledby="t-etapes" style={{ display: 'grid', gap: 16 }}>
         <h2 className="es-lab" id="t-etapes" style={{ margin: 0 }}>Les étapes</h2>
         <Frise statut={d.statut} annulee={annulee} verticale />
         <p style={{ margin: 0 }}>{aide[d.statut]}</p>
-        {fini && (dejaAvis ? <span className="pastille ok" style={{ justifySelf: 'start' }}>Merci pour votre retour</span> : (
+        {fini && !socle.bilan && (dejaAvis ? <span className="pastille ok" style={{ justifySelf: 'start' }}>Merci pour votre retour</span> : (
           <div className="es-actions">
             {['Oui, cette aide m’a servi', 'Un peu', 'Pas vraiment'].map((r) => (
               <button key={r} className="btn o sm" disabled={envoi} onClick={async () => { if (await ecrire(`Mon retour : ${r}.`)) setAvis(true); }}>{r}</button>))}

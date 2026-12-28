@@ -75,7 +75,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
     if (!moi) return;
     const { error } = await sb.from('profils').update({ visible_annuaire: true }).eq('id', moi.id);
     if (error) return setErr(messageErreur(error));
-    setMoi({ ...moi, visible_annuaire: true }); setInfo('Vous apparaissez maintenant dans le répertoire. Vous pouvez changer d’avis à tout moment.');
+    setMoi({ ...moi, visible_annuaire: true }); setInfo('Vous apparaissez maintenant dans le répertoire, comme chaque membre adulte.');
   };
   const ecrire = async (m: Membre) => {
     setInfo(''); setErr('');
@@ -92,7 +92,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
     if (error) return setErr(messageErreur(error));
     const m = ((data ?? []) as Membre[]).find((x) => x.personne_id === personneId);
     if (m) setOuverte(m);
-    else setInfo(`${nom} n’apparaît pas au répertoire : ce membre n’a pas choisi d’être retrouvé. Vous pouvez demander à la maison de faire le lien.`);
+    else setInfo(`${nom} n’apparaît pas encore au répertoire (inscription pas terminée, ou mineur). Vous pouvez demander à la maison de faire le lien.`);
   }, [sb]);
   const dejaOuvert = useRef('');
   useEffect(() => {
@@ -143,8 +143,8 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
       {!moi.visible_annuaire && (
         <div className="fa-note" role="note">{PICTOS.loupe}
           <span style={{ display: 'grid', gap: 10 }}>
-            <span>Vous n’apparaissez pas encore ici : vous voyez les autres, mais la famille ne peut pas vous retrouver. La famille verrait votre prénom, nom, ville, département, villages, côté mère (si vous l’acceptez), métier, compétences et langues (sauf une langue des signes, visible par vous uniquement) ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
-            <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={apparaitre}>Apparaître dans le répertoire</button></span>
+            <span>Vous n’apparaissez pas encore ici : comme chaque membre adulte, vous devriez y être. Touchez le bouton pour vous y ajouter. La famille verrait votre prénom, nom, ville, département, villages, côté mère (si vous l’acceptez), métier, compétences et langues (sauf une langue des signes, visible par vous uniquement) ; jamais votre téléphone, votre e-mail ni votre date de naissance.</span>
+            <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={apparaitre}>M’ajouter au répertoire</button></span>
         </div>)}
 
       <label className="recherche"><Picto n="loupe" /><span className="sr">Rechercher un membre</span>
@@ -223,7 +223,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
             </section>))}
         </div>)}
       {!fin && liste.length > 0 && <button className="btn o" style={{ justifySelf: 'center' }} disabled={chargement} onClick={() => chercher(liste.length)}>{chargement ? 'Recherche…' : 'Voir plus de membres'}</button>}
-      <p className="note-discrete"><Picto n="cadenas" /><span>Seuls les membres majeurs qui ont choisi d’être retrouvés apparaissent ici. Aucun téléphone ni adresse n’est affiché.{moi.visible_annuaire && <> Vous apparaissez dans le répertoire : <a className="lien" href="/bienvenue?etape=choix">changer ce choix</a>.</>}</span></p>
+      <p className="note-discrete"><Picto n="cadenas" /><span>Tous les membres majeurs apparaissent ici ; les mineurs, jamais. Aucune adresse n’est affichée, et un téléphone seulement si la personne l’a choisi (dans « Moi »).</span></p>
     </div>
   );
 }

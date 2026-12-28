@@ -241,7 +241,8 @@ export default function Bienvenue() {
         if (p.formule_souhaitee === 'senior' && !peutEtreSenior(p.date_naissance, ageSenior)) return montrerErreurs({ formule: `La cotisation senior est proposée à partir de ${ageSenior} ans. Choisissez une autre formule, ou corrigez votre date de naissance.` });
         if (p.formule_souhaitee === 'senior' && !p.declare_senior) return montrerErreurs({ senior: `Cochez la déclaration « ${ageSenior} ans ou plus ».` });
         if (!(await ecrire({
-          visible_annuaire: !!p.visible_annuaire, consentement_image: !!p.consentement_image, consentement_nouvelles: !!p.consentement_nouvelles,
+          // Décision du président (28/12, 2 h 23) : tout adulte apparaît au répertoire (interne) ; on ne pose plus la question
+          ...(age === null || age >= 18 ? { visible_annuaire: true } : {}), consentement_image: !!p.consentement_image, consentement_nouvelles: !!p.consentement_nouvelles,
           consentement_poles_le: p.consentement_poles_le ?? null,
           formule_souhaitee: p.formule_souhaitee, declare_senior: p.formule_souhaitee === 'senior', fiche_complete: true,
         }))) return false;
@@ -456,7 +457,7 @@ export default function Bienvenue() {
                   enTete={['Sénégal', 'Gambie', 'Guinée-Bissau', 'Mali', 'Belgique', 'Espagne']} />
               </Champ>)}
             <h2 className="bv-sous">Mon métier</h2>
-            <Champ id="metier" label="Mon métier" facultatif erreur={errs.metier} aide="Montré au répertoire seulement si vous le choisissez plus loin.">
+            <Champ id="metier" label="Mon métier" facultatif erreur={errs.metier} aide="Montré aux membres dans le répertoire de la maison (jamais sur le site public).">
               <Recherche type="metier" id="metier-saisie" label="Mon métier" valeur={p.metier ?? ''} maxLength={80} invalide={!!errs.metier}
                 placeholder="Par exemple : électricien, infirmière, retraitée" onChange={(v) => maj('metier', v)} />
             </Champ>
@@ -567,11 +568,15 @@ export default function Bienvenue() {
           </>)}
           {ecran === 'choix' && (<>
             <h1 className="bv-titre">Vos choix et votre formule</h1>
-            <p className="bv-lead">Rien n’est activé sans votre accord. Vous pouvez changer d’avis à tout moment.</p>
+            <p className="bv-lead">Pour les photos, les nouvelles et les pôles, rien n’est activé sans votre accord. Vous pouvez changer d’avis à tout moment.</p>
+            <div className="panneau" role="note" style={{ display: 'grid', gap: 6, margin: '0 0 18px' }}>
+              <b>{age !== null && age < 18 ? 'Votre famille est prévenue de votre arrivée' : 'Vous rejoignez la maison'}</b>
+              <p style={{ margin: 0 }}>{age !== null && age < 18
+                ? 'Votre arrivée est annoncée à votre famille seulement. Les mineurs n’apparaissent pas dans le répertoire.'
+                : `Comme chaque membre adulte, vous apparaissez dans le répertoire de la maison et les membres sont prévenus : « ${p.prenom || 'Vous'} a rejoint la maison ». Seuls les membres le voient, jamais le site public. Votre téléphone et votre e-mail restent cachés : vous pourrez choisir de les montrer dans « Moi ».`}</p>
+            </div>
             <h2 className="bv-sous">Ce que je partage</h2>
             <div className="bv-choix">
-              <label className="coche"><input type="checkbox" checked={!!p.visible_annuaire} onChange={(e) => maj('visible_annuaire', e.target.checked)} />
-                <span><b>Apparaître dans le répertoire des membres.</b> La famille voit mon prénom, mon nom, ma ville, mon département, mon village, mon métier, mes compétences et mes langues. Jamais mon téléphone, mon e-mail ni ma date de naissance.</span></label>
               <label className="coche"><input type="checkbox" checked={registre} onChange={(e) => { setRegistre(e.target.checked); setEnregistre(false); }} />
                 <span><b>Montrer ma fiche dans le registre de la famille</b> (le fromager que voient les autres membres).</span></label>
               <label className="coche"><input type="checkbox" checked={!!p.consentement_image} onChange={(e) => maj('consentement_image', e.target.checked)} />
@@ -626,7 +631,7 @@ export default function Bienvenue() {
                 ['Mes parents', [pere && nomComplet(pere), mere && nomComplet(mere)].filter(Boolean).join(' et ') || 'À compléter', 'parents'],
                 ['Mon foyer', `${fiche?.conjoints.length ?? 0} conjoint · ${fiche?.enfants.length ?? 0} enfant${(fiche?.enfants.length ?? 0) > 1 ? 's' : ''} · ${fiche?.fratrie.length ?? 0} frère${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''} ou sœur${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''}`, 'foyer'],
                 ['Ce que j’apporte', (p.langues_codes ?? []).map((c: string) => refs.langues.find((l) => l.code === c)?.libelle ?? c).join(', ') || 'À compléter', 'apport'],
-                ['Mes choix', [p.visible_annuaire && 'répertoire', registre && 'registre', p.consentement_image && 'photos', p.consentement_nouvelles && 'nouvelles', p.consentement_poles_le && 'pôles'].filter(Boolean).join(', ') || 'Aucun partage', 'choix'],
+                ['Mes choix', [(age === null || age >= 18) && 'répertoire', registre && 'registre', p.consentement_image && 'photos', p.consentement_nouvelles && 'nouvelles', p.consentement_poles_le && 'pôles'].filter(Boolean).join(', ') || 'Aucun partage', 'choix'],
                 ['Ma formule', { carte_seule: 'Carte seule', cotisant: 'Carte + cotisation', senior: 'Carte + cotisation senior' }[p.formule_souhaitee as string] ?? '—', 'choix'],
               ] as [string, string, string][]).map(([t, v, e]) => (
                 <div key={t}><span className="lab">{t}</span><p>{v}</p><button className="lien" onClick={() => aller(IDX(e))}>Modifier</button></div>))}

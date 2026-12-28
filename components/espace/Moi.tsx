@@ -9,7 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { ChoixPhoto, PHOTOS_ACTIVES } from '@/components/famille/Photo';
 import { AvatarV9 } from './ui';
-import { messageErreur, type Fiche as FicheFamille } from '@/components/famille/commun';
+import { estMineurDate, messageErreur, type Fiche as FicheFamille } from '@/components/famille/commun';
 import { toast } from '@/components/Toast';
 import { fmtDate, carteValable } from '@/lib/donnees';
 import { type Aller, initialesDe, type Lignee, Picto, type R, texteLignee, URGENCE, URGENCE_TEL } from './base';
@@ -67,7 +67,8 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
   };
   // Ce que les autres voient : des interrupteurs, enregistrés tout de suite
   const [choix, setChoix] = useState<R>({});
-  useEffect(() => { setChoix({ visible_annuaire: !!p.visible_annuaire, telephone_visible: !!p.telephone_visible, afficher_cote_mere: p.afficher_cote_mere !== false,
+  // Décision du président (28/12, 2 h 23) : le répertoire est obligatoire pour tout adulte ; restent au choix le téléphone, l'e-mail et le côté mère
+  useEffect(() => { setChoix({ telephone_visible: !!p.telephone_visible, email_visible: !!p.email_visible, afficher_cote_mere: p.afficher_cote_mere !== false,
     consentement_poles_le: !!p.consentement_poles_le, consentement_image: !!p.consentement_image }); }, [p]);
   const basculer = async (champ: string) => {
     const v = !choix[champ]; setChoix((c: R) => ({ ...c, [champ]: v }));
@@ -131,8 +132,10 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
 
       <section aria-labelledby="moi-voient"><p className="es-lab" id="moi-voient">Ce que les autres voient</p>
         <ul className="moi-liste">
-          <Inter choix={choix} basculer={basculer} champ="visible_annuaire" t="Apparaître dans le répertoire" d="Les porteurs de la carte peuvent vous retrouver" />
+          <li><div className="moi-inter" role="note" style={{ cursor: 'default' }}><span><b>{estMineurDate(p.date_naissance) ? 'Votre famille vous retrouve' : 'Vous êtes dans le répertoire'}</b>
+            <small>{estMineurDate(p.date_naissance) ? 'Les mineurs ne sont visibles que de leur famille, jamais dans le répertoire.' : 'Comme chaque membre adulte : seuls les membres de la maison le voient, jamais le site public. Vos coordonnées restent cachées, sauf si vous choisissez de les montrer ci-dessous.'}</small></span></div></li>
           <Inter choix={choix} basculer={basculer} champ="telephone_visible" t="Montrer mon téléphone" d={p.telephone ? 'Dans le répertoire, aux porteurs de la carte' : 'Ajoutez d’abord votre téléphone dans « Mes informations »'} off={!p.telephone} />
+          {'email_visible' in p && <Inter choix={choix} basculer={basculer} champ="email_visible" t="Montrer mon e-mail" d={p.email && !/^sans-email\+/.test(p.email) ? 'Dans le répertoire, aux membres' : 'Ajoutez d’abord votre e-mail'} off={!p.email || /^sans-email\+/.test(p.email)} />}
           {lignee?.cote_mere && <Inter choix={choix} basculer={basculer} champ="afficher_cote_mere" t={`Afficher mon côté mère (Assempoul ${lignee.cote_mere})`} d="Sur ma carte et dans le répertoire" />}
           <Inter choix={choix} basculer={basculer} champ="consentement_poles_le" t="Partager ma fiche avec les pôles" d="Pour que la maison aide mieux votre famille ; les noms ne sont vus que du responsable et de l’adjoint" />
           <Inter choix={choix} basculer={basculer} champ="consentement_image" t="Photos et vidéos de la maison" d="J’accepte d’apparaître sur les photos des événements" />
