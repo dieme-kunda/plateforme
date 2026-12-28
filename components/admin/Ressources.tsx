@@ -10,7 +10,6 @@ import { libCible, lienSur, type Ressource } from '@/components/ressources/commu
 import LienVerifiable from './LienVerifiable';
 import '@/components/ressources/ressources.css';
 import { messageErreur, type R } from './outils';
-import MettreEnAvant from '@/components/actualites/MettreEnAvant';
 
 const SOURCES: Record<string, string> = { agent: 'trouvée par l’agent de veille', membre: 'proposée par un membre', pole: 'ajoutée par le pôle' };
 
@@ -98,8 +97,6 @@ export default function RessourcesPole({ pole }: { pole: string }) {
           {r.statut === 'proposee' && <button className="btn o sm" onClick={() => decider(r, 'refusee')}>Écarter</button>}
           {r.statut === 'validee' && <button className="btn sm" onClick={() => setReco(reco === r.id ? null : r.id)} aria-expanded={reco === r.id}>Recommander à une famille</button>}
           <button className="btn o sm" onClick={() => { setMsg(''); setForm(r); }}>Modifier</button>
-          {/* Intégration L6 : mettre en avant sur l'accueil (date de fin), un choix à part de la validation */}
-          {r.statut === 'validee' && <MettreEnAvant objet="ressource" id={r.id} titre={r.titre} dateLimite={r.date_limite ?? null} compact />}
           {r.statut === 'validee' && <button className="btn o sm" onClick={() => decider(r, 'archivee')}>Retirer</button>}
           {r.statut === 'archivee' && <button className="btn o sm" onClick={() => decider(r, 'validee')}>Remettre</button>}
         </div>

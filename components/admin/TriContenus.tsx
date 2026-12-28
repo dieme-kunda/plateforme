@@ -376,7 +376,7 @@ function LienModifiable({ lien, modifiable, enregistrer }: { lien: string | null
     </div>);
 }
 
-/** Aperçu de la carte telle qu'elle s'affichera sur l'accueil (À la une) et dans « Pour vous » : visuel de marque sans photo. */
+/** Aperçu de la carte telle qu’elle s’affichera dans les Nouvelles (Bons plans) et dans « Pour vous » : visuel de marque sans photo. */
 export function ApercuCarte({ titre, texte, pole, lien, limite, organisme }: { titre: string; texte?: string | null; pole?: string | null; lien?: string | null; limite?: string | null; organisme?: string | null }) {
   const [couleur, setCouleur] = useState<string | null>(null);
   useEffect(() => { if (pole) createClient().from('poles').select('couleur').eq('id', pole).maybeSingle().then(({ data }) => setCouleur((data as R | null)?.couleur ?? null), () => {}); }, [pole]);
@@ -387,7 +387,7 @@ export function ApercuCarte({ titre, texte, pole, lien, limite, organisme }: { t
       <article className="fil-carte fil-ressource illus avec-marque tc-apercu-carte" style={{ ['--fc' as string]: couleur || '#1B283B' }}>
         <VisuelMarque pole={poleCourt(pole)} couleur={couleur} date={quand} />
         <div className="fil-corps">
-          <div className="fil-etiquettes"><span className="fil-une">À la une</span><span className="fil-genre">Bons plans</span>{pole && <span className="fil-pole">{poleCourt(pole)}</span>}</div>
+          <div className="fil-etiquettes"><span className="fil-genre">Bons plans</span>{pole && <span className="fil-pole">{poleCourt(pole)}</span>}</div>
           {quand && <p className="fil-quand">{quand}</p>}
           <h3>{titre}</h3>
           {texte && <p className="fil-texte">{texte}</p>}
@@ -416,7 +416,6 @@ export function Destinations({ l }: { l: ATrierLigne[] }) {
   const [apercu, setApercu] = useState<Record<string, number> | null>(null);
   const [fin, setFin] = useState(() => new Date(Date.now() + 14 * 86400e3).toISOString().slice(0, 10));
   const [envoi, setEnvoi] = useState(false);
-  const [pourVisiteurs, setPourVisiteurs] = useState(false);
   const [faits, setFaits] = useState<{ envoye?: number; accueil?: boolean }>({});
   const criteres = () => ({ ...(cibles.length ? { cibles } : {}), ...(deps.trim() ? { departements: deps.split(/[\s,;]+/).filter(Boolean) } : {}) });
   const voir = async () => {
@@ -439,15 +438,14 @@ export function Destinations({ l }: { l: ATrierLigne[] }) {
   const avant = async () => {
     setEnvoi(true);
     let n = 0;
-    // Intégration L6 : mettre_sur_accueil applique la règle de L2 (mettre_en_avant) ET range le contenu dans l'ordre de l'accueil
-    // (Communication) ; « aussi pour les visiteurs » ne vaut que pour une ressource (jamais une offre, jamais la carte de l'avocate).
+    // Décision du président (28/12) : « À la une » passe seulement par Organiser la une (Communication). Ici, le pôle met le bon plan
+    // dans les Nouvelles (filtre Bons plans) jusqu'à une date (mettre_en_avant, règle de L2), sans le mettre à la une.
     for (const x of l) {
-      let { error } = await sb.rpc('mettre_sur_accueil', { p_objet: x.objet, p_id: x.id, p_jusqu_au: fin, p_public: x.objet === 'ressource' && pourVisiteurs });
-      if (error && fonctionManquante(error)) ({ error } = await sb.rpc('mettre_en_avant', { p_objet: x.objet, p_id: x.id, p_oui: true, p_jusqu_au: fin }));
+      const { error } = await sb.rpc('mettre_en_avant', { p_objet: x.objet, p_id: x.id, p_oui: true, p_jusqu_au: fin });
       if (error) toast(messageBase(error), { type: 'err' }); else n++;
     }
     setEnvoi(false); if (n) setFaits((f) => ({ ...f, accueil: true }));
-    toast(`${n} élément(s) mis en avant sur l’accueil jusqu’au ${fmtDate(fin, { day: 'numeric', month: 'long' })}.`);
+    toast(`${n} élément(s) dans les Nouvelles jusqu’au ${fmtDate(fin, { day: 'numeric', month: 'long' })}.`);
   };
   const total = Object.values(apercu ?? {}).filter((n) => n > 0).reduce((a, b) => a + b, 0);
   const un = ressources.length === 1 ? ressources[0] : null;
@@ -457,7 +455,7 @@ export function Destinations({ l }: { l: ATrierLigne[] }) {
         <p className="tc-lab">Où ça apparaît</p>
         <p role="listitem" className="ok"><Ico n="ok" taille={20} /><span><b>Bibliothèque du pôle</b> : {l.length > 1 ? `${l.length} éléments gardés` : 'gardé'}. Rien n’est encore diffusé.</span></p>
         <p role="listitem" className={faits.envoye ? 'ok' : ''}><Ico n={faits.envoye ? 'ok' : 'envoyer'} taille={20} /><span><b>« Pour vous »</b> des personnes concernées : {faits.envoye ? `envoyé à ${faits.envoye} famille(s)` : 'seulement si vous l’envoyez (ci-dessous)'}.</span></p>
-        <p role="listitem" className={faits.accueil ? 'ok' : ''}><Ico n={faits.accueil ? 'ok' : 'annonce'} taille={20} /><span><b>Accueil, « À la une »</b> : {faits.accueil ? `jusqu’au ${fmtDate(fin, { day: 'numeric', month: 'long' })}` : 'seulement si vous la mettez en avant (ci-dessous)'}{pourVisiteurs ? ', aussi pour les visiteurs du site' : ', pour les membres connectés'}.</span></p>
+        <p role="listitem" className={faits.accueil ? 'ok' : ''}><Ico n={faits.accueil ? 'ok' : 'annonce'} taille={20} /><span><b>Nouvelles, « Bons plans »</b> : {faits.accueil ? `jusqu’au ${fmtDate(fin, { day: 'numeric', month: 'long' })}, pour les membres connectés` : 'seulement si vous la mettez dans les Nouvelles (ci-dessous)'}. « À la une » : la Communication la choisit.</span></p>
       </div>
       {un && <ApercuDepuisId id={un.id} />}
       {ressources.length > 0 && (
@@ -476,10 +474,9 @@ export function Destinations({ l }: { l: ATrierLigne[] }) {
             <button type="button" className="btn petit" disabled={envoi || !apercu} onClick={envoyer}><Ico n="envoyer" taille={20} />Envoyer</button>
           </span>
         </fieldset>)}
-      <fieldset className="groupe"><legend><Ico n="annonce" />Mettre en avant sur l’accueil</legend>
+      <fieldset className="groupe"><legend><Ico n="annonce" />Mettre dans les Nouvelles</legend>
         <label className="champ"><span>Jusqu’au</span><input className="input" type="date" value={fin} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setFin(e.target.value)} /></label>
-        {ressources.length > 0 && <label className="pe-case"><input type="checkbox" checked={pourVisiteurs} onChange={(e) => setPourVisiteurs(e.target.checked)} /><span>Aussi pour les visiteurs du site (ressources seulement)</span></label>}
-        <button type="button" className="btn contour petit" style={{ justifySelf: 'start' }} disabled={envoi} onClick={avant}>Mettre en avant</button>
+        <button type="button" className="btn contour petit" style={{ justifySelf: 'start' }} disabled={envoi} onClick={avant}>Mettre dans les Nouvelles</button>
       </fieldset>
     </div>
   );
