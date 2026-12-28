@@ -44,6 +44,9 @@ export default function OrganiserAccueil() {
   };
   const nomPole = (id?: string) => { const p = poles.find((x) => x.id === id); return p ? nomCourt(p.nom) : ''; };
   const candidats = voirTout ? d.candidats : d.candidats.slice(0, 6);
+  // Le compteur compte toute la maison : un pôle ne voit que ses contenus dans la liste, mais la une est commune (3 places).
+  const max = d.max ?? 3;
+  const total = typeof d.places === 'number' ? Math.max(max - d.places, ordre.length) : ordre.length;
 
   return (
     <section className="oa" aria-labelledby="oa-t">
@@ -52,7 +55,11 @@ export default function OrganiserAccueil() {
         ? '« À la une » passe en tête des Nouvelles, sur le site et dans l’espace : 3 contenus au plus, chacun avec une date de fin. Les pôles proposent, vous arbitrez.'
         : 'Ce que votre pôle veut mettre à la une, avec une date de fin (3 contenus au plus pour toute la maison). La Communication en fixe l’ordre.'}</p>
 
-      <h3 className="oa-sous">À la une maintenant · {ordre.length} sur {d.max ?? 3}</h3>
+      <h3 className="oa-sous">À la une maintenant · {total} sur {max}</h3>
+      {!d.peut_ordonner && total > ordre.length && (
+        <p className="oa-aide">{ordre.length === 0
+          ? 'Aucun ne vient de votre pôle : ils ont été mis à la une par d’autres pôles ou par la Communication.'
+          : `${ordre.length} ${ordre.length > 1 ? 'viennent' : 'vient'} de votre pôle, les autres d’autres pôles ou de la Communication.`}</p>)}
       {ordre.length === 0 ? <p className="oa-vide">Rien n’est mis en avant pour l’instant.</p> : (
         <ol className="oa-liste">
           {ordre.map((x, k) => (
