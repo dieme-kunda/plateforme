@@ -250,7 +250,7 @@ function Famille({ d, recharger }: { d: R; recharger: () => void }) {
           <p className="small">Tenues par la trésorerie de la maison, en toute transparence pour vous. Aucun reçu fiscal.</p>
           <ul className="dl-e-caisses">
             {(d.caisses as R[]).map((c) => (
-              <li key={c.id}><div><b>{c.libelle}</b><span>{eurD(c.entrees)} reçus · {eurD(c.sorties)} sortis{Number(c.remis_famille) ? ` · dont ${eurD(c.remis_famille)} déjà remis à la famille` : ''}</span>
+              <li key={c.id}><div><b>{c.libelle}</b><span>{eurD(c.entrees)} reçus{Number(c.remis_famille) ? `, dont ${eurD(c.remis_famille)} déjà remis à la famille` : ''} · {eurD(c.sorties)} sortis</span>
                 {(c.origines as R[])?.length > 0 && <small>Enveloppes : {(c.origines as R[]).map((o) => `${o.origine}${o.montant != null ? ` (${eurD(o.montant)})` : ''}`).join(', ')}</small>}</div>
                 {/* Vérif. intégration V9 (2) : même règle que la base et que la trésorerie (Argent) : l'argent remis directement à la famille n'est plus dans la caisse */}
                 <b className="dl-e-solde">{eurD(Number(c.entrees) - Number(c.remis_famille ?? 0) - Number(c.sorties))}</b></li>
