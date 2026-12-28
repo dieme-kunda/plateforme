@@ -33,6 +33,9 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
   useChangementFamille(charger);   // l'autre confirme : la ligne « en attente » disparaît d'elle-même (temps réel ou retour sur l'écran)
+  // Filet si le temps réel est coupé (vérification du 28/12 : « Oui, c'est moi » attend toujours une confirmation)
+  const attend = liste.some((r) => r.en_attente);
+  useEffect(() => { if (!attend) return; const t = setInterval(charger, 30000); return () => clearInterval(t); }, [attend, charger]);
 
   const repondre = async (r: Ressemble, oui: boolean) => {
     setOccupe(r.id); setMsg(null);
