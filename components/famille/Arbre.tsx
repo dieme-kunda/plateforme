@@ -114,6 +114,27 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
       noeuds = [...noeuds, ...sf.noeuds.filter((n) => !deja.has(n.id))];
       tous = [...tous, ...sf.liens];
     });
+    /* Retours du 28/12 (11 h 57) : le fromager ne montre que NOTRE famille. La famille d'une personne entrée par le mariage
+       (ses parents, ses frères et sœurs, ses grands-parents…) ne s'affiche que quand on la touche : son fromager à elle.
+       On garde : le même sang que la personne au centre (ses ancêtres et tout ce qui en descend), les conjoints de ce sang,
+       les enfants de ces conjoints (nos enfants, même d'une autre union), et l'autre parent d'un enfant du sang (« Mère de Hawa »). */
+    const enfantsDe = new Map<string, string[]>();
+    tous.forEach((l) => { if (l.type === 'parent') enfantsDe.set(l.de, [...(enfantsDe.get(l.de) ?? []), l.vers]); });
+    const ancetres = new Set<string>([R]); const pile = [R];
+    while (pile.length) { const x = pile.pop()!;
+      tous.forEach((l) => { if (l.type === 'parent' && l.vers === x && !estFoyer(l) && !ancetres.has(l.de)) { ancetres.add(l.de); pile.push(l.de); } }); }
+    // sang réel (liens de naissance seulement) : c'est lui qui garde « l'autre parent » d'un demi-frère ; l'ex d'un conjoint reste chez lui
+    const reel = new Set<string>(ancetres); const pileR = [...ancetres];
+    while (pileR.length) { const x = pileR.pop()!;
+      tous.forEach((l) => { if (l.type === 'parent' && l.de === x && !estFoyer(l) && !reel.has(l.vers)) { reel.add(l.vers); pileR.push(l.vers); } }); }
+    // sang au sens large : aussi nos enfants d'une autre union et leurs descendants
+    const sang = new Set<string>(ancetres); const pile2 = [...ancetres];
+    while (pile2.length) { const x = pile2.pop()!; (enfantsDe.get(x) ?? []).forEach((e) => { if (!sang.has(e)) { sang.add(e); pile2.push(e); } }); }
+    const garder = new Set<string>(sang);
+    tous.forEach((l) => { if (l.type === 'conjoint') { if (sang.has(l.de)) garder.add(l.vers); if (sang.has(l.vers)) garder.add(l.de); } });
+    [...garder].filter((x) => !sang.has(x)).forEach((c) => (enfantsDe.get(c) ?? []).forEach((e) => garder.add(e)));
+    reel.forEach((x) => tous.forEach((l) => { if (l.type === 'parent' && l.vers === x && !estFoyer(l)) garder.add(l.de); }));
+    noeuds = noeuds.filter((n) => garder.has(n.id));
     const ids = new Set(noeuds.map((n) => n.id));
     const vus = new Set<string>();
     tous = tous.filter((l) => { const k = `${l.de}|${l.vers}|${l.type}`; if (vus.has(k) || !ids.has(l.de) || !ids.has(l.vers)) return false; vus.add(k); return true; });
