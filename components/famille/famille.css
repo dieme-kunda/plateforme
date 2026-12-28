@@ -324,7 +324,7 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-noeud b { font: 600 var(--t-texte)/1.25 var(--f-texte); }
 .fa-noeud { border-color: var(--trait-fort); box-shadow: none; }
 .fa-noeud.racine { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); box-shadow: 0 0 0 3px var(--blanc), 0 0 0 5.5px var(--bronze); }
-.fa-noeud.racine .fa-lien, .fa-noeud.racine .fa-dates { color: var(--sable); }
+.fa-noeud.racine .fa-lien, .fa-noeud.racine .fa-dates, .fa-noeud.racine .fa-nee { color: var(--sable); }
 .fa-noeud.defunt { background: var(--banco); }
 .fa-arbre-scroll { background: radial-gradient(circle at 1px 1px, rgba(148,115,82,.12) 1px, transparent 0) 0 0/22px 22px, var(--blanc); }
 /* La fiche s'ouvre comme une page : le titre de la rubrique s'efface */
