@@ -655,7 +655,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
 
       <div className="act-actions">
         {gere && <button className="btn act-p" onClick={() => vers(`${e.id}/modifier`)}><Ico n="journal" /> Modifier</button>}
-        {peutPointer && e.statut === 'publie' && <button className="btn act-p" onClick={() => aller('forum', e.id)}><Ico n="scan" /> Scanner l’entrée</button>}
+        {peutPointer && e.statut === 'publie' && <button className="btn act-p" onClick={() => aller('forum', e.id)}><Ico n="scan" /> Accueil et scan</button>}
         <BoutonCopier texte={lienInvitation(e)} libelle="Copier le lien d’invitation" />
         <a className="btn o" href={lienWhatsApp(wa)} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" /> Partager sur WhatsApp</a>
         {gere && <button className="btn o" onClick={dupliquer}><Ico n="ajout" /> Dupliquer</button>}

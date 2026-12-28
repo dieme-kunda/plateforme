@@ -135,7 +135,7 @@ export default function Tableau() {
       <section aria-labelledby="t-actions" className="ad-pile">
         <h2 id="t-actions" className="ad-h2">Actions rapides</h2>
         <div className="actions-rapides">
-          <button type="button" className="ar principale" onClick={() => aller('forum')}><span className="ar-rond"><Ico n="scan" /></span><b>Scanner l’entrée</b><span>Accueil plein écran</span></button>
+          <button type="button" className="ar principale" onClick={() => aller('forum')}><span className="ar-rond"><Ico n="scan" /></span><b>Accueil et scan</b><span>Billets et cartes, pour toutes les activités</span></button>
           <button type="button" className="ar" onClick={() => encaisser(null)}><span className="ar-rond"><Ico n="caisse" /></span><b>Encaisser une carte</b><span>Reçu en 2 gestes</span></button>
           <button type="button" className="ar" onClick={() => inscrire()}><span className="ar-rond"><Ico n="ajout-personne" /></span><b>Inscrire quelqu’un</b><span>À un événement, sur place</span></button>
           <button type="button" className="ar" onClick={() => aller('communication', 'annonce-nouvelle')}><span className="ar-rond"><Ico n="annonce" /></span><b>Nouvelle annonce</b><span>Site, espace, WhatsApp</span></button>

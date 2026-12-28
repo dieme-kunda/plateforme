@@ -113,7 +113,7 @@ const RUBRIQUES: { k: CleRubrique | 'organisation' | 'reglages' | 'moi'; l: stri
   { k: 'demandes', l: 'Demandes', i: 'demande', sous: ['demandes', 'pole', 'deuil', 'courrier', 'demande'] },
   { k: 'personnes', l: 'Personnes', i: 'carnet', sous: ['personnes', 'membres', 'villages', 'deces', 'dossier'] },
   // Activités et annonces : la diffusion (tâches du pôle Communication, accueil_fil), annonces et événements, bonnes nouvelles à publier (D),
-  // écrire aux membres, « À la une » (Organiser la une), ressources et contenus à trier, accueil et scan du forum
+  // écrire aux membres, « À la une » (Organiser la une), ressources et contenus à trier, accueil et scan (toutes les activités)
   { k: 'activites', l: 'Activités et annonces', i: 'annonce', sous: ['diffusion', 'communication', 'annonces', 'ecrire', 'une', 'trier', 'forum'] },
   { k: 'finances', l: 'Finances', i: 'caisse', sous: ['finances', 'benevolat', 'avenir'] },
   { k: 'bilan', l: 'Bilan', i: 'cible', sous: ['bilan', 'tableau'] },
@@ -396,7 +396,7 @@ export default function Admin() {
   const PASTILLE: Partial<Record<VueBo, number>> = { villages: nbType('village'), 'a-revoir': nbType('a_revoir'), mots: nbType('mot_joola'), avenir: nbType('avenir_depose', 'avenir_vote') };
   const recherche = ok('dossier') && vue !== 'forum';
   const raccourcis: [Vue, string, string][] = rubriques.filter((r) => barre.some((b) => b.cle === r.k) && r.k !== 'journee').map((r) => [r.sous[0] as Vue, r.l, r.i]);
-  // Téléphone : Journée · Demandes · Personnes · Scanner (accueil et scan du forum) · Plus (maquette 04b)
+  // Téléphone : Journée · Demandes · Personnes · Scanner (accueil et scan) · Plus (maquette 04b)
   const scanner = ok('forum');
   const activeBas = active === 'activites' && scanner ? undefined : active; // « Scanner » n'est marqué qu'en plein écran (barre cachée) : le reste d'Activités est dans « Plus »
   const ouvrirBas = (k: CleRubrique) => (k === 'activites' && scanner ? aller('forum') : ouvrirRubrique(k));
@@ -405,7 +405,7 @@ export default function Admin() {
   const groupesMaison: GroupeMaison[] = [
     ...rubriques.filter((r) => r.k === 'organisation' || r.k === 'reglages').map((r) => ({ titre: r.l, liens: r.sous.map((v) => ({ cle: v, mot: libelle(v, droits), icone: ICONE[v] ?? 'chevron', pastille: PASTILLE[v] })) })),
     { titre: 'Les écrans d’avant', aide: 'Toujours là pendant la mise en place : le tableau de bord, la caisse, les contenus à revoir…',
-      liens: ([['tableau', 'Tableau de bord'], ['finances', 'Finances et caisse'], ['avenir', 'Fonds d’avenir'], ['a-revoir', 'Contenus à revoir'], ['forum', 'Accueil et scan du forum']] as [Vue, string][])
+      liens: ([['tableau', 'Tableau de bord'], ['finances', 'Finances et caisse'], ['avenir', 'Fonds d’avenir'], ['a-revoir', 'Contenus à revoir'], ['forum', 'Accueil et scan']] as [Vue, string][])
         .filter(([v]) => ok(v)).map(([v, l]) => ({ cle: v, mot: l, icone: ICONE[v] ?? 'chevron', pastille: PASTILLE[v] })) },
   ];
   const nbMaison = groupesMaison.reduce((n, g) => n + g.liens.reduce((m, l) => m + (l.pastille ?? 0), 0), 0);
