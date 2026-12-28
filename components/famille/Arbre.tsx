@@ -15,7 +15,10 @@ type Case = { k: string; vide?: false; p: Personne } | { k: string; vide: true; 
 /** « john » → « John », « badji » → « BADJI » (l'affichage seulement). */
 const beauPrenom = (x?: string | null) => (x ?? '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
 const beauNom = (p: Partial<Personne>) => [beauPrenom(p.prenom), (p.nom_usage || p.nom || '').toUpperCase().replace(/\s*\/\s*/g, ' / ')].filter(Boolean).join(' ');
-type Trait = { d: string; conj?: boolean; c?: string };
+type Trait = { d: string; conj?: boolean; c?: string; foyer?: boolean };
+/** Retours du 28/12 : l'enfant de mon conjoint (lien « conjoint », virtuel, ou « alliance ») est NOTRE enfant.
+ *  Il apparaît toujours, avec un fil pointillé de la couleur du couple ; aucun libellé d'alliance. */
+const estFoyer = (l: { type: string; qualite?: string | null }) => l.type === 'parent' && (l.qualite === 'conjoint' || l.qualite === 'alliance');
 /** Couleurs des couples : une par union, aux couleurs du site. */
 const COULEURS = ['#1B283B', '#55663A', '#A0573C', '#6B4C7A', '#2F6F7A', '#8A6A2E', '#3E5C8A'];
 const MON_COUPLE = '#947352';
@@ -116,16 +119,18 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
   }, [data, sous, deplies]);
 
   /* ---------- Mise en rangées (génération par génération, couples côte à côte) ---------- */
-  const { rangees, parentsDe, conjointsDe, liensRacine, freresSet, couleur, bande, teinte, couples } = useMemo(() => {
-    const vide = { rangees: [] as [number, Case[]][], parentsDe: new Map<string, string[]>(), conjointsDe: new Map<string, string[]>(), liensRacine: new Map<string, string>(), freresSet: new Set<string>(), couleur: new Map<string, string>(), bande: new Map<string, string>(), teinte: new Map<string, string>(), couples: [] as { cle: string; noms: string; c: string }[] };
+  const { rangees, parentsDe, conjointsDe, liensRacine, freresSet, couleur, bande, teinte, couples, foyerDe, sang } = useMemo(() => {
+    const vide = { rangees: [] as [number, Case[]][], parentsDe: new Map<string, string[]>(), conjointsDe: new Map<string, string[]>(), liensRacine: new Map<string, string>(), freresSet: new Set<string>(), couleur: new Map<string, string>(), bande: new Map<string, string>(), teinte: new Map<string, string>(), couples: [] as { cle: string; noms: string; c: string }[], foyerDe: new Map<string, string[]>(), sang: new Set<string>() };
     const data = vue;
     if (!data?.noeuds) return vide;
     const noeuds = data.noeuds;
     const parId = new Map(noeuds.map((n) => [n.id, n]));
     const parentsDe = new Map<string, string[]>(), enfantsDe = new Map<string, string[]>(), conjointsDe = new Map<string, string[]>();
     const ajoute = (m: Map<string, string[]>, k: string, v: string) => m.set(k, [...(m.get(k) ?? []), v]);
+    const foyerDe = new Map<string, string[]>();   // enfant → le conjoint de son parent (notre enfant)
     for (const l of data.liens ?? []) {
       if (!parId.has(l.de) || !parId.has(l.vers)) continue;
+      if (estFoyer(l)) { ajoute(foyerDe, l.vers, l.de); continue; }
       if (l.type === 'parent') { ajoute(parentsDe, l.vers, l.de); ajoute(enfantsDe, l.de, l.vers); }
       else { ajoute(conjointsDe, l.de, l.vers); ajoute(conjointsDe, l.vers, l.de); }
     }
@@ -173,12 +178,16 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
     // Relation de chaque carte avec moi
     const liensRacine = new Map<string, string>();
     const f = (n: Personne, h: string, fe: string) => n.sexe === 'F' ? fe : n.sexe === 'M' ? h : `${h} ou ${fe}`;
-    const enf = new Set(enfantsDe.get(R) ?? []);
+    const enf = new Set([...(enfantsDe.get(R) ?? []), ...[...foyerDe].filter(([, ps]) => ps.includes(R)).map(([e]) => e)]);
     const pEnf = new Set([...enf].flatMap((e) => enfantsDe.get(e) ?? []));
     const gp = new Set(mesParents.flatMap((p) => parentsDe.get(p) ?? []));
     const oncles = new Set([...gp].flatMap((g) => enfantsDe.get(g) ?? []).filter((x) => !mesParents.includes(x)));
     const neveux = new Set([...freres].flatMap((s) => enfantsDe.get(s) ?? []));
     const beaux = new Set([...freres].flatMap((s) => conjointsDe.get(s) ?? []).filter((x) => x !== R));
+    // Retours du 28/12 : la famille de mon conjoint (beaux-parents, beaux-frères et belles-sœurs)
+    const mesConjoints = conjointsDe.get(R) ?? [];
+    const beauxParents = new Set(mesConjoints.flatMap((c) => parentsDe.get(c) ?? []));
+    const beauxFreres = new Set([...beauxParents].flatMap((b) => enfantsDe.get(b) ?? []).filter((x) => !mesConjoints.includes(x)));
     // L'autre parent d'un demi-frère ou d'une demi-sœur : « Mère de Hawa »
     const autresParents = new Map<string, string[]>();
     [...freres].forEach((s) => (parentsDe.get(s) ?? []).filter((p) => p !== R && !mesParents.includes(p)).forEach((p) => {
@@ -190,7 +199,8 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
       liensRacine.set(id, id === R ? 'Moi' : mesParents.includes(id) ? f(n, 'Mon père', 'Ma mère') : freres.has(id) ? f(n, 'Mon frère', 'Ma sœur')
         : (conjointsDe.get(R) ?? []).includes(id) ? f(n, 'Mon conjoint', 'Ma conjointe') : enf.has(id) ? f(n, 'Mon fils', 'Ma fille')
           : pEnf.has(id) ? f(n, 'Petit-fils', 'Petite-fille') : gp.has(id) ? f(n, 'Grand-père', 'Grand-mère') : oncles.has(id) ? f(n, 'Oncle', 'Tante')
-            : neveux.has(id) ? f(n, 'Neveu', 'Nièce') : beaux.has(id) ? f(n, 'Beau-frère', 'Belle-sœur')
+            : neveux.has(id) ? f(n, 'Neveu', 'Nièce') : beaux.has(id) || beauxFreres.has(id) ? f(n, 'Beau-frère', 'Belle-sœur')
+            : beauxParents.has(id) ? f(n, 'Beau-père', 'Belle-mère')
             : autresParents.has(id) ? f(n, `Père de ${deQui(autresParents.get(id)!)}`, `Mère de ${deQui(autresParents.get(id)!)}`)
             : (n.generation ?? 0) >= 3 ? 'Aïeul' : 'Famille');
     });
@@ -248,12 +258,18 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
     const prenom = (id: string) => beauPrenom(parId.get(id)?.prenom) || '…';
     const couples = unions.filter((u) => u.ids.length === 2 || [...parentsDe.values()].some((ps) => ps.length === 1 && ps[0] === u.ids[0]))
       .map((u) => ({ cle: u.cle, noms: u.ids.length === 2 ? `${prenom(u.ids[0])} et ${prenom(u.ids[1])}` : `${prenom(u.ids[0])} · autre union`, c: couleur.get(u.cle)! }));
-    return { rangees, parentsDe, conjointsDe, liensRacine, freresSet: freres, couleur, bande, teinte, couples };
+    // Même sang que la personne au centre : ses ancêtres et tout ce qui descend d'eux
+    const ancetres = new Set<string>([R]); const pile = [R];
+    while (pile.length) { const x = pile.pop()!; (parentsDe.get(x) ?? []).forEach((p) => { if (!ancetres.has(p)) { ancetres.add(p); pile.push(p); } }); }
+    const sang = new Set<string>(ancetres); const pile2 = [...ancetres];
+    while (pile2.length) { const x = pile2.pop()!; (enfantsDe.get(x) ?? []).forEach((e) => { if (!sang.has(e)) { sang.add(e); pile2.push(e); } }); }
+    return { rangees, parentsDe, conjointsDe, liensRacine, freresSet: freres, couleur, bande, teinte, couples, foyerDe, sang };
   }, [vue]);
 
   /* Rangée des enfants : « neveux et nièces » quand la famille d'un frère ou d'une sœur est dépliée */
   // Sur l'arbre d'une autre personne : « Son père », « Ses enfants »…
-  const sien = (t: string) => (centre ? t.replace(/^Moi$/, centre.nom).replace(/^Mon /, 'Son ').replace(/^Ma /, 'Sa ').replace(/^Mes /, 'Ses ') : t);
+  // « Mon conjoint ou Ma conjointe » → « Son conjoint ou Sa conjointe » (chaque possessif, pas seulement le premier)
+  const sien = (t: string) => (centre ? t.replace(/^Moi$/, centre.nom).replace(/\b(M|m)on /g, (_, m) => (m === 'M' ? 'Son ' : 'son ')).replace(/\b(M|m)a /g, (_, m) => (m === 'M' ? 'Sa ' : 'sa ')).replace(/\b(M|m)es /g, (_, m) => (m === 'M' ? 'Ses ' : 'ses ')) : t);
   const nomRangee = (g: number, cases: Case[]) => sien(nomRangee0(g, cases));
   const nomRangee0 = (g: number, cases: Case[]) => g === -1 && cases.some((c) => !c.vide && /^(Neveu|Nièce)$/.test(liensRacine.get(c.p.id) ?? ''))
     ? 'Mes enfants, neveux et nièces' : NOM_GEN(g, collat);
@@ -282,8 +298,18 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
         t.push({ d: `M${s.x} ${s.y} C${s.x} ${m} ${x2} ${m} ${x2} ${y2}`, c: couleur.get(cleCouple(ps[0], ps[1])) });
       });
     });
+    // Notre enfant : fil pointillé, de la couleur du couple (le parent et son conjoint), depuis le conjoint
+    foyerDe.forEach((ps, enfant) => {
+      const E = boite(enfant); if (!E) return;
+      ps.forEach((p) => {
+        const P = boite(p); if (!P) return;
+        const parent = (parentsDe.get(enfant) ?? []).find((x) => (conjointsDe.get(p) ?? []).includes(x));
+        const s = { x: P.x + P.w / 2, y: P.y + P.h }, x2 = E.x + E.w / 2, y2 = E.y, m = (s.y + y2) / 2;
+        t.push({ d: `M${s.x} ${s.y} C${s.x} ${m} ${x2} ${m} ${x2} ${y2}`, foyer: true, c: parent ? couleur.get(cleCouple(p, parent)) : MON_COUPLE });
+      });
+    });
     setTraits(t); setTaille({ w: el.scrollWidth, h: el.scrollHeight });
-  }, [data, vue, parentsDe, conjointsDe, couleur]);
+  }, [data, vue, parentsDe, conjointsDe, couleur, foyerDe]);
   useLayoutEffect(() => { mesurer(); }, [mesurer, rangees]);
   useEffect(() => {
     const el = plan.current; if (!el || typeof ResizeObserver === 'undefined') return;
@@ -314,6 +340,11 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
     }
     const p = c.p;
     if (p.niveau === 'masque' || p.masque || (p.id === data?.racine && !centre)) return;
+    // Entré(e) dans la famille par le mariage (conjoint d'une personne du fromager, sans parents ici) : son arbre à lui, à elle
+    if (p.id !== data?.racine && !sang.has(p.id) && (conjointsDe.get(p.id) ?? []).some((c) => sang.has(c)) && p.niveau !== 'mineur') {
+      setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre({ id: p.id, nom: beauNom(p) || 'cette personne' });
+      return;
+    }
     setFiche({ id: p.id, lien: sien(liensRacine.get(p.id) ?? '') });
   };
 
@@ -361,7 +392,7 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
           <div className="fa-arbre-plan" ref={plan} key={`${gens}-${collat}-${centre?.id ?? ''}-${vue?.noeuds?.length ?? 0}`}
             style={reduit ? { transform: `scale(${echelle})`, transformOrigin: '0 0', minWidth: 0 } : undefined}>
             <svg className="fa-arbre-svg" width={taille.w} height={taille.h} aria-hidden="true">
-              {traits.map((t, i) => <path key={i} d={t.d} className={t.conj ? 'conj' : ''} style={t.c ? { stroke: t.c } : undefined} pathLength={1} />)}
+              {traits.map((t, i) => <path key={i} d={t.d} className={t.conj ? 'conj' : t.foyer ? 'foyer' : ''} style={t.c ? { stroke: t.c } : undefined} pathLength={1} />)}
             </svg>
             {rangees.map(([g, cases]) => (
               <div className="fa-gen" key={g} role="group" aria-label={nomRangee(g, cases)}>

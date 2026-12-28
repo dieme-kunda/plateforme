@@ -38,6 +38,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
   const [deces, setDeces] = useState<{ id: string; date: string; message: string } | null>(null);
   const [quitter, setQuitter] = useState<{ enfants: string[]; qualite: 'separes' | 'divorces' } | null>(null);
   const [feuille, setFeuille] = useState<FeuilleFamille>(null);
+  // Les enfants de mon conjoint (même nés d'une autre union) : nos enfants (retours du président, 28/12)
+  const [duConjoint, setDuConjoint] = useState<Personne[]>([]);
   const VIDE = { ouvert: false, numero: '', cible: null as Proche | null, relation: '', message: '' };
   const [demande, setDemande] = useState(VIDE);
   const [errDemande, setErrDemande] = useState<Record<string, string>>({});
@@ -48,6 +50,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
     const { data, error } = await sb.rpc('ma_fiche_famille');
     if (error) return setErrChargement(messageErreur(error));
     setErrChargement(''); setFiche(data as Fiche);
+    const r = await sb.rpc('enfants_du_conjoint');
+    setDuConjoint(r.error ? [] : ((r.data as Personne[]) ?? []));
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
   useChangementFamille(charger);
@@ -204,7 +208,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
   };
 
   // Le lien « alliance » (enfant de mon conjoint) n'est jamais affiché : décision du président.
-  const libEnfant = (e: Personne) => `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}${e.qualite && e.qualite !== 'naissance' && QUALITES_ENFANT[e.qualite] ? ` · ${QUALITES_ENFANT[e.qualite].toLowerCase()}` : ''}`;
+  // Retours du 28/12 : l'enfant de mon conjoint est « notre enfant » (mot réservé à la famille, jamais montré aux autres membres)
+  const libEnfant = (e: Personne) => `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}${e.qualite === 'alliance' ? ' · notre enfant' : e.qualite && e.qualite !== 'naissance' && QUALITES_ENFANT[e.qualite] ? ` · ${QUALITES_ENFANT[e.qualite].toLowerCase()}` : ''}`;
 
   return (
     <div className="fa-famille">
@@ -285,6 +290,7 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
             </div>)}
           {fiche.enfants.map((e) => carte({ p: e, zone: 'foyer', roleFiche: 'enfant', role: libEnfant(e),
             extra: auFoyer.has(e.id) && !e.decede ? <span className="fa-detail">Vit au foyer{e.mineur ? ' · couvert par ma carte' : ''}</span> : null }))}
+          {duConjoint.filter((e) => !fiche.enfants.some((x) => x.id === e.id)).map((e) => carte({ p: e, zone: 'foyer', role: `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'} · notre enfant` }))}
           {!mineur && <>
             <button className="fa-ajout" onClick={() => ouvrir({ zone: 'foyer', role: 'conjoint' })}>{PICTOS.anneaux}Ajouter mon conjoint</button>
             <button className="fa-ajout" onClick={() => ouvrir({ zone: 'foyer', role: 'enfant' })}>{PICTOS.plus}Ajouter un enfant</button>

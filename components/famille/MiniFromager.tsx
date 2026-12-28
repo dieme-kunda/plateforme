@@ -15,7 +15,7 @@ import { messageErreur, sbClient, type Personne } from './commun';
 type Lien = { de: string; vers: string; type: 'parent' | 'conjoint'; qualite?: string | null };
 type Donnees = { racine: string; noeuds: Personne[] | null; liens: Lien[] };
 type Noeud = { p: Personne; x: number; y: number; rel: string };
-type Trait = { pts: [number, number][]; c: 'parent' | 'fratrie' | 'demi' | 'couple' | 'passee' };
+type Trait = { pts: [number, number][]; c: 'parent' | 'fratrie' | 'demi' | 'couple' | 'passee' | 'foyer' };
 
 const NW = 90, NH = 88, PAS = 120, RANG = 136, BARRE = 28;
 const beau = (x?: string | null) => (x ?? '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
@@ -114,11 +114,13 @@ export function calculerPlan(d: Donnees) {
     enfants.forEach((e, i) => pose(e, x0 + i * PAS, y2, genre(tous.get(e)!, 'Fille', 'Fils', 'Enfant')));
     const cx = enfants.map((_, i) => x0 + i * PAS + NW / 2);
     const haut = avecConj ? y1 + 47 : y1 + NH;
+    // Notre enfant (enfant du conjoint, retours du 28/12) : même place, fil pointillé de la couleur du couple, sans libellé
+    const foyer = (e: string) => liens.some((l) => l.type === 'parent' && l.de === R && l.vers === e && (l.qualite === 'conjoint' || l.qualite === 'alliance'));
     if (enfants.length > 1) {
       traits.push({ pts: [[depart, haut], [depart, yB]], c: 'parent' }, { pts: [[cx[0], yB], [cx[cx.length - 1], yB]], c: 'fratrie' });
-      cx.forEach((x) => traits.push({ pts: [[x, yB], [x, y2]], c: 'parent' }));
+      cx.forEach((x, i) => traits.push({ pts: [[x, yB], [x, y2]], c: foyer(enfants[i]) ? 'foyer' : 'parent' }));
       jonctions.push([depart, yB]);
-    } else traits.push({ pts: coude(depart, haut, cx[0], y2, yB), c: 'parent' });
+    } else traits.push({ pts: coude(depart, haut, cx[0], y2, yB), c: foyer(enfants[0]) ? 'foyer' : 'parent' });
   }
   // Recadrer : tout en coordonnées positives
   const minX = Math.min(...noeuds.map((n) => n.x));
@@ -142,7 +144,7 @@ function phrases(pl: NonNullable<ReturnType<typeof calculerPlan>>) {
   return out;
 }
 
-const ECHANTILLON: Record<Trait['c'], [string, string, React.ReactNode]> = {
+const ECHANTILLON: Record<Exclude<Trait['c'], 'foyer'>, [string, string, React.ReactNode]> = {
   couple: ['Couple', 'double trait', <><line x1="2" y1="4" x2="38" y2="4" className="f-couple" /><line x1="2" y1="10" x2="38" y2="10" className="f-couple" /></>],
   passee: ['Union passée', 'double trait coupé', <><line x1="2" y1="4" x2="38" y2="4" className="f-couple passee" /><line x1="2" y1="10" x2="38" y2="10" className="f-couple passee" /></>],
   parent: ['Parent et enfant', 'trait fin, foncé', <line x1="2" y1="7" x2="38" y2="7" className="f-parent" />],
@@ -167,7 +169,7 @@ export default function MiniFromager({ personne, nom, ouvrirTout }: { personne: 
   if (err) return <p className="muted">{err}</p>;
   if (!d) return <div className="mf-carte"><div className="squel" style={{ height: 220 }} aria-hidden="true" /></div>;
   if (!pl || pl.noeuds.length < 2) return null;
-  const types = (['couple', 'passee', 'parent', 'fratrie', 'demi'] as Trait['c'][]).filter((c) => pl.traits.some((t) => t.c === c));
+  const types = (['couple', 'passee', 'parent', 'fratrie', 'demi'] as Exclude<Trait['c'], 'foyer'>[]).filter((c) => pl.traits.some((t) => t.c === c));
   const signes = pl.noeuds.filter((n) => n.p.niveau !== 'mineur' && typeof n.p.est_membre === 'boolean');
   const texte = phrases(pl);
   const premier = nom.split(' ')[0];

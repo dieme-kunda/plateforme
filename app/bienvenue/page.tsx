@@ -6,7 +6,8 @@
    modifier_personne, ajouter_parent / _conjoint / _enfant / _frere_soeur.
    N'écrit plus les anciens textes : pere, mere, conjoint, enfants, fratrie, langues, apport.
    ===================================================================== */
-import { DejaDansLArbre } from '@/components/famille/Doublons';
+import { DejaDansLArbre, useChangementFamille } from '@/components/famille/Doublons';
+import { ConjointInscrit } from '@/components/famille/Proches';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DECALOGUE, ENGAGEMENT, RUPTURES } from '@/lib/charte';
@@ -78,7 +79,9 @@ export default function Bienvenue() {
   const [sexe, setSexe] = useState('');
   const [registre, setRegistre] = useState(false);
   const [aide, setAide] = useState(false);
-  const [form, setForm] = useState<{ role: RolePersonne; initial?: Personne | null } | null>(null);
+  const [form, setForm] = useState<{ role: RolePersonne; initial?: Personne | null; prefill?: { prenom?: string; nom?: string } } | null>(null);
+  // Conjoint déjà membre (retours du 28/12, 3 h 54) : libre, en attente de sa confirmation, ou confirmé
+  const [etatConjoint, setEtatConjoint] = useState<'libre' | 'attente' | 'confirme'>('libre');
   const [perdu, setPerdu] = useState(false);
   const [lecture, setLecture] = useState(false);
   // Saisie assistée : département déduit de la ville, parrain choisi dans la liste, lieu d'un village nouveau
@@ -97,6 +100,9 @@ export default function Bienvenue() {
       setSexe((s) => s || f.moi?.sexe || ''); setRegistre(f.moi?.visibilite === 'membres');
     }
   }, [sb]);
+
+  // Un lien confirmé ailleurs (temps réel, retour sur l'écran) : la famille se recharge seule
+  useChangementFamille(chargerFiche);
 
   /* ---------- Chargement et reprise ---------- */
   useEffect(() => {
@@ -280,7 +286,7 @@ export default function Bienvenue() {
   /* ---------- Barre du bas : retour + bouton principal ---------- */
   const familleEcran = ecran === 'parents' || ecran === 'foyer';
   const vide = (ecran === 'parents' && !pere && !mere)
-    || (ecran === 'foyer' && !fiche?.conjoints.length && !fiche?.enfants.length && !fiche?.fratrie.length);
+    || (ecran === 'foyer' && etatConjoint !== 'attente' && !fiche?.conjoints.length && !fiche?.enfants.length && !fiche?.fratrie.length);
   const libelle = ecran === 'accueil' ? 'Commencer' : ecran === 'decalogue' ? 'J’ai lu, continuer'
     : ecran === 'signature' ? (signe ? 'Continuer' : 'J’accepte et je signe') : ecran === 'choix' ? 'Enregistrer mes choix'
       : familleEcran && (vide || mineur) ? 'Je le ferai plus tard' : 'Continuer';
@@ -477,8 +483,14 @@ export default function Bienvenue() {
                   onChange={(v) => { maj('parrain', v); if (parrainChoisi && v !== parrainChoisi.texte) setParrainChoisi(null); }}
                   onChoisir={(s) => { if (s.donnees?.id) setParrainChoisi({ id: s.donnees.id, texte: s.valeur }); }} />
               </Champ>)}
-            <h2 className="bv-sous">Mon village d’origine</h2>
-            <p className="small bv-pourquoi">Celui de votre père, ou celui auquel vous vous rattachez. Le registre joola est d’abord une affaire de villages.</p>
+            {p.lien === 'mariage' && signe && !mineur && (
+              <ConjointInscrit titre="Votre conjoint est-il déjà membre ?" onEtat={setEtatConjoint}
+                onVillage={(v) => { if (!String(p.village ?? '').trim()) maj('village', v); }}
+                onPasInscrit={() => { /* il sera ajouté à l'étape « Ma famille » */ }} />)}
+            <h2 className="bv-sous">{p.lien === 'mariage' ? 'Le village de votre conjoint' : 'Mon village d’origine'}</h2>
+            <p className="small bv-pourquoi">{p.lien === 'mariage'
+              ? 'Vous êtes rattaché(e) à la maison par votre conjoint : son village suffit. Votre propre village peut aller juste en dessous.'
+              : 'Celui de votre père, ou celui auquel vous vous rattachez. Le registre joola est d’abord une affaire de villages.'}</p>
             <ChoixVillage valeur={p.village ?? ''} onChange={(nom, id, lieu) => { maj('village', nom); setVillages((x) => ({ ...x, village: { id, lieu } })); }}
               aide="Tapez les premières lettres. S’il n’est pas dans la liste, gardez ce que vous avez écrit : le bureau le vérifiera." />
             <ChoixVillage valeur={p.village2 ?? ''} onChange={(nom, id, lieu) => { maj('village2', nom); setVillages((x) => ({ ...x, village2: { id, lieu } })); }} label="Un village complémentaire (facultatif)"
@@ -493,7 +505,10 @@ export default function Bienvenue() {
           {/* ===== 5. Mes parents ===== */}
           {ecran === 'parents' && (<>
             <h1 className="bv-titre">Vos parents</h1>
-            <p className="bv-lead">Pour vous retrouver dans le registre et le fromager de la famille. S’ils sont déjà membres, cochez la case et tapez leur prénom et leur nom : nous les retrouvons parmi les membres.</p>
+            {p.lien === 'mariage' ? (
+              <p className="bv-lead">Vous êtes rattaché(e) à la maison par votre conjoint : cette étape n’est pas obligatoire pour terminer. Mais votre arbre à vous compte aussi : vos parents, vos frères et vos sœurs ont leur place dans votre fromager, même s’ils ne sont pas de la famille Diémé. Ajoutez-les maintenant ou plus tard.</p>
+            ) : (
+              <p className="bv-lead">Pour vous retrouver dans le registre et le fromager de la famille. S’ils sont déjà membres, cochez la case et tapez leur prénom et leur nom : nous les retrouvons parmi les membres.</p>)}
             {!mineur && <DejaDansLArbre onRelie={chargerFiche} />}
             {mineurFamille || (['pere', 'mere'] as const).map((role) => {
               const x = role === 'pere' ? pere : mere;
@@ -518,7 +533,10 @@ export default function Bienvenue() {
             <h2 className="bv-sous">Mon conjoint</h2>
             <>
               {!!fiche?.conjoints.length && <div className="fa-grille">{fiche.conjoints.map((c) => carteFamille(c, 'conjoint', `${c.sexe === 'F' ? 'Conjointe' : 'Conjoint'}${c.qualite ? ` · ${QUALITES_COUPLE[c.qualite]?.toLowerCase()}` : ''}`))}</div>}
-              {form?.role === 'conjoint' ? formulaire('conjoint', decoupeNom(p.conjoint)) : !form && <button className="fa-ajout bv-ajout" onClick={() => setForm({ role: 'conjoint' })}>{PICTOS.anneaux}{fiche?.conjoints.length ? 'Ajouter un autre conjoint' : 'Oui, j’ajoute mon conjoint'}</button>}
+              {form?.role !== 'conjoint' && (
+                <ConjointInscrit onEtat={setEtatConjoint} onPasInscrit={(saisie) => { const [pr, ...r] = saisie.trim().split(/\s+/); setForm({ role: 'conjoint', prefill: { prenom: pr ?? '', nom: r.join(' ') } }); }} />)}
+              {form?.role === 'conjoint' ? formulaire('conjoint', form.prefill ?? decoupeNom(p.conjoint))
+                : !form && etatConjoint === 'libre' && <button className="fa-ajout bv-ajout" onClick={() => setForm({ role: 'conjoint' })}>{PICTOS.anneaux}{fiche?.conjoints.length ? 'Ajouter un autre conjoint' : 'Mon conjoint n’est pas membre : je l’ajoute'}</button>}
               {!fiche?.conjoints.length && p.conjoint && <p className="small">Vous aviez noté : « {p.conjoint} ».</p>}
             </>
             <h2 className="bv-sous">Mes enfants</h2>

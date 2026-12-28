@@ -16,7 +16,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ChoixVillage from '@/components/ChoixVillage';
 import type { Lieu } from '@/components/saisie/Recherche';
-import { ChoixAnnee, DateTrois, MOIS, Tuiles, initiales, messageErreur, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
+import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, initiales, messageErreur, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
 import { AvisDoublon, chercherDoublons, joli, signalerChangementFamille, useChangementFamille, type Doublon } from './Doublons';
 import { Avatar, ChoixPhoto } from './Photo';
 import MiniFromager from './MiniFromager';
@@ -29,7 +29,7 @@ export type Desaccord = {
 type Ligne = { action: string; par: string; le: string; champs: string[] };
 type Petit = { id: string; prenom: string | null; sexe?: 'F' | 'M' | null };
 export type FicheProcheT = Personne & {
-  niveau: string; compte: boolean; moi: boolean; ajoute_par?: string | null;
+  niveau: string; compte: boolean; moi: boolean; ajoute_par?: string | null; notre_enfant?: boolean;
   droits: { completer: boolean; ajouter: boolean; signaler_deces: boolean; trancher: boolean };
   historique: Ligne[]; desaccords: Desaccord[]; a_verifier: boolean; parents: Petit[]; conjoints: Petit[];
 };
@@ -358,24 +358,24 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
    LA FICHE D'UN PROCHE
    ===================================================================== */
 // « vous » se conjugue : « Vous avez gardé votre version », « Mamy a gardé sa version »
-const PHRASE: Record<string, (par: string, x: string, v: boolean) => string> = {
-  ajout: (par) => `Ajouté par ${par}`,
-  correction: (par, x) => `Complété par ${par}${x}`,
+const PHRASE: Record<string, (par: string, x: string, v: boolean, e: string) => string> = {
+  ajout: (par, x, v, e) => `Ajouté${e} par ${par}`,
+  correction: (par, x, v, e) => `Complété${e} par ${par}${x}`,
   proposition: (par, x, v) => `${par} ${v ? 'avez' : 'a'} proposé une autre version${x}`,
   gardee: (par, x, v) => `${par} ${v ? 'avez gardé votre' : 'a gardé sa'} version${x}`,
   acceptee: (par, x, v) => `${par} ${v ? 'avez' : 'a'} pris la proposition${x}`,
   tranchee: (par, x, v) => `La maison a tranché${v ? ' (vous)' : ` : ${par}`}${x}`,
-  reclamation: (par, x, v) => v ? 'Vous avez retrouvé votre fiche : vous la tenez vous-même' : `${par} a retrouvé sa fiche et la tient lui-même`,
+  reclamation: (par, x, v, e) => v ? 'Vous avez retrouvé votre fiche : vous la tenez vous-même' : `${par} a retrouvé sa fiche et la tient ${e ? 'elle' : 'lui'}-même`,
 };
 const qui_ = (par: string) => (par === 'vous' ? 'vous' : joli(par));
 
-export function Historique({ lignes }: { lignes: Ligne[] }) {
+export function Historique({ lignes, sexe }: { lignes: Ligne[]; sexe?: string | null }) {
   if (!lignes.length) return null;
   return (
     <ol className="pr-histo" aria-label="Qui a rempli cette fiche">
       {lignes.map((h, i) => {
         const x = h.champs?.length && h.action !== 'ajout' ? ` (${h.champs.map((c) => LIB_CHAMP[c] ?? c).join(', ')})` : '';
-        const t = (PHRASE[h.action] ?? PHRASE.correction)(qui_(h.par), x, h.par === 'vous');
+        const t = (PHRASE[h.action] ?? PHRASE.correction)(qui_(h.par), x, h.par === 'vous', sexe === 'F' ? 'e' : '');
         return <li key={i}><span>{t.charAt(0).toUpperCase() + t.slice(1)}</span><small>le {dateLongue(h.le)}</small></li>;
       })}
     </ol>
@@ -527,7 +527,8 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
 
   const pere = p?.parents.find((x) => x.sexe === 'M'); const mere = p?.parents.find((x) => x.sexe === 'F');
   const a = (l: LienProche) => () => { setMsg(null); setMode({ ajout: l }); };
-  const sous = p ? [lien, p.decede ? null : p.annee_naissance ? `né${e_(p)} en ${p.annee_naissance}` : null, p.village].filter(Boolean).join(' · ') : '';
+  // « Notre enfant » : l'enfant de mon conjoint, mot réservé à ses parents (fiche_proche ne le dit qu'à eux)
+  const sous = p ? [p.notre_enfant ? 'Notre enfant' : null, lien, p.decede ? null : p.annee_naissance ? `né${e_(p)} en ${p.annee_naissance}` : null, p.village].filter(Boolean).join(' · ') : '';
   return (
     <Feuille titre={titre} fermer={onFermer}>
       {err && <p className="erreur" role="alert">{err}</p>}
@@ -579,7 +580,7 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
                 {onVoirFromager && !p.moi && <li><button type="button" onClick={() => { onFermer(); onVoirFromager({ id: p.id, nom }); }}><Ico d="M3.5 9.2C3.5 6.6 7.3 4.5 12 4.5s8.5 2.1 8.5 4.7c0 1-.9 1.6-2.4 1.6H5.9c-1.5 0-2.4-.6-2.4-1.6zM12 10.8v8" /><span>Voir son fromager</span></button></li>}
                 {p.droits.signaler_deces && <li><button type="button" onClick={() => { setMsg(null); setMode('deces'); }}><Ico d="M12 4v16M7 9h10" /><span>Signaler un décès<small>La maison appelle la famille, puis l’inscrit.</small></span></button></li>}
               </ul>)}
-            {p.historique.length > 0 && (<section aria-labelledby="pr-h-t"><h3 className="pr-h3" id="pr-h-t">Qui a rempli cette fiche</h3><Historique lignes={p.historique} /></section>)}
+            {p.historique.length > 0 && (<section aria-labelledby="pr-h-t"><h3 className="pr-h3" id="pr-h-t">Qui a rempli cette fiche</h3><Historique lignes={p.historique} sexe={p.sexe} /></section>)}
             {p.niveau !== 'mineur' && <MiniFromager personne={p.id} nom={nom} />}
           </>)}
         </div>)}
@@ -618,4 +619,57 @@ export function MesDesaccords({ onOuvrir }: { onOuvrir?: (id: string) => void })
         </div>))}
     </section>
   );
+}
+
+/* =====================================================================
+   CONJOINT DÉJÀ INSCRIT (retours du président, 28/12, 3 h 54)
+   « Elle a dit que c'est la bonne personne : elle n'a plus rien à remplir pour son mari, et elle avance. »
+   Une demande de lien (demander_rattachement), rien d'autre. Le lien reste « en attente » jusqu'à la confirmation ;
+   l'inscription continue. À la confirmation, les fiches que chacun avait saisies pour l'autre sont réunies (base).
+   ===================================================================== */
+type Ratt = { id: string; vers?: string; relation: string; statut: string; le: string };
+export function ConjointInscrit({ onVillage, onPasInscrit, onEtat, titre = 'Votre conjoint est-il déjà membre ?' }: {
+  onVillage?: (village: string) => void; onPasInscrit?: (saisie: string) => void; onEtat?: (e: 'libre' | 'attente' | 'confirme') => void; titre?: string;
+}) {
+  const sb = sbClient();
+  const [fam, setFam] = useState<Fiche | null>(null);
+  const [choix, setChoix] = useState<{ cible: any; numero: string }>({ cible: null, numero: '' });
+  const [err, setErr] = useState(''); const [envoi, setEnvoi] = useState(false);
+  const charger = useCallback(async () => { const { data } = await sb.rpc('ma_fiche_famille'); if (data) setFam(data as Fiche); }, [sb]);
+  useEffect(() => { charger(); }, [charger]);
+  useChangementFamille(charger);
+  const membre = (fam?.conjoints ?? []).find((c) => c.est_membre && !c.decede);
+  const attente = ((fam?.rattachements?.envoyees ?? []) as Ratt[]).find((r) => r.relation === 'conjoint' && r.statut === 'en_attente');
+  const etat: 'libre' | 'attente' | 'confirme' = membre ? 'confirme' : attente ? 'attente' : 'libre';
+  const avant = useRef(etat);
+  useEffect(() => { onEtat?.(etat); if (avant.current === 'attente' && etat === 'confirme') signalerChangementFamille(); avant.current = etat; }, [etat]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Filet si le temps réel est coupé : on regarde de temps en temps tant que l'on attend
+  useEffect(() => { if (etat !== 'attente') return; const t = setInterval(charger, 30000); return () => clearInterval(t); }, [etat, charger]);
+  const envoyer = async () => {
+    setErr('');
+    if (!choix.cible && !/^DK-\d{4}-\d{3,5}$/i.test(choix.numero.trim())) return setErr('Tapez son prénom et son nom, puis touchez la bonne personne dans la liste (ou son numéro DK-…).');
+    setEnvoi(true);
+    const { error } = await sb.rpc('demander_rattachement', choix.cible ? { p_relation: 'conjoint', p_cible: choix.cible.id }
+      : { p_relation: 'conjoint', p_numero_membre: choix.numero.trim().toUpperCase() });
+    setEnvoi(false);
+    if (error) return setErr(messageErreur(error));
+    if (choix.cible?.village) onVillage?.(choix.cible.village);
+    await charger();
+  };
+  if (!fam) return null;
+  if (membre) return <p className="pr-confirme" role="status"><i aria-hidden="true" />{nomDe(membre)} a confirmé : vous êtes reliés. Votre fromager est à jour.</p>;
+  if (attente) return (
+    <div className="pr-conjoint">
+      <p className="pr-attente" role="status"><i aria-hidden="true" />{joli(attente.vers) || 'Votre conjoint'} : en attente de sa confirmation.</p>
+      <p style={{ margin: 0 }}>Vous n’avez rien d’autre à remplir pour {joli(attente.vers)?.split(' ')[0] || 'lui'}. Continuez votre inscription : dès qu’il confirme, vous êtes reliés et votre fromager se met à jour tout seul.</p>
+      <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={async () => { await sb.rpc('annuler_rattachement', { p_demande: attente.id }); charger(); }}>Ce n’est pas la bonne personne : annuler</button>
+    </div>);
+  return (
+    <div className="pr-conjoint">
+      <h3>{titre}</h3>
+      <p style={{ margin: 0 }} className="muted">Retrouvez-le : vous n’aurez rien à ressaisir pour lui, ses informations sont déjà dans la maison.</p>
+      <ChercherProche valeur={choix} erreur={err} onChange={(v) => { setChoix(v); setErr(''); }}
+        libellePasInscrit="Il n’est pas encore membre : je l’ajoute" onPasInscrit={(s) => onPasInscrit?.(s)} />
+      <div className="pr-actions"><button type="button" className="btn" disabled={envoi || (!choix.cible && !choix.numero.trim())} onClick={envoyer}>{envoi ? 'Un instant…' : 'C’est mon conjoint'}</button></div>
+    </div>);
 }

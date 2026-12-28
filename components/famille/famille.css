@@ -441,3 +441,16 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-legende-signes i.famille { border: 2px solid var(--bronze-texte); }
 .fa-carte-gestes { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 @media (prefers-reduced-motion: reduce) { .pr-voile, .pr-barre i { animation: none !important; transition: none !important; } }
+
+/* Retours du 28/12, 3 h 54 : « en attente de confirmation » (sans bouton), conjoint déjà inscrit, notre enfant */
+.pr-attente { margin: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-champ, 14px); background: var(--mil-fond); color: var(--mil); }
+.pr-attente i { width: 10px; height: 10px; border-radius: 50%; background: var(--mil); flex: none; animation: pr-pouls 1.6s ease-in-out infinite; }
+@keyframes pr-pouls { 50% { opacity: .35; } }
+.pr-confirme { margin: 0; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-champ, 14px); background: var(--riziere-fond); color: var(--riziere); }
+.pr-confirme i { width: 10px; height: 10px; border-radius: 50%; background: var(--riziere); flex: none; }
+.pr-conjoint { display: grid; gap: 12px; padding: 16px; border-radius: var(--r-carte, 20px); background: var(--blanc); box-shadow: var(--ombre-1); }
+.pr-conjoint h3 { margin: 0; font: 700 var(--t-fort)/1.25 var(--f-titre); color: var(--nuit); }
+.pr-notre { background: var(--riziere-fond); color: var(--riziere); }
+.f-foyer { stroke: var(--fil-couple-foyer, var(--bronze)); stroke-width: 3; stroke-dasharray: 7 5; }
+.fa-arbre-svg path.foyer { stroke-dasharray: .035 .025; stroke-dashoffset: 0; stroke-width: 3; animation: apparait .6s both .3s; }
+@media (prefers-reduced-motion: reduce) { .pr-attente i { animation: none; } }
