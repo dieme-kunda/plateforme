@@ -13,11 +13,12 @@
  *              - les réponses et suites d'une demande, le compte (demandes), la famille, le pôle et le bureau (equipe),
  *                l'engagement bénévole ;
  *              - les rappels (tout type qui contient « rappel » : rappel du jour même, visite, demande) ;
- *              - les activités qui changent pour la personne (annulée, inscription, accompagnement).
- *   'normal' = ce qui peut attendre (résumés) :
+ *              - les activités (nouvelle activité, annulée, inscription, accompagnement), les annonces de la maison et
+ *                « Pour vous » : décision du président du 28/12 (« Tout sonne tout de suite ») — si elles partent tout de suite,
+ *                elles doivent aussi sonner sur iPhone (en 'normal', l'iPhone les range sans son).
+ *   'normal' = ce qui peut attendre :
  *              - le résumé de nuit et tout résumé (catégorie resume, type resume.*) ;
- *              - les annonces générales et « Pour vous » (annonces, ressources) ;
- *              - une nouvelle activité publiée, un nouveau membre (ce sont des nouvelles, pas des alertes).
+ *              - un nouveau membre (une nouvelle pour l'équipe, pas une alerte ; par défaut au résumé).
  *   Dans le doute : 'normal' (une sonnerie inutile fait couper les notifications).
  * Les heures calmes, le plafond du jour et les catégories coupées sont décidés AVANT, par la base (_notif_trier) : cette règle ne
  * change jamais QUI reçoit ni QUAND, seulement la façon dont le téléphone présente ce qui part.
@@ -26,9 +27,9 @@ export type UrgencePush = 'high' | 'normal';
 
 type Notif = { type?: string | null; categorie?: string | null; priorite?: number | null; urgente?: boolean | null };
 
-const SONNE = new Set(['messages', 'demandes', 'famille', 'equipe', 'engagement', 'activites']);
-const RESUME = new Set(['resume', 'annonces', 'ressources']);
-const NOUVELLES = new Set(['activite.publiee', 'membre.nouveau', 'publication.nouvelle']);
+const SONNE = new Set(['messages', 'demandes', 'famille', 'equipe', 'engagement', 'activites', 'annonces', 'ressources']);
+const RESUME = new Set(['resume']);
+const NOUVELLES = new Set(['membre.nouveau']);
 
 export function urgencePush(n: Notif): UrgencePush {
   const type = n.type ?? '';
