@@ -25,8 +25,9 @@ export default function Argent({ dossier, recharger }: { dossier: R; recharger: 
     if (error) { toast(msg(error), { type: 'err' }); return; }
     recharger();
   };
-  // Disponible = ce que la maison a en main (l'argent remis directement à la famille n'est pas dans la caisse ; même règle que la base)
-  const dispo = (c: R) => Number(c.entrees) - Number(c.remis_famille ?? 0) - Number(c.sorties);
+  // Disponible = ce que la maison a en main (l'argent remis directement à la famille n'est pas dans la caisse), moins les
+  // sorties en attente de décision : exactement le « Il reste … » de deuil_noter_sortie (vérif. intégration V9 2)
+  const dispo = (c: R) => Number(c.entrees) - Number(c.remis_famille ?? 0) - Number(c.sorties) - Number(c.en_attente ?? 0);
   const total = caisses.reduce((s, c) => s + dispo(c), 0);
   return (
     <div className="ad-pile">
@@ -38,7 +39,7 @@ export default function Argent({ dossier, recharger }: { dossier: R; recharger: 
             <article key={c.id} className="dl-caisse">
               <h3>{c.libelle}</h3>
               <p className="dl-caisse-solde">{eurD(dispo(c))}</p>
-              <p className="small">{eurD(c.entrees)} reçus{c.enveloppes ? ` (dont ${c.enveloppes} enveloppe${c.enveloppes > 1 ? 's' : ''})` : ''} · {eurD(c.sorties)} sortis{Number(c.en_attente) ? ` · ${eurD(c.en_attente)} en attente de décision` : ''}{Number(c.remis_famille) ? ` · dont ${eurD(c.remis_famille)} remis directement à la famille (pas dans la caisse)` : ''}</p>
+              <p className="small">{eurD(c.entrees)} reçus{c.enveloppes ? ` (dont ${c.enveloppes} enveloppe${c.enveloppes > 1 ? 's' : ''})` : ''}{Number(c.remis_famille) ? `, dont ${eurD(c.remis_famille)} remis directement à la famille (pas dans la caisse)` : ''} · {eurD(c.sorties)} sortis{Number(c.en_attente) ? ` · ${eurD(c.en_attente)} en attente de décision (déjà retirés du disponible)` : ''}</p>
               {treso && <span className="dl-caisse-actions">
                 <button type="button" className="btn sm" onClick={() => setEntree(c)}><Ico n="plus" taille={20} /> Noter une entrée</button>
                 <button type="button" className="btn o sm" onClick={() => setSortie(c)}>Noter une sortie</button></span>}
