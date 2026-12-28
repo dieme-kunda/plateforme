@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { nomCourt, usePolesCouleurs, type R } from '@/components/activites/commun';
 import { lienActu, trierUne, type Actu } from '@/components/actualites/actualites';
-import Affiche, { afficheValidee } from '@/components/affiches/Affiche';
+import { AfficheCadre, afficheValidee } from '@/components/affiches/Affiche';
 import VisuelMarque from '@/components/VisuelMarque';
 import { Avatar as AvatarPhoto } from '@/components/famille/Photo';
 import { initialesDe, Picto, teinteDe } from './base';
@@ -67,8 +67,8 @@ export function UneEspace({ liste, ouvrirEvenement, ouvrirOffre, ouvrirAnnonce }
               : !l && it.genre === 'annonce' && ouvrirAnnonce ? { t: 'Lire l’annonce', f: () => ouvrirAnnonce(it.src) } : null;
           return (
             <article key={it.cle} className="une avec-photo" aria-label={`${k + 1} sur ${vus.length} : ${it.titre}`}>
-              {/* Même visuel que la page Actualités : affiche validée, sinon vraie photo, sinon visuel de marque */}
-              {it.genre === 'evenement' && afficheValidee(it.src) ? <div className="une-affiche"><Affiche a={it.src.affiche} e={it.src as any} /></div>
+              {/* Même visuel que la page Actualités : affiche validée (entière, centrée sur sa couleur, comme les cartes d'activité), sinon vraie photo, sinon visuel de marque ; tous en 180 px */}
+              {it.genre === 'evenement' && afficheValidee(it.src) ? <div className="une-affiche"><AfficheCadre e={it.src as any} /></div>
                 : it.image ? <img src={it.image} alt="" loading={k ? 'lazy' : 'eager'} decoding="async" />
                   : <div className="une-marque"><VisuelMarque pole={pole ? nomCourt(pole.nom) : null} couleur={pole?.couleur} date={it.quand} demo={it.demo} /></div>}
               <div className="une-corps">
