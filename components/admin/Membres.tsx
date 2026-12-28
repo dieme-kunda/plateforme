@@ -11,6 +11,7 @@ import { FORMULES, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, TON_STATUT, FONCTIO
 import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, correspond, estCotisant, etatCarte, eur, exporterCsv, initiales, messageErreur, nomDe, useAdmin, type R } from './outils';
 import { phraseJournal, useNomsJournal } from './Journal';
 import DoublonsArbre from './Doublons';
+import DesaccordsFiches from './DesaccordsFiches';
 import { toast } from '@/components/Toast';
 import { confirmer } from '@/components/Confirmer';
 import { CarteSuppression, resumeDeces } from './DecesSignales';
@@ -87,6 +88,7 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
         </section>)}
       <MembreSansEmail ouverte={sansEmail} fermer={() => setSansEmail(false)} />
       <DoublonsArbre />
+      <DesaccordsFiches />
       <input className="input ad-grande-recherche" type="search" placeholder="Rechercher un nom, un téléphone, un numéro, une ville…" value={q}
         onChange={(e) => { setQ(e.target.value); setN(50); }} aria-label="Rechercher un membre" />
       <Puces<Filtre> label="Filtrer les membres" valeur={filtre} changer={(f) => { setFiltre(f); setN(50); }} options={[

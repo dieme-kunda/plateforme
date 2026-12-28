@@ -61,7 +61,7 @@ export function manquesPersonne(p?: Personne | null): string[] {
   const m: string[] = [];
   if (!p.activite) m.push('situation');
   if (!p.village_id) m.push('village');
-  if (!p.telephone && !p.mineur) m.push('coordonnées');
+  // famille_proches (28/12) : jamais de relance pour le téléphone ou l'e-mail d'un proche (seulement avec son accord)
   return m;
 }
 export type Rattachement = { id: string; de?: string; vers?: string; relation: string; message?: string | null; statut: string; le: string };
@@ -455,6 +455,8 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     membre: false, numero: '', cible: null as Proche | null,
     // « Cette personne a-t-elle moins de 18 ans ? » quand aucune date ni année n'est connue
     mineurDeclare: (initial?.mineur_declare ?? null) as boolean | null,
+    // famille_proches (28/12) : le téléphone et l'e-mail d'un proche seulement avec son accord
+    accordCoord: !!(initial?.telephone || initial?.email),
   }));
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [errG, setErrG] = useState('');
@@ -515,7 +517,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     if (role === 'fratrie' && creation && !f.memePere && !f.memeMere) e.parents = 'Choisissez au moins un parent en commun.';
     if (f.accordOrigine && !f.origine) e.origine = 'Choisissez Joola ou Autre, ou décochez l’accord.';
     if (role === 'enfant' && creation && f.filiation !== 'moi' && !f.autreParent) e.filiation = 'Touchez le conjoint concerné.';
-    if (voirCoordonnees && f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Cette adresse e-mail ne semble pas complète.';
+    if (voirCoordonnees && f.accordCoord && f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Cette adresse e-mail ne semble pas complète.';
     return e;
   };
 
@@ -548,7 +550,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       if (voirMetier) { d.metier = f.metier.trim(); if (d.metier && d.metier !== (initial?.metier ?? '')) noterSiHorsListe('metier', d.metier); }
       if (voirLogement) d.logement = f.logement;
     }
-    if (voirCoordonnees) { d.telephone = f.telephone.trim(); d.email = f.email.trim(); d.ville = f.ville.trim(); }
+    if (voirCoordonnees) { d.telephone = f.accordCoord ? f.telephone.trim() : ''; d.email = f.accordCoord ? f.email.trim() : ''; d.ville = f.ville.trim(); }
     if (voirScolarite) { d.classe = f.classe.trim(); d.etablissement = f.etablissement.trim(); d.besoins_codes = f.besoins; }
     d.decede = f.decede;
     d.annee_deces = f.decede ? f.anneeD : null;
@@ -809,10 +811,12 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
         <details className="fa-bloc" open={ouvert(initial?.telephone, initial?.email, initial?.ville, estParent && initial?.pays_residence) || undefined}>
           <summary><b>Coordonnées</b><span>Pour la prévenir d’un événement ou d’un deuil (pôles Solidarité et Communication). Jamais montrées aux autres membres.</span></summary>
           <div className="fa-bloc-corps">
-            <div className="grille2">
+            <label className="coche"><input type="checkbox" checked={f.accordCoord} onChange={(e) => maj('accordCoord', e.target.checked)} />
+              <span>Cette personne est d’accord pour que la maison ait son téléphone et son e-mail</span></label>
+            {f.accordCoord && <div className="grille2">
               <Champ label="Téléphone" facultatif><input className="input" type="tel" inputMode="tel" maxLength={30} value={f.telephone} onChange={(e) => maj('telephone', e.target.value)} placeholder="06 12 34 56 78" /></Champ>
               <Champ id={`${uid}-em`} label="E-mail" facultatif erreur={errs.email}><input className="input" type="email" inputMode="email" maxLength={120} value={f.email} onChange={(e) => maj('email', e.target.value)} aria-invalid={!!errs.email || undefined} /></Champ>
-            </div>
+            </div>}
             <Champ label="Ville" facultatif><ChampSuggestions valeur={f.ville} maxLength={80} onChange={(v) => maj('ville', v)} chercher={chercherVilles} placeholder="Par exemple : Montreuil, Ziguinchor" label="Ville" />
               {moi?.ville && !f.ville.trim() && (role === 'enfant' || role === 'conjoint' || role === 'fratrie') && (
                 <div className="sa-raccourci"><button type="button" className="puce-choix" onClick={() => maj('ville', moi.ville)}>Vit avec moi : {moi.ville}</button></div>)}

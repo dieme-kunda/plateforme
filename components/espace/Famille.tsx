@@ -14,14 +14,17 @@ import type { Aller, Lignee, R } from './base';
 /* ================================================================ Ma famille, répertoire */
 export function OngletFamille({ p, ouvrir, aller }: { p: R; ouvrir?: string | null; aller: Aller }) {
   const [vue, setVue] = useState<'liste' | 'fromager'>('liste');
+  // « Voir son fromager » depuis la fiche d'un proche : le fromager s'ouvre sur lui
+  const [centre, setCentre] = useState<{ id: string; nom: string } | null>(null);
   return (
     <div className="es-pile">
       <div className="es-titre es-titre-l"><h2>Ma famille</h2>
         <div className="puces" role="group" aria-label="Affichage">
           <button type="button" className="puce-choix" aria-pressed={vue === 'liste'} onClick={() => setVue('liste')}>Liste</button>
-          <button type="button" className="puce-choix" aria-pressed={vue === 'fromager'} onClick={() => setVue('fromager')}>Fromager</button>
+          <button type="button" className="puce-choix" aria-pressed={vue === 'fromager'} onClick={() => { setCentre(null); setVue('fromager'); }}>Fromager</button>
         </div></div>
-      {vue === 'liste' ? <Famille profil={p} ouvrir={ouvrir} /> : <Arbre onMembre={(x, nom) => aller('repertoire', { personne: { id: x.id, nom } })} />}
+      {vue === 'liste' ? <Famille profil={p} ouvrir={ouvrir} voirFromager={(x) => { setCentre(x); setVue('fromager'); }} />
+        : <Arbre key={centre?.id ?? 'moi'} depart={centre} onMembre={(x, nom) => aller('repertoire', { personne: { id: x.id, nom } })} />}
     </div>
   );
 }
@@ -69,7 +72,7 @@ export function CompleterFiche({ p, aller }: { p: R; aller: Aller }) {
     fam.conjoints.filter(vivant).forEach((c) => {
       const qui = c.sexe === 'F' ? 'votre conjointe' : 'votre conjoint';
       famille(!!c.activite, `Ajouter la situation de ${qui}`, c.id);
-      famille(!!(c.telephone || c.email), `Ajouter les coordonnées de ${qui}`, c.id);
+      // famille_proches (28/12) : plus de relance pour le téléphone d'un proche (seulement avec son accord)
     });
     fam.enfants.filter(vivant).forEach((e) => {
       const nom = e.prenom || 'votre enfant';
