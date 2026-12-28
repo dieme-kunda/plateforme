@@ -1,0 +1,42 @@
+/* Coquille du nouveau back-office (développeur B). La mise en page (barre latérale ≥ 980 px, barre basse, en-tête collant)
+   reste celle de app/admin/admin.css (.ad, .ad-cote, .ad-haut-bo, .ad-bas), déjà au dessin V9 des maquettes. */
+
+/* Menu de la personne */
+.bo-menu-moi { position: relative; }
+.bo-menu-moi-bouton { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px; border: 0; border-radius: 14px; background: none;
+  color: var(--encre); font: inherit; text-align: left; cursor: pointer; }
+.bo-menu-moi-bouton:hover { background: var(--kapok); }
+.bo-menu-moi-bouton .txt { flex: 1; }
+.bo-menu-moi-bouton b { display: block; font-weight: 700; line-height: 1.2; }
+.bo-menu-moi-bouton small { display: block; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.3; }
+.bo-menu-moi-bouton .chev { color: var(--encre-2); transition: transform var(--m-court); }
+.bo-menu-moi-bouton[aria-expanded=true] .chev { transform: rotate(180deg); }
+.bo-menu-moi-liste { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 50; list-style: none; margin: 0; padding: 6px; background: var(--blanc);
+  border: 1px solid var(--trait); border-radius: 16px; box-shadow: var(--ombre-2); display: grid; gap: 2px; }
+.bo-menu-moi-entree { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 12px; background: none;
+  color: var(--encre); font: 600 var(--t-texte)/1.2 var(--f-texte); text-align: left; text-decoration: none; cursor: pointer; }
+.bo-menu-moi-entree:hover, .bo-menu-moi-entree[aria-current=page] { background: var(--banco); color: var(--nuit); }
+.bo-menu-moi-entree .bo-i { color: var(--nuit); }
+.bo-menu-moi-entree .ad-compte { margin-left: auto; }
+
+/* Recherche unique */
+.bo-recherche { position: relative; flex: 1; min-width: 0; }
+.bo-recherche-dos { position: absolute; z-index: 45; left: 0; top: calc(100% + 6px); display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px;
+  border: 1.5px solid var(--nuit); border-radius: var(--r-champ); background: var(--blanc); color: var(--nuit); font: 700 var(--t-texte)/1.2 var(--f-texte); box-shadow: var(--ombre-2); cursor: pointer; }
+.bo-recherche-dos:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }
+
+/* Réglages de la maison */
+.bo-maison-groupe { margin-top: 22px; }
+.bo-maison-groupe h2 { margin: 0 0 4px; font: 680 var(--t-fort)/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.bo-maison-groupe ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.bo-maison-lien { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border: 1px solid var(--trait); border-radius: var(--r-champ);
+  background: var(--blanc); color: var(--encre); font: 600 var(--t-texte)/1.25 var(--f-texte); text-align: left; cursor: pointer; }
+.bo-maison-lien:hover { border-color: var(--trait-fort); background: var(--kapok); }
+.bo-maison-lien:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }
+.bo-maison-lien > .bo-i:first-child { color: var(--nuit); }
+.bo-maison-lien span:not(.ad-compte):not(.sr) { flex: 1; }
+.bo-maison-lien .chev { color: var(--encre-2); }
+
+/* Plus (téléphone) */
+.bo-plus { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; }
+.bo-plus-titre { margin: 8px 0 8px; font: 700 var(--t-meta)/1.3 var(--f-texte); color: var(--bronze-texte); text-transform: none; }
