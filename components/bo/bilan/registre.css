@@ -10,6 +10,7 @@
 
 .rg-liste { margin-top: 20px; }
 .rg-liste-tete { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.rg-note { margin: 4px 0 0; }
 .rg-liste-tete h2 { margin: 0; font: 700 var(--t-fort)/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
 .rg-titre { font-weight: 700; color: var(--nuit); line-height: 1.3; overflow-wrap: anywhere; }
 a.rg-titre { text-decoration: none; }
@@ -49,7 +50,10 @@ a.rg-titre:focus-visible, .rg-carte:focus-visible { outline: 3px solid var(--bo-
   .rg-table tr.annulee .rg-titre { text-decoration: line-through; text-decoration-thickness: 1.5px; }
   .rg-table .n { text-align: right; white-space: nowrap; }
   .rg-table td.n b { font-size: var(--t-texte); color: var(--nuit); }
-  .rg-table td.d { white-space: nowrap; color: var(--bronze-texte); font-weight: 600; }
-  .rg-table td:nth-child(2) { min-width: 240px; }
-  .rg-table .rg-pres small { white-space: normal; max-width: 170px; margin-left: auto; }
+  .rg-table td.d { min-width: 112px; max-width: 150px; color: var(--bronze-texte); font-weight: 600; }
+  .rg-table td:nth-child(2) { min-width: 200px; }
+  .rg-table td:nth-child(3) { min-width: 120px; max-width: 170px; }
+  .rg-table th, .rg-table td { padding-left: 12px; padding-right: 12px; }
+  .rg-table .rg-pres { min-width: 118px; }
+  .rg-table .rg-pres small { white-space: normal; }
 }

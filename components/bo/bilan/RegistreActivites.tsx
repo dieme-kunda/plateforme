@@ -41,16 +41,21 @@ const STATUT: Record<Statut, [string, string, string]> = {   // mot, ton (cg-eta
 
 const pl = (n: number, un: string, plusieurs: string) => `${n} ${n > 1 ? plusieurs : un}`;
 const jourCourt = (j: string, annee = false) => dateDe(j).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', ...(annee ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+const jourSeul = (j: string) => dateDe(j).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 /** « sam. 14 nov. » ; plusieurs séances : « 3 séances, du sam. 10 oct. au sam. 24 oct. ». */
 export function datesRegistre(l: Pick<LigneRegistre, 'jours' | 'debut'>): string {
   const j = l.jours?.length ? l.jours : [l.debut.slice(0, 10)];
   if (j.length === 1) return jourCourt(j[0]);
-  return `${j.length} séances, du ${jourCourt(j[0])} au ${jourCourt(j[j.length - 1])}`;
+  return `${j.length} séances, du ${jourSeul(j[0])} au ${jourSeul(j[j.length - 1])}`;
 }
 const val = (m: Masque | undefined) => (m == null ? '0' : m.valeur == null ? m.texte : String(m.valeur));
+/** « 0 famille », « 1 famille », « moins de 3 familles », « 4 familles ». */
+const familles = (m: Masque | undefined) => `${val(m)} ${m?.valeur != null && m.valeur <= 1 ? 'famille' : 'familles'}`;
 const taux = (t: number | null | undefined) => (t == null ? '—' : `${t} %`);
 const tauxGlobal = (t: Pick<Totaux, 'inscrits' | 'venus_inscrits'>) => (t.inscrits > 0 ? Math.round((100 * t.venus_inscrits) / t.inscrits) : null);
 const nombre = (n: number | null | undefined) => (n == null ? '—' : String(n));
+/** Pas encore commencée ou annulée : ni taux ni équipe (ce serait un faux 0). */
+const compte = (l: LigneRegistre) => !l.demo && l.statut !== 'annulee' && !(l.statut === 'a_venir' && !l.presents);
 
 function EtatLigne({ l }: { l: LigneRegistre }) {
   if (l.demo) return <span className="etq-demo">Démo</span>;
@@ -59,11 +64,11 @@ function EtatLigne({ l }: { l: LigneRegistre }) {
 }
 
 /** Présents : le chiffre, « dont N sans billet », et pour plusieurs séances le cumul des journées. */
-function Presents({ l }: { l: LigneRegistre }) {
+function Presents({ l, mot }: { l: LigneRegistre; mot?: boolean }) {
   if (l.demo || l.presents == null) return <>—</>;
-  if (l.statut === 'a_venir' && !l.presents) return <span className="rg-attente">pas encore</span>;
+  if (l.statut === 'a_venir' && !l.presents) return <span className="rg-attente">{mot ? 'présents : pas encore' : 'pas encore'}</span>;
   return (
-    <><b>{l.presents}</b>
+    <><b>{l.presents}</b>{mot ? ` présent${l.presents > 1 ? 's' : ''}` : null}
       {(l.sans_billet ?? 0) > 0 && <small> dont {l.sans_billet} sans billet</small>}
       {l.seances > 1 && l.presences != null && <small> · {pl(l.presences, 'présence', 'présences')} en tout</small>}</>);
 }
@@ -169,7 +174,7 @@ function Registre() {
           <p className="evo bronze">{t.passees} passée{t.passees > 1 ? 's' : ''} ou en cours, {t.a_venir} à venir</p></div>
         <div className="bl-k"><b>{t.presents}</b><p className="lib">{t.presents > 1 ? 'présents' : 'présent'}</p>
           <p className="evo riz">{t.sans_billet > 0 ? `dont ${t.sans_billet} sans billet` : 'tous avec un billet ou sur la feuille'}</p></div>
-        <div className="bl-k"><b>{t.personnes_reconnues}</b><p className="lib">{t.personnes_reconnues > 1 ? 'personnes différentes' : 'personne'}</p>
+        <div className="bl-k"><b>{t.personnes_reconnues}</b><p className="lib">{t.personnes_reconnues > 1 ? 'personnes différentes' : 'personne reconnue'}</p>
           <p className="evo riz">{t.sans_nom > 0 ? `et ${pl(t.sans_nom, 'présence sans nom', 'présences sans nom')}` : 'toutes reconnues'}</p></div>
         <div className="bl-k"><b>{val(t.familles)}</b><p className="lib">familles</p><p className="evo bronze">foyers de l’arbre, sous 3 le nombre est caché</p></div>
       </div>
@@ -192,7 +197,7 @@ function Registre() {
                 <span>{p.nom}</span>
                 <span className="piste" aria-hidden="true"><i style={{ width: `${Math.round((p.presents / maxPole) * 100)}%` }} /></span>
                 <span className="v">{pl(p.presents, 'présent', 'présents')}</span>
-                <span className="rg-detail">{pl(p.activites, 'activité', 'activités')} · {pl(p.personnes_reconnues, 'personne', 'personnes')} · {val(p.familles)} {p.familles?.valeur === 1 ? 'famille' : 'familles'}
+                <span className="rg-detail">{pl(p.activites, 'activité', 'activités')} · {pl(p.personnes_reconnues, 'personne', 'personnes')} · {familles(p.familles)}
                   {' '}· équipe {p.benevoles}{fin && p.recettes != null ? ` · ${eurosCentimes(p.recettes)}` : ''}</span>
               </li>))}
           </ul>
@@ -200,7 +205,11 @@ function Registre() {
 
       <section className="rg-liste" aria-labelledby={`${id}-li`}>
         <div className="rg-liste-tete">
-          <h2 id={`${id}-li`} className="bl-h2">Les activités de {r.annee} <span className="cg-compteur">{reelles.length}</span></h2>
+          <div>
+            <h2 id={`${id}-li`} className="bl-h2">Les activités de {r.annee} <span className="cg-compteur">{t.activites}</span></h2>
+            {r.lignes.length > t.activites && <p className="bo-meta rg-note">{[r.lignes.some((l) => l.statut === 'annulee' && !l.demo) ? 'Les activités annulées' : '', r.lignes.some((l) => l.demo) ? 'la démo' : '']
+              .filter(Boolean).join(' et ').replace(/^l/, 'L')} : {r.lignes.filter((l) => l.demo || l.statut === 'annulee').length > 1 ? 'montrées' : 'montrée'} sans être comptée{r.lignes.filter((l) => l.demo || l.statut === 'annulee').length > 1 ? 's' : ''}.</p>}
+          </div>
           <button type="button" className="bo-btn contour petit" onClick={exporter} disabled={!reelles.length}><Icone n="tableau" />Exporter (tableur)</button>
         </div>
         {r.lignes.length === 0 ? <p className="bo-meta bl-vide">Aucune activité en {r.annee}{nomPole ? ` pour ${nomPole}` : ''}.</p> : (<>
@@ -222,8 +231,8 @@ function Registre() {
                     <td>{l.pole ?? 'Le gouvernement'}</td>
                     <td className="n">{nombre(l.inscrits)}</td>
                     <td className="n rg-pres"><Presents l={l} /></td>
-                    <td className="n">{l.demo ? '—' : taux(l.taux)}</td>
-                    <td className="n">{nombre(l.benevoles)}</td>
+                    <td className="n">{compte(l) ? taux(l.taux) : '—'}</td>
+                    <td className="n">{compte(l) ? nombre(l.benevoles) : '—'}</td>
                     <td className="n">{r.heures_reliees ? nombre(l.heures) : '—'}</td>
                     {fin && <td className="n">{l.recettes == null ? '—' : eurosCentimes(l.recettes)}</td>}
                   </tr>))}
@@ -241,9 +250,9 @@ function Registre() {
                   {!l.demo && (
                     <span className="rg-chiffres">
                       <span><b>{nombre(l.inscrits)}</b> inscrits</span>
-                      <span className="rg-pres"><Presents l={l} />{l.presents != null && !(l.statut === 'a_venir' && !l.presents) ? ' présents' : ''}</span>
-                      <span><b>{taux(l.taux)}</b> des inscrits</span>
-                      <span>équipe <b>{nombre(l.benevoles)}</b></span>
+                      {l.statut !== 'annulee' && <span className="rg-pres"><Presents l={l} mot /></span>}
+                      {compte(l) && <span><b>{taux(l.taux)}</b> des inscrits venus</span>}
+                      {compte(l) && <span>équipe à l’accueil <b>{nombre(l.benevoles)}</b></span>}
                       {fin && l.recettes != null && <span><b>{eurosCentimes(l.recettes)}</b></span>}
                     </span>)}
                   {l.demo && <span className="rg-sous">Démo : jamais comptée dans les chiffres.</span>}

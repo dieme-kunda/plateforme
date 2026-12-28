@@ -100,7 +100,8 @@ export function ActivitesDossier({ activites, personneId }: { activites: NonNull
       if (!error && Array.isArray(data)) setVenues(new Map((data as Venue[]).map((v) => [v.evenement_id, v])));
     });
   }, [sb, personneId]);
-  const venu = (a: (typeof activites)[number]) => venues?.get(a.evenement_id)?.venu ?? a.present;
+  // Lot en base : sa réponse fait foi (un brouillon n'y est pas : pas de présence) ; sinon l'indication d'avant
+  const venu = (a: (typeof activites)[number]) => (venues ? !!venues.get(a.evenement_id)?.venu : !!a.present);
   const nbVenues = new Set(activites.filter((a) => !a.annulee && venu(a)).map((a) => a.evenement_id)).size;
   return (
     <>
