@@ -7,7 +7,7 @@
  * Nœuds neutres (kapok), noms complets jamais tronqués, défunt en banco avec « décédé » écrit.
  * Données : arbre(p_personne, 1, false), la même lecture que « Ouvrir tout son fromager » ; la base filtre ce que chacun voit
  * et ne renvoie jamais la qualité d'un lien d'alliance (ce lien n'est jamais montré).
- * famille_proches (28/12) : petit signe sur chaque nœud, point plein = a un compte, cercle = ajouté par la famille.
+ * Vérification du 28/12 (« plus de différences ») : aucun signe a un compte / ajouté par la famille sur les nœuds.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { messageErreur, sbClient, type Personne } from './commun';
@@ -170,7 +170,6 @@ export default function MiniFromager({ personne, nom, ouvrirTout }: { personne: 
   if (!d) return <div className="mf-carte"><div className="squel" style={{ height: 220 }} aria-hidden="true" /></div>;
   if (!pl || pl.noeuds.length < 2) return null;
   const types = (['couple', 'passee', 'parent', 'fratrie', 'demi'] as Exclude<Trait['c'], 'foyer'>[]).filter((c) => pl.traits.some((t) => t.c === c));
-  const signes = pl.noeuds.filter((n) => n.p.niveau !== 'mineur' && typeof n.p.est_membre === 'boolean');
   const texte = phrases(pl);
   const premier = nom.split(' ')[0];
   return (
@@ -185,15 +184,12 @@ export default function MiniFromager({ personne, nom, ouvrirTout }: { personne: 
             </svg>
             {pl.noeuds.map((n) => (
               <div key={n.p.id} className={`mf-n${n.p.id === pl.centre.id ? ' centre' : ''}${n.p.decede ? ' defunt' : ''}`} style={{ left: n.x, top: n.y }}>
-                {n.p.niveau !== 'mineur' && typeof n.p.est_membre === 'boolean' && <i className={`mf-signe ${n.p.est_membre ? 'compte' : 'famille'}`} aria-hidden="true" />}
                 <b>{nomDe(n.p)}</b><span>{n.rel}</span>
               </div>))}
           </div>
         </div>
         <ul className="mf-legende" aria-label="Légende des fils">
           {types.map((c) => <li key={c}><svg viewBox="0 0 40 14" aria-hidden="true">{ECHANTILLON[c][2]}</svg><span>{ECHANTILLON[c][0]} <small>{ECHANTILLON[c][1]}</small></span></li>)}
-          {signes.some((n) => n.p.est_membre) && <li><i className="mf-l-signe compte" aria-hidden="true" /><span>A un compte <small>point plein : tient sa fiche</small></span></li>}
-          {signes.some((n) => !n.p.est_membre) && <li><i className="mf-l-signe famille" aria-hidden="true" /><span>Ajouté par la famille <small>cercle : sa famille proche la complète</small></span></li>}
         </ul>
       </div>
       {ouvrirTout && <button type="button" className="btn o plein" onClick={ouvrirTout}><svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2C3.5 6.6 7.3 4.5 12 4.5s8.5 2.1 8.5 4.7c0 1-.9 1.6-2.4 1.6H5.9c-1.5 0-2.4-.6-2.4-1.6z" /><path d="M12 10.8v7" /><path d="M8.8 10.8 12 13.6l3.2-2.8" /><path d="M12 17.8c-1.6 1.6-3.6 2.6-6.5 3.2M12 17.8c1.6 1.6 3.6 2.6 6.5 3.2M12 17.8V21" /></svg>Ouvrir tout son fromager</button>}

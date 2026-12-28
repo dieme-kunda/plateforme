@@ -74,12 +74,8 @@ export function Feuille({ titre, fermer, children, large }: { titre: string; fer
     </>, document.body);
 }
 
-/* ---------- Le petit signe : a un compte / ajouté par la famille ---------- */
-export function Signe({ compte, par }: { compte: boolean; par?: string | null }) {
-  return compte
-    ? <span className="pr-signe compte"><i aria-hidden="true" />A un compte</span>
-    : <span className="pr-signe famille"><i aria-hidden="true" />Ajouté par la famille{par ? <small> · par {joli(par)}</small> : null}</span>;
-}
+/* Vérification du 28/12 (décision 2, « plus de différences ») : plus de signe « a un compte » / « ajouté par la famille ».
+   Qui a rempli la fiche reste dans « Qui a rempli cette fiche » (historique), lu par la famille. */
 
 /* =====================================================================
    AJOUTER UN PROCHE : 3 étapes au plus
@@ -366,6 +362,8 @@ const PHRASE: Record<string, (par: string, x: string, v: boolean, e: string) => 
   acceptee: (par, x, v) => `${par} ${v ? 'avez' : 'a'} pris la proposition${x}`,
   tranchee: (par, x, v) => `La maison a tranché${v ? ' (vous)' : ` : ${par}`}${x}`,
   reclamation: (par, x, v, e) => v ? 'Vous avez retrouvé votre fiche : vous la tenez vous-même' : `${par} a retrouvé sa fiche et la tient ${e ? 'elle' : 'lui'}-même`,
+  // la personne qui l'avait ajoutée a quitté la maison : la fiche est confiée au dernier proche qui l'a complétée
+  confiee: (par, x, v) => v ? 'Confiée à vous : la personne qui l’avait ajoutée a quitté la maison' : `Confiée à ${par} : la personne qui l’avait ajoutée a quitté la maison`,
 };
 const qui_ = (par: string) => (par === 'vous' ? 'vous' : joli(par));
 
@@ -539,7 +537,6 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
             <span className="pr-av" data-t={0}><Avatar photo={p.photo} initiales={initiales(p.prenom, p.nom_usage || p.nom)} /></span>
             <div>
               {sous && <p className="pr-sous-titre">{sous}</p>}
-              {p.niveau !== 'mineur' && !p.moi && <Signe compte={p.compte} par={p.compte ? null : p.ajoute_par} />}
               {p.niveau === 'mineur' && <span className="pr-signe mineur"><i aria-hidden="true" />Mineur : visible de sa famille seulement</span>}
             </div>
           </div>

@@ -33,6 +33,9 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
   useChangementFamille(charger);   // l'autre confirme : la ligne « en attente » disparaît d'elle-même (temps réel ou retour sur l'écran)
+  // Filet si le temps réel est coupé (vérification du 28/12 : « Oui, c'est moi » attend toujours une confirmation)
+  const attend = liste.some((r) => r.en_attente);
+  useEffect(() => { if (!attend) return; const t = setInterval(charger, 30000); return () => clearInterval(t); }, [attend, charger]);
 
   const repondre = async (r: Ressemble, oui: boolean) => {
     setOccupe(r.id); setMsg(null);
@@ -55,7 +58,7 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
   return (
     <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-deja">
       {aRepondre.length > 0 && <header><div><h2 id="fa-t-deja">Vous êtes peut-être déjà dans le fromager</h2>
-        <p>Un proche vous a déjà ajouté à sa famille. Si c’est bien vous, la fiche devient la vôtre : vous seul la modifiez désormais, vos enfants déjà ajoutés restent rattachés, et ceux qui l’avaient remplie sont prévenus. Rien n’est relié sans votre « Oui ». Quand la fiche est dans le foyer d’un autre membre, il confirme d’abord.</p></div></header>}
+        <p>Un proche vous a déjà ajouté à sa famille. Si c’est bien vous, la fiche devient la vôtre : vous seul la modifiez désormais, vos enfants déjà ajoutés restent rattachés, et ceux qui l’avaient remplie sont prévenus. Rien n’est relié sans votre « Oui », puis la confirmation de la personne qui tient la fiche : vous pouvez continuer pendant ce temps.</p></div></header>}
       {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status" aria-live="polite">{msg.t}</p>}
       {enAttente.map((r) => (
         <p className="pr-attente" key={r.id} role="status"><i aria-hidden="true" />« {r.nom} » : en attente de la confirmation de {joli(r.attend) || 'la personne qui l’a ajoutée'}. Vous pouvez continuer.</p>))}

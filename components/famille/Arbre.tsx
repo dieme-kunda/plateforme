@@ -2,7 +2,9 @@
 /* L'arbre de ma famille : génération par génération, cartes reliées, défilement horizontal.
    Données : arbre(p_personne, p_generations, p_collateraux) — la base filtre ce que chacun voit.
    famille_proches (28/12) : toucher une personne ouvre sa fiche (FicheProche : qui l'a remplie, compléter, ajouter autour) ;
-   une case « + Ajouter » ouvre l'ajout en 3 étapes (AjouterProche). Petit signe : a un compte / ajouté par la famille. */
+   une case « + Ajouter » ouvre l'ajout en 3 étapes (AjouterProche).
+   Vérification du 28/12 (« plus de différences ») : aucun signe « a un compte » / « ajouté par la famille » sur les cartes ;
+   qui a rempli la fiche reste dans son historique, lu par la famille. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Personne, PICTOS, datesTexte, decedeTexte, messageErreur, neeTexte, nomComplet, sbClient } from './commun';
 import { AjouterProche, FicheProche, type LienProche } from './Proches';
@@ -417,7 +419,6 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
       </div>
       <p className="small" style={{ margin: 0 }}>Chaque couple a sa couleur. Le bandeau en haut d’une fiche dit de quel couple la personne est née : des demi-frères et demi-sœurs n’ont pas la même. Un foyer (le couple et ses enfants) partage la même teinte.</p>
       <p className="small" style={{ margin: 0 }}>Les fiches rayées sont privées : la personne, ou son parent, n’a pas choisi de les montrer à la famille.</p>
-      <p className="fa-legende-signes"><span><i className="compte" aria-hidden="true" />A un compte : tient sa fiche</span><span><i className="famille" aria-hidden="true" />Ajouté par la famille : sa famille proche la complète</span></p>
 
       {fiche && <FicheProche id={fiche.id} lien={fiche.lien} onFermer={() => { setFiche(null); charger(); }}
         onVoirFromager={(x) => { setDeplies(new Set()); setViser(null); setToutVoir(true); setCentre(x); }} />}
@@ -448,9 +449,6 @@ function Noeud({ p, i, racine, lien, onOuvrir, ouvrable, famille, deplie, onDepl
     {nee && <span className="fa-nee">{nee}</span>}
     {p.decede && !masque && <span className="fa-nee fa-decede">{decedeTexte(p)}</span>}
     {!masque && <span className="fa-dates">{[datesTexte(p), p.village].filter(Boolean).join(' · ')}</span>}
-    {!racine && !masque && p.niveau !== 'mineur' && (p.est_membre
-      ? <span className="pr-n-signe compte"><i aria-hidden="true" />A un compte</span>
-      : <span className="pr-n-signe famille"><i aria-hidden="true" />Par la famille</span>)}
   </>);
   const total = famille ? famille.conjoints + famille.enfants : 0;
   if (famille && total > 0 && onDeplier) {
