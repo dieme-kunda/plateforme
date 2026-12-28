@@ -177,8 +177,8 @@ export function EcranSonnerie() {
     setEnvoi(true);
     try {
       const r = await envoyerNotificationTest(sb);
-      toast(!r.appareils ? 'Ce téléphone n’est pas encore abonné : activez d’abord les notifications (Moi, Notifications et e-mails).'
-        : r.direct ? 'C’est parti : elle arrive dans quelques secondes.' : 'C’est parti : elle arrive dans les 2 minutes.');
+      toast(!r.appareils ? 'Ce téléphone n’est pas encore abonné : activez d’abord les notifications (Moi, Notifications et e-mails).'
+        : r.direct ? 'C’est parti : elle arrive dans quelques secondes.' : 'C’est parti : elle arrive dans les 2 minutes.');
     } catch (e: any) { toast(e?.message || 'L’essai n’a pas pu partir. Réessayez dans un instant.', { type: 'err' }); }
     setEnvoi(false);
   };
@@ -186,23 +186,23 @@ export function EcranSonnerie() {
     <section aria-labelledby="so-ios" className="moi-sonnerie"><h3 id="so-ios">Sur iPhone</h3>
       <ol className="moi-gestes">
         <li>Ouvrez <b>Réglages</b>, puis <b>Notifications</b>.</li>
-        <li>Touchez <b>Diémé Kunda</b> dans la liste. Il n’y est pas ? Ajoutez d’abord l’icône à l’écran d’accueil et ouvrez-la une fois.</li>
-        <li>Activez <b>« Autoriser les notifications »</b>.</li>
-        <li>À <b>« Distribution »</b>, choisissez <b>« Immédiate »</b>, pas « Résumé programmé » (sinon elles attendent l’heure du résumé, sans sonner).</li>
-        <li>Activez <b>Sons</b> et cochez <b>Bannières</b> (et « Écran verrouillé »).</li>
+        <li>Touchez <b>Diémé Kunda</b> dans la liste. Il n’y est pas ? Ajoutez d’abord l’icône à l’écran d’accueil et ouvrez-la une fois.</li>
+        <li>Activez <b>« Autoriser les notifications »</b>.</li>
+        <li>À <b>« Distribution »</b>, choisissez <b>« Immédiate »</b>, pas « Résumé programmé » (sinon elles attendent l’heure du résumé, sans sonner).</li>
+        <li>Activez <b>Sons</b> et cochez <b>Bannières</b> (et « Écran verrouillé »).</li>
         <li>Vérifiez le <b>bouton silence</b> sur le côté du téléphone (ou le bouton Action) : en mode silence, l’iPhone vibre mais ne sonne pas.</li>
-        <li>Vérifiez la <b>Concentration</b> (la lune, « Ne pas déranger », Sommeil) : dans le Centre de contrôle, elle doit être éteinte, ou laisser passer Diémé Kunda.</li>
+        <li>Vérifiez la <b>Concentration</b> (la lune, « Ne pas déranger », Sommeil) : dans le Centre de contrôle, elle doit être éteinte, ou laisser passer Diémé Kunda.</li>
       </ol>
-      <p className="muted small">Le son est celui des notifications de votre iPhone : un site ne peut pas en choisir un autre.</p>
+      <p className="muted small">Le son est celui des notifications de votre iPhone : un site ne peut pas en choisir un autre.</p>
     </section>);
   const android = (
     <section aria-labelledby="so-and" className="moi-sonnerie"><h3 id="so-and">Sur Android</h3>
       <ol className="moi-gestes">
-        <li>Le plus simple : quand une notification Diémé Kunda arrive, <b>appuyez longtemps</b> dessus.</li>
-        <li>Choisissez <b>« Par défaut »</b> (son et vibreur), ou <b>« Silencieux »</b> si vous préférez.</li>
-        <li>Sinon : <b>Paramètres</b>, <b>Applications</b> (ou <b>Notifications</b>), <b>Diémé Kunda</b> (ou <b>Chrome</b>), <b>Notifications</b>.</li>
+        <li>Le plus simple : quand une notification Diémé Kunda arrive, <b>appuyez longtemps</b> dessus.</li>
+        <li>Choisissez <b>« Par défaut »</b> (son et vibreur), ou <b>« Silencieux »</b> si vous préférez.</li>
+        <li>Sinon : <b>Paramètres</b>, <b>Applications</b> (ou <b>Notifications</b>), <b>Diémé Kunda</b> (ou <b>Chrome</b>), <b>Notifications</b>.</li>
         <li>Là, réglez <b>Son</b>, <b>Vibreur</b> ou <b>Silencieux</b>, et autorisez l’affichage en haut de l’écran.</li>
-        <li>Vérifiez que <b>« Ne pas déranger »</b> est éteint, et que le volume des notifications n’est pas à zéro.</li>
+        <li>Vérifiez que <b>« Ne pas déranger »</b> est éteint, et que le volume des notifications n’est pas à zéro.</li>
       </ol>
     </section>);
   return (
@@ -210,11 +210,11 @@ export function EcranSonnerie() {
       <Titre t="Sonnerie, vibreur ou silencieux" d="Diémé Kunda envoie la notification. C’est votre téléphone qui décide s’il sonne, s’il vibre ou s’il reste silencieux." />
       {ios ? <>{iphone}{android}</> : <>{android}{iphone}</>}
       <section aria-labelledby="so-app" className="moi-sonnerie"><h3 id="so-app">Dans l’appli</h3>
-        <p>Trop de sonneries ? Dans <b>Moi</b>, <b>Notifications et e-mails</b>, coupez une catégorie (par exemple les annonces) ou choisissez « Dans le résumé du soir ». Rien ne sonne la nuit (21 h – 8 h), sauf un deuil ou une urgence.</p>
+        <p>Trop de sonneries ? Dans <b>Moi</b>, <b>Notifications et e-mails</b>, coupez une catégorie (par exemple les annonces) ou choisissez « Dans le résumé du soir ». Rien ne sonne la nuit (21 h – 8 h), sauf un deuil ou une urgence.</p>
         <button type="button" className="btn o" onClick={() => { location.hash = 'moi/notifications'; }}>Régler mes notifications</button>
       </section>
       <section aria-labelledby="so-test" className="moi-sonnerie"><h3 id="so-test">Essayer</h3>
-        <p>Après un réglage, faites un essai : la notification arrive tout de suite, même la nuit.</p>
+        <p>Après un réglage, faites un essai : la notification arrive tout de suite, même la nuit.</p>
         <button type="button" className="btn" disabled={envoi} onClick={essai}>{envoi ? 'Envoi…' : 'M’envoyer une notification de test'}</button>
       </section>
     </div>

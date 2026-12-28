@@ -132,9 +132,9 @@ export default function EtapeTelephone({ installEvt, aller }: { installEvt: any;
       <h2 id="et-titre" tabIndex={-1}>Ajoutez Diémé Kunda à l’écran d’accueil</h2>
       <p>Sur iPhone, c’est la seule façon de faire sonner le téléphone. Trois touchers :</p>
       <ol className="et-gestes">
-        <Geste n={1}>Touchez le bouton <b>Partager</b> <Picto n="partager" /> en bas de l’écran. Sur les iPhone récents, il est dans le menu <b>« ··· »</b>.</Geste>
-        <Geste n={2}>Faites défiler et touchez <b>« Sur l’écran d’accueil »</b>.</Geste>
-        <Geste n={3}>Touchez <b>« Ajouter »</b> en haut à droite.</Geste>
+        <Geste n={1}>Touchez le bouton <b>Partager</b> <Picto n="partager" /> en bas de l’écran. Sur les iPhone récents, il est dans le menu <b>« ··· »</b>.</Geste>
+        <Geste n={2}>Faites défiler et touchez <b>« Sur l’écran d’accueil »</b>.</Geste>
+        <Geste n={3}>Touchez <b>« Ajouter »</b> en haut à droite.</Geste>
       </ol>
       <p className="et-ensuite">Ensuite, fermez Safari et <b>ouvrez Diémé Kunda depuis sa nouvelle icône</b>. On vous proposera d’activer les notifications.</p>
       <div className="et-actions"><button type="button" className="btn" onClick={plusTard}>C’est fait, je l’ouvre depuis l’icône</button></div>
@@ -149,10 +149,10 @@ export default function EtapeTelephone({ installEvt, aller }: { installEvt: any;
         <ol className="et-gestes">
           {/samsungbrowser/i.test(navigator.userAgent) ? <>
             <Geste n={1}>Touchez le menu <b>≡</b> en bas à droite.</Geste>
-            <Geste n={2}>Touchez <b>« Ajouter la page à »</b>, puis <b>« Écran d’accueil »</b>.</Geste>
+            <Geste n={2}>Touchez <b>« Ajouter la page à »</b>, puis <b>« Écran d’accueil »</b>.</Geste>
           </> : <>
             <Geste n={1}>Touchez le menu <b>⋮</b> (trois points) en haut à droite.</Geste>
-            <Geste n={2}>Touchez <b>« Installer l’application »</b> (ou « Ajouter à l’écran d’accueil »), puis <b>« Installer »</b>.</Geste>
+            <Geste n={2}>Touchez <b>« Installer l’application »</b> (ou « Ajouter à l’écran d’accueil »), puis <b>« Installer »</b>.</Geste>
           </>}
         </ol>)}
       <div className="et-actions"><button type="button" className={installEvt ? 'btn o' : 'btn'} onClick={() => setEtape('activer')}>{installEvt ? 'Passer à l’étape suivante' : 'C’est fait, étape suivante'}</button></div>
@@ -179,46 +179,46 @@ export default function EtapeTelephone({ installEvt, aller }: { installEvt: any;
   else if (etape === 'navigateur') corps = (
     <>
       <h2 id="et-titre" tabIndex={-1}>Ouvrez Diémé Kunda dans Chrome</h2>
-      <p>Ce navigateur ne sait pas envoyer de notifications. Ouvrez <b>diemekunda.com</b> dans <b>Chrome</b>, connectez-vous : on vous guidera.</p>
+      <p>Ce navigateur ne sait pas envoyer de notifications. Ouvrez <b>diemekunda.com</b> dans <b>Chrome</b>, connectez-vous : on vous guidera.</p>
       <div className="et-actions"><button type="button" className="btn" onClick={copier}>{copie ? 'Adresse copiée' : 'Copier l’adresse'}</button></div>
     </>);
   else if (etape === 'activer') corps = (
     <>
-      <h2 id="et-titre" tabIndex={-1}>{ordinateur ? 'Être prévenu sur cet ordinateur ?' : 'Activez les notifications'}</h2>
-      <p>{ordinateur ? 'C’est facultatif. Le plus utile, c’est votre téléphone.' : 'Une réponse de la maison, un deuil, une activité qui change : votre téléphone sonne.'}</p>
+      <h2 id="et-titre" tabIndex={-1}>{ordinateur ? 'Être prévenu sur cet ordinateur ?' : 'Activez les notifications'}</h2>
+      <p>{ordinateur ? 'C’est facultatif. Le plus utile, c’est votre téléphone.' : 'Une réponse de la maison, un deuil, une activité qui change : votre téléphone sonne.'}</p>
       <p>Tout est activé au départ. Ensuite, vous coupez ce que vous voulez dans <b>Moi</b>, <b>Notifications et e-mails</b>.</p>
-      {!ordinateur && <p className="et-ensuite">Le téléphone va vous poser la question : touchez <b>« Autoriser »</b>.</p>}
+      {!ordinateur && <p className="et-ensuite">Le téléphone va vous poser la question : touchez <b>« Autoriser »</b>.</p>}
       <div className="et-actions"><button type="button" className="btn" disabled={envoi} onClick={activer}>{envoi ? 'Activation…' : 'Activer les notifications'}</button></div>
     </>);
   else if (etape === 'refusees') corps = (
     <>
       <h2 id="et-titre" tabIndex={-1}>Les notifications sont bloquées</h2>
-      <p>Ce téléphone a répondu « non » une fois. Pour les autoriser :</p>
+      <p>Ce téléphone a répondu « non » une fois. Pour les autoriser :</p>
       {a.genre === 'iphone' ? (
         <ol className="et-gestes">
           <Geste n={1}>Ouvrez <b>Réglages</b>, puis <b>Notifications</b>.</Geste>
-          <Geste n={2}>Touchez <b>Diémé Kunda</b> et activez <b>« Autoriser les notifications »</b>.</Geste>
+          <Geste n={2}>Touchez <b>Diémé Kunda</b> et activez <b>« Autoriser les notifications »</b>.</Geste>
         </ol>
       ) : ordinateur ? (
         <ol className="et-gestes">
           <Geste n={1}>Cliquez sur le petit cadenas à gauche de l’adresse du site.</Geste>
-          <Geste n={2}>À « Notifications », choisissez <b>« Autoriser »</b>, puis rechargez la page.</Geste>
+          <Geste n={2}>À « Notifications », choisissez <b>« Autoriser »</b>, puis rechargez la page.</Geste>
         </ol>
       ) : (
         <ol className="et-gestes">
           <Geste n={1}>Appuyez longtemps sur l’icône <b>Diémé Kunda</b>, puis touchez <b>ⓘ</b> (infos sur l’appli).</Geste>
           <Geste n={2}>Touchez <b>Notifications</b> et activez-les.</Geste>
-          <Geste n={3}>Pas d’icône ? Dans Chrome : le cadenas à gauche de l’adresse, <b>Autorisations</b>, <b>Notifications</b>.</Geste>
+          <Geste n={3}>Pas d’icône ? Dans Chrome : le cadenas à gauche de l’adresse, <b>Autorisations</b>, <b>Notifications</b>.</Geste>
         </ol>)}
       <div className="et-actions"><button type="button" className="btn" disabled={envoi} onClick={activer}>{envoi ? 'Vérification…' : 'C’est fait, réessayer'}</button></div>
     </>);
   else corps = (
     <>
-      <h2 id="et-titre" tabIndex={-1}>C’est activé. On essaie ?</h2>
-      <p>Touchez le bouton : une notification « Test Diémé Kunda : est-ce que ça sonne ? » arrive tout de suite.</p>
+      <h2 id="et-titre" tabIndex={-1}>C’est activé. On essaie ?</h2>
+      <p>Touchez le bouton : une notification « Test Diémé Kunda : est-ce que ça sonne ? » arrive tout de suite.</p>
       <div className="et-actions"><button type="button" className="btn" disabled={envoi} onClick={essayer}>{envoi ? 'Envoi…' : 'M’envoyer une notification de test'}</button></div>
       {test && <p className="et-ok" role="status">{test}</p>}
-      <p className="et-ensuite">Rien à l’écran ? Glissez du haut vers le bas : elle est peut-être là.<br />Pas de son ?{' '}
+      <p className="et-ensuite">Rien à l’écran ? Glissez du haut vers le bas : elle est peut-être là.<br />Pas de son ?{' '}
         <button type="button" className="lien" onClick={versSonnerie}>Sonnerie, vibreur ou silencieux</button></p>
       <div className="et-actions"><button type="button" className="btn o" onClick={termine}>Terminé</button></div>
     </>);

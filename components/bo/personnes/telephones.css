@@ -23,3 +23,5 @@
   .tn-liste li { grid-template-columns: auto minmax(0, 1fr); }
   .tn-bouton { grid-column: 2; justify-self: start; }
 }
+.tn-moi { font-size: var(--t-meta); color: var(--encre-2); max-width: 220px; }
+@media (max-width: 420px) { .tn-moi { grid-column: 2; max-width: none; } }

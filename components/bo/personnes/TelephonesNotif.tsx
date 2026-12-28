@@ -15,7 +15,7 @@ import { confirmer } from '@/components/Confirmer';
 import './telephones.css';
 
 type Personne = { id: string; prenom: string | null; nom: string | null; numero_membre: string | null; inscrit_le: string | null;
-  relance_le: string | null; par_email: boolean; relancable: boolean };
+  relance_le: string | null; par_email: boolean; relancable: boolean; moi?: boolean };
 type Etat = { adultes: number; avec_appareil: number; sans_appareil: number; a_relancer: Personne[]; regles: string };
 
 const date = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
@@ -36,7 +36,7 @@ export default function TelephonesNotif() {
   useEffect(() => { charger(); }, [charger]);
 
   const relancer = async (ids: string[] | null, qui: string) => {
-    if (ids === null && !(await confirmer({ question: `Relancer ${qui} ?`, detail: 'Elles recevront « Activez les notifications sur votre téléphone », dans leur cloche et par e-mail si elles l’acceptent. Rien ne part entre 21 h et 8 h.', oui: 'Relancer', non: 'Annuler' }))) return;
+    if (ids === null && !(await confirmer({ question: `Relancer ${qui} ?`, detail: 'Elles recevront « Activez les notifications sur votre téléphone », dans leur cloche et par e-mail si elles l’acceptent. Rien ne part entre 21 h et 8 h.', oui: 'Relancer', non: 'Annuler' }))) return;
     setEnvoi(ids?.[0] ?? 'tous');
     const { data, error } = await sb.rpc('relancer_notifications', { p_profils: ids });
     setEnvoi(null);
@@ -55,13 +55,13 @@ export default function TelephonesNotif() {
   return (
     <div className="tn">
       <EnTetePage id="tn-titre" titre="Qui reçoit les notifications"
-        texte="Une personne sans notification voit tout dans sa cloche, mais son téléphone ne sonne pas. Relancez-la : on lui explique comment faire en une minute." />
+        texte="Une personne sans notification voit tout dans sa cloche, mais son téléphone ne sonne pas. Relancez-la : on lui explique comment faire en une minute." />
 
       <section className="tn-chiffre" aria-label="Où on en est">
         <p className="tn-grand"><b>{e.avec_appareil}</b> sur {e.adultes}</p>
         <p>{e.avec_appareil > 1 ? 'adultes reçoivent' : 'adulte reçoit'} les notifications sur au moins un appareil.</p>
         <div className="tn-barre" role="img" aria-label={`${pct} %`}><span style={{ width: `${pct}%` }} /></div>
-        <p className="tn-petit">{pl(e.sans_appareil, 'adulte n’a', 'adultes n’ont')} encore rien activé. Les mineurs ne sont pas comptés : leurs parents s’en occupent.</p>
+        <p className="tn-petit">{pl(e.sans_appareil, 'adulte n’a', 'adultes n’ont')} encore rien activé. Les mineurs ne sont pas comptés : leurs parents s’en occupent.</p>
       </section>
 
       <section aria-labelledby="tn-liste">
@@ -81,9 +81,10 @@ export default function TelephonesNotif() {
                   <small>{[p.numero_membre, p.relance_le ? `Relancé le ${date(p.relance_le)}` : 'Jamais relancé',
                     !p.par_email && 'Cloche seulement (pas d’e-mail)'].filter(Boolean).join(' · ')}</small>
                 </span>
-                <button type="button" className="btn o tn-bouton" disabled={!p.relancable || !!envoi} onClick={() => relancer([p.id], '')}
-                  aria-label={`Relancer ${p.prenom ?? ''} ${p.nom ?? ''}`.trim()}>
-                  {envoi === p.id ? 'Envoi…' : p.relancable ? 'Relancer' : 'Relancé'}</button>
+                {p.moi ? <span className="tn-moi">C’est vous : ouvrez votre espace sur votre téléphone.</span> : (
+                  <button type="button" className="btn o tn-bouton" disabled={!p.relancable || !!envoi} onClick={() => relancer([p.id], '')}
+                    aria-label={`${p.relancable ? 'Relancer' : 'Relancé'} ${p.prenom ?? ''} ${p.nom ?? ''}`.trim()}>
+                    {envoi === p.id ? 'Envoi…' : p.relancable ? 'Relancer' : 'Relancé'}</button>)}
               </li>))}
           </ul>)}
         <p className="tn-regles">{e.regles}</p>
