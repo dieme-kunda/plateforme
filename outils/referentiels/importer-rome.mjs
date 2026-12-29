@@ -99,4 +99,6 @@ for (const [mot, cible] of ALIAS) {
 const sortieJson = { source, licence: 'Licence Ouverte / Open Licence 2.0 (Etalab)', importe_le: new Date().toISOString().slice(0, 10),
   appellations, domaines, alias };
 writeFileSync(sortie, JSON.stringify(sortieJson));
+// Petit fichier lu par la page « Mentions légales » (source, licence, date) : le gros fichier reste côté serveur.
+writeFileSync(sortie.replace(/\.json$/, '-version.json'), JSON.stringify({ source, licence: sortieJson.licence, importe_le: sortieJson.importe_le, appellations: appellations.length }, null, 1) + '\n');
 console.log(`${appellations.length} appellations, ${domaines.length} domaines, ${alias.length} alias → ${sortie}`);

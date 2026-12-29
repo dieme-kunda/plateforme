@@ -21,7 +21,10 @@ export default function ChoixClasse({ valeur, onChange, label = 'Classe' }: { va
   const avecSpecialite = connue && niveau !== null;
   const choisirClasse = (k: string) => {
     if (valeur && base === k) { onChange(''); return; }
-    onChange(niveauDeClasse(k) && specialite ? composerClasse(k, specialite) : k);
+    // même niveau (Licence 1 → Licence 2) : la spécialité reste ; autre niveau (BTS → Licence) : elle est vidée
+    const garder = !!specialite && niveauDeClasse(k) !== null && niveauDeClasse(k) === niveauDeClasse(base);
+    if (!garder) setSpecialite('');
+    onChange(garder ? composerClasse(k, specialite) : k);
   };
   const changerSpecialite = (s: string) => { setSpecialite(s); onChange(composerClasse(base, s)); };
   return (

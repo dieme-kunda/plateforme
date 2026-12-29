@@ -4,6 +4,7 @@
 // le champ reste un champ texte ordinaire : rien n'est bloqué.
 import { useEffect, useId, useRef, useState } from 'react';
 import { DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE } from '@/lib/departements';
+import './saisie.css';
 
 import { sansAccent, type Suggestion } from '@/lib/referentiels/texte';
 export type { Suggestion };
@@ -49,13 +50,14 @@ export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 
     <div className="sug">
       <input id={id} className="input" value={valeur} placeholder={placeholder} maxLength={maxLength} autoComplete={autoComplete} aria-label={label}
         aria-describedby={decrit} inputMode={inputMode} autoCorrect="off" spellCheck={false}
-        role="combobox" aria-expanded={montre} aria-controls={idListe} aria-autocomplete="list" aria-invalid={invalide || undefined}
+        role="combobox" aria-expanded={montre} aria-controls={montre ? idListe : undefined} aria-autocomplete="list" aria-invalid={invalide || undefined}
         aria-activedescendant={montre && actif >= 0 ? `${idListe}-${actif}` : undefined}
         onChange={(e) => { tape.current = true; choisi.current = null; onChange(e.target.value); }}
         onFocus={() => liste.length && setOuvert(true)}
         onBlur={() => setTimeout(() => setOuvert(false), 150)}
         onKeyDown={(e) => {
-          if (!montre) return;
+          // liste fermée (Échap, sortie du champ) : la flèche bas la rouvre
+          if (!montre) { if (e.key === 'ArrowDown' && liste.length) { e.preventDefault(); setOuvert(true); setActif(0); } return; }
           if (e.key === 'ArrowDown') { e.preventDefault(); setActif((a) => Math.min(a + 1, liste.length - 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setActif((a) => Math.max(a - 1, 0)); }
           else if (e.key === 'Enter' && actif >= 0) { e.preventDefault(); choisir(liste[actif]); }
@@ -79,13 +81,18 @@ export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 
 // recherches courantes et ne leur transmet que le texte tapé. Voir app/api/referentiels/route.ts.
 
 type Source = (q: string, signal?: AbortSignal) => Promise<Suggestion[]>;
+/** Adresse, établissement scolaire, formation : peuvent concerner un enfant ou un domicile, donc envoyés dans le corps
+ *  d'un POST, jamais dans une URL (journaux d'accès, caches, historique). Villes et métiers : GET, mis en cache. */
+const EN_POST = new Set(['adresse', 'etablissement', 'formation']);
+/** Numéro tiré au hasard à l'ouverture de la page, sans lien avec la personne : il donne à chaque téléphone sa propre
+ *  limite de recherches, même quand plusieurs partagent le Wi-Fi d'une salle (forum). Il change à chaque visite. */
+const APPAREIL = Math.random().toString(36).slice(2, 12);
 async function referentiel(t: string, q: string, signal?: AbortSignal, extra: Record<string, string | null | undefined> = {}): Promise<Suggestion[]> {
-  const p = new URLSearchParams({ t, q });
-  for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
-  // une adresse tapée part dans le corps d'un POST : jamais dans une URL (journaux, caches, historique)
-  const r = t === 'adresse'
-    ? await fetch('/api/referentiels', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t, q }), cache: 'no-store' })
-    : await fetch(`/api/referentiels?${p}`, { signal });
+  const champs: Record<string, string> = { t, q };
+  for (const [k, v] of Object.entries(extra)) if (v) champs[k] = v;
+  const r = EN_POST.has(t)
+    ? await fetch('/api/referentiels', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'X-Appareil': APPAREIL }, body: JSON.stringify(champs), cache: 'no-store' })
+    : await fetch(`/api/referentiels?${new URLSearchParams(champs)}`, { signal, headers: { 'X-Appareil': APPAREIL } });
   if (!r.ok) throw new Error(String(r.status));
   const j = await r.json();
   return Array.isArray(j?.items) ? (j.items as Suggestion[]) : [];

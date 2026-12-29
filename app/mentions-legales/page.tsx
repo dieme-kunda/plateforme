@@ -1,5 +1,6 @@
 import CadreSite from '@/components/site/CadreSite';
 import '../site.css';
+import versionMetiers from '@/lib/referentiels/donnees/metiers-version.json';
 
 // V8 (L3) : un seul texte, qui fusionne les propositions des rapports fiabilité, notifications et gouvernance.
 // Durées : décision D15 du président (27/12/2026). Fournisseur d'e-mail : Brevo (D2).
@@ -32,7 +33,8 @@ export default function MentionsLegales() {
         <li><b>E-mails</b> : Brevo (France), seulement pour les e-mails que vous acceptez de recevoir et les codes de connexion que vous demandez.</li>
         <li><b>Notifications sur le téléphone</b> : le service de votre navigateur (Google, Apple ou Mozilla) les transporte chiffrées et ne peut pas les lire.</li>
         <li><b>Paiements</b> : HelloAsso (France). Nous ne voyons jamais votre numéro de carte bancaire.</li>
-        <li><b>Suggestions pendant la saisie</b> (villes, adresses, écoles, formations) : notre serveur interroge les services publics français geo.api.gouv.fr, data.geopf.fr (IGN, Base Adresse Nationale), data.education.gouv.fr et data.enseignementsup-recherche.gouv.fr. Seul le texte tapé leur est envoyé, sans votre nom ni votre adresse IP ; nous ne l’enregistrons pas, et une adresse tapée n’est gardée nulle part. La liste des métiers vient du ROME de France Travail.</li>
+        <li><b>Suggestions pendant la saisie</b> (villes, adresses, écoles, formations) : notre serveur interroge les services publics français geo.api.gouv.fr, data.geopf.fr (IGN, Base Adresse Nationale), data.education.gouv.fr et data.enseignementsup-recherche.gouv.fr. Seul le texte tapé leur est envoyé, sans votre nom ni votre adresse IP, et nous ne l’enregistrons pas. Une adresse, une école ou une formation tapée ne passe jamais dans l’adresse de la page (elle n’apparaît donc pas dans les journaux techniques de l’hébergeur), et une adresse n’est gardée nulle part. Les recherches de villes et de métiers, moins personnelles, peuvent figurer quelques jours dans ces journaux techniques.</li>
+        <li><b>Sources des listes</b> : métiers, Répertoire opérationnel des métiers et des emplois (ROME 4.0) de France Travail, Licence Ouverte 2.0, version importée le {new Date(versionMetiers.importe_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} ; communes, adresses, établissements scolaires et formations Parcoursup, données publiques de l’État sous Licence Ouverte 2.0 ; régions et départements du Sénégal recoupés avec GeoNames (licence CC BY 4.0).</li>
       </ul>
       <p>Vos données ne sont jamais vendues ni transmises à d’autres, ni utilisées pour de la publicité.</p>
 

@@ -28,3 +28,5 @@
 .adr-detail { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr); gap: 10px; }
 @media (max-width: 359px) { .adr-detail { grid-template-columns: 1fr; } }
 .sug-liste li b, .sug-liste li small { overflow-wrap: anywhere; }
+/* Libellé visible d'un champ composé (ChampAdresse) : un vrai <label>, même allure que « .champ > span » */
+.champ > label.champ-lab { font: 600 var(--t-texte)/1.3 var(--f-texte); letter-spacing: 0; color: var(--encre); }
