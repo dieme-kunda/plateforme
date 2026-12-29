@@ -322,7 +322,9 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
   };
   const soumettre = (e: React.FormEvent) => {
     e.preventDefault(); const c = texte.trim(); if (!c) return;
-    setTexte(''); envoyer(c); champ.current?.focus();
+    // Lot M : le texte revenu dans le champ après une coupure, renvoyé tel quel = « Réessayer » (même identifiant, jamais de double)
+    const echoue = (msgs ?? []).find((x) => x.etat === 'erreur' && !x._spec && x.contenu === c);
+    setTexte(''); envoyer(c, echoue?.id); champ.current?.focus();
   };
 
   /* -------- Pièces : vocal, photo, vidéo, document. Dépôt dans le rangement privé, puis le message (règles de la base). */
