@@ -17,7 +17,11 @@ const TOUS = Object.keys(MODELES) as ModeleReponse[];
 const nouvelId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
 /** demandes_defauts : une phrase qui promet un envoi. Elle exige un objet joint (la base refuse aussi : dk_promesse). */
-const PROMESSE = /je vous (envoie|transmets|joins|fais suivre)|ci-jointe?|vous trouverez (ci-dessous|joint|en pièce)/i;
+// (vérif. indépendante) la même règle que la base (_bo_promet_objet) : « je vous envoie un SMS », « je vous joins demain » (au téléphone),
+// « vous trouverez ci-dessous » (le contenu est dans le message) ne promettent pas d'objet
+const PROMESSE = /je vous (envoie|transmets|fais suivre)(?!\s+((un|une)\s+(sms|texto|message|mail|e-mail|email|courriel|whatsapp|petit mot|mot)|par|d[eè]s|demain|ce soir|bient[oô]t)(?![\p{L}\d]))|je vous joins\s+(le|la|les|l'|l’|un|une|ci)|ci-jointe?|vous trouverez (ci-)?joint|en pi[eè]ce jointe/iu;
+/** Un message de fin, un deuil ou une urgence n'est pas bloqué par un message programmé (la base fait pareil). */
+const MODELES_FIN = ['bo:cloture', 'bo:sans-nouvelles', 'bo:hors-champ'];
 const AIDE_BLOC: Record<string, string> = {
   salutation: 'son prénom, ou la forme choisie', ouverture: 'selon le moment de vie', dit: 'ce que la famille nous a dit', nous_faisons: 'ce qui part avec le message, ce qu’on fait',
   vous_faites: 'ses étapes, dans son espace', prochain_contact: 'obligatoire, avec une date', corps: '', signature: 'vous et votre pôle',
@@ -92,7 +96,7 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
   const joints = (r?.en_meme_temps.expliquer_a_envoyer ?? []).filter((x) => faire[x.id]);
   const promesse = PROMESSE.exec(texte)?.[0] ?? null;
   const promesseVide = !!promesse && joints.length === 0;
-  const deja = r?.deja_programme ?? null;
+  const deja = r?.deja_programme && !MODELES_FIN.includes(modele) && !fiche.demande.urgente && !fiche.demande.deuil ? r.deja_programme : null;
   const retour = () => { location.hash = `#demande/${numero}`; };
   const voirProgramme = () => { retour(); setTimeout(() => document.getElementById('fd-echanges')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); };
 
