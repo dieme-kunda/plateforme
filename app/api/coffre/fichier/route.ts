@@ -1,5 +1,5 @@
 // Ouvrir une pièce du COFFRE côté équipe (coffre_pieces, vérification I4). La personne ne signe jamais le lien elle-même :
-// 1. coffre_ouvrir avec SA session (la base vérifie référent ou responsable du pôle + engagement signé, et écrit le journal
+// 1. coffre_ouvrir avec SA session (la base vérifie référent ou responsable du pôle, ou à défaut son adjoint, + engagement signé, et écrit le journal
 //    que la famille voit) ; 2. ce serveur signe un lien de 60 secondes avec la clé de service, pour ce seul chemin.
 // La clé de service vient de l'environnement du serveur (jamais du navigateur, jamais d'un fichier).
 import { NextResponse } from 'next/server';

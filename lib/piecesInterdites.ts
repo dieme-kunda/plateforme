@@ -1,6 +1,6 @@
 // Pièces que la maison ne demande jamais — coffre_pieces.sql (décision du président, 29/12 : « recevoir, mais contrôlé »).
 // RIB, IBAN, attestation de sécurité sociale / carte Vitale, titre de séjour, récépissé, documents de préfecture, nationalité…
-// SE DEMANDENT désormais : ils vont au coffre de la demande (référent et responsable du pôle seulement, ouvertures journalisées,
+// SE DEMANDENT désormais : ils vont au coffre de la demande (référent et responsable du pôle, ou à défaut son adjoint, seulement, ouvertures journalisées,
 // effacement après la clôture). Restent refusés : casier judiciaire (interdit aux associations, même avec accord), mot de passe
 // ou code, religion, numéro / code de carte bancaire, et hors demande de santé les documents médicaux.
 // MÊME règle qu'en base : _coffre_piece_refusee(libelle, sante). Le libellé est normalisé avant le test :

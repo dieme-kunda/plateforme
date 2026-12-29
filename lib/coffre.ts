@@ -168,8 +168,8 @@ export function avisTexte(texte: string, opts: { sante?: boolean; equipe?: boole
     const quoi = protege.some((x) => x.genre === 'nir') ? (protege.some((x) => x.genre !== 'nir') ? 'Ces numéros seront protégés' : 'Ce numéro de sécurité sociale sera protégé')
       : 'Ce numéro de compte sera protégé';
     a.push({ ton: 'info', texte: opts.equipe
-      ? `${quoi} dans le coffre de la demande : retiré du texte, lisible seulement par la personne qui suit la demande et le responsable du pôle.`
-      : `${quoi} dans le coffre : il sera retiré du texte, et seuls la personne qui suit votre demande et le responsable du pôle pourront le voir. Vous verrez chaque fois qu’ils l’ouvrent.` });
+      ? `${quoi} dans le coffre de la demande : retiré du texte, lisible seulement par la personne qui suit la demande et le responsable du pôle, ou à défaut son adjoint.`
+      : `${quoi} dans le coffre : il sera retiré du texte, et seuls la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint, pourront le voir. Vous verrez chaque fois qu’ils l’ouvrent.` });
   }
   if (!opts.sante && !opts.equipe && detailSante(texte)) {
     a.push({ ton: 'info', texte: 'Pas besoin de détail de santé ici : dites seulement ce dont vous avez besoin. Pour parler santé, faites une demande « Santé, présence » : seul le pôle Solidarité la lit.' });

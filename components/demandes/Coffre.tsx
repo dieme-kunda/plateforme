@@ -145,7 +145,7 @@ export default function Coffre({ demande, cote, messages = [], apresChangement, 
       <section className="panneau cf-coffre" aria-labelledby={`cf-${demande}`}>
         <h2 className="es-lab" id={`cf-${demande}`} style={{ margin: 0 }}>Vos documents protégés</h2>
         <p style={{ margin: 0 }}>{[nbP ? pluriel(nbP, 'document', 'documents') : '', nbN ? pluriel(nbN, 'numéro', 'numéros') : ''].filter(Boolean).join(' et ')} dans le coffre de votre demande.
-          Seuls {qui} et le responsable du pôle peuvent les ouvrir, après avoir signé un engagement de confidentialité. Vous voyez ci-dessous chaque ouverture.</p>
+          Seuls {qui} et le responsable du pôle, ou à défaut son adjoint, peuvent les ouvrir, après avoir signé un engagement de confidentialité. Vous voyez ci-dessous chaque ouverture.</p>
         {numeros.length > 0 && (
           <ul className="em-liste">{numeros.map((n) => (
             <li key={n.id} className="em-piece">
@@ -173,7 +173,7 @@ export default function Coffre({ demande, cote, messages = [], apresChangement, 
       <h2 className="ad-h2" id={`cf-${demande}`}>Coffre confidentiel</h2>
       <p className="small" style={{ margin: 0 }}>{nbP || nbN
         ? `${[nbP ? pluriel(nbP, 'pièce', 'pièces') : '', nbN ? pluriel(nbN, 'numéro', 'numéros') : ''].filter(Boolean).join(' et ')} protégé${nbP + nbN > 1 ? 's' : ''}.`
-        : 'Rien dans le coffre pour le moment.'} Seuls la personne qui suit la demande et le responsable du pôle l’ouvrent, après l’engagement de confidentialité. Chaque ouverture est notée, et la famille la voit.</p>
+        : 'Rien dans le coffre pour le moment.'} Seuls la personne qui suit la demande et le responsable du pôle, ou à défaut son adjoint, l’ouvrent, après l’engagement de confidentialité. Chaque ouverture est notée, et la famille la voit.</p>
       {acces === 'aucun' && (nbP > 0 || nbN > 0) && <p className="muted" style={{ margin: 0 }}>Pour y accéder, prenez la demande (vous en devenez la personne qui la suit).</p>}
       {acces === 'engagement' && c.engagement && <Engagement e={c.engagement} signe={apres} />}
       {acces === 'equipe' && (<>

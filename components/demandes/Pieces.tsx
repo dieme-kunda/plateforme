@@ -12,7 +12,7 @@
 // - Chacun ne retire que ses propres dépôts : la ligne d'abord, le fichier ensuite.
 // Une pièce demandée ou à refaire est considérée comme « envoyée » dès qu'un fichier de même nature est déposé après elle.
 // coffre_pieces (29/12) : toute pièce autre que CV, lettre ou photo va au COFFRE (marquée « Coffre ») : la famille, la personne
-// qui suit la demande et le responsable du pôle seulement ; côté équipe, ouvrir passe par coffre_ouvrir (noté au journal, que
+// qui suit la demande et le responsable du pôle (ou à défaut son adjoint) seulement ; côté équipe, ouvrir passe par coffre_ouvrir (noté au journal, que
 // la famille voit) ; la famille retire sa pièce, l'équipe l'efface une fois la démarche faite (coffre_retirer).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -190,7 +190,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
   const consigne = (x?: R) => (
     <small className="muted" style={{ gridColumn: '1 / -1' }}>
       {x && (x.confidentiel || !['cv', 'lettre', 'photo'].includes(x.nature))
-        ? <>Ce document ira dans le coffre : seuls la personne qui suit votre demande et le responsable du pôle pourront l’ouvrir, et vous verrez chaque ouverture. Ne masquez qu’un numéro de carte bancaire, s’il y en a un.
+        ? <>Ce document ira dans le coffre : seuls la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint, pourront l’ouvrir, et vous verrez chaque ouverture. Ne masquez qu’un numéro de carte bancaire, s’il y en a un.
           {x.nature === 'identite' && <> Vous pouvez ajouter un filigrane (« Copie pour Diémé Kunda, démarche du … ») avec le service gratuit de l’État <a href={FILIGRANE_URL} target="_blank" rel="noopener noreferrer">filigrane.beta.gouv.fr</a>.</>}</>
         : 'Photo, PDF ou Word, 10 Mo au plus.'}
     </small>);
@@ -211,7 +211,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
         <input className="input" value={dem.libelle} maxLength={160} onChange={(e) => setDem({ ...dem, libelle: e.target.value })} placeholder="Exemple : le dernier avis d’imposition"
           aria-invalid={pieceInterdite(dem.libelle, { sante })} /></label>
       {pieceInterdite(dem.libelle, { sante }) && <p className="erreur" style={{ margin: 0 }}>{MESSAGE_INTERDITE}</p>}
-      {!['cv', 'lettre', 'photo'].includes(dem.nature) && <small className="muted">Cette pièce ira au coffre : vous et le responsable du pôle seulement, chaque ouverture notée.</small>}
+      {!['cv', 'lettre', 'photo'].includes(dem.nature) && <small className="muted">Cette pièce ira au coffre : vous et le responsable du pôle, ou à défaut son adjoint, seulement, chaque ouverture notée.</small>}
       <span className="em-actions"><button className="btn sm" disabled={pieceInterdite(dem.libelle, { sante })}>Demander à la famille</button>
         <button type="button" className="btn sm o" onClick={() => setDem(null)}>Annuler</button></span>
     </form>
@@ -295,7 +295,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
             <div className="puces" role="radiogroup" aria-label="Type de document">{libres.map((k) => (
               <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>)}
           <Depot accept={nature === 'photo' ? 'image/*' : accept} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
-          <small className="muted">{emploi ? 'Photo, PDF ou Word, 10 Mo au plus.' : 'Photo ou PDF, 10 Mo au plus.'} {['cv', 'lettre', 'photo'].includes(nature) ? '' : 'Ce document ira dans le coffre : seuls la personne qui suit votre demande et le responsable du pôle pourront l’ouvrir, et vous verrez chaque ouverture.'}</small>
+          <small className="muted">{emploi ? 'Photo, PDF ou Word, 10 Mo au plus.' : 'Photo ou PDF, 10 Mo au plus.'} {['cv', 'lettre', 'photo'].includes(nature) ? '' : 'Ce document ira dans le coffre : seuls la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint, pourront l’ouvrir, et vous verrez chaque ouverture.'}</small>
           <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
         </div>
       ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Joindre un document</button>)}
@@ -309,7 +309,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           <Depot accept={nature === 'photo' ? 'image/*' : ACCEPTE_EMPLOI} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
           <small className="muted">Photo, PDF ou Word, 10 Mo au plus. {['cv', 'lettre', 'photo'].includes(nature) || coffre === 'equipe' ? ''
             : coffre === 'engagement' ? 'Pièce du coffre : signez d’abord l’engagement de confidentialité (panneau « Coffre »).'
-            : 'Pièce du coffre : seuls la personne qui suit la demande et le responsable du pôle la déposent.'}</small>
+            : 'Pièce du coffre : seuls la personne qui suit la demande et le responsable du pôle, ou à défaut son adjoint, la déposent.'}</small>
           <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
         </div>
       ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Ajouter une pièce soi-même</button>)}

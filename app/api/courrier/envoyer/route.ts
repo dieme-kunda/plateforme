@@ -1,7 +1,7 @@
 // Envoi d'un message « courrier extérieur » déjà confirmé (courrier_confirmer) : la route lit le message avec la session
 // de la personne qui l'a confirmé (courrier_a_envoyer, contrôlée par la base), joint les pièces du dossier qu'elle a le
 // droit de lire, puis l'envoie par Brevo. Sans clé Brevo : le message reste en brouillon, avec un message clair.
-// coffre_pieces : une pièce du COFFRE (« coffre » : true) a déjà été contrôlée par courrier_a_envoyer (référent ou responsable
+// coffre_pieces : une pièce du COFFRE (« coffre » : true) a déjà été contrôlée par courrier_a_envoyer (référent ou responsable, ou à défaut adjoint,
 // du pôle, engagement signé) ; elle est lue ici avec la clé de service, puis l'envoi est noté au journal (coffre_noter_envoi).
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';

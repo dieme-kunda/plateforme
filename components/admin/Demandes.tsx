@@ -158,12 +158,12 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const peutAttribuer = maFonction === 'responsable' || maFonction === 'adjoint';
   const dirigePole = maFonction === 'responsable' || maFonction === 'adjoint';
   // Pièces : CV, lettre, photo et simples demandes de pièce se lisent par l'équipe qui lit la demande ; les pièces du COFFRE
-  // (identité, RIB, justificatifs, courriers…) seulement par la personne qui suit la demande et le responsable du pôle, après
+  // (identité, RIB, justificatifs, courriers…) seulement par la personne qui suit la demande et le responsable du pôle (ou à défaut son adjoint), après
   // l'engagement de confidentialité (coffre_pieces). Déposer / demander : le référent et la direction du pôle (voit_pieces).
   const voitPieces = !!d && (d.referent_id === moi.id || dirigePole);
   const [coffreMaj, setCoffreMaj] = useState(0);
   const [coffreAcces, setCoffreAcces] = useState<string | undefined>(undefined);
-  // Précisions écrites par la famille (coffre_pieces) : réservées au référent et au responsable du pôle (engagement signé) ;
+  // Précisions écrites par la famille (coffre_pieces) : réservées au référent et au responsable du pôle, ou à défaut son adjoint (engagement signé) ;
   // les autres voient dans la description une mention à la place. null = non lisibles ici.
   const [precisions, setPrecisions] = useState<string | null>(null);
   useEffect(() => {
@@ -406,7 +406,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             {!d.description ? <p className="muted">Pas de description.</p>
               : String(d.description).startsWith('[Précisions réservées') ? (<>
                 {precisions ? <p className="ad-texte">{precisions}</p>
-                  : <p className="muted">Les précisions écrites par la famille sont réservées à la personne qui suit la demande et au responsable du pôle{coffreAcces === 'engagement' ? ' : signez l’engagement de confidentialité (panneau « Coffre confidentiel »)' : coffreAcces === 'aucun' ? ' : prenez la demande pour les lire' : ''}.</p>}
+                  : <p className="muted">Les précisions écrites par la famille sont réservées à la personne qui suit la demande et au responsable du pôle, ou à défaut à son adjoint{coffreAcces === 'engagement' ? ' : signez l’engagement de confidentialité (panneau « Coffre confidentiel »)' : coffreAcces === 'aucun' ? ' : prenez la demande pour les lire' : ''}.</p>}
                 {String(d.description).includes('— Pour me recontacter :') && <p className="ad-texte">{String(d.description).slice(String(d.description).indexOf('— Pour me recontacter :'))}</p>}
               </>) : <p className="ad-texte">{d.description}</p>}
             {contact && (
