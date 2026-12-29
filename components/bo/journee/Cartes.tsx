@@ -12,6 +12,7 @@ import { QuiFait } from '@/components/bo/commun/Avatar';
 import { PastilleAlerte } from '@/components/bo/commun/Pastilles';
 import type { LigneATraiter } from '@/components/admin/ATraiter';
 import { adresseFiche, gesteDe, iconeDe, motEtiquette, prendreInterdit, quandMots, retardMots } from '@/components/bo/liste/actions';
+import { attenteMots, ecritMots } from '@/components/bo/liste/LigneDemande';
 
 const lienTitre = (numero: string | undefined, titre: ReactNode) =>
   numero ? <a className="bo-j-titre" href={`#demande/${numero}`}>{titre}</a> : titre;
@@ -27,12 +28,16 @@ export function CarteLigne({ l, n, moi, principale, agir, enCours, aPrendre }: {
   const type: TypeChose = p.type;
   const retard = retardMots(l.en_retard_jours);
   const quand = l.urgent && type === 'urgence' ? `signalée ${quandMots(l.cree_le)}` : aPrendre ? `pôle ${l.pole_nom}, reçue ${quandMots(l.cree_le)}` : quandMots(p.echeance);
-  const precision = <>{retard && <PastilleAlerte mot={retard} />}{quand && <span>{quand}</span>}</>;
+  // qui_fait_quoi : depuis quand elle attend (en rouge au-delà de 24 h), et la famille qui a écrit
+  const attente = aPrendre ? attenteMots(l.attente_h) : null;
+  const precision = <>{retard && <PastilleAlerte mot={retard} />}{retard && (attente || quand) ? ' ' : null}
+    {attente && (attente.rouge ? <PastilleAlerte mot={attente.mot} forte /> : <span>{attente.mot}</span>)}{attente && quand ? ' ' : null}{quand && <span>{quand}</span>}</>;
+  const ecrit = ecritMots(l.famille_a_ecrit_le);
   const suivi = l.suivie_par && l.suivie_par.id !== moi
     ? <QuiFait cle={l.suivie_par.id} prenom={l.suivie_par.prenom}>{l.suivie_par.prenom ?? 'Quelqu’un'} suit la demande</QuiFait> : undefined;
   return (
     <CarteAction type={type} motType={motEtiquette(l, type)} numero={n} precision={precision}
-      titre={lienTitre(l.numero, p.titre)} texte={[p.raison, `${quoi(l)}.`].filter(Boolean).join(' ')} qui={suivi}
+      titre={lienTitre(l.numero, p.titre)} texte={[p.raison, `${quoi(l)}.`, ecrit].filter(Boolean).join(' ')} qui={suivi}
       action={prendreInterdit(l)
         ? { mot: 'Voir la demande', href: adresseFiche(l.numero) }
         : { mot: p.bouton, icone: iconeDe(g), principale: principale || type === 'urgence', onClick: () => agir(l), desactivee: enCours }} />

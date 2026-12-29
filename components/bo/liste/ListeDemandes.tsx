@@ -31,7 +31,7 @@ const TUILES: { cle: GroupeListe; titre: string; court: string; aide: string; ic
   { cle: 'ont_avance', titre: 'Familles qui ont avancé', court: 'Ont avancé', aide: 'depuis le dernier point', icone: 'coche2', ton: 't-lire' },
   { cle: 'bloquees', titre: 'Familles bloquées', court: 'Bloquées', aide: 'une aide à donner', icone: 'alerte', ton: 't-urgence' },
 ];
-const COMPTEUR_GROUPE: Partial<Record<GroupeListe, string>> = { urgent: 'lat', bloquees: 'lat', plus_tard: 'neutre', a_prendre: 'neutre', terminees: 'neutre', a_nous: 'neutre' };
+const COMPTEUR_GROUPE: Partial<Record<GroupeListe, string>> = { urgent: 'lat', sans_referent: 'lat', bloquees: 'lat', plus_tard: 'neutre', a_prendre: 'neutre', terminees: 'neutre', a_nous: 'neutre' };
 
 const cleStockage = (id: string) => `dk-bo-liste-${id}`;
 function lireChoix(id: string): Choix | null {

@@ -13,6 +13,7 @@ import { etatCarte } from '@/lib/carte';
 import { construireFil, cleAction, libelleType, quandMots, repartirAujourdhui } from '@/lib/fil/regles';
 import { oublierFil } from '@/lib/fil/lire';
 import type { ActionPerso, ElementFil } from '@/lib/fil/types';
+import type { QuiAgit } from '@/lib/bo/types';
 import { type Aller, auj, lireMesDemandes, Picto, type R, URGENCE, URGENCE_TEL } from '@/components/espace/base';
 import { usePolesCouleurs, nomCourt } from '@/components/activites/commun';
 import Arrivees from '@/components/espace/Arrivees';
@@ -34,6 +35,8 @@ function useActions(p: R, aller: Aller, installEvt: any) {
   const [acc, setAcc] = useState<{ n: number; profil: boolean }>({ n: 0, profil: true });
   const [rappel, setRappel] = useState<R | null>(null);
   const [enCours, setEnCours] = useState<R[]>([]);
+  // qui_fait_quoi : qui doit agir pour chacune de mes demandes (la même règle que l'équipe) : plus de « À vous de jouer » à tort
+  const [quiAgit, setQuiAgit] = useState<Record<string, QuiAgit>>({});
   const [notif, setNotif] = useState<EtatNotif | null>(null);
   const [install, setInstall] = useState<'?' | 'oui' | 'non'>('?');
   useEffect(() => {
@@ -43,6 +46,9 @@ function useActions(p: R, aller: Aller, installEvt: any) {
     sb.rpc('mon_rappel_carte').then(({ data }) => setRappel((data as R) ?? null), () => {});
     lireMesDemandes(sb, p.id, 'id,objet,statut,service_id,updated_at', ['nouvelle', 'prise_en_charge', 'en_cours'])
       .then((l) => setEnCours(l.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)))), () => {});
+    sb.rpc('mes_demandes_qui_agit').then(({ data, error }) => {
+      if (!error && Array.isArray(data)) setQuiAgit(Object.fromEntries((data as { id: string; qui_agit: QuiAgit }[]).map((x) => [x.id, x.qui_agit])));
+    }, () => {});
     etatNotifications().then(setNotif);
     const installe = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
     let masque = false; try { masque = localStorage.getItem('dk-install-masque') === '1'; } catch { /* rien */ }
@@ -64,7 +70,13 @@ function useActions(p: R, aller: Aller, installEvt: any) {
   rapports.forEach((x) => l.push({ cle: `rapport-${x.personne_id ?? x.prenom}`, titre: `Nouveau rapport : ${x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'un proche'}`, texte: `${x.nouveaux} rapport${x.nouveaux > 1 ? 's' : ''} de la maison sur votre proche.`, bouton: 'Lire', priorite: 5, f: () => aller('suivi') }));
   if (acc.n > 0) l.push({ cle: 'accompagner', titre: acc.n > 1 ? `${acc.n} sorties cherchent des accompagnants` : 'Une sortie cherche un accompagnant', texte: 'Regardez la date, positionnez-vous si vous êtes disponible.', bouton: 'Voir', priorite: 5, f: () => aller('accompagner') });
   if (!acc.profil && (p.apport_codes ?? []).includes('accompagner')) l.push({ cle: 'profil_accompagnant', titre: 'Mon profil d’accompagnant', texte: 'Votre permis, votre voiture, comment vous êtes payé.', bouton: 'Compléter', priorite: 5, f: () => aller('accompagner') });
-  enCours.slice(0, 2).forEach((d) => l.push({ cle: `demande-${d.id}`, titre: d.pour_prenom ? `Votre demande « ${d.objet} » pour ${d.pour_prenom}` : `Votre demande « ${d.objet} »`, texte: STATUTS_DEMANDE[d.statut] ? `Étape : ${STATUTS_DEMANDE[d.statut]}.` : undefined, bouton: 'Suivre', priorite: 5, icone: 'demandes', f: () => aller('demandes', { voir: d.id }) }));
+  enCours.slice(0, 2).forEach((d) => {
+    const qa = quiAgit[d.id];
+    const aMoi = qa?.cote === 'famille';
+    l.push({ cle: `demande-${d.id}`, titre: d.pour_prenom ? `Votre demande « ${d.objet} » pour ${d.pour_prenom}` : `Votre demande « ${d.objet} »`,
+      texte: qa?.detail ?? (STATUTS_DEMANDE[d.statut] ? `Étape : ${STATUTS_DEMANDE[d.statut]}.` : undefined),
+      lab: qa?.famille ?? 'Votre demande', bouton: aMoi ? 'Voir quoi faire' : 'Suivre', priorite: aMoi ? 2 : 5, icone: 'demandes', f: () => aller('demandes', { voir: d.id }) });
+  });
   if (!p.mot_de_passe_le) l.push({ cle: 'mdp', titre: 'Créer mon mot de passe', texte: 'Pour entrer depuis n’importe quel appareil sans attendre de code.', bouton: 'Créer', priorite: 5, f: () => { location.href = '/mot-de-passe'; } });
   // Ne pas redemander la participation à qui a déjà une carte valable (formule vaut « carte_seule » par défaut ; l'encaissement sur place ne remplit pas formule_souhaitee).
   // P59-2 : seulement à un nouveau membre qui n'a jamais eu de carte (un ancien membre n'est jamais renvoyé dans l'inscription)
@@ -280,7 +292,7 @@ function UneChoseElement({ x, aller, ouvrirActivite, now, nomPole }: { x: Elemen
 function UneChoseAction({ a, faire }: { a: ActionPerso; faire: () => void }) {
   return (
     <section className="ac-une" aria-labelledby="ac-t-une" data-cle={`act:${a.cle}`}>
-      <p className="lab">À vous de jouer</p>
+      <p className="lab">{a.lab ?? 'À vous de jouer'}</p>
       <h2 id="ac-t-une">{a.titre}</h2>
       {a.texte && <p>{a.texte}</p>}
       <div className="actions"><button type="button" className="btn cr" onClick={faire}>{a.bouton}</button></div>

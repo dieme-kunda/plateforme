@@ -46,7 +46,9 @@ export type StatutFrais = 'en_attente' | 'ticket_demande' | 'valide' | 'rembours
 export type TypeJournal = 'recue' | 'prise' | 'confiee' | 'besoin' | 'demarche' | 'point' | 'point_manque' | 'aide' | 'relais'
   | 'orientation' | 'message_envoye' | 'reponse_famille' | 'annonce' | 'bilan' | 'avis' | 'temoignage' | 'etat' | 'plan';
 export type GroupeListe = 'urgent' | 'heure_fixe' | 'points_du_jour' | 'bloquees' | 'ont_avance' | 'a_nous' | 'pour_la_maison'
-  | 'plus_tard' | 'a_prendre' | 'terminees';
+  | 'plus_tard' | 'a_prendre' | 'terminees'
+  /** qui_fait_quoi : sans référent depuis plus de 24 h (direction du pôle ; 48 h : présidence) */
+  | 'sans_referent';
 export type VueListe = 'a_moi' | 'mon_pole' | 'a_prendre' | 'toutes' | 'terminees';
 export type BlocReponse = 'salutation' | 'ouverture' | 'dit' | 'nous_faisons' | 'vous_faites' | 'prochain_contact' | 'corps' | 'signature';
 export type ModeleReponse = 'bo:accuse' | 'bo:appelez-moi' | 'bo:recapitulatif' | 'bo:pas-joint' | 'bo:document' | 'bo:relance-douce'
@@ -69,6 +71,22 @@ export type ProchaineChose = {
   /** presidence_prendre : la base dit si la personne connectée peut la prendre (« Je m'en occupe ») et la confier.
    *  Absent (base d'avant) : l'écran fait comme avant. */
   peut_prendre?: boolean; peut_confier?: boolean;
+  /** qui_fait_quoi : LA règle « qui doit agir » (mêmes mots que la famille), depuis quand elle attend, quand la famille a écrit */
+  qui_agit?: QuiAgit; attente_h?: number; famille_a_ecrit_le?: Horodatage;
+};
+
+/** qui_fait_quoi : un rendez-vous tel que la famille le lit (« Yaya passe vous voir demain à 14 h, Champigny »). */
+export type ModeRendezVous = 'appel' | 'visite' | 'visio' | 'sur_place';
+export type RendezVous = { id: Uuid; type: TypeAccompagnement; mode: ModeRendezVous; le: Horodatage; jour: string; heure: string;
+  qui?: string; role?: string; lieu?: string; libelle?: string; objet?: string; phrase: string };
+/** qui_fait_quoi : qui doit agir (_qui_agit), calculé par la base sur l'état réel. */
+export type QuiAgit = {
+  cote: 'personne' | 'famille' | 'pole' | 'maison' | null;
+  /** ce que lit la famille : « Personne ne l'a encore prise », « À vous de jouer », « Nous nous en occupons »… */
+  famille?: string; equipe?: string; detail?: string; depuis?: string; attente_h?: number;
+  echeance?: Horodatage; echeance_mots?: string; en_retard?: boolean; rendez_vous?: RendezVous;
+  accompagnant?: string; role?: string; du_role?: string; pole_nom?: string; tache?: string;
+  relance?: { possible: boolean; des: Horodatage; des_mots?: string };
 };
 
 // ---------- La fiche d'une demande ----------
@@ -91,6 +109,8 @@ export type Accompagnement = {
   pole_relais_nom?: string; relais_reponse?: string; relais_motif?: string; lieu?: string; rdv_le?: Horodatage;
   exceptionnel_motif?: string; personnes?: number; duree_min?: number; resultat?: ResultatTache; compte_rendu?: string;
   fait_par?: string; proposee?: boolean; en_retard?: boolean;
+  /** qui_fait_quoi : rendez-vous planifié (appel, visite, visio, sur place) */
+  mode?: ModeRendezVous;
 };
 
 export type Besoin = {
@@ -150,6 +170,8 @@ export type LigneDemande = {
   prochaine: { regle: RegleProchaine; type: TypeChose; titre: string; raison?: string; bouton: string; cible_id?: Uuid; echeance?: Horodatage;
     /** presidence_prendre (voir ProchaineChose) */ peut_prendre?: boolean; peut_confier?: boolean };
   urgent: boolean; /** bo2 : un deuil (le mot « Deuil » plutôt que « Urgent ») */ deuil?: boolean; en_retard_jours?: number; groupe: GroupeListe; cree_le: Horodatage;
+  /** qui_fait_quoi : sans référent, depuis combien d'heures elle attend ; quand la famille a écrit (depuis le dernier geste de l'équipe) */
+  attente_h?: number; famille_a_ecrit_le?: Horodatage;
 };
 export type GroupeDemandes = { cle: GroupeListe; titre: string; aide: string; nombre: number; lignes: LigneDemande[] };
 export type ListeDemandes = {
@@ -169,7 +191,7 @@ export type GroupeJournee =
 export type MaJournee = {
   prenom: string | null; jour: string; groupes: GroupeJournee[];
   plus_tard: { nombre: number; prochaines: { libelle: string; echeance: Horodatage; numero: string }[] };
-  bureau: { a_repartir: number; nouveaux_inscrits: number } | null;
+  bureau: { a_repartir: number; nouveaux_inscrits: number; /** qui_fait_quoi */ sans_referent_24h?: number } | null;
   arrivees: number;
   /** bo2 : les cartes d'arrivée (arrivees_recentes), sans second appel */
   arrivees_liste?: Arrivee[];
@@ -185,10 +207,14 @@ export type RelaisRecu = {
 // ---------- Espace famille ----------
 export type EspaceDemande = {
   demande: { id: Uuid; numero: string; titre: string; pole_nom: string; statut: string; etat_mot: string; c_est_a?: string;
-    accompagnant?: string; prochain_point?: { le: Horodatage; mots: string; creneau?: string } };
+    accompagnant?: string; /** qui_fait_quoi : « président de la maison », « pôle Juridique » */ accompagnant_role?: string;
+    prochain_point?: { le: Horodatage; mots: string; creneau?: string; jour?: string; heure?: string } };
+  /** qui_fait_quoi : qui doit agir, et les rendez-vous à venir (même sans démarche) */
+  qui_agit?: QuiAgit; rendez_vous?: RendezVous[];
   besoins: { id: Uuid; libelle: string; sous_titre?: string; a_savoir?: string; a_la_maison: boolean; etat: EtatBesoin;
     progression: { faites: number; total: number }; demarches: Demarche[] }[];
-  accompagnement: { id: Uuid; type: TypeAccompagnement; libelle: string; etat: 'a_faire' | 'fait'; quand: Horodatage; mots: string; objet?: ObjetJoint }[];
+  accompagnement: { id: Uuid; type: TypeAccompagnement; libelle: string; etat: 'a_faire' | 'fait'; quand: Horodatage; mots: string; objet?: ObjetJoint;
+    /** qui_fait_quoi : un rendez-vous à venir (déjà dans « Vos prochains rendez-vous ») */ rendez_vous?: boolean }[];
   annonces: { id: Uuid; nature: BonneNouvelle; etat: EtatAnnonce; niveau: 'prenoms' | 'prenoms_village'; texte?: string; titre?: string;
     date_evenement?: Jour; heure?: string; lieu_large?: string; publiee_le?: Horodatage }[];
   bilan?: { resultat: ResultatBilan; phrase?: string; avis?: Avis; avis_le?: Horodatage; avis_a_donner: boolean; deuil: boolean };

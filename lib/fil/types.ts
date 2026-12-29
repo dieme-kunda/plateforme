@@ -42,6 +42,8 @@ export type ActionPerso = {
   /** 2 : une demande où c'est à moi ; 3 : la carte (activer, renouveler, cotisation) ; 5 : rapport, suivi ; 6 : fiche, famille, notifications */
   priorite: number;
   icone?: string;
+  /** qui_fait_quoi : l'étiquette au-dessus du titre (« Nous nous en occupons », « Personne ne l'a encore prise ») ; défaut « À vous de jouer ». */
+  lab?: string;
 };
 
 export type ElementFil = {

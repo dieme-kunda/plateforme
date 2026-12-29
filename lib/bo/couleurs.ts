@@ -27,7 +27,7 @@ export const typeDeTache = (t: TypeAccompagnement): TypeChose =>
 /** Le type de couleur d'un groupe de la liste. */
 export const TYPE_GROUPE: Partial<Record<GroupeListe, TypeChose>> = {
   urgent: 'urgence', heure_fixe: 'rdv', points_du_jour: 'point_suivi', bloquees: 'orienter', ont_avance: 'lire',
-  pour_la_maison: 'mobiliser', a_prendre: 'lire',
+  pour_la_maison: 'mobiliser', a_prendre: 'lire', sans_referent: 'urgence',
 };
 
 /** Classe CSS d'étiquette (maquettes) : <span className={classeType('relais')}>. */

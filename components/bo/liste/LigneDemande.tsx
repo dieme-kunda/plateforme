@@ -11,6 +11,16 @@ import { PastilleAlerte, PastilleCestA, PastilleEtat } from '@/components/bo/com
 import Avancement from '@/components/bo/commun/Avancement';
 import Icone from '@/components/bo/commun/Icone';
 import { gesteDe, iconeDe, motEtiquette, quandMots, retardMots, sansBouton } from './actions';
+import { heureMots } from '@/components/bo/fiche/outils';
+
+/** qui_fait_quoi : « en attente depuis 2 j 12 h » (rouge au-delà de 24 h) pour une demande que personne n'a prise. */
+export function attenteMots(h?: number | null): { mot: string; rouge: boolean } | null {
+  if (h == null) return null;
+  const mot = h < 1 ? 'en attente depuis moins d’une heure' : h < 24 ? `en attente depuis ${h} h` : `en attente depuis ${Math.floor(h / 24)} j${h % 24 ? ` ${h % 24} h` : ''}`;
+  return { mot, rouge: h >= 24 };
+}
+/** qui_fait_quoi : « La famille a écrit hier à 22 h 26. » */
+export const ecritMots = (le?: string | null) => (le ? `La famille a écrit ${quandMots(le)} à ${heureMots(le)}.` : '');
 
 export default function LigneDemandeBo({ l, moi, montrerPole, agir, enCours }: {
   l: LigneDemande; moi: string; montrerPole: boolean; agir: (l: LigneDemande) => void; enCours: boolean;
@@ -20,7 +30,10 @@ export default function LigneDemandeBo({ l, moi, montrerPole, agir, enCours }: {
   const bord = l.groupe === 'plus_tard' || l.groupe === 'terminees' ? '' : classeBord(TYPE_GROUPE[l.groupe] ?? p.type);
   const retard = retardMots(l.en_retard_jours);
   const e = l.elle_doit;
-  const quand = l.groupe === 'a_prendre' ? 'dans les 24 h' : quandMots(p.echeance);
+  const prendre = l.groupe === 'a_prendre' || l.groupe === 'sans_referent';
+  const attente = prendre ? attenteMots(l.attente_h) : null;
+  const quand = prendre ? (attente && !attente.rouge ? 'à prendre dans les 24 h' : '') : quandMots(p.echeance);
+  const ecrit = ecritMots(l.famille_a_ecrit_le);
   const suivi = l.suivie_par
     ? <QuiFait cle={l.suivie_par.id} prenom={l.suivie_par.prenom}>{l.suivie_par.id === moi ? 'Suivie par vous' : `Suivie par ${l.suivie_par.prenom ?? 'quelqu’un'}`}</QuiFait>
     : <span className="bo-meta">Personne ne la suit encore</span>;
@@ -37,20 +50,21 @@ export default function LigneDemandeBo({ l, moi, montrerPole, agir, enCours }: {
       </div>
       <div className="bo-l-ou">
         <div className="bo-l-cestaqui">
-          {l.groupe === 'a_prendre' ? <PastilleEtat etat="recue" mot={`Reçue ${quandMots(l.cree_le)}`} />
+          {prendre ? <PastilleEtat etat="recue" mot={`Reçue ${quandMots(l.cree_le)}`} />
             : l.c_est_a ? <PastilleCestA a={l.c_est_a} mot={l.c_est_a_mot} />
             : <PastilleEtat etat={l.etat} mot={l.etat_mot} />}
           {l.urgent && <PastilleAlerte mot="Urgent" forte />}
           {retard && <PastilleAlerte mot={retard} />}
+          {attente && (attente.rouge ? <PastilleAlerte mot={attente.mot} forte /> : <span className="bo-meta">{attente.mot}</span>)}
         </div>
         {e.total > 0
           ? <Avancement compte={{ fait: e.faites, en_cours: e.en_cours, bloque: e.bloquees, total: e.total }} />
-          : <span className="bo-meta">{l.groupe === 'a_prendre' ? 'plan proposé' : 'pas encore de démarche pour elle'}</span>}
+          : <span className="bo-meta">{prendre ? 'plan proposé' : 'pas encore de démarche de son côté'}</span>}
       </div>
       <div className="bo-l-proch">
         {l.groupe !== 'plus_tard' && l.groupe !== 'terminees' && <Etiquette type={p.type} mot={motEtiquette(l, p.type)} />}
         <b>{p.titre}</b>
-        {(p.raison || quand) && <span>{[p.raison, quand && l.groupe !== 'plus_tard' ? quand : ''].filter(Boolean).join(' · ')}</span>}
+        {(p.raison || quand || ecrit) && <span>{[p.raison, quand && l.groupe !== 'plus_tard' ? quand : '', ecrit].filter(Boolean).join(' · ')}</span>}
       </div>
       <div className="bo-l-act">
         {!sansBouton(l) && (
