@@ -1,6 +1,7 @@
 'use client';
 // Les personnes qui viennent avec l'inscrit : prénom, nom, téléphone, lien avec la maison (base de contacts).
 import { LIENS_MAISON } from '@/lib/rubriques';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
 
 export type Personne = { prenom: string; nom: string; telephone: string; lien: string; age?: string; personne_id?: string };
 export const personneVide = (): Personne => ({ prenom: '', nom: '', telephone: '', lien: '', age: '' });
@@ -29,7 +30,7 @@ export default function Accompagnants({ liste, changer, max = 19, enfants = [], 
           <label className="champ"><span>Prénom</span><input className="input" value={p.prenom} onChange={(e) => maj(k, 'prenom', e.target.value)} autoComplete="off" /></label>
           <label className="champ"><span>Nom</span><input className="input" value={p.nom} onChange={(e) => maj(k, 'nom', e.target.value)} autoComplete="off" /></label>
           {avecAge && <label className="champ"><span>Âge</span><input className="input" inputMode="numeric" value={p.age ?? ''} onChange={(e) => maj(k, 'age', e.target.value.replace(/\D/g, '').slice(0, 3))} /></label>}
-          <label className="champ"><span>Téléphone (facultatif)</span><input className="input" type="tel" value={p.telephone} onChange={(e) => maj(k, 'telephone', e.target.value)} autoComplete="off" /></label>
+          <ChampTelephone label="Téléphone" facultatif valeur={p.telephone} onChange={(v) => maj(k, 'telephone', v)} autoComplete="off" />
           <ChoixLien id={`lien-${k}`} valeur={p.lien} changer={(v) => maj(k, 'lien', v)} />
           <button type="button" className="lien" onClick={() => changer(liste.filter((_, i) => i !== k))}>Retirer cette personne</button>
         </fieldset>

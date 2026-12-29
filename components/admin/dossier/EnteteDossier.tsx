@@ -1,10 +1,11 @@
 'use client';
 // En-tête du dossier : qui est la personne, sa carte, ses dossiers ; Écrire, Appeler, WhatsApp, Note, Encaisser selon les droits.
+import { paysProbable } from '@/lib/telephone';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { STATUTS_CARTE } from '@/lib/donnees';
 import { estOuverte, nomPersonne, prenomDe, type Dossier } from '@/lib/dossier';
-import { Ico, telNet, useAdmin, whatsapp } from '../outils';
+import { Ico, telNet, useAdmin, whatsapp, telVu } from '../outils';
 import Avatar from '../Avatar';
 import { ouvrirConversation } from './ecrire';
 
@@ -21,7 +22,8 @@ export default function EnteteDossier({ d, versNotes }: { d: Dossier; versNotes?
   const clos = dossiers.length - enCours;
   const taille = Math.max(0, ...(d.foyers ?? []).map((f) => f.membres.length + 1));
   const tel = id.telephone ?? '';
-  const wa = whatsapp(tel);
+  const paysT = paysProbable(id);
+  const wa = whatsapp(tel, paysT);
   const carte = id.carte;
   const carteLib = carte ? (carte.valide ? STATUTS_CARTE.active : STATUTS_CARTE[carte.statut === 'active' ? 'expiree' : carte.statut ?? 'sans_carte'] ?? 'Pas encore de carte') : null;
   const peutEcrire = !!id.profil_id && id.profil_id !== moi.id && !id.decede;
@@ -54,13 +56,13 @@ export default function EnteteDossier({ d, versNotes }: { d: Dossier; versNotes?
           </div>
         </div>
         <div className="ad-do-actions-tete">
-          {tel && <a className="btn o" href={`tel:${telNet(tel)}`}><Ico n="tel" />Appeler</a>}
+          {tel && <a className="btn o" href={`tel:${telNet(tel, paysT)}`}><Ico n="tel" />Appeler</a>}
           {peutEcrire && <button type="button" className="btn" disabled={envoi} onClick={ecrire}><Ico n="message" />{envoi ? 'Ouverture…' : 'Écrire'}<span className="sr"> à {prenom}</span></button>}
         </div>
       </div>
       {(wa || id.email || versNotes || (d.droits.peut_encaisser && id.profil_id) || tel) && (
         <div className="ad-do-autres">
-          {tel && <span className="ad-do-tel">{tel}</span>}
+          {tel && <span className="ad-do-tel">{telVu(tel, paysT)}</span>}
           {wa && <a className="lien-bo" href={wa} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" />WhatsApp</a>}
           {id.email && <a className="lien-bo" href={`mailto:${id.email}`}><Ico n="mail" />E-mail</a>}
           {versNotes && <button type="button" className="lien-bo" onClick={versNotes}><Ico n="crayon" />Note</button>}

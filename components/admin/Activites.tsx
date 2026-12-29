@@ -2,6 +2,7 @@
 // Activités des pôles (back-office) : chaque pôle crée ses sorties, cours, ateliers et événements,
 // publie (responsable, adjoint ou bureau), suit les inscrits, les paiements, la présence, et informe les inscrits.
 // Adresses : #pole/<pôle>/activites[/<id>|/nouvelle|/<id>/modifier] · #poles/<pôle>/activites… · #communication/activites…
+import { telCsv } from '@/lib/telephone';
 import PanneauAffiche from '@/components/affiches/PanneauAffiche';
 import { afficheParDefaut } from '@/components/affiches/proposer';
 import { ChampAdresse } from '@/components/saisie/Suggestions';
@@ -14,7 +15,7 @@ import {
   COLS_EV, CarteActivite, Picto, TYPES, aVenir, infosActivite, textePlaces, usePlacesRestantes, couleurSure, datesDe, dateLongue, deposerPhoto, euros, finDe, libType, lienInvitation,
   lienWhatsApp, localPlusJours, nomCourt, prochaineDate, stylePole, texteWhatsApp, usePolesCouleurs, versIso, versLocal, type PoleInfo,
 } from '@/components/activites/commun';
-import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, RIEN_ENREGISTRE, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
+import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, exporterCsv, messageErreur, RIEN_ENREGISTRE, telNet, useAdmin, whatsapp, type R, type Vue, telVu } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 import Emargement from './Emargement';
 import AccompagnementSortie from './AccompagnementSortie';
@@ -600,7 +601,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
 
   const exporter = () => exporterCsv(`activite-${e.slug}-${aujourdhui()}.csv`,
     ['Nom', 'Personnes', 'Accompagnants', 'Téléphone', 'E-mail', 'Contact d’urgence', 'Téléphone d’urgence', 'Remarque', 'Prix par personne', 'Payé le', 'Reçu', 'Présent', 'Membre', 'Carte active', 'Inscrit le'],
-    l.map((i) => [i.nom, i.nb_personnes, avec.filter((x) => x.inscription_id === i.id).map((x) => `${x.prenom} ${x.nom ?? ''}${x.telephone ? ` (${x.telephone})` : ''}${x.lien_maison ? ` – ${nomLien(x.lien_maison)}` : ''}`.trim()).join(' ; '), i.telephone, i.email, i.contact_urgence_nom, i.contact_urgence_tel, i.remarque, i.prix ?? '',
+    l.map((i) => [i.nom, i.nb_personnes, avec.filter((x) => x.inscription_id === i.id).map((x) => `${x.prenom} ${x.nom ?? ''}${x.telephone ? ` (${telVu(x.telephone)})` : ''}${x.lien_maison ? ` – ${nomLien(x.lien_maison)}` : ''}`.trim()).join(' ; '), telCsv(i.telephone), i.email, i.contact_urgence_nom, telCsv(i.contact_urgence_tel), i.remarque, i.prix ?? '',
       i.paye_le ? fmtDate(i.paye_le, { dateStyle: 'short' }) : '', i.paye_le ? i.paye_note ?? '' : '', i.pointe_le ? `oui (${fmtHeure(i.pointe_le)})` : '', i.membre ? 'oui' : 'non',
       i.carte_active ? 'oui' : 'non', fmtDate(i.inscrit_le, { dateStyle: 'short', timeStyle: 'short' })]));
 
@@ -687,15 +688,15 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
                   <div className="act-part-txt">
                     <b>{i.nom}{i.nb_personnes > 1 ? ` (+${i.nb_personnes - 1})` : ''}</b>
                     <span>
-                      {i.telephone ? <a href={`tel:${telNet(i.telephone)}`}>{i.telephone}</a> : 'Sans téléphone'}
+                      {i.telephone ? <a href={`tel:${telNet(i.telephone)}`}>{telVu(i.telephone)}</a> : 'Sans téléphone'}
                       {waP && <> · <a href={waP} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}
                       {i.email ? ` · ${i.email}` : ''}
                     </span>
                     <span className={i.contact_urgence_tel ? 'act-part-urg' : ''}>
-                      Urgence : {i.contact_urgence_nom || i.contact_urgence_tel ? <>{i.contact_urgence_nom ?? ''}{i.contact_urgence_tel ? <> · <a href={`tel:${telNet(i.contact_urgence_tel)}`}>{i.contact_urgence_tel}</a></> : ''}</> : 'non renseigné'}
+                      Urgence : {i.contact_urgence_nom || i.contact_urgence_tel ? <>{i.contact_urgence_nom ?? ''}{i.contact_urgence_tel ? <> · <a href={`tel:${telNet(i.contact_urgence_tel)}`}>{telVu(i.contact_urgence_tel)}</a></> : ''}</> : 'non renseigné'}
                     </span>
                     {avec.filter((x) => x.inscription_id === i.id).length > 0 && (
-                      <span>Avec : {avec.filter((x) => x.inscription_id === i.id).map((x, k) => <span key={k}>{k ? ' · ' : ''}{x.prenom} {x.nom ?? ''}{x.telephone ? <> (<a href={`tel:${telNet(x.telephone)}`}>{x.telephone}</a>)</> : ''}{x.lien_maison ? `, ${nomLien(x.lien_maison).toLowerCase()}` : ''}</span>)}</span>)}
+                      <span>Avec : {avec.filter((x) => x.inscription_id === i.id).map((x, k) => <span key={k}>{k ? ' · ' : ''}{x.prenom} {x.nom ?? ''}{x.telephone ? <> (<a href={`tel:${telNet(x.telephone)}`}>{telVu(x.telephone)}</a>)</> : ''}{x.lien_maison ? `, ${nomLien(x.lien_maison).toLowerCase()}` : ''}</span>)}</span>)}
                     {i.remarque && <span>Remarque : {i.remarque}</span>}
                     <span>{Number(i.prix ?? 0) > 0 ? `${euros(Number(i.prix))} par personne${i.nb_personnes > 1 ? ` · ${euros(Number(i.prix) * i.nb_personnes)} au total` : ''}` : 'Sans frais'}{!i.membre ? ' · non membre' : i.carte_active ? '' : ' · carte pas active'}</span>
                   </div>

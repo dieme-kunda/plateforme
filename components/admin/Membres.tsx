@@ -5,6 +5,7 @@
 // L4 : ouvert au secrétariat et à la présidence (lecture ; encaisser, rôles et suspension restent à leurs titulaires) ;
 // « Sortie et fin de compte » : décès, démission ou exclusion, effacement, parent de rattachement ; retrait d'un pôle avec
 // l'aperçu des dossiers confiés ; demandes de suppression ; membre sans e-mail (D19, ouvert après le forum).
+import { paysProbable, telComposer, telCsv, telLisible, telWhatsapp } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { FORMULES, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, TON_STATUT, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
@@ -67,7 +68,7 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
 
   const exporter = () => exporterCsv(`membres-dieme-kunda-${aujourdhui()}.csv`,
     ['Numéro', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Ville', 'Département', 'Village', 'Carte', 'Valable jusqu’au', 'Formule', 'Cotisation à jour jusqu’au', 'Bénévole', 'Intervenant', 'Charte signée le'],
-    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, m.telephone, m.ville, m.departement, m.village, etatCarte(m).libelle,
+    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, telCsv(m.telephone, paysProbable(m)), m.ville, m.departement, m.village, etatCarte(m).libelle,
       m.carte_valide_jusquau ?? '', FORMULES[m.formule] ?? '', m.cotisation_a_jour_jusquau ?? '', m.benevole ? 'oui' : '', m.intervenant ? 'oui' : '',
       m.charte_signee_le ? fmtDate(m.charte_signee_le, { dateStyle: 'short' }) : '']));
 
@@ -145,8 +146,8 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
   const finCompte = compte?.decede_le ? `Décédé(e) le ${fmtDate(compte.decede_le, { dateStyle: 'long' })}`
     : compte?.efface_le ? 'Compte effacé' : compte?.sortie_le ? (compte.sortie_type === 'exclusion' ? 'Exclu(e) de la maison' : 'A quitté la maison (démission)') : '';
   const c = etatCarte(m);
-  const tel = (m.telephone ?? '').replace(/[^\d+]/g, '');
-  const wa = tel ? `https://wa.me/${tel.replace(/^\+/, '').replace(/^0(\d{9})$/, '33$1')}` : null;
+  const tel = telComposer(m.telephone, paysProbable(m));
+  const wa = telWhatsapp(m.telephone, paysProbable(m)) || null;
   const aidePar = m.saisie_aidee_par ? membres.find((x) => x.id === m.saisie_aidee_par) ?? null : null;
 
   return (
@@ -237,7 +238,7 @@ function Resume({ m, aidePar }: { m: R; aidePar?: R | null }) {
       <section className="panneau">
         <h2 className="ad-h2">Coordonnées</h2>
         <Ligne l="E-mail" v={m.email} />
-        <Ligne l="Téléphone" v={m.telephone} />
+        <Ligne l="Téléphone" v={m.telephone ? telLisible(m.telephone, paysProbable(m)) : m.telephone} />
         <Ligne l="Né(e) le" v={m.date_naissance && fmtDate(m.date_naissance, { dateStyle: 'long' })} />
         <Ligne l="Ville" v={[m.ville, m.departement && `(${m.departement})`, m.pays && m.pays !== 'France' ? m.pays : ''].filter(Boolean).join(' ')} />
         <Ligne l="Présenté par" v={m.parrain} />

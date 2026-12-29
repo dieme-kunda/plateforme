@@ -3,13 +3,14 @@
 // (« Pas possible » avec une raison, ou la réponse quand c'est fait), les nouveaux inscrits à accueillir.
 // Rien de nouveau en base : permanence_deces_contact / permanence_noter_appel (L5), repondre_relais_pole (socle),
 // marquer_accueilli (L4). Le relais se traite ici : le pôle qui reçoit ne voit que ce qu'il faut pour aider.
+import { paysProbable } from '@/lib/telephone';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { repondreRelais, messageBase, fonctionManquante } from '@/lib/bo/api';
 import type { ElementJournee } from '@/lib/bo/types';
 import type { LigneATraiter } from '@/components/admin/ATraiter';
 import { rafraichirATraiter } from '@/components/admin/ATraiter';
-import { telNet, whatsapp, useAdmin, type R } from '@/components/admin/outils';
+import { telNet, whatsapp, useAdmin, type R, telVu } from '@/components/admin/outils';
 import Feuille from '@/components/bo/commun/Feuille';
 import Icone from '@/components/bo/commun/Icone';
 import Avatar from '@/components/bo/commun/Avatar';
@@ -50,8 +51,8 @@ export function FeuillePermanence({ ligne, fermer }: { ligne: LigneATraiter | nu
         {err && <p className="bo-j-erreur" role="alert">{err}</p>}
         {!c && !err && <p className="bo-meta" role="status">Lecture du numéro…</p>}
         {c && (tel ? <>
-          <a className="bo-btn large" href={`tel:${telNet(tel)}`}><Icone n="tel" />Appeler le {tel}</a>
-          {whatsapp(tel) && <a className="bo-btn contour large" href={whatsapp(tel)!} target="_blank" rel="noopener noreferrer"><Icone n="bulle" />WhatsApp</a>}
+          <a className="bo-btn large" href={`tel:${telNet(tel, paysProbable(c))}`}><Icone n="tel" />Appeler le {telVu(tel, paysProbable(c))}</a>
+          {whatsapp(tel, paysProbable(c)) && <a className="bo-btn contour large" href={whatsapp(tel, paysProbable(c))!} target="_blank" rel="noopener noreferrer"><Icone n="bulle" />WhatsApp</a>}
         </> : <p>Pas de numéro dans la fiche : voyez avec la direction Solidarité.</p>)}
         <p className="bo-meta">Vous ne lisez pas la demande : la direction Solidarité la suit. Votre appel lui est signalé.</p>
       </div>

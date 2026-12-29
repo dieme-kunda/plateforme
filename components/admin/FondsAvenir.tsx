@@ -9,6 +9,7 @@
 //       contresigner_contrat_avenir, preparer_versement_avenir, valider_versement_avenir, rembourser_avenir, repondre_amenagement_avenir,
 //       ouvrir_mediation_avenir, clore_mediation_avenir, etablir_mise_en_demeure_avenir, etablir_pv_avenir, avenir_document,
 //       avenir_declaration_imprimable, avenir_rapport_ag, avenir_piece_ouvrir.
+import { telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
@@ -148,7 +149,7 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
             {(d.prestataire || d.devis_reference || d.date_limite) && <p style={{ margin: 0 }}>{d.prestataire ? `Prestataire : ${d.prestataire}` : ''}{d.devis_reference ? ` · ${d.devis_reference}` : ''}{d.date_limite ? ` · date limite : ${fmtDate(d.date_limite, { dateStyle: 'long' })}` : ''}</p>}
             {(d.pieces ?? []).length > 0 && <p style={{ margin: 0 }}>Pièces : {(d.pieces as R[]).map((p) => <button key={p.id} type="button" className="lien" style={{ marginRight: 10 }} onClick={() => ouvrirPiece(p)}>{libPiece(p.nature)}</button>)}<span className="small">(chaque ouverture est notée au journal)</span></p>}
             {(d.accompagnant || d.demande_numero) && <p className="small" style={{ margin: 0 }}>{d.demande_numero ? `Suite de la demande ${d.demande_numero}. ` : ''}{d.accompagnant ? `Accompagné par ${d.accompagnant} (déporté d’office, ne vote pas).` : ''}</p>}
-            <p className="small" style={{ margin: 0 }}>Audition souhaitée : {d.audition_mode === 'famille' ? `en famille${d.famille_invitee ? ` (avec ${d.famille_invitee})` : ''}` : d.audition_mode === 'huis_clos' ? 'à huis clos' : 'en visio'}{d.telephone ? ` · tél. ${d.telephone}` : ''}</p>
+            <p className="small" style={{ margin: 0 }}>Audition souhaitée : {d.audition_mode === 'famille' ? `en famille${d.famille_invitee ? ` (avec ${d.famille_invitee})` : ''}` : d.audition_mode === 'huis_clos' ? 'à huis clos' : 'en visio'}{d.telephone ? ` · tél. ${telLisible(d.telephone)}` : ''}</p>
           </section>
 
           {['depose', 'incomplet', 'instruction', 'audition', 'deliberation', 'reporte'].includes(d.statut) && !decl && <Declaration d={d} envoi={envoi} agir={agir} />}

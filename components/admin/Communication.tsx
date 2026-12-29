@@ -1,4 +1,5 @@
 'use client';
+import { telCsv, telLisible } from '@/lib/telephone';
 import { ChampAdresse } from '@/components/saisie/Suggestions';
 import { COLS_EV } from '../activites/commun';
 // Communication : annonces (publications avec bouton d'action) et événements (tarifs, capacité, inscriptions), inscrits + export.
@@ -310,7 +311,7 @@ function Inscrits({ ev, retour }: { ev: R; retour: () => void }) {
   const entres = l.filter((i) => i.pointe_le).reduce((s, i) => s + (i.nb_personnes || 1), 0);
   const vus = l.filter((i) => (filtre === 'tous' || (filtre === 'entres' ? i.pointe_le : !i.pointe_le)) && correspond(q, i.nom, i.telephone, i.email, i.code));
   const exporter = () => exporterCsv(`inscrits-${ev.slug}-${aujourdhui()}.csv`, ['Code', 'Nom', 'Téléphone', 'E-mail', 'Personnes', 'Membre', 'Prix appliqué', 'Inscrit le', 'Entré à'],
-    l.map((i) => [i.code, i.nom, i.telephone, i.email, i.nb_personnes, i.profil_id ? 'oui' : 'non', i.prix_applique ?? '', fmtDate(i.created_at, { dateStyle: 'short', timeStyle: 'short' }), i.pointe_le ? fmtHeure(i.pointe_le) : '']));
+    l.map((i) => [i.code, i.nom, telCsv(i.telephone), i.email, i.nb_personnes, i.profil_id ? 'oui' : 'non', i.prix_applique ?? '', fmtDate(i.created_at, { dateStyle: 'short', timeStyle: 'short' }), i.pointe_le ? fmtHeure(i.pointe_le) : '']));
   return (
     <section className="ad-pile">
       <button className="lien ad-retour" onClick={retour}><Ico n="retour" /> Tous les événements</button>
@@ -334,7 +335,7 @@ function Inscrits({ ev, retour }: { ev: R; retour: () => void }) {
             <li key={i.id} className="ad-item">
               <div className="ad-item-txt">
                 <b>{i.nom}{i.nb_personnes > 1 ? ` (+${i.nb_personnes - 1})` : ''}</b>
-                <span>{[i.telephone, i.email].filter(Boolean).join(' · ') || '—'}</span>
+                <span>{[telLisible(i.telephone), i.email].filter(Boolean).join(' · ') || '—'}</span>
                 <span>Code {i.code}{i.profil_id ? ' · membre' : ''}</span>
               </div>
               <div className="ad-item-droite">

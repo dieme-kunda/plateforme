@@ -1,6 +1,7 @@
 'use client';
 // Pôles : tableau de chaque pôle (vue_pole) — demandes du pôle, chiffres lisibles en projection,
 // liste nominative pour le responsable, l'adjoint et le bureau. Seules les familles qui ont donné leur accord apparaissent.
+import { telCsv } from '@/lib/telephone';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, FONCTIONS } from '@/lib/donnees';
@@ -12,7 +13,7 @@ import RessourcesPole from './Ressources';
 import BlocATraiter from './ATraiter';
 import BesoinsPole from './BesoinsPole';
 import ReglageAvocate from './ReglageAvocate';
-import { Chargement, Ico, Puces, exporterCsv, messageErreur, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
+import { Chargement, Ico, Puces, exporterCsv, messageErreur, telNet, telVu, useAdmin, whatsapp, type R, type Vue } from './outils';
 
 type Def = [string, string]; // clé, libellé
 // Chiffres par pôle (les clés viennent de vue_pole)
@@ -208,7 +209,7 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
     if (!liste) return;
     exporterCsv(`pole-${pole}-${new Date().toISOString().slice(0, 10)}.csv`,
       ['Prénom', 'Nom', ...cols.map(([, l]) => l), 'Référent du foyer', 'Téléphone du référent'],
-      liste.map((l) => [l.prenom ?? '', l.nom ?? '', ...cols.map(([, , f]) => f(l)), l.referent ?? '', l.referent_tel ?? '']));
+      liste.map((l) => [l.prenom ?? '', l.nom ?? '', ...cols.map(([, , f]) => f(l)), l.referent ?? '', telCsv(l.referent_tel)]));
   };
 
   return (
@@ -271,7 +272,7 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
                       <div className="ad-item-txt">
                         <b>{[l.prenom, l.nom].filter(Boolean).join(' ') || 'Sans nom'}</b>
                         <span>{cols.map(([, lb, f]) => { const x = f(l); return x ? `${lb} : ${x}` : ''; }).filter(Boolean).join(' · ')}</span>
-                        {l.referent && <span>Référent du foyer : {l.referent}{l.referent_tel ? ` · ${l.referent_tel}` : ''}</span>}
+                        {l.referent && <span>Référent du foyer : {l.referent}{l.referent_tel ? ` · ${telVu(l.referent_tel)}` : ''}</span>}
                       </div>
                       {l.referent_tel && (
                         <div className="ad-item-actions">

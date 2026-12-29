@@ -12,6 +12,8 @@ import { createClient } from '@/lib/supabase/client';
 import { fmtDate, fmtHeure } from '@/lib/donnees';
 import { toast } from '@/components/Toast';
 import QR from '@/components/QR';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { telErreur } from '@/lib/telephone';
 import { Feuille, Ico, correspond, erreurReseau, eur, messageErreur, vibrer, useAdmin, type R } from './outils';
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 import { DelaiDepasse, avecDelai, ecrireLS, estJourJ, fonctionAbsente, lireLS, useReglagesCaisse } from './forumOutils';
@@ -678,6 +680,7 @@ export function InscriptionSurPlace({ ouverte, evDepart, fermer }: { ouverte: bo
 
   const valider = async () => {
     if (!ev || nom.trim().length < 2) return;
+    { const et = telErreur(tel); if (et) { setErr(et); return; } }
     setEnvoi(true); setErr('');
     try {
       const { data: code, error } = await sb.rpc('inscrire_sur_place', { p_evenement: ev, p_nom: nom.trim(), p_tel: tel.trim() || null, p_nb: nb });
@@ -720,9 +723,7 @@ export function InscriptionSurPlace({ ouverte, evDepart, fermer }: { ouverte: bo
           <label className="champ"><span>Prénom et nom</span>
             <input className="input" value={nom} onChange={(x) => setNom(x.target.value)} autoComplete="off" autoCapitalize="words" />
           </label>
-          <label className="champ"><span>Téléphone (facultatif)</span>
-            <input className="input" type="tel" inputMode="tel" value={tel} onChange={(x) => setTel(x.target.value)} autoComplete="off" />
-          </label>
+          <ChampTelephone label="Téléphone" facultatif valeur={tel} onChange={setTel} autoComplete="off" />
           <div className="ad-mois" role="group" aria-label="Nombre de personnes">
             <span className="lab">Personnes</span>
             <button type="button" className="btn o sm" aria-label="Une personne de moins" onClick={() => setNb((x) => Math.max(1, x - 1))}>−</button>

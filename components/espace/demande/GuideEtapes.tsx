@@ -3,6 +3,7 @@
 // « À montrer au guichet », le service où aller, la fiche, et les trois boutons de la famille : « C'est fait », « J'y travaille »,
 // « Je bloque ». La question du guide mariage (« Souhaitez-vous un référent spirituel ou des anciens pour la cérémonie ? »)
 // s'affiche sous son étape. C'est la famille qui fait : l'écran ne propose jamais de faire à sa place.
+import { telHref, telLisible } from '@/lib/telephone';
 import { useState } from 'react';
 import type { Demarche, EtatDemarche } from '@/lib/bo/types';
 import { ETATS_DEMARCHE } from '@/lib/bo/lexique';
@@ -67,7 +68,7 @@ export function Etape({ d, n, actions, accompagnant, lectureSeule, active }: { d
             <b>{d.service.nom}</b>
             {d.service.adresse && <span>Adresse : {d.service.adresse}</span>}
             {d.service.horaires && <span>Horaires : {d.service.horaires}</span>}
-            {d.service.telephone && <span>Téléphone du service : <a href={`tel:${d.service.telephone.replace(/[^\d+]/g, '')}`}>{d.service.telephone}</a></span>}
+            {d.service.telephone && <span>Téléphone du service : <a href={telHref(d.service.telephone)}>{telLisible(d.service.telephone)}</a></span>}
             {!!d.service.a_apporter?.length && <><span>À apporter :</span><ul>{d.service.a_apporter.map((x) => <li key={x}>{x}</li>)}</ul></>}
           </div>)}
         {(d.fiche || d.lien || d.service?.site) && (

@@ -3,6 +3,8 @@
 // pour les pôles que l'on dirige (tout pour le gouvernement). « Revu » confirme la source et relance la date de revue ;
 // « Vérifié, valider » rend actif un contenu « à faire valider ». Édition par la direction du pôle, chaque modification
 // garde l'ancienne version (modifier_contenu, versions_de). Repli : message clair si la base n'est pas encore à jour.
+import { telErreur, telLisible } from '@/lib/telephone';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate } from '@/lib/donnees';
@@ -170,7 +172,7 @@ export default function ARevoir({ mode = 'verifier' }: { mode?: 'verifier' | 're
   );
 }
 
-type Champ = { k: string; l: string; type?: 'texte' | 'lignes' | 'date' | 'aide' | 'case'; aide?: string };
+type Champ = { k: string; l: string; type?: 'texte' | 'lignes' | 'date' | 'aide' | 'case' | 'tel'; aide?: string };
 const CHAMPS: Record<Objet, Champ[]> = {
   modele: [
     { k: 'titre', l: 'Titre' },
@@ -187,7 +189,7 @@ const CHAMPS: Record<Objet, Champ[]> = {
   ],
   service: [
     { k: 'nom', l: 'Nom' }, { k: 'pour_qui', l: 'Pour qui', type: 'texte' },
-    { k: 'telephone', l: 'Téléphone (seulement s’il est écrit sur la page source)' }, { k: 'telephone_note', l: 'Note sur le téléphone (coût, horaires)' },
+    { k: 'telephone', l: 'Téléphone (seulement s’il est écrit sur la page source)', type: 'tel' }, { k: 'telephone_note', l: 'Note sur le téléphone (coût, horaires)' },
     { k: 'email', l: 'E-mail' }, { k: 'site', l: 'Site (https://…)' }, { k: 'adresse', l: 'Adresse' }, { k: 'horaires', l: 'Horaires' },
     { k: 'a_apporter', l: 'À apporter au service (une ligne par document)', type: 'lignes' }, { k: 'limites', l: 'Limites', type: 'texte' },
     { k: 'departements', l: 'Départements couverts (un par ligne ; vide = partout)', type: 'lignes' },
@@ -209,6 +211,7 @@ export function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; ferm
       champs[c.k] = c.type === 'lignes' ? String(apres).split('\n').map((x) => x.trim()).filter(Boolean) : c.type === 'case' ? !!apres : (typeof apres === 'string' ? apres.trim() : apres);
     }
     if (!Object.keys(champs).length) { fermer(); return; }
+    if (typeof champs.telephone === 'string' && champs.telephone) { const et = telErreur(champs.telephone, { court: true }); if (et) { setErr(`Téléphone : ${et}`); return; } }
     setEnvoi(true); setErr('');
     const { data, error } = await sb.rpc('modifier_contenu', { p_objet: objet, p_cle: ligne[TABLE[objet].cle], p_champs: champs });
     setEnvoi(false);
@@ -219,6 +222,8 @@ export function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; ferm
     <form className="rv-form" onSubmit={(e) => { e.preventDefault(); enregistrer(); }}>
       {CHAMPS[objet].map((c) => c.type === 'case' ? (
         <label key={c.k} className="pe-case"><input type="checkbox" checked={!!v[c.k]} onChange={(e) => setV((x) => ({ ...x, [c.k]: e.target.checked }))} /><span>{c.l}</span></label>
+      ) : c.type === 'tel' ? (
+        <ChampTelephone key={c.k} label={c.l} valeur={v[c.k] ?? ''} court autoComplete="off" onChange={(t) => setV((x) => ({ ...x, [c.k]: t }))} />
       ) : (
         <label key={c.k} className="champ"><span>{c.l}</span>
           {c.type === 'texte' || c.type === 'lignes'
@@ -253,7 +258,7 @@ export function Lecture({ objet, l }: { objet: Objet; l: R }) {
       <p className="small" style={{ margin: 0 }}>Source : {l.source_titre ?? '—'}{l.source_date ? ` (${l.source_date})` : ''}</p></div>);
   return (
     <div className="ad-pile"><p style={{ margin: 0 }}><b>{l.nom}</b>{l.pour_qui ? ` · ${l.pour_qui}` : ''}</p>
-      <p style={{ margin: 0 }}>{[l.telephone && `Tél. ${l.telephone}`, l.adresse, l.horaires].filter(Boolean).join(' · ')}</p>
+      <p style={{ margin: 0 }}>{[l.telephone && `Tél. ${telLisible(l.telephone)}`, l.adresse, l.horaires].filter(Boolean).join(' · ')}</p>
       {l.limites && <p className="small" style={{ margin: 0 }}>{l.limites}</p>}
       {l.site && <LienVerifiable lien={l.site} libelle="Site du service" />}
       <LienVerifiable lien={l.source_url} libelle="Page source enregistrée" /></div>);

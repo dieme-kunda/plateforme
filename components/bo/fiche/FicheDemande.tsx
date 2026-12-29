@@ -8,6 +8,7 @@
 // /ajout/<type>[/besoin], /tache/<id>, /plan, /confier, /autre, /aide/<démarche>. Le bouton Retour ferme d'abord la feuille.
 // La base décide (fiche_demande, prochaine_chose) ; l'écran suit. Sans le socle en base : on rend `repli` (l'écran actuel).
 // Deuil : la fiche renvoie au dossier de deuil existant (components/deuil), qui garde sa page.
+import { paysProbable, telHref, telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { demandeParNumero, ficheDemande, fonctionManquante, prendreDemande, annulerPrise } from '@/lib/bo/api';
@@ -76,8 +77,10 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
       const tous = (m.data ?? []) as Message[];
       setMessages(m.error ? [] : tous.filter((x) => !x.interne));
       setNotes(m.error ? null : tous.filter((x) => x.interne));
-      const t = (c.data as { telephone?: string } | null)?.telephone;
-      setTel(t ? t.replace(/[^\d+]/g, '') : null);
+      const cd = c.data as { telephone?: string; ville?: string } | null;
+      const t = cd?.telephone;
+      // ancien numéro sans indicatif : lu dans le pays probable du membre (sa ville), sinon en France ; enregistré au format international
+      setTel(t ? (telHref(t, paysProbable(cd)) ? telLisible(t, paysProbable(cd)) : t.trim()) : null);
     } else { setMessages(null); setNotes(null); }
   }, [sb]);
 
@@ -358,7 +361,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
           {complet && (
             <div className="fd-barre-action">
               {estAppel && tel && ouverte
-                ? <a className="bo-btn fd-grand" href={`tel:${tel}`} onClick={() => { appelerAvant(); void principal(); }}><Icone n="tel" />{p.bouton}</a>
+                ? <a className="bo-btn fd-grand" href={telHref(tel)} onClick={() => { appelerAvant(); void principal(); }}><Icone n="tel" />{p.bouton}</a>
                 : bouton}
               {actions.length > 0 && <button type="button" className="fd-rond" aria-label="Autre chose" onClick={() => ouvrir('autre')}><Icone n="points" /></button>}
             </div>
