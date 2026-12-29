@@ -32,7 +32,7 @@ export default function MentionsLegales() {
         <li><b>E-mails</b> : Brevo (France), seulement pour les e-mails que vous acceptez de recevoir et les codes de connexion que vous demandez.</li>
         <li><b>Notifications sur le téléphone</b> : le service de votre navigateur (Google, Apple ou Mozilla) les transporte chiffrées et ne peut pas les lire.</li>
         <li><b>Paiements</b> : HelloAsso (France). Nous ne voyons jamais votre numéro de carte bancaire.</li>
-        <li><b>Adresses</b> : la recherche de votre ville utilise les services publics français geo.api.gouv.fr et data.geopf.fr (seul le nom tapé leur est envoyé).</li>
+        <li><b>Suggestions pendant la saisie</b> (villes, adresses, écoles, formations) : notre serveur interroge les services publics français geo.api.gouv.fr, data.geopf.fr (IGN, Base Adresse Nationale), data.education.gouv.fr et data.enseignementsup-recherche.gouv.fr. Seul le texte tapé leur est envoyé, sans votre nom ni votre adresse IP ; nous ne l’enregistrons pas, et une adresse tapée n’est gardée nulle part. La liste des métiers vient du ROME de France Travail.</li>
       </ul>
       <p>Vos données ne sont jamais vendues ni transmises à d’autres, ni utilisées pour de la publicité.</p>
 

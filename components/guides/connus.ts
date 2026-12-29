@@ -72,7 +72,7 @@ function valeur(q: Question, c: ContexteConnu): string {
     case 'classe': {
       const cl = String(enfant?.classe ?? proche?.classe ?? '').trim();
       if (!cl) return '';
-      const s = sansAccent(cl);
+      const s = sansAccent(cl.split(' · ')[0].trim()); // « BTS · MCO » : la classe seule pour retrouver l'option
       return option(q, (o) => o === s || o.startsWith(`${s} `) || o.includes(s), cl);
     }
     case 'ville': return String((moi ? p.ville : proche?.ville) ?? '').trim();

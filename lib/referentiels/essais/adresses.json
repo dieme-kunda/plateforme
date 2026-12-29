@@ -1,0 +1,5 @@
+{"type":"FeatureCollection","features":[
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[2.8317,50.4322]},
+  "properties":{"label":"12 Rue Exemple 62300 Lens","score":0.9,"housenumber":"12","id":"62498_0000_00012","name":"12 Rue Exemple","postcode":"62300","citycode":"62498","city":"Lens","context":"62, Pas-de-Calais, Hauts-de-France","type":"housenumber","street":"Rue Exemple"}},
+ {"type":"Feature","geometry":{"type":"Point","coordinates":[2.83,50.43]},
+  "properties":{"label":"Lens","score":0.5,"id":"62498","name":"Lens","postcode":"62300","citycode":"62498","city":"Lens","context":"62, Pas-de-Calais, Hauts-de-France","type":"municipality"}}]}

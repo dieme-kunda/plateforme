@@ -1,17 +1,16 @@
 'use client';
-// Saisie avec suggestions (comme Google) : villes, adresses, écoles, départements.
-// Sources publiques et gratuites, appelées depuis le navigateur. Si une source ne répond pas,
+// Saisie avec suggestions (comme Google ou un GPS) : villes, adresses, écoles, formations, métiers, départements.
+// Sources publiques et gratuites, interrogées par notre serveur (/api/referentiels). Si une source ne répond pas,
 // le champ reste un champ texte ordinaire : rien n'est bloqué.
 import { useEffect, useId, useRef, useState } from 'react';
 import { DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE } from '@/lib/departements';
 
-export type Suggestion = { cle: string; titre: string; detail?: string; valeur: string; donnees?: Record<string, string> };
-
-const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+import { sansAccent, type Suggestion } from '@/lib/referentiels/texte';
+export type { Suggestion };
 
 type Props = {
   valeur: string; onChange: (v: string) => void; onChoisir?: (s: Suggestion) => void;
-  chercher: (q: string, signal: AbortSignal) => Promise<Suggestion[]>;
+  chercher: (q: string, signal?: AbortSignal) => Promise<Suggestion[]>;
   min?: number; placeholder?: string; maxLength?: number; autoComplete?: string; invalide?: boolean; label?: string; id?: string;
   /** id d'un texte d'aide lu par le lecteur d'écran (aria-describedby) */
   decrit?: string; inputMode?: 'text' | 'search' | 'numeric';
@@ -24,16 +23,22 @@ export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 
   const choisi = useRef<string | null>(null);
   const tape = useRef(false);
   const idListe = useId();
+  // la source peut être recréée à chaque rendu (chercherEcoles(dept)…) : on lit toujours la dernière, sans relancer la recherche
+  const source = useRef(chercher);
+  source.current = chercher;
+  const [rien, setRien] = useState(false);
 
   useEffect(() => {
     const q = valeur.trim();
+    setRien(false);
     if (!tape.current || q.length < min || q === choisi.current) { setListe([]); return; }
     const ctrl = new AbortController();
     const t = setTimeout(() => {
-      chercher(q, ctrl.signal).then((l) => { setListe(l); setActif(-1); setOuvert(true); }).catch(() => { /* source indisponible : champ libre */ });
+      source.current(q, ctrl.signal).then((l) => { if (ctrl.signal.aborted) return; setListe(l); setActif(-1); setOuvert(true); setRien(!l.length); })
+        .catch(() => { /* source indisponible : champ libre */ });
     }, 220);
     return () => { clearTimeout(t); ctrl.abort(); };
-  }, [valeur, min, chercher]);
+  }, [valeur, min]);
 
   const choisir = (s: Suggestion) => {
     choisi.current = s.valeur; tape.current = false;
@@ -56,7 +61,7 @@ export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 
           else if (e.key === 'Enter' && actif >= 0) { e.preventDefault(); choisir(liste[actif]); }
           else if (e.key === 'Escape') setOuvert(false);
         }} />
-      <span className="sr" aria-live="polite">{montre ? `${liste.length} suggestion${liste.length > 1 ? 's' : ''}, flèches pour choisir` : ''}</span>
+      <span className="sr" aria-live="polite">{montre ? `${liste.length} suggestion${liste.length > 1 ? 's' : ''}, flèches pour choisir` : rien ? 'Aucune suggestion : ce que vous avez écrit sera gardé.' : ''}</span>
       {montre && (
         <ul className="sug-liste" id={idListe} role="listbox" aria-label={label ? `Suggestions : ${label}` : 'Suggestions'}>
           {liste.map((s, i) => (
@@ -70,88 +75,92 @@ export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 
 }
 
 /* ---------- Sources ---------- */
+// Toutes passent par notre serveur (/api/referentiels) : il interroge les services publics, garde en mémoire les
+// recherches courantes et ne leur transmet que le texte tapé. Voir app/api/referentiels/route.ts.
 
-const json = async (url: string, signal: AbortSignal) => { const r = await fetch(url, { signal }); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
-
-/** Communes françaises (API Découpage administratif, geo.api.gouv.fr), les plus peuplées d'abord. */
-export async function chercherVilles(q: string, signal: AbortSignal): Promise<Suggestion[]> {
-  const cp = /^\d{5}$/.test(q);
-  const url = `https://geo.api.gouv.fr/communes?${cp ? `codePostal=${q}` : `nom=${encodeURIComponent(q)}&boost=population`}&fields=nom,code,codesPostaux,codeDepartement,departement&limit=7`;
-  const l = (await json(url, signal)) as any[];
-  return l.map((c) => ({
-    cle: c.code, titre: c.nom, valeur: c.nom,
-    detail: [c.codesPostaux?.[0], c.departement?.nom ?? c.codeDepartement].filter(Boolean).join(' · '),
-    donnees: { departement: c.codeDepartement ?? '', code_postal: c.codesPostaux?.[0] ?? '', insee: c.code },
-  }));
+type Source = (q: string, signal?: AbortSignal) => Promise<Suggestion[]>;
+async function referentiel(t: string, q: string, signal?: AbortSignal, extra: Record<string, string | null | undefined> = {}): Promise<Suggestion[]> {
+  const p = new URLSearchParams({ t, q });
+  for (const [k, v] of Object.entries(extra)) if (v) p.set(k, v);
+  // une adresse tapée part dans le corps d'un POST : jamais dans une URL (journaux, caches, historique)
+  const r = t === 'adresse'
+    ? await fetch('/api/referentiels', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ t, q }), cache: 'no-store' })
+    : await fetch(`/api/referentiels?${p}`, { signal });
+  if (!r.ok) throw new Error(String(r.status));
+  const j = await r.json();
+  return Array.isArray(j?.items) ? (j.items as Suggestion[]) : [];
 }
 
-/** Adresses (Base Adresse Nationale, Géoplateforme IGN). */
-export async function chercherAdresses(q: string, signal: AbortSignal): Promise<Suggestion[]> {
-  if (q.length < 4) return [];
-  const g = await json(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(q)}&autocomplete=1&limit=6`, signal);
-  return ((g?.features ?? []) as any[]).map((f) => {
-    const p = f.properties ?? {};
-    return {
-      cle: p.id ?? p.label, titre: p.name ?? p.label, valeur: p.label,
-      detail: [p.postcode, p.city].filter(Boolean).join(' '),
-      donnees: { ville: p.city ?? '', code_postal: p.postcode ?? '', departement: String(p.context ?? '').split(',')[0]?.trim() ?? '',
-        lat: String(f.geometry?.coordinates?.[1] ?? ''), lon: String(f.geometry?.coordinates?.[0] ?? '') },
-    };
-  });
+/** Villes : communes de France (code postal accepté : « 62300 ») et lieux du Sénégal, de Gambie, de Guinée-Bissau. */
+export const chercherVilles: Source = (q, signal) => referentiel('commune', q, signal);
+
+/** Adresses de France comme un GPS (Base Adresse Nationale) : numéro et rue, code postal et ville remplis au choix. */
+export const chercherAdresses: Source = (q, signal) => (q.trim().length < 3 ? Promise.resolve([]) : referentiel('adresse', q, signal));
+
+/** Écoles, collèges, lycées (Annuaire de l'Éducation nationale) et établissements du supérieur (Parcoursup).
+ *  Le nom, le type ou la ville suffisent : « collège Lens », « lycée Jean Jaurès Montreuil », « IUT Saint-Denis ».
+ *  `dept` : ceux du département passent d'abord, sans cacher les autres (un enfant peut étudier ailleurs). */
+export function chercherEcoles(dept?: string | null): Source {
+  return (q, signal) => referentiel('etablissement', q, signal, { dep: dept });
 }
 
-/** Écoles, collèges, lycées (Annuaire de l'Éducation nationale, data.education.gouv.fr). */
-export function chercherEcoles(dept?: string | null) {
-  return async (q: string, signal: AbortSignal): Promise<Suggestion[]> => {
-    const mots = sansAccent(q).replace(/["\\]/g, ' ').split(/\s+/).filter((m) => m.length > 1).slice(0, 4);
-    if (!mots.length) return [];
-    const conds = [`search(nom_etablissement, "${mots.join(' ')}")`];
-    if (dept && /^\d[\dAB]$/.test(dept)) conds.push(`startswith(code_postal, "${dept}")`);
-    const url = `https://data.education.gouv.fr/api/explore/v2.1/catalog/datasets/fr-en-annuaire-education/records?select=identifiant_de_l_etablissement,nom_etablissement,type_etablissement,nom_commune,code_postal&where=${encodeURIComponent(conds.join(' and '))}&limit=8`;
-    const r = await json(url, signal);
-    return ((r?.results ?? []) as any[]).map((e) => ({
-      cle: e.identifiant_de_l_etablissement ?? `${e.nom_etablissement}-${e.code_postal}`,
-      titre: e.nom_etablissement, valeur: `${e.nom_etablissement}, ${e.nom_commune}`,
-      detail: [e.type_etablissement, e.code_postal, e.nom_commune].filter(Boolean).join(' · '),
-      donnees: { ville: e.nom_commune ?? '', uai: e.identifiant_de_l_etablissement ?? '' },
-    }));
-  };
+/** Études, filières et diplômes : liste de la maison + formations de Parcoursup. `niveau` (BTS, BUT, Licence…) passe d'abord. */
+export function chercherFormations(niveau?: string | null): Source {
+  return (q, signal) => referentiel('formation', q, signal, { niveau });
 }
 
-/* Métiers et domaines : Répertoire des métiers ROME 4.0 (France Travail, licence ouverte), fichier local chargé une fois. */
-type RefMetiers = { metiers: [string, string][]; domaines: [string, string[]][] };
-let refMetiers: Promise<RefMetiers> | null = null;
-export function chargerMetiers() {
-  if (!refMetiers) refMetiers = fetch('/referentiels/metiers.json').then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); }).catch((e) => { refMetiers = null; throw e; });
-  return refMetiers;
-}
-/** Métiers (« électricien », « aide-soignante ») et domaines (« Métiers du sport »). Mots dans n'importe quel ordre. */
-export async function chercherMetiers(q: string): Promise<Suggestion[]> {
-  const ref = await chargerMetiers();
-  const mots = sansAccent(q).replace(/[-’'/]/g, ' ').split(/\s+/).filter((m) => m.length > 1);
-  if (!mots.length) return [];
-  const note = (t: string) => {
-    const n = sansAccent(t).replace(/[-’'/]/g, ' ');
-    if (!mots.every((m) => n.includes(m))) return -1;
-    const debut = n.split(/\s+/).some((w) => w.startsWith(mots[0])) ? 2 : 0;
-    return (n.startsWith(mots[0]) ? 4 : 0) + debut - n.length / 200;
-  };
-  const doms = ref.domaines.map(([d, c]) => [note(d), d, c] as const).filter(([n]) => n >= 0).sort((x, y) => y[0] - x[0]).slice(0, 2)
-    .map(([, d, c]) => ({ cle: `d-${d}`, titre: d, detail: 'Domaine', valeur: d, donnees: { romes: c.slice(0, 10).join(',') } }));
-  const mets = ref.metiers.map(([m, c]) => [note(m), m, c] as const).filter(([n]) => n >= 0).sort((x, y) => y[0] - x[0]).slice(0, 8 - doms.length)
-    .map(([, m, c]) => ({ cle: `m-${c}-${m}`, titre: m, detail: 'Métier', valeur: m.replace(/\s*\/\s*/g, ' / '), donnees: { romes: c } }));
-  return [...mets, ...doms];
-}
+/** Métiers (ROME 4.0, plus de 14 000 appellations) et domaines larges (« Commerce, vente… » avant les métiers précis). */
+export const chercherMetiers: Source = (q, signal) => referentiel('metier', q, signal);
 
-const ecolesPartout = (q: string, signal: AbortSignal) => chercherEcoles()(q, signal);
+const ecolesPartout: Source = (q, signal) => chercherEcoles()(q, signal);
 /** La bonne source de suggestions pour une question libre, d'après son libellé. */
-export function sourcePourLibelle(label: string): ((q: string, signal: AbortSignal) => Promise<Suggestion[]>) | null {
+export function sourcePourLibelle(label: string): Source | null {
   const l = sansAccent(label);
-  if (/metier|domaine|poste|profession|filiere|interet/.test(l)) return chercherMetiers;
+  if (/adresse/.test(l) && !/mail|courriel|lien|site/.test(l)) return chercherAdresses;
+  if (/filiere|formation|diplome|etudes/.test(l)) return chercherFormations();
+  if (/metier|domaine|poste|profession|interet/.test(l)) return chercherMetiers;
   if (/senegal|village|region|pays/.test(l)) return null; // voir typePourLibelle (Recherche.tsx)
   if (/ville|commune|secteur geo|ou habite|lieu/.test(l)) return chercherVilles;
-  if (/ecole|etablissement|lycee|college/.test(l)) return ecolesPartout;
+  if (/ecole|etablissement|lycee|college|universite/.test(l)) return ecolesPartout;
   return null;
+}
+
+/* ---------- Adresse comme un GPS ---------- */
+export type AdresseChoisie = { adresse: string; code_postal: string; ville: string; departement: string; insee: string; lat: string; lon: string };
+
+/** Adresse : on tape le début (« 12 rue de la Ré… »), on choisit, et le code postal et la ville se remplissent.
+ *  Tout reste modifiable à la main ; une adresse hors de France s'écrit librement. */
+export function ChampAdresse({ valeur, onChange, onChoisir, label = 'Adresse', placeholder = 'Tapez le début : numéro, rue, ville', maxLength = 200, id, invalide, codePostal, ville, onCodePostal, onVille }: {
+  valeur: string; onChange: (v: string) => void; onChoisir?: (a: AdresseChoisie) => void; label?: string; placeholder?: string; maxLength?: number;
+  id?: string; invalide?: boolean;
+  /** si donnés : deux champs « Code postal » et « Ville » affichés sous l'adresse, remplis au choix */
+  codePostal?: string; ville?: string; onCodePostal?: (v: string) => void; onVille?: (v: string) => void;
+}) {
+  const uid = useId().replace(/:/g, '');
+  const avecDetail = onCodePostal !== undefined && onVille !== undefined;
+  const [annonce, setAnnonce] = useState('');
+  return (
+    <div className="adr">
+      <ChampSuggestions id={id ?? `${uid}-a`} valeur={valeur} onChange={(v) => { setAnnonce(''); onChange(v); }} chercher={chercherAdresses} min={3} label={label}
+        placeholder={placeholder} maxLength={maxLength} autoComplete="street-address" invalide={invalide} decrit={`${uid}-i`}
+        onChoisir={(s) => {
+          const d = s.donnees ?? {};
+          const a: AdresseChoisie = { adresse: s.valeur, code_postal: d.code_postal ?? '', ville: d.ville ?? '', departement: d.departement ?? '', insee: d.insee ?? '', lat: d.lat ?? '', lon: d.lon ?? '' };
+          if (avecDetail) { onCodePostal!(a.code_postal); onVille!(a.ville); }
+          onChoisir?.(a);
+          setAnnonce(a.code_postal || a.ville ? `Code postal ${a.code_postal} et ville ${a.ville} remplis.` : '');
+        }} />
+      <small id={`${uid}-i`} className="rch-aide">Adresses de France proposées pendant la frappe. Ailleurs, écrivez-la simplement.</small>
+      <span className="sr" aria-live="polite">{annonce}</span>
+      {avecDetail && (
+        <div className="adr-detail">
+          <label className="champ" htmlFor={`${uid}-cp`}><span>Code postal</span>
+            <input id={`${uid}-cp`} className="input" inputMode="numeric" autoComplete="postal-code" maxLength={10} value={codePostal ?? ''} onChange={(e) => onCodePostal!(e.target.value)} /></label>
+          <label className="champ" htmlFor={`${uid}-v`}><span>Ville</span>
+            <input id={`${uid}-v`} className="input" autoComplete="address-level2" maxLength={80} value={ville ?? ''} onChange={(e) => onVille!(e.target.value)} /></label>
+        </div>)}
+    </div>
+  );
 }
 
 const TOUS_DEPTS = [...DEPARTEMENTS_IDF, ...DEPARTEMENTS_AUTRES, DEPT_HORS_FRANCE];

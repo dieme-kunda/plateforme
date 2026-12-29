@@ -10,9 +10,13 @@ export const TOUTES_CLASSES = CYCLES.flatMap((c) => c.classes);
 
 const cle = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/** « BTS · Management commercial opérationnel » → « BTS » (la classe) et « Management commercial opérationnel » (la spécialité). */
+export const classeDe = (v?: string | null) => (v ?? '').split(' · ')[0].trim();
+export const specialiteDe = (v?: string | null) => (v ?? '').split(' · ').slice(1).join(' · ').trim();
+
 /** Le cycle d'une classe connue (pour ouvrir le bon groupe), sinon ''. */
 export function cycleDe(classe?: string | null): string {
-  const k = cle(classe ?? '');
+  const k = cle(classeDe(classe));
   if (!k) return '';
   return CYCLES.find((c) => c.classes.some((x) => cle(x) === k))?.cle ?? '';
 }
@@ -22,4 +26,16 @@ export function chercherClassesListe(q: string): string[] {
   const mots = cle(q).split(' ').filter(Boolean);
   if (!mots.length) return [];
   return TOUTES_CLASSES.filter((c) => { const k = cle(c); return mots.every((m) => k.split(' ').some((w) => w.startsWith(m))); }).slice(0, 8);
+}
+
+/** « Licence 2 » + « Langues, littératures… (LLCER) » → « Licence 2 · LLCER » si le libellé complet dépasse 60 caractères
+ *  (personnes.classe : 60 au plus). Sans spécialité : la classe seule. */
+export function composerClasse(classe: string, specialite: string, max = 60): string {
+  const s = specialite.trim();
+  if (!s) return classe;
+  const complet = `${classe} · ${s}`;
+  if (complet.length <= max) return complet;
+  const sigle = s.match(/\(([^()]{2,12})\)\s*$/)?.[1];
+  if (sigle && `${classe} · ${sigle}`.length <= max) return `${classe} · ${sigle}`;
+  return `${complet.slice(0, max - 1).trimEnd()}…`;
 }

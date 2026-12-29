@@ -551,7 +551,11 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       if (voirLogement) d.logement = f.logement;
     }
     if (voirCoordonnees) { d.telephone = f.accordCoord ? f.telephone.trim() : ''; d.email = f.accordCoord ? f.email.trim() : ''; d.ville = f.ville.trim(); }
-    if (voirScolarite) { d.classe = f.classe.trim(); d.etablissement = f.etablissement.trim(); d.besoins_codes = f.besoins; }
+    if (voirScolarite) {
+      d.classe = f.classe.trim(); d.etablissement = f.etablissement.trim(); d.besoins_codes = f.besoins;
+      // pas de « noter hors liste » ici : l'école ou la filière d'un enfant ne doit pas apparaître, avec le nom du parent,
+      // dans l'écran « Listes à enrichir » du bureau
+    }
     d.decede = f.decede;
     d.annee_deces = f.decede ? f.anneeD : null;
     if (f.decede) d.visibilite = f.garderPrive ? 'foyer' : 'membres';
@@ -804,7 +808,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             <div className="grille2">
               <Champ label="Classe" facultatif><ChoixClasse valeur={f.classe} onChange={(v) => maj('classe', v)} label="Classe" /></Champ>
             </div>
-            <Champ label="Établissement" facultatif aide={`Tapez quelques lettres du nom : la liste des écoles, collèges et lycées de France s’affiche${moi?.departement && /^\d[\dAB]$/.test(moi.departement) ? ` (d’abord dans le ${moi.departement})` : ''}.`}>
+            <Champ label="Établissement" facultatif aide={`Tapez le nom ou la ville (« collège Lens ») : écoles, collèges, lycées de France et établissements du supérieur${moi?.departement && /^\d[\dAB]$/.test(moi.departement) ? ` (ceux du ${moi.departement} d’abord, les autres ensuite)` : ''}. Pas dans la liste ? Gardez ce que vous avez écrit.`}>
               <Recherche type="ecole" label="Établissement" valeur={f.etablissement} maxLength={120} onChange={(v) => maj('etablissement', v)} departement={moi?.departement} indice={false} /></Champ>
             <Champ label="Ce qui l’aiderait" facultatif aide="Touchez tout ce qui compte. La maison propose selon ses moyens.">
               <Puces label="Besoins" valeur={f.besoins} onChange={(v) => maj('besoins', v)} options={BESOINS} />

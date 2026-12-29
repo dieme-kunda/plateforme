@@ -23,3 +23,8 @@
 .sa-date input[type=date] { max-width: 260px; }
 .sa-famille { display: grid; gap: 8px; }
 .sa-famille .puce-choix small { margin-left: 8px; font-weight: 400; opacity: .8; }
+/* Adresse comme un GPS (ChampAdresse) : code postal et ville sous l'adresse, côte à côte dès que la place le permet */
+.adr { display: grid; gap: 6px; }
+.adr-detail { display: grid; grid-template-columns: minmax(0, 8.5em) minmax(0, 1fr); gap: 10px; }
+@media (max-width: 359px) { .adr-detail { grid-template-columns: 1fr; } }
+.sug-liste li b, .sug-liste li small { overflow-wrap: anywhere; }
