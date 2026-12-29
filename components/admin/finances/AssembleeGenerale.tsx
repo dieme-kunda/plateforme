@@ -62,15 +62,19 @@ export default function AssembleeGenerale() {
     // tresorerie (P20-7) : position de trésorerie, fonds, engagements
     const tr = r.tresorerie ?? {}, fs = r.fonds?.solidarite ?? {}, fa = r.fonds?.avenir ?? {}, en = r.engagements ?? {};
     ajout('Trésorerie', `Banque (512) au ${dateFr(tr.au)}`, tr.banque); ajout('Trésorerie', 'Caisse (530)', tr.caisse); ajout('Trésorerie', 'Chèques à encaisser (511)', tr.cheques);
-    ajout('Trésorerie', 'Chez HelloAsso (467)', tr.helloasso); ajout('Trésorerie', 'Prêts du Fonds d’avenir en cours (2748)', tr.prets_en_cours);
+    const ND = 'Fonds d’avenir : engagements et prêts — non détaillé (moins de 3 dossiers)';
+    ajout('Trésorerie', 'Chez HelloAsso (467)', tr.helloasso);
+    if (tr.fonds_avenir_non_detaille) ajout('Trésorerie', ND, 'non détaillé', false); else ajout('Trésorerie', 'Prêts du Fonds d’avenir en cours (2748)', tr.prets_en_cours);
     ajout('Fonds de solidarité', 'Entrées sur l’exercice', fs.entrees_periode); ajout('Fonds de solidarité', 'Aides versées', fs.aides_periode);
     ajout('Fonds de solidarité', 'Solde', fs.solde); ajout('Fonds de solidarité', 'Réserve', fs.reserve);
     ajout('Fonds de solidarité', 'Familles aidées', fs.familles_aidees_masque ? 'moins de 3' : fs.familles_aidees ?? 0, false);
     ajout('Fonds d’avenir', 'Dossiers déposés', fa.deposes ?? 0, false); ajout('Fonds d’avenir', 'Dossiers accordés', fa.accordes ?? 0, false);
     if (!fa.montants_masques) { ajout('Fonds d’avenir', 'Part donnée versée', fa.aide_versee); ajout('Fonds d’avenir', 'Part prêtée versée', fa.pret_verse); ajout('Fonds d’avenir', 'Remboursé', fa.rembourse); }
-    ajout('Fonds d’avenir', 'Dettes abandonnées (nombre)', fa.abandons ?? 0, false); ajout('Fonds d’avenir', 'Aides à un dirigeant (nombre)', fa.dirigeants ?? 0, false);
+    if (fa.abandons != null) ajout('Fonds d’avenir', 'Dettes abandonnées (nombre)', fa.abandons, false);
+    ajout('Fonds d’avenir', 'Aides à un dirigeant (nombre)', fa.dirigeants ?? 0, false);
     ajout('Engagements', 'Dépenses en attente d’accord', en.depenses_en_attente?.total); ajout('Engagements', 'Remboursements en attente', en.remboursements_en_attente?.total);
-    ajout('Engagements', 'Versements du Fonds préparés', en.versements_prepares?.total); ajout('Engagements', 'Fonds d’avenir : accordé, pas encore versé', en.avenir_accorde_non_verse);
+    if (en.fonds_avenir_non_detaille) ajout('Engagements', ND, 'non détaillé', false);
+    else { ajout('Engagements', 'Versements du Fonds préparés', en.versements_prepares?.total); ajout('Engagements', 'Fonds d’avenir : accordé, pas encore versé', en.avenir_accorde_non_verse); }
     ajout('Engagements', 'Sorties de cagnotte en attente', en.sorties_cagnotte_en_attente?.total);
     exporterCsv(`rapport-ag-dieme-kunda-${p.debut}-${p.fin}.csv`, ['Section', 'Rubrique', 'Valeur'], L);
   };
@@ -184,7 +188,7 @@ export default function AssembleeGenerale() {
               <div className="fin-tuiles">
                 <Tuile libelle="Dossiers" valeur={String(r.fonds.avenir.deposes ?? 0)} detail={`déposés · ${r.fonds.avenir.accordes ?? 0} accordé(s)${Number(r.fonds.avenir.deports) ? ` · ${r.fonds.avenir.deports} déport(s)` : ''}`} />
                 {r.fonds.avenir.montants_masques
-                  ? <Tuile libelle="Montants" valeur="Regroupés" detail="Moins de 3 dossiers : les montants restent dans la trésorerie (prêts en cours) pour qu’aucune somme individuelle ne se lise." />
+                  ? <Tuile libelle="Montants" valeur="Non détaillés" detail="Moins de 3 dossiers : les montants du Fonds d’avenir (prêts, versements, engagements, dette abandonnée) ne sont détaillés nulle part dans ce rapport, pour qu’aucune somme individuelle ne se lise." />
                   : <>
                     <Tuile libelle="Versé aux prestataires" valeur={eur(Number(r.fonds.avenir.aide_versee ?? 0) + Number(r.fonds.avenir.pret_verse ?? 0))} detail={`Dont prêté ${eur(r.fonds.avenir.pret_verse)}`} />
                     <Tuile libelle="Rendu par les bénéficiaires" valeur={eur(r.fonds.avenir.rembourse)} />
@@ -202,7 +206,9 @@ export default function AssembleeGenerale() {
                   <tr><td>Caisse (530)</td><td className="num">{eur2(r.tresorerie.caisse)}</td></tr>
                   <tr><td>Chèques à encaisser (511)</td><td className="num">{eur2(r.tresorerie.cheques)}</td></tr>
                   <tr><td>Chez HelloAsso, pas encore versé (467)</td><td className="num">{eur2(r.tresorerie.helloasso)}</td></tr>
-                  <tr><td>Prêts du Fonds d’avenir en cours (2748)</td><td className="num">{eur2(r.tresorerie.prets_en_cours)}</td></tr>
+                  {r.tresorerie.fonds_avenir_non_detaille
+                    ? <tr><td colSpan={2}>Fonds d’avenir : engagements et prêts — non détaillé (moins de 3 dossiers)</td></tr>
+                    : <tr><td>Prêts du Fonds d’avenir en cours (2748)</td><td className="num">{eur2(r.tresorerie.prets_en_cours)}</td></tr>}
                 </tbody>
               </table>
               <p className="small">Soldes comptables (depuis le premier reçu). Le solde de la banque se contrôle au pointage du relevé.</p>
@@ -214,8 +220,12 @@ export default function AssembleeGenerale() {
                 <tbody>
                   <tr><td>Dépenses proposées, en attente d’accord ({r.engagements.depenses_en_attente?.nombre ?? 0})</td><td className="num">{eur2(r.engagements.depenses_en_attente?.total)}</td></tr>
                   <tr><td>Remboursements en attente d’accord ({r.engagements.remboursements_en_attente?.nombre ?? 0})</td><td className="num">{eur2(r.engagements.remboursements_en_attente?.total)}</td></tr>
-                  <tr><td>Versements du Fonds d’avenir préparés ({r.engagements.versements_prepares?.nombre ?? 0})</td><td className="num">{eur2(r.engagements.versements_prepares?.total)}</td></tr>
-                  <tr><td>Fonds d’avenir : accordé, pas encore versé</td><td className="num">{eur2(r.engagements.avenir_accorde_non_verse)}</td></tr>
+                  {r.engagements.fonds_avenir_non_detaille
+                    ? <tr><td colSpan={2}>Fonds d’avenir : engagements et prêts — non détaillé (moins de 3 dossiers)</td></tr>
+                    : <>
+                      <tr><td>Versements du Fonds d’avenir préparés ({r.engagements.versements_prepares?.nombre ?? 0})</td><td className="num">{eur2(r.engagements.versements_prepares?.total)}</td></tr>
+                      <tr><td>Fonds d’avenir : accordé, pas encore versé</td><td className="num">{eur2(r.engagements.avenir_accorde_non_verse)}</td></tr>
+                    </>}
                   <tr><td>Sorties de cagnotte en attente ({r.engagements.sorties_cagnotte_en_attente?.nombre ?? 0})</td><td className="num">{eur2(r.engagements.sorties_cagnotte_en_attente?.total)}</td></tr>
                 </tbody>
               </table>

@@ -6,6 +6,16 @@
 export type LigneReleve = { date: string; libelle: string; montant: number; reference?: string };
 export type Lecture = { lignes: LigneReleve[]; ignorees: number; colonnes: string[]; erreur?: string };
 
+/** E2 : décode le fichier de la banque. BOM UTF-8 ou UTF-16 respecté ; UTF-8 s'il est valide, sinon Windows-1252 (latin-1),
+ *  l'encodage courant des banques françaises. */
+export function decoderReleve(buf: ArrayBuffer): string {
+  const o = new Uint8Array(buf);
+  if (o[0] === 0xef && o[1] === 0xbb && o[2] === 0xbf) return new TextDecoder('utf-8').decode(o.subarray(3));
+  if (o[0] === 0xff && o[1] === 0xfe) return new TextDecoder('utf-16le').decode(o.subarray(2));
+  if (o[0] === 0xfe && o[1] === 0xff) return new TextDecoder('utf-16be').decode(o.subarray(2));
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(o); } catch { return new TextDecoder('windows-1252').decode(o); }
+}
+
 const sansAccent = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
 /** Découpe une ligne CSV (guillemets doublés acceptés). */

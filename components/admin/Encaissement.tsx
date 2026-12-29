@@ -4,7 +4,7 @@
 // carnet hors ligne (sans réseau, la ligne est gardée avec la référence du carnet papier), « Caisse du jour »,
 // confirmation avant un 2e encaissement identique (indice dk_doublon renvoyé par la base, lot L4).
 import { telComposer } from '@/lib/telephone';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { FORMULES, OBJETS_PAIEMENT, fmtDate } from '@/lib/donnees';
 import { toast } from '@/components/Toast';
@@ -156,21 +156,25 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
     return { p_profil: sansCompte ? null : membre!.id, p_objet: l.objet, p_montant: l.montant, p_moyen: moyen, p_note: sansCompte ? payeur.trim() : null, p_reference: ref || null,
       ...(!sansCompte && parAutre && payePar && l.objet !== 'don' && l.objet !== 'service' ? { p_paye_par: payePar.id } : {}) };
   };
+  const cleGeste = useRef<string | undefined>(undefined);
   const valider = async () => {
     if (!pret) return;
     setEnvoi(true); setErr('');
-    // tresorerie (P20-4) : tout le geste en une fois (tout ou rien) ; sans encaisser_lot en base, ligne par ligne comme avant
+    // tresorerie (P20-4) : tout le geste en une fois (tout ou rien) ; sans encaisser_lot en base, ligne par ligne comme avant.
+    // La clé du geste reste la même tant que le geste n'a pas abouti (nouvel essai après une coupure : aucun reçu en double).
+    if (!cleGeste.current) cleGeste.current = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : undefined;
     try {
       const ref1 = moyen !== 'especes' ? reference.trim() : '';
       const g = await encaisserEnUnGeste(sb, { profil: sansCompte ? null : membre!.id, lignes, moyen, note: sansCompte ? payeur.trim() : null,
-        reference: ref1 || null, payePar: !sansCompte && parAutre && payePar ? payePar.id : null });
+        reference: ref1 || null, payePar: !sansCompte && parAutre && payePar ? payePar.id : null, cle: cleGeste.current });
       if (g.fait) {
+        cleGeste.current = undefined;
         vibrer(60);
         setRecu({ nom: sansCompte ? payeur.trim() : `${nomDe(membre)}${parAutre && payePar ? ` (réglé par ${nomDe(payePar)})` : ''}`, lignes: lignes.map((l, i) => ({ ...l, numero: g.numeros[i] })),
           moyen, le: new Date().toISOString(), telephone: membre?.telephone, parSansCompte: sansCompte, aJour: cotis ? g.aJour : null });
         setEnvoi(false); rechargerMembres(); return;
       }
-      if (g.annule) { setEnvoi(false); setErr('Rien n’a été encaissé.'); return; }
+      if (g.annule) { cleGeste.current = undefined; setEnvoi(false); setErr('Rien n’a été encaissé.'); return; }
       if (!g.absente) throw g.erreur;
     } catch (e) {
       setEnvoi(false);

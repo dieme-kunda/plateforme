@@ -446,7 +446,7 @@ export default function Admin() {
       <div className={`ad${vue === 'forum' ? ' ad-mode-forum' : ''}`}>
         <aside className="ad-cote" aria-label="Navigation du back-office">
           <Link className="ad-marque" href="/"><img src="/img/monogramme-96.webp" alt="" /><span><b>Diémé Kunda</b><em>{titreRole}</em></span></Link>
-          <BarreRubriques rubriques={barre} active={active} ouvrir={ouvrirRubrique} comptes={{ journee: nbAT }} />
+          <BarreRubriques rubriques={barre} active={active} ouvrir={ouvrirRubrique} comptes={{ journee: nbAT, finances: PASTILLE.finances }} />
           <div className="ad-cote-bas">
             <MenuPersonne id={moi!.id} prenom={moi!.prenom} nom={moi!.nom} role={titreRole} entrees={entreesMenu} />
           </div>
@@ -533,7 +533,7 @@ export default function Admin() {
         {vue === 'forum' && ok('forum') && <Forum evDepart={param} fermer={() => aller('journee')} />}
 
         {vue !== 'forum' && (
-          <BarreBasse rubriques={barre} active={activeBas} ouvrir={ouvrirBas} comptes={{ journee: nbAT }} scanner={scanner}
+          <BarreBasse rubriques={barre} active={activeBas} ouvrir={ouvrirBas} comptes={{ journee: nbAT, finances: PASTILLE.finances }} scanner={scanner}
             plusOuvert={plus} ouvrirPlus={() => setPlus(true)} plusActif={!activeBas || !BAS_TELEPHONE.includes(activeBas)} />
         )}
 

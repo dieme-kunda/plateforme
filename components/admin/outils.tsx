@@ -3,6 +3,7 @@
 import { telComposer, telCorrespond, telLisible, telWhatsapp } from '@/lib/telephone';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { STATUTS_CARTE } from '@/lib/donnees';
+import { celluleSure } from '@/lib/csvSur';
 
 export type R = Record<string, any>;
 
@@ -77,7 +78,8 @@ export const estCotisant = (m: R) => (m.formule === 'cotisant' || m.formule === 
 
 // Export tableur (CSV point-virgule, UTF-8 avec BOM : s'ouvre directement dans Excel)
 export function exporterCsv(nomFichier: string, entetes: string[], lignes: any[][]) {
-  const cel = (x: any) => `"${String(x ?? '').replace(/"/g, '""')}"`;
+  // tresorerie (E8) : formules neutralisées (=, +, -, @, tabulation, retour chariot en tête de cellule)
+  const cel = (x: any) => `"${celluleSure(x).replace(/"/g, '""')}"`;
   const csv = [entetes.map(cel).join(';'), ...lignes.map((l) => l.map(cel).join(';'))].join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));

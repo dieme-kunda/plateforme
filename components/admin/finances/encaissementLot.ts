@@ -12,10 +12,13 @@ export type ResultatLot =
 
 export async function encaisserEnUnGeste(sb: Sb, a: {
   profil: string | null; lignes: LigneLot[]; moyen: string; note: string | null; reference: string | null; payePar?: string | null;
+  /** E4 : clé du geste, créée une fois par geste par l'écran ; rejouée (deux appareils, coupure réseau), elle ne crée aucun reçu de plus */
+  cle?: string;
 }): Promise<ResultatLot> {
   const args: Record<string, unknown> = {
     p_profil: a.profil, p_lignes: a.lignes.map((l) => ({ objet: l.objet, montant: l.montant })), p_moyen: a.moyen,
     p_note: a.note, p_reference: a.reference, p_paye_par: a.payePar ?? null, p_doublon_ok: false, p_en_ligne_ok: false,
+    p_cle: a.cle ?? (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : null),
   };
   for (let essai = 0; essai < 3; essai++) {
     const { data, error } = await sb.rpc('encaisser_lot', args);
