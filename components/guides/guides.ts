@@ -8,8 +8,8 @@ export type TypeQuestion = 'choix' | 'multi' | 'oui_non' | 'texte' | 'nombre';
 export type Question = { id: string; label: string; type: TypeQuestion; options: string[]; aide?: string; prerempli?: string; source?: string; si?: { id: string; contient: string[] } };
 /** Choix de l'éditeur de guides pour l'attribut `source` (saisie_listes_v2.sql §5). */
 export const SOURCES_QUESTION: [string, string][] = [
-  ['', 'Aucune (texte libre)'], ['ville', 'Villes de France'], ['village', 'Villages'], ['pays_ou_village', 'Villages, pays (Sénégal…)'],
-  ['metier', 'Métiers et domaines'], ['ecole', 'Écoles, collèges, lycées'], ['classe', 'Classes et niveaux'], ['bailleur', 'Bailleurs sociaux'],
+  ['', 'Aucune (texte libre)'], ['ville', 'Villes (France, Sénégal…)'], ['adresse', 'Adresses de France (comme un GPS)'], ['village', 'Villages'], ['pays_ou_village', 'Villages, pays (Sénégal…)'],
+  ['metier', 'Métiers et domaines'], ['ecole', 'Écoles, collèges, lycées, supérieur'], ['formation', 'Études, filières, diplômes'], ['classe', 'Classes et niveaux'], ['bailleur', 'Bailleurs sociaux'],
   ['structure', 'Entreprises et organismes'], ['hopital', 'Hôpitaux'], ['membre_famille', 'Mes proches déjà membres'],
   ['variante_joola', 'Parlers joola'], ['date_future', 'Date à venir'], ['date_passee', 'Date passée'],
 ];

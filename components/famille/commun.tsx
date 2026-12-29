@@ -28,6 +28,8 @@ export type Personne = {
   /* Famille V3 */
   nom_usage?: string | null; telephone?: string | null; email?: string | null; ville?: string | null;
   activite?: Activite | null; metier?: string | null; logement?: Logement | null;
+  /** Diplôme ou formation (adulte) : renvoyé seulement à la famille qui gère la fiche ; vu aussi des pôles Éducation et Entrepreneuriat. */
+  formation?: string | null;
   classe?: string | null; etablissement?: string | null; besoins_codes?: string[] | null;
   village2_id?: number | null; village2?: string | null; village2_type?: TypeVillage2 | null;
   notes?: string | null; cote_mere?: string | null;
@@ -82,6 +84,7 @@ export function messageErreur(e: any): string {
     return 'Nous n’avons pas pu enregistrer, la connexion a dû couper. Vos réponses sont gardées : touchez « Réessayer ».';
   if (/departement_chk/.test(m)) return 'Choisissez votre département dans la liste.';
   if (/metier_chk/.test(m)) return 'Le métier doit tenir en 80 caractères.';
+  if (/formation_ch/.test(m)) return 'Le diplôme ou la formation doit tenir en 160 caractères.';
   if (/check constraint|invalid input syntax/i.test(m)) return 'Une information n’a pas le bon format. Vérifiez les champs.';
   if (/JWT|not authenticated|Non connecté/i.test(m)) return 'Votre session a expiré. Reconnectez-vous, vos réponses déjà enregistrées sont gardées.';
   // Refus de droits renvoyé brut par la base (« permission denied for … », « row-level security », code 42501 sans texte) :
@@ -434,7 +437,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     jamaisVenu: false,
     pays: initial?.pays_residence ?? '',
     activite: (initial?.activite ?? '') as string,
-    metier: initial?.metier ?? '',
+    metier: initial?.metier ?? '', formation: initial?.formation ?? '',
     logement: (initial?.logement ?? '') as string,
     telephone: initial?.telephone ?? '',
     email: initial?.email ?? '',
@@ -493,6 +496,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
   const voirScolarite = !f.decede && (role === 'enfant' || role === 'fratrie')
     && (f.activite === 'scolarise' || f.activite === 'etudiant' || (age !== null && age < 26));
   const voirMetier = voirSituation && ['en_activite', 'retraite', 'recherche_emploi', 'autre'].includes(f.activite);
+  const voirFormation = voirSituation && !mineurFiche;
   const ouvert = (...v: any[]) => v.some((x) => (Array.isArray(x) ? x.length > 0 : !!x));
 
   if (lecture) return (
@@ -549,9 +553,15 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       d.activite = f.activite;
       if (voirMetier) { d.metier = f.metier.trim(); if (d.metier && d.metier !== (initial?.metier ?? '')) noterSiHorsListe('metier', d.metier); }
       if (voirLogement) d.logement = f.logement;
+      // envoyé seulement s'il change (une base sans la colonne n'est jamais gênée) ; jamais noté dans « Listes à enrichir »
+      if (voirFormation && f.formation.trim() !== (initial?.formation ?? '')) d.formation = f.formation.trim();
     }
     if (voirCoordonnees) { d.telephone = f.accordCoord ? f.telephone.trim() : ''; d.email = f.accordCoord ? f.email.trim() : ''; d.ville = f.ville.trim(); }
-    if (voirScolarite) { d.classe = f.classe.trim(); d.etablissement = f.etablissement.trim(); d.besoins_codes = f.besoins; }
+    if (voirScolarite) {
+      d.classe = f.classe.trim(); d.etablissement = f.etablissement.trim(); d.besoins_codes = f.besoins;
+      // pas de « noter hors liste » ici : l'école ou la filière d'un enfant ne doit pas apparaître, avec le nom du parent,
+      // dans l'écran « Listes à enrichir » du bureau
+    }
     d.decede = f.decede;
     d.annee_deces = f.decede ? f.anneeD : null;
     if (f.decede) d.visibilite = f.garderPrive ? 'foyer' : 'membres';
@@ -776,7 +786,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
 
       {/* ---------- Situation ---------- */}
       {voirSituation && (
-        <details className="fa-bloc" open={ouvert(initial?.activite, initial?.logement) || undefined}>
+        <details className="fa-bloc" open={ouvert(initial?.activite, initial?.logement, initial?.formation) || undefined}>
           <summary><b>Situation</b><span>Pour proposer la bonne aide au bon moment : retraite, emploi, démarches (pôles Juridique, Solidarité, Entrepreneuriat).</span></summary>
           <div className="fa-bloc-corps">
             <Champ label={estParent ? (role === 'pere' ? 'Aujourd’hui, il est' : 'Aujourd’hui, elle est') : 'Aujourd’hui, cette personne est'} facultatif>
@@ -787,6 +797,12 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
               <Champ id={`${uid}-met`} label={f.activite === 'retraite' ? (femme ? 'Retraitée de quel métier ?' : role === 'pere' ? 'Retraité de quel métier ?' : 'Retraité(e) de quel métier ?') : 'Son métier'} facultatif
                 aide={f.activite === 'retraite' ? 'Il aide à préparer les dossiers de retraite.' : undefined}>
                 <Recherche type="metier" id={`${uid}-met-i`} label="Son métier" valeur={f.metier} maxLength={120} onChange={(v) => maj('metier', v)} placeholder="Par exemple : ouvrier, aide-soignante, chauffeur" />
+              </Champ>)}
+            {voirFormation && (
+              <Champ id={`${uid}-form`} label="Son diplôme ou sa formation" facultatif
+                aide="Vu seulement par vous et par les pôles Éducation & Jeunesse et Entrepreneuriat (formations, stages, offres). Jamais dans le répertoire.">
+                <Recherche type="formation" id={`${uid}-form-i`} label="Son diplôme ou sa formation" valeur={f.formation} maxLength={160} onChange={(v) => maj('formation', v)}
+                  placeholder="Par exemple : CAP cuisine, BTS MCO, licence de droit" />
               </Champ>)}
             {voirLogement && (
               <Champ label="Logement" facultatif aide="Sert au pôle Juridique & Protection des familles (assurances, succession, logement).">
@@ -804,7 +820,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             <div className="grille2">
               <Champ label="Classe" facultatif><ChoixClasse valeur={f.classe} onChange={(v) => maj('classe', v)} label="Classe" /></Champ>
             </div>
-            <Champ label="Établissement" facultatif aide={`Tapez quelques lettres du nom : la liste des écoles, collèges et lycées de France s’affiche${moi?.departement && /^\d[\dAB]$/.test(moi.departement) ? ` (d’abord dans le ${moi.departement})` : ''}.`}>
+            <Champ label="Établissement" facultatif aide={`Tapez le nom ou la ville (« collège Lens ») : écoles, collèges, lycées de France et établissements du supérieur${moi?.departement && /^\d[\dAB]$/.test(moi.departement) ? ` (ceux du ${moi.departement} d’abord, les autres ensuite)` : ''}. Pas dans la liste ? Gardez ce que vous avez écrit.`}>
               <Recherche type="ecole" label="Établissement" valeur={f.etablissement} maxLength={120} onChange={(v) => maj('etablissement', v)} departement={moi?.departement} indice={false} /></Champ>
             <Champ label="Ce qui l’aiderait" facultatif aide="Touchez tout ce qui compte. La maison propose selon ses moyens.">
               <Puces label="Besoins" valeur={f.besoins} onChange={(v) => maj('besoins', v)} options={BESOINS} />

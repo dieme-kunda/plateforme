@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { ChampSuggestions, chercherMetiers, chercherVilles } from '@/components/saisie/Suggestions';
+import { ChampSuggestions, chercherMetiersEmploi, chercherVilles } from '@/components/saisie/Suggestions';
 import { SITES, TYPES_RECHERCHE, centreVille } from './commun';
 import './emploi.css';
 
@@ -47,7 +47,7 @@ export default function EmploiPublic() {
         </div>
         <div className="em-deux">
           <div className="champ"><label htmlFor="ep-metier">Métier ou domaine</label>
-            <ChampSuggestions id="ep-metier" valeur={metier} chercher={chercherMetiers} maxLength={140} placeholder="Ex. : électricien, informatique, petite enfance…"
+            <ChampSuggestions id="ep-metier" valeur={metier} chercher={chercherMetiersEmploi} maxLength={140} placeholder="Ex. : électricien, informatique, petite enfance…"
               onChange={(v) => { setMetier(v); if (v !== metier) setRomes(''); }} onChoisir={(s) => { setMetier(s.valeur); setRomes(s.donnees?.romes ?? ''); }} /></div>
           <div className="champ"><label htmlFor="ep-ville">Ville</label>
             <ChampSuggestions id="ep-ville" valeur={ville} chercher={chercherVilles} maxLength={80} placeholder="Ville ou code postal"

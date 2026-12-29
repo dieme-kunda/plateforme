@@ -28,6 +28,7 @@ export function FicheDossier({ d }: { d: Dossier }) {
     ['Membre depuis', id.membre_depuis ? jour(id.membre_depuis) : null],
     ['Activité', id.activite],
     ['Classe', [id.classe, id.etablissement].filter(Boolean).join(' · ')],
+    ['Diplôme ou formation', id.formation],
     ['Besoins', id.besoins?.length ? id.besoins.map((b) => BESOINS[b] ?? b.replace(/_/g, ' ')).join(', ') : null],
     ['Partage avec les pôles', id.consentement_poles === undefined ? null : id.consentement_poles ? 'Accepté' : 'Pas encore accepté'],
     ['Fiche saisie par', id.saisi_par],
@@ -37,6 +38,7 @@ export function FicheDossier({ d }: { d: Dossier }) {
       <section className="panneau" aria-labelledby="t-do-fiche">
         <h2 id="t-do-fiche" className="ad-h2">Sa fiche</h2>
         {!infos.length ? <p className="muted">Rien de plus à afficher.</p> : infos.map(([l, v]) => <Ligne key={l} l={l}>{v}</Ligne>)}
+        {id.est_membre && <AdressePostaleEquipe personneId={id.personne_id} />}
       </section>
       {e && (e.fonction_bureau || e.poles?.length || e.benevole || e.intervenant || e.accompagnateur || e.sorties_accompagnees) && (
         <section className="panneau" aria-labelledby="t-do-eng">
@@ -53,6 +55,42 @@ export function FicheDossier({ d }: { d: Dossier }) {
         </section>)}
       {d.journal && <JournalFiche lignes={d.journal} />}
     </div>
+  );
+}
+
+/** Adresse postale (adresse_postale.sql) : la base dit seulement si elle existe et si l'on peut la voir ; l'adresse ne vient
+ *  qu'au clic, et CHAQUE lecture est inscrite au journal par la base. Rien n'apparaît si l'on n'y a pas droit. */
+type AdresseEquipe = { adresse: string; complement?: string | null; code_postal?: string | null; ville: string; pays?: string | null; accord_le?: string };
+function AdressePostaleEquipe({ personneId }: { personneId: string }) {
+  const sb = createClient();
+  const [etat, setEtat] = useState<{ peut_voir: boolean; existe: boolean | null } | null>(null);
+  const [a, setA] = useState<AdresseEquipe | null | undefined>(undefined);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    setEtat(null); setA(undefined); setErr('');
+    sb.rpc('adresse_postale_existe', { p_personne: personneId }).then(({ data, error }) => setEtat(error ? null : (data as { peut_voir: boolean; existe: boolean | null })));
+  }, [sb, personneId]);
+  if (!etat?.peut_voir) return null;
+  const voir = async () => {
+    setErr('');
+    const { data, error } = await sb.rpc('adresse_postale_de', { p_personne: personneId });
+    if (error) return setErr('L’adresse n’a pas pu être lue. Réessayez.');
+    setA((data as AdresseEquipe | null) ?? null);
+  };
+  return (
+    <Ligne l="Adresse postale">
+      {!etat.existe ? <span className="muted">Pas donnée</span>
+        : a === undefined ? (<>
+          <button type="button" className="btn o sm" onClick={voir}>Voir l’adresse</button>
+          <small className="muted" style={{ display: 'block', marginTop: 4 }}>Donnée avec son accord, pour le courrier seulement. Votre lecture sera notée au journal.</small>
+        </>)
+        : a === null ? <span className="muted">Effacée entre-temps (accord retiré)</span>
+        : (<>
+          <span>{[a.adresse, a.complement, [a.code_postal, a.ville].filter(Boolean).join(' '), a.pays && a.pays !== 'France' ? a.pays : ''].filter(Boolean).join(', ')}</span>
+          <small className="muted" style={{ display: 'block', marginTop: 4 }}>Pour le courrier seulement : ne la recopiez pas ailleurs. Lecture notée au journal.</small>
+        </>)}
+      {err && <p className="erreur" role="alert" style={{ margin: '4px 0 0' }}>{err}</p>}
+    </Ligne>
   );
 }
 

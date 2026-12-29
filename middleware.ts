@@ -26,4 +26,5 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ['/((?!_next/static|_next/image|img/|favicon.ico|apple-touch-icon.png|manifest.webmanifest).*)'] };
+// /api/referentiels (suggestions pendant la saisie, données publiques) : pas de session à rafraîchir, réponse plus rapide
+export const config = { matcher: ['/((?!_next/static|_next/image|img/|favicon.ico|apple-touch-icon.png|manifest.webmanifest|api/referentiels).*)'] };

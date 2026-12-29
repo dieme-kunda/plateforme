@@ -7,6 +7,7 @@ import { confirmer } from '@/components/Confirmer';
 import { Chargement, Feuille, Ico, Puces, telNet, useAdmin, Vide, whatsapp } from '@/components/admin/outils';
 import { ETATS_APPEL, libRole, ROLES_ANNUAIRE, STATUTS_AVIS } from '@/lib/deuil';
 import { msg, useLecture, type R } from './commun';
+import { ChampAdresse } from '@/components/saisie/Suggestions';
 import './deuil.css';
 
 export default function ListeDeuils({ annuaire }: { annuaire?: boolean }) {
@@ -170,7 +171,7 @@ function Annuaire() {
             <label className="champ"><span>Nom</span><input className="input" value={fiche.nom} maxLength={160} onChange={(e) => setFiche({ ...fiche, nom: e.target.value })} /></label>
             <label className="champ"><span>Rôle</span><select className="input" value={fiche.role} onChange={(e) => setFiche({ ...fiche, role: e.target.value })}>{ROLES_ANNUAIRE.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label className="champ"><span>Village ou zone</span><input className="input" value={fiche.village_zone ?? ''} maxLength={160} onChange={(e) => setFiche({ ...fiche, village_zone: e.target.value })} /></label>
-            <label className="champ"><span>Adresse (salles, pompes funèbres)</span><input className="input" value={fiche.adresse ?? ''} maxLength={200} onChange={(e) => setFiche({ ...fiche, adresse: e.target.value })} /></label>
+            <div className="champ"><label className="champ-lab" htmlFor="deuil-annuaire-adresse">Adresse (salles, pompes funèbres)</label><ChampAdresse id="deuil-annuaire-adresse" label="Adresse (salles, pompes funèbres)" valeur={fiche.adresse ?? ''} maxLength={200} onChange={(v) => setFiche({ ...fiche, adresse: v })} /></div>
             {voitTel && <label className="champ"><span>Téléphone</span><input className="input" type="tel" inputMode="tel" value={fiche.telephone ?? ''} maxLength={30} onChange={(e) => setFiche({ ...fiche, telephone: e.target.value })} /></label>}
             <label className="dl-bascule"><input type="checkbox" checked={!!fiche.accepte_deuils} onChange={(e) => setFiche({ ...fiche, accepte_deuils: e.target.checked })} /><span className="dl-bascule-txt"><span>Accepte d’être contacté pour les deuils</span><small>À demander à la personne elle-même.</small></span></label>
             {fiche.role === 'salle' && <label className="dl-bascule"><input type="checkbox" checked={!!fiche.defaut_quarante} onChange={(e) => setFiche({ ...fiche, defaut_quarante: e.target.checked })} /><span className="dl-bascule-txt"><span>Proposer cette salle par défaut pour les 40 jours</span></span></label>}

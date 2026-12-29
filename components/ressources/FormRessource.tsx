@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { POLES } from '@/lib/donnees';
 import { Champ, Puces, messageErreur, sbClient } from '@/components/famille/commun';
 import { CIBLES, ZONES, type Ressource } from './commun';
+import { ChampAdresse } from '@/components/saisie/Suggestions';
 
 export default function FormRessource({ initial, pole, equipe, onFini, onAnnuler }: {
   initial?: Ressource | null; pole?: string; equipe?: boolean;
@@ -61,7 +62,7 @@ export default function FormRessource({ initial, pole, equipe, onFini, onAnnuler
         </div>
       </>)}
       <div className="grille2">
-        <Champ label="Adresse" facultatif><input className="input" value={f.lieu} maxLength={160} onChange={(e) => maj('lieu', e.target.value)} placeholder="Adresse, ou « En ligne »" /></Champ>
+        <Champ label="Adresse" facultatif><ChampAdresse label="Adresse" valeur={f.lieu} maxLength={160} onChange={(v) => maj('lieu', v)} placeholder="Tapez le début de l’adresse, ou « En ligne »" /></Champ>
         <Champ label="Où" facultatif>
           <select className="input" value={f.zone} onChange={(e) => maj('zone', e.target.value)}>
             <option value="">—</option>{ZONES.map((z) => <option key={z} value={z}>{z}</option>)}

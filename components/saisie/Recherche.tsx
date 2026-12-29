@@ -9,15 +9,15 @@ import { createClient } from '@/lib/supabase/client';
 import { chercherPaysListe } from '@/lib/pays';
 import { chercherClassesListe } from '@/lib/classes';
 import {
-  ChampSuggestions, chercherAdresses, chercherDepartements, chercherEcoles, chercherMetiers, chercherVilles, type Suggestion,
+  ChampSuggestions, chercherAdresses, chercherDepartements, chercherEcoles, chercherEntreprises, chercherFormations, chercherMetiers, chercherVilles, type Suggestion,
 } from './Suggestions';
 import './saisie.css';
 
 export type TypeRecherche =
   | 'ville' | 'adresse' | 'departement' | 'pays' | 'village' | 'pays_ou_village' | 'langue' | 'variante_joola'
-  | 'metier' | 'ecole' | 'classe' | 'bailleur' | 'structure' | 'hopital' | 'lieu_activite' | 'fournisseur' | 'service_exterieur'
+  | 'metier' | 'ecole' | 'formation' | 'classe' | 'bailleur' | 'structure' | 'hopital' | 'lieu_activite' | 'fournisseur' | 'service_exterieur'
   | 'membre_famille' | 'parrain';
-type Source = (q: string, signal: AbortSignal) => Promise<Suggestion[]>;
+type Source = (q: string, signal?: AbortSignal) => Promise<Suggestion[]>;
 
 const sb = () => createClient();
 export const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -94,7 +94,7 @@ export async function proposerVillage(nom: string, lieu?: Lieu | null, commune?:
 }
 
 /* ---------------------------------------------------------------- Autres listes qui apprennent (ref_valeurs) */
-export const LISTES_NOTEES = ['metier', 'ecole', 'bailleur', 'structure', 'hopital', 'lieu_activite', 'fournisseur', 'service_exterieur'] as const;
+export const LISTES_NOTEES = ['metier', 'ecole', 'formation', 'bailleur', 'structure', 'hopital', 'lieu_activite', 'fournisseur', 'service_exterieur'] as const;
 const listeNotee = (t: string) => (LISTES_NOTEES as readonly string[]).includes(t);
 function chercherValeurs(liste: string): Source {
   return async (q) => {
@@ -145,10 +145,10 @@ async function sourceParrain(q: string): Promise<Suggestion[]> {
 }
 
 /* ---------------------------------------------------------------- Table des sources */
-const MIN: Partial<Record<TypeRecherche, number>> = { adresse: 4, departement: 1, pays: 1, ecole: 3, classe: 1, membre_famille: 1, parrain: 3, variante_joola: 1 };
+const MIN: Partial<Record<TypeRecherche, number>> = { adresse: 3, departement: 1, pays: 1, ecole: 3, classe: 1, membre_famille: 1, parrain: 3, variante_joola: 1 };
 const liste = (noms: string[], detail?: string) => noms.map((n) => ({ cle: n, titre: n, valeur: n, detail }));
 
-export function sourceDe(type: TypeRecherche, opts: { departement?: string | null } = {}): Source {
+export function sourceDe(type: TypeRecherche, opts: { departement?: string | null; niveau?: string | null } = {}): Source {
   switch (type) {
     case 'ville': return chercherVilles;
     case 'adresse': return chercherAdresses;
@@ -162,13 +162,26 @@ export function sourceDe(type: TypeRecherche, opts: { departement?: string | nul
     case 'langue': return (q) => chercherLangues(q);
     case 'variante_joola': return (q) => chercherParlers(q);
     case 'metier': return async (q, s) => {
-      const [rome, appris] = await Promise.all([chercherMetiers(q).catch(() => []), chercherValeurs('metier')(q, s)]);
+      // ROME d'abord (domaines larges puis métiers), puis ce que la famille a déjà ajouté et que le bureau a validé
+      const [rome, appris] = await Promise.all([chercherMetiers(q, s).catch(() => []), chercherValeurs('metier')(q, s)]);
       const vus = new Set(rome.map((r) => cle(r.valeur)));
-      return [...rome, ...appris.filter((a) => !vus.has(cle(a.valeur)))].slice(0, 8);
+      return [...rome.slice(0, 6), ...appris.filter((a) => !vus.has(cle(a.valeur))).slice(0, 2), ...rome.slice(6)].slice(0, 8);
     };
     case 'ecole': return async (q, s) => {
       const [en, appris] = await Promise.all([chercherEcoles(opts.departement)(q, s).catch(() => []), chercherValeurs('ecole')(q, s)]);
-      return [...en, ...appris].slice(0, 8);
+      const vus = new Set(en.map((r) => cle(r.titre)));
+      return [...en.slice(0, 7), ...appris.filter((a) => !vus.has(cle(a.valeur))).slice(0, 2), ...en.slice(7)].slice(0, 8);
+    };
+    case 'formation': return async (q, s) => {
+      const [ref, appris] = await Promise.all([chercherFormations(opts.niveau)(q, s).catch(() => []), chercherValeurs('formation')(q, s)]);
+      const vus = new Set(ref.map((r) => cle(r.valeur)));
+      return [...ref.slice(0, 7), ...appris.filter((a) => !vus.has(cle(a.valeur))).slice(0, 2), ...ref.slice(7)].slice(0, 8);
+    };
+    case 'structure': return async (q, s) => {
+      // d'abord ce que la famille a déjà noté et que le bureau a validé (liste qui apprend), puis les entreprises de France
+      const [appris, entreprises] = await Promise.all([chercherValeurs('structure')(q, s), chercherEntreprises(q, s).catch(() => [])]);
+      const vus = new Set(appris.map((a) => cle(a.valeur)));
+      return [...appris.slice(0, 4), ...entreprises.filter((e) => !vus.has(cle(e.valeur)))].slice(0, 8);
     };
     case 'classe': return async (q) => liste(chercherClassesListe(q));
     case 'membre_famille': return sourceMembresFamille;
@@ -179,41 +192,44 @@ export function sourceDe(type: TypeRecherche, opts: { departement?: string | nul
 
 /** Attribut « source » d'une question de guide → type de recherche (inconnu : null). */
 const SOURCES_GUIDE: Record<string, TypeRecherche> = {
-  ville: 'ville', village: 'village', metier: 'metier', ecole: 'ecole', bailleur: 'bailleur', structure: 'structure', hopital: 'hopital',
+  ville: 'ville', adresse: 'adresse', village: 'village', metier: 'metier', ecole: 'ecole', formation: 'formation', bailleur: 'bailleur', structure: 'structure', hopital: 'hopital',
   classe: 'classe', membre_famille: 'membre_famille', variante_joola: 'variante_joola', pays_ou_village: 'pays_ou_village', pays: 'pays', langue: 'langue',
 };
 export const typeDeSource = (s?: string | null): TypeRecherche | null => (s && SOURCES_GUIDE[s]) || null;
 /** Repli quand la question n'a pas de « source » en base : on devine d'après le libellé. */
 export function typePourLibelle(label: string): TypeRecherche | null {
   const l = sansAccent(label);
-  if (/metier|domaine|poste|profession|filiere|interet/.test(l)) return 'metier';
+  if (/adresse/.test(l) && !/mail|courriel|lien|site/.test(l)) return 'adresse';
+  if (/filiere|formation|diplome|etudes/.test(l)) return 'formation';
+  if (/metier|domaine|poste|profession|interet/.test(l)) return 'metier';
   if (/bailleur/.test(l)) return 'bailleur';
   if (/variante/.test(l)) return 'variante_joola';
   if (/senegal|village|region|pays/.test(l)) return 'pays_ou_village';
   if (/ville|commune|secteur geo|ou habite|lieu/.test(l)) return 'ville';
-  if (/ecole|etablissement|lycee|college/.test(l)) return 'ecole';
+  if (/ecole|etablissement|lycee|college|universite/.test(l)) return 'ecole';
   return null;
 }
 
 const PLACEHOLDERS: Partial<Record<TypeRecherche, string>> = {
   ville: 'Tapez la ville ou le code postal', village: 'Tapez les premières lettres du village', pays: 'Tapez le pays',
-  langue: 'Par exemple : lingala, soninké, arabe', metier: 'Par exemple : électricien, aide-soignante', ecole: 'Par exemple : collège Jean Jaurès',
-  bailleur: 'Par exemple : Paris Habitat, 3F', structure: 'Nom de l’entreprise, de l’école, de l’organisme', classe: 'Par exemple : CM2, 3e, BTS',
+  langue: 'Par exemple : lingala, soninké, arabe', metier: 'Par exemple : électricien, aide-soignante, commerce', ecole: 'Nom ou ville : collège Lens, lycée Jean Jaurès',
+  formation: 'Par exemple : BTS MCO, licence de droit, CAP cuisine', adresse: 'Tapez le début : numéro, rue, ville',
+  bailleur: 'Par exemple : Paris Habitat, 3F', structure: 'Nom de l’entreprise ou de l’organisme (3 lettres suffisent)', classe: 'Par exemple : CM2, 3e, BTS',
   membre_famille: 'Tapez son prénom', parrain: 'Tapez son prénom et son nom (3 lettres suffisent)', pays_ou_village: 'Village, ville ou région',
   variante_joola: 'Par exemple : fogny, kasa, buluf',
 };
 
 /** Champ de saisie avec recherche. `label` = nom lu par le lecteur d'écran (le libellé visible est en général posé par <Champ>). */
-export default function Recherche({ type, valeur, onChange, onChoisir, label, id, placeholder, invalide, libre = true, departement, maxLength = 160, autoComplete, indice }: {
+export default function Recherche({ type, valeur, onChange, onChoisir, label, id, placeholder, invalide, libre = true, departement, niveau, maxLength = 160, autoComplete, indice }: {
   type: TypeRecherche; valeur: string; onChange: (v: string) => void; onChoisir?: (s: Suggestion) => void;
   label?: string; id?: string; placeholder?: string; invalide?: boolean;
   /** texte hors liste accepté (défaut) ; false : on affiche seulement qu'il faut choisir dans la liste */
-  libre?: boolean; departement?: string | null; maxLength?: number; autoComplete?: string;
+  libre?: boolean; departement?: string | null; niveau?: string | null; maxLength?: number; autoComplete?: string;
   /** texte d'aide sous le champ ; par défaut, pour une saisie libre : « Pas dans la liste ? Gardez ce que vous avez écrit. » */
   indice?: string | false;
 }) {
   const uid = useId().replace(/:/g, '');
-  const chercher = useMemo(() => sourceDe(type, { departement }), [type, departement]);
+  const chercher = useMemo(() => sourceDe(type, { departement, niveau }), [type, departement, niveau]);
   const aide = indice === false ? '' : indice ?? (libre ? 'Pas dans la liste ? Gardez ce que vous avez écrit.' : 'Choisissez dans la liste.');
   return (
     <div className="rch">

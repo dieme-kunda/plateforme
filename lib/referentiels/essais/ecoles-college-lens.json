@@ -1,0 +1,4 @@
+{"total_count":3,"results":[
+ {"identifiant_de_l_etablissement":"0000001A","nom_etablissement":"Collège Exemple","type_etablissement":"Collège","nom_commune":"Lens","code_postal":"62300"},
+ {"identifiant_de_l_etablissement":"0000002B","nom_etablissement":"Collège de Lens Exemple","type_etablissement":"Collège","nom_commune":"Lens","code_postal":"62300"},
+ {"identifiant_de_l_etablissement":"0000003C","nom_etablissement":"Collège Autre","type_etablissement":"Collège","nom_commune":"Lens-Lestang","code_postal":"26210"}]}

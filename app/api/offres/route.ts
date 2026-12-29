@@ -42,7 +42,7 @@ async function franceTravail(p: URLSearchParams): Promise<OffreExterne[] | null>
   else { const mots = motsSimples(p.get('mots')); if (mots) q.set('motsCles', mots); }
   if (p.get('type') === 'stage' || p.get('type') === 'stage_observation') q.set('motsCles', [q.get('motsCles'), 'stage'].filter(Boolean).join(','));
   const dept = p.get('dept');
-  if (dept && /^(\d{2}|2A|2B|97\d)$/.test(dept)) q.set('departement', dept);
+  if (dept && dept !== '99' && /^(\d{2}|2A|2B|97\d)$/.test(dept)) q.set('departement', dept); // 99 : hors de France
   if (p.get('type') === 'alternance') q.set('natureContrat', 'E2,FS');
   if (p.get('type') === 'job') q.set('tempsPlein', 'false');
   const r = await fetch(`https://api.francetravail.io/partenaire/offresdemploi/v2/offres/search?${q}`, { headers: { Authorization: `Bearer ${jeton}`, Accept: 'application/json' }, cache: 'no-store' });

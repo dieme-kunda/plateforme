@@ -21,6 +21,7 @@ import {
   csv, telecharger, ouvrirDocument, ecrireDocument, fermerDocument,
 } from '@/components/bo/engagement/outils';
 import '@/components/bo/engagement/engagement.css';
+import { ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
 
 export const ACCROCHE = false;
 
@@ -547,7 +548,7 @@ function FeuilleDocument({ quoi, fermer, equipe, poles, du, au, signataire, erre
             <input id={`${id}-f`} type="date" value={fin} min={debut} onChange={(e) => setFin(e.target.value)} /></label>
           {quoi === 'mission' && <>
             <label className="cg-champ" htmlFor={`${id}-l`}><span className="cg-lab">Lieu (facultatif)</span>
-              <input id={`${id}-l`} maxLength={120} value={lieu} onChange={(e) => setLieu(e.target.value)} placeholder="Ville ou département" /></label>
+              <ChampSuggestions id={`${id}-l`} maxLength={120} valeur={lieu} onChange={setLieu} chercher={chercherVilles} placeholder="Ville ou code postal" /></label>
             <label className="cg-champ" htmlFor={`${id}-r`}><span className="cg-lab">Référent (facultatif)</span>
               <input id={`${id}-r`} maxLength={120} value={referent} onChange={(e) => setReferent(e.target.value)} /></label>
             <label className="cg-case"><input type="checkbox" checked={remunere} onChange={(e) => setRemunere(e.target.checked)} />Intervenant rémunéré (contrat signé à part)</label>

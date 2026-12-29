@@ -4,7 +4,7 @@
 // Adresses : #pole/<pôle>/activites[/<id>|/nouvelle|/<id>/modifier] · #poles/<pôle>/activites… · #communication/activites…
 import PanneauAffiche from '@/components/affiches/PanneauAffiche';
 import { afficheParDefaut } from '@/components/affiches/proposer';
-import { ChampSuggestions, chercherAdresses } from '@/components/saisie/Suggestions';
+import { ChampAdresse } from '@/components/saisie/Suggestions';
 import { FORMATS, nomLien } from '@/lib/rubriques';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -401,7 +401,7 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
           </fieldset>
           <div className="grille2">
             <label className="champ"><span>Lieu</span><input className="input" value={f.lieu} onChange={(e) => ch('lieu', e.target.value)} placeholder="Par exemple : Musée du quai Branly" /><small>Laissez vide pour un cours seulement en ligne.</small></label>
-            <label className="champ"><span>Adresse</span><ChampSuggestions valeur={f.adresse} onChange={(v) => ch('adresse', v)} chercher={chercherAdresses} min={4} placeholder="Tapez l’adresse : numéro, rue, ville" /></label>
+            <div className="champ"><label className="champ-lab" htmlFor="act-adresse">Adresse</label><ChampAdresse id="act-adresse" label="Adresse de l’activité" valeur={f.adresse} onChange={(v) => ch('adresse', v)} /></div>
           </div>
           <label className="champ"><span>Point de rendez-vous (facultatif)</span><input className="input" value={f.rendez_vous} onChange={(e) => ch('rendez_vous', e.target.value)} maxLength={300} placeholder="Par exemple : 13 h 30 devant l’entrée principale" /></label>
           <label className="champ"><span>Lien visio (cours en ligne)</span><input className="input" type="url" inputMode="url" value={f.lien_visio} onChange={(e) => ch('lien_visio', e.target.value)} placeholder="https://…" aria-invalid={!https(f.lien_visio)} /><small>Donné seulement aux inscrits.</small></label>

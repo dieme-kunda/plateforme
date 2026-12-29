@@ -1,0 +1,47 @@
+RÈGLES DE PARE-FEU VERCEL POUR /api/referentiels (à poser par le coordinateur, pas depuis le code)
+=====================================================================================================
+
+Pourquoi : la route des suggestions (villes, adresses, écoles, formations, métiers) est ouverte sans compte
+(la page publique /emploi s'en sert). Elle limite déjà 30 recherches par 10 secondes et par appareil, mais cette
+limite vit dans la mémoire de chaque instance serveur : plusieurs instances = plusieurs compteurs. Le pare-feu
+Vercel compte, lui, pour tout le projet. But : éviter qu'un abus épuise le quota anonyme des services publics
+(Opendatasoft de l'Éducation nationale et de l'Enseignement supérieur, Géoplateforme IGN), commun à toute l'appli.
+Conséquence d'un dépassement pour un vrai membre : la liste de suggestions est vide, le champ reste libre. Rien ne casse.
+
+Où : vercel.com > projet Diémé Kunda > Firewall > Configure > « + New Rule ». Publier avec « Review Changes » puis
+« Publish ». Tester d'abord en mode « Log » une journée si possible, puis passer à l'action définitive.
+
+RÈGLE 1 — Limite de débit par adresse réseau
+  Nom            : referentiels-debit
+  If             : Request Path   starts with   /api/referentiels
+  Then           : Rate Limit
+                   - algorithme : Fixed Window
+                   - fenêtre    : 60 secondes
+                   - limite     : 600 requêtes
+                   - clé        : IP Address
+                   - si dépassé : « Too Many Requests (429) » si l'option est proposée, sinon « Deny ».
+                     Jamais « Challenge » : un appel fetch ne peut pas résoudre le défi, la liste serait vide sans explication.
+  Calcul : une personne qui remplit un champ envoie au plus 3 à 5 recherches par seconde pendant 3 à 4 secondes
+  (attente de 220 ms entre deux frappes), soit 15 à 20 par champ. 600 par minute laisse ~30 personnes remplir un champ
+  dans la même minute derrière UNE même adresse réseau (Wi-Fi d'une salle).
+  JOUR DU FORUM (17 janvier 2027) : si les participants partagent le Wi-Fi du lieu, monter à 1500 la veille, ou ajouter
+  une exception (règle « Bypass » sur l'adresse IP publique du lieu), puis revenir à 600 le lendemain.
+  En 4G/5G, les téléphones ont des adresses différentes : la limite ne les gêne pas.
+
+RÈGLE 2 — Refuser les appels venus d'autres sites
+  Nom            : referentiels-meme-site
+  If             : Request Path   starts with   /api/referentiels
+          AND    : Request Header « sec-fetch-site »   equals   cross-site
+  Then           : Deny
+  (La route le refuse déjà elle-même avec un 403 ; la règle évite de faire tourner une fonction pour rien.)
+
+À NE PAS FAIRE
+  - Pas de « Attack Challenge Mode » sur ce chemin (même raison que le Challenge ci-dessus).
+  - Ne pas bloquer les requêtes sans en-tête sec-fetch-site : certains navigateurs anciens ne l'envoient pas.
+
+VÉRIFICATION APRÈS POSE (depuis un poste, sur la préversion ou la production)
+  for i in $(seq 1 650); do curl -s -o /dev/null -w "%{http_code}\n" "https://<domaine>/api/referentiels?t=metier&q=macon$i"; done | sort | uniq -c
+    → attendu : des 200, puis des 429 (limite de l'appli, 30 par 10 s) bien avant 600 ; pour voir la règle Vercel elle-même,
+      regarder Firewall > Overview (événements « referentiels-debit »).
+  curl -s -o /dev/null -w "%{http_code}\n" -H "sec-fetch-site: cross-site" "https://<domaine>/api/referentiels?t=metier&q=macon"
+    → attendu : 403

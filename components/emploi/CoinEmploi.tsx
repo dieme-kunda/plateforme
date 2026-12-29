@@ -4,7 +4,7 @@
 // 3. orientation : forums, salons, cours du soir et sites utiles.
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { ChampSuggestions, chercherMetiers, chercherVilles } from '@/components/saisie/Suggestions';
+import { ChampSuggestions, chercherMetiersEmploi, chercherVilles } from '@/components/saisie/Suggestions';
 import Recherche, { noterSiHorsListe } from '@/components/saisie/Recherche';
 import { SITES, TYPES_RECHERCHE, libType } from './commun';
 import { titreEssai } from '@/components/actualites/actualites';
@@ -103,7 +103,7 @@ export default function CoinEmploi({ p, demander }: { p: R; demander: (service: 
               <div className="champ"><label htmlFor="em-o-structure">Structure (facultatif)</label>
                 <Recherche type="structure" id="em-o-structure" label="Structure" valeur={form.structure} maxLength={120} onChange={(v) => setForm({ ...form, structure: v })} placeholder="Nom de l’entreprise ou du service" indice={false} /></div>
               <div className="champ"><label htmlFor="em-o-metier">Métier ou domaine</label>
-                <ChampSuggestions id="em-o-metier" valeur={form.secteur} chercher={chercherMetiers} maxLength={140} onChange={(v) => setForm({ ...form, secteur: v })} placeholder="Commencez à écrire…" /></div>
+                <ChampSuggestions id="em-o-metier" valeur={form.secteur} chercher={chercherMetiersEmploi} maxLength={140} onChange={(v) => setForm({ ...form, secteur: v })} placeholder="Commencez à écrire…" /></div>
             </div>
             <div className="em-deux">
               <div className="champ"><label htmlFor="em-o-ville">Ville</label>

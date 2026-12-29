@@ -16,6 +16,8 @@ export type IdentiteDossier = {
   ville?: string; pays?: string; village?: string; numero_membre?: string; membre_depuis?: string;
   carte?: { statut?: string; valide?: boolean };
   activite?: string; classe?: string; etablissement?: string; besoins?: string[]; photo?: string;
+  /** Diplôme ou formation : renvoyé seulement aux pôles Éducation et Entrepreneuriat (adresse_postale.sql). */
+  formation?: string;
   telephone?: string; email?: string; decede?: boolean; saisi_par?: string; consentement_poles?: boolean;
 };
 
