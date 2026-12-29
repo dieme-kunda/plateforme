@@ -113,7 +113,7 @@ const SUGGESTIONS: Record<TypeAjout, string[]> = {
 };
 
 export function FeuilleAjout({ type: depart, besoinId, fermer }: { type: TypeAjout; besoinId?: Uuid | null; fermer: () => void }) {
-  const { sb, id, fiche, recharger, montrer, prenom } = useFiche();
+  const { sb, id, fiche, recharger, montrer, prenom, ouvrir } = useFiche();
   const [type, setType] = useState<TypeAjout>(depart);
   const [besoin, setBesoin] = useState<string | null>(besoinId ?? fiche.besoins[0]?.id ?? null);
   const [libelle, setLibelle] = useState('');
@@ -148,7 +148,9 @@ export function FeuilleAjout({ type: depart, besoinId, fermer }: { type: TypeAjo
     <Feuille titre={TITRES_AJOUT[type]} ouverte fermer={fermer}
       pied={[<button key="a" type="button" className="bo-btn contour" onClick={fermer}>Annuler</button>, <button key="b" type="button" className="bo-btn" disabled={enCours} onClick={ajouter}><Icone n="plus" />Ajouter</button>]}>
       <Zone titre="Quoi" id="fa-type">
-        <Pilules etiquette="Quoi" valeur={type} changer={setType} choix={(['expliquer', 'point_suivi', 'mobiliser', 'rdv'] as TypeAjout[]).map((t) => ({ v: t, mot: TYPES_ACCOMPAGNEMENT[t as TypeAccompagnement] }))} />
+        {/* qui_fait_quoi : un point de suivi ou un rendez-vous se PLANIFIE (jour et heure, façon, visible de la famille) */}
+        <Pilules etiquette="Quoi" valeur={type} changer={(t) => (t === 'point_suivi' || t === 'rdv' ? ouvrir('planifier') : setType(t))}
+          choix={(['expliquer', 'mobiliser', 'rdv'] as TypeAjout[]).map((t) => ({ v: t, mot: t === 'rdv' ? 'Un appel, un rendez-vous' : TYPES_ACCOMPAGNEMENT[t as TypeAccompagnement], icone: t === 'rdv' ? 'calendrier' : undefined }))} />
       </Zone>
       {fiche.besoins.length > 0 && (
         <Zone titre="Pour quel besoin" id="fa-besoin">

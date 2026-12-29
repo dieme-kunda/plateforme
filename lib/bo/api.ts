@@ -8,7 +8,7 @@ import type {
   ChiffresDemande, ClotureBilan, ResultatBilan, Issue, MonEngagement, FinancesBenevolat, Attestation, BilanMaison, MaisonEnChiffres,
   PreparationAnnonce, AnnoncePreparee, Arrivee, MonArrivee, Coucou, EtatDemarche, EtatBesoin, ResultatTache, ObjetAccord, MoyenAccord,
   BonneNouvelle, Avis, NatureTemps, NatureFrais, AvocateRelais, BonneNouvelleAccueil, RemboursementAttente, ReponseEnAttente,
-  CompteurInscriptions, GuideFamille,
+  CompteurInscriptions, GuideFamille, QuiAgit, ModeRendezVous,
 } from './types';
 
 export { fonctionManquante, messageBase } from '../parcours';
@@ -91,6 +91,12 @@ export const retirerTemoignage = (sb: Sb, id: Uuid) => rpc<void>(sb, 'retirer_te
 
 // ---------- Espace famille ----------
 export const espaceDemande = (sb: Sb, demande: Uuid) => rpc<EspaceDemande>(sb, 'espace_demande', { p_demande: demande });
+/** qui_fait_quoi : qui doit agir (la même règle pour la famille et l'équipe). */
+export const quiAgitDemande = (sb: Sb, demande: Uuid) => rpc<QuiAgit>(sb, 'qui_agit_demande', { p_demande: demande });
+/** qui_fait_quoi : planifier un appel ou un rendez-vous (jour ET heure, à venir), visible de la famille, rappel la veille. */
+export type NouveauRendezVous = { le: Horodatage; mode: ModeRendezVous; objet?: string; lieu?: string; responsable_id?: Uuid; besoin_id?: Uuid;
+  visible?: boolean; prevenir?: boolean; remplace?: Uuid };
+export const planifierRendezVous = (sb: Sb, demande: Uuid, p: NouveauRendezVous) => rpc<Uuid>(sb, 'planifier_rendez_vous', { p_demande: demande, p });
 
 // ---------- Annonces « bonne nouvelle » ----------
 export const demanderAnnonce = (sb: Sb, demande: Uuid, nature: BonneNouvelle, demarche?: Uuid) =>

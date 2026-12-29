@@ -28,8 +28,13 @@ export function statutTache(a: TAcc): { mot: string; classe: string } {
   return { mot: 'À faire', classe: '' };
 }
 
+const MOT_MODE: Record<string, string> = { appel: 'au téléphone', visio: 'en visio', visite: 'visite', sur_place: 'sur place' };
+/** qui_fait_quoi : « 2 h », « 45 min » */
+export const dureeMots = (m?: number | null) => (!m ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
+
 export function titreTache(a: TAcc) {
-  if ((a.type === 'point_suivi' || a.type === 'appel') && a.etat === 'fait') return `Point de suivi${a.fait_le ? ` du ${jourMots(a.fait_le)}` : ''}`;
+  if ((a.type === 'point_suivi' || a.type === 'appel') && a.etat === 'fait') return `${a.mode === 'visio' ? 'Visio' : 'Point de suivi'}${a.fait_le ? ` du ${jourMots(a.fait_le)}` : ''}`;
+  if ((a.type === 'rdv' || a.type === 'deplacement') && a.etat === 'fait') return `${a.libelle}${a.fait_le ? `, ${jourMots(a.fait_le)}` : ''}`;
   if ((a.type === 'point_suivi' || a.type === 'appel') && a.question) return `« ${a.question} »`;
   return a.libelle;
 }
@@ -51,11 +56,13 @@ export function detailTache(a: TAcc): string {
       if (a.etat === 'fait') return `${a.service?.nom ? `${a.service.nom}. ` : ''}Avec la carte « À montrer au guichet », dans son espace.${a.retour_prevu_le ? ` Point de retour ${quandMots(a.retour_prevu_le)}.` : ''}`;
       return a.detail ?? (a.service?.nom ? `Vers ${a.service.nom}.` : 'Le bon service, la marche à suivre, la carte à montrer.');
     case 'point_suivi': case 'appel':
-      if (a.etat === 'fait') return `Fait ${a.fait_le ? quandMots(a.fait_le) : ''}${a.duree_min ? `, ${a.duree_min} min` : ''}${a.compte_rendu ? ` : ${a.compte_rendu}` : '.'}`;
-      if (a.echeance) { const q = quandMots(a.echeance); return `${q.charAt(0).toUpperCase()}${q.slice(1)}, au téléphone, ${a.creneau ?? `vers ${heureMots(a.echeance)}`}.`; }
+      if (a.etat === 'fait') return `Fait ${a.fait_le ? quandMots(a.fait_le) : ''}${a.duree_min ? `, ${dureeMots(a.duree_min)}` : ''}${a.compte_rendu ? ` : ${a.compte_rendu}` : '.'}`;
+      if (a.echeance) { const q = quandMots(a.echeance); return `${q.charAt(0).toUpperCase()}${q.slice(1)}, ${MOT_MODE[a.mode ?? 'appel'] ?? 'au téléphone'}, ${a.mode ? `à ${heureMots(a.echeance)}` : a.creneau ?? `vers ${heureMots(a.echeance)}`}.`; }
       return 'Date à fixer avec la famille.';
     case 'rdv': case 'deplacement':
-      return `${a.rdv_le ? `${jourMots(a.rdv_le)}, ${heureMots(a.rdv_le)}` : a.echeance ? quandMots(a.echeance) : 'Date à fixer'}${a.lieu ? `, ${a.lieu}` : ''}.`;
+      // qui_fait_quoi : une visite faite dit ce qui s'est passé, en combien de temps et par qui (le compte rendu n'était lu nulle part)
+      if (a.etat === 'fait') return `Fait ${a.fait_le ? quandMots(a.fait_le) : ''}${a.fait_par ? ` par ${a.fait_par}` : ''}${a.duree_min ? `, ${dureeMots(a.duree_min)}` : ''}${a.compte_rendu ? ` : ${a.compte_rendu}` : '.'}`;
+      return `${a.rdv_le ? `${jourMots(a.rdv_le)}, ${heureMots(a.rdv_le)}` : a.echeance ? quandMots(a.echeance) : 'Date à fixer'}${a.mode ? `, ${MOT_MODE[a.mode]}` : ''}${a.lieu ? `, ${a.lieu}` : ''}.`;
     default:
       if (a.etat === 'fait') return `Fait ${a.fait_le ? quandMots(a.fait_le) : ''}${a.compte_rendu ? ` : ${a.compte_rendu}` : '.'}`;
       return a.detail ?? (a.echeance ? `Pour ${quandMots(a.echeance)}.` : '');

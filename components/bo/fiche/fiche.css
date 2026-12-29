@@ -484,3 +484,13 @@
 @media (max-width: 380px) {
   .fd-fait { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+
+/* qui_fait_quoi : planifier un appel ou un rendez-vous ; prochain contact du composeur ; date repérée dans le message */
+.fd-rdv-choix { display: grid; gap: 10px; }
+.fd-rdv-choix .fd-jourheure { margin-top: 0; }
+.fd-prochain { display: grid; gap: 10px; margin: 14px 0; padding: 14px 16px; border: 1px solid var(--trait); border-radius: 12px; background: var(--blanc); }
+.fd-prochain > b { font-size: var(--t-texte); }
+.fd-prochain .fd-coche { margin: 0; }
+.fd-date-vue { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; padding: 10px 12px; border-radius: 10px;
+  background: var(--banco); color: var(--encre); font-size: var(--t-meta); }
+.fd-acc-cr { margin-top: 4px; padding: 8px 10px; border-left: 3px solid var(--riziere); background: var(--blanc); color: var(--encre); font-size: var(--t-meta); white-space: pre-line; }

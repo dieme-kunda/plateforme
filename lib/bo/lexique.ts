@@ -106,7 +106,7 @@ export const VUES: Record<VueListe, string> = { a_moi: 'À moi', mon_pole: 'Mon 
 export const GROUPES: Record<GroupeListe, string> = {
   urgent: 'Urgent', heure_fixe: 'À heure fixe', points_du_jour: 'Points de suivi à faire aujourd’hui', bloquees: 'Familles bloquées',
   ont_avance: 'Familles qui ont avancé', a_nous: 'À nous d’agir', pour_la_maison: 'Pour la maison', plus_tard: 'Elles avancent, prochain point plus tard',
-  a_prendre: 'À prendre', terminees: 'Terminées',
+  a_prendre: 'À prendre', terminees: 'Terminées', sans_referent: 'Personne ne les a prises',
 };
 
 /** Les 6 rubriques (03 § 2.1). Réglages de la maison : dans le menu de la personne, pas une rubrique. */

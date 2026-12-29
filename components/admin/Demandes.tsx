@@ -248,7 +248,10 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   };
   const fiche = d && gouv ? membres.find((m) => m.id === d.auteur_id) : undefined; // bureau : lien vers la fiche
   const nomAuteur = (contact?.nom as string | undefined)?.trim() || '';
-  const prenomAuteur = nomAuteur.split(' ')[0] || '';
+  // qui_fait_quoi : prénom composé jamais coupé (« Mamadou Lamine ») : le prénom de la fiche si on l'a, sinon le nom sans le dernier mot
+  const motsNom = nomAuteur.split(/\s+/).filter(Boolean);
+  const prenomAuteur = ((membres.find((m) => m.id === d?.auteur_id) as R | undefined)?.prenom as string | undefined)?.trim()
+    || (motsNom.length > 2 ? motsNom.slice(0, -1).join(' ') : motsNom[0]) || '';
   const telAuteur = (contact?.telephone as string | undefined) ?? '';
   const waAuteur = whatsapp(telAuteur);
   // Dossier de la personne : le proche pour qui la demande est faite, sinon l'auteur (beneficiaire_id après la mise à jour de la base)

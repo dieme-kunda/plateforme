@@ -159,7 +159,7 @@ export default function EnTeteFiche({ f, tel, principal, actions, telephone, lie
           <div className="fd-fait">
             <div className="lab">Nous devons</div>
             <div className="val">
-              {nd.premier ? <><b>{nd.premier}</b>{nd.suite ? `, puis ${nd.suite}` : ''}.</> : termine ? 'Plus rien : la demande est terminée.' : 'Rien de prévu : fixez le prochain point.'}
+              {nd.premier ? <><b>{nd.premier}</b>{nd.suite ? `, puis ${nd.suite}` : ''}.</> : termine ? 'Plus rien : la demande est terminée.' : 'Rien de prévu : planifiez le prochain appel.'}
               {p.nous_devons.en_retard > 0 && <span className="lat-t fort"> {p.nous_devons.en_retard} en retard.</span>}
               {p.nous_devons.proposees > 0 && <span className="bo-meta"> {p.nous_devons.proposees} proposée{p.nous_devons.proposees > 1 ? 's' : ''} à valider.</span>}
             </div>

@@ -80,3 +80,11 @@
   .bo-j-encart { padding: 16px; }
   .bo-j-replis { padding: 2px 14px; }
 }
+
+/* qui_fait_quoi : demandes sans référent depuis plus de 24 h, en tête de la journée */
+.bo-j-alerte-tete { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin: 0 0 16px; padding: 12px 16px; text-align: left;
+  border: 1.5px solid var(--laterite); border-radius: 12px; background: var(--blanc); color: var(--encre); font: inherit; cursor: pointer; }
+.bo-j-alerte-tete > svg:first-child { color: var(--laterite); flex: none; }
+.bo-j-alerte-tete span { flex: 1; display: grid; gap: 2px; }
+.bo-j-alerte-tete small { color: var(--encre-2); font-size: var(--t-meta); }
+.bo-j-alerte-tete:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }

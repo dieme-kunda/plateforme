@@ -6,19 +6,21 @@
 //    orienter (une démarche bloquée), tache (une tâche de l'équipe), bilan (terminer), relais (relancer le pôle).
 import type { LigneDemande, RegleProchaine, TypeChose } from '@/lib/bo/types';
 
-export type Geste = 'prendre' | 'point' | 'lire' | 'repondre' | 'plan' | 'orienter' | 'tache' | 'bilan' | 'relais' | 'fiche';
+export type Geste = 'prendre' | 'point' | 'planifier' | 'lire' | 'repondre' | 'plan' | 'orienter' | 'tache' | 'bilan' | 'relais' | 'fiche';
 
 const GESTE: Partial<Record<RegleProchaine, Geste>> = {
   urgence_sans_contact: 'point', sans_referent: 'prendre', plan_a_valider: 'plan', famille_a_repondu: 'lire', prefere_appel: 'point',
   premiere_reponse: 'repondre', famille_bloquee: 'orienter', point_du_jour: 'point', famille_a_avance: 'lire', tache_due: 'tache',
-  tout_regle: 'bilan', attente_relais: 'relais', attente_organisme: 'point', tache_a_venir: 'tache', attente_famille: 'point', sans_date: 'point',
+  tout_regle: 'bilan', attente_relais: 'relais', attente_organisme: 'point', tache_a_venir: 'tache', attente_famille: 'point',
+  // qui_fait_quoi : rien de prévu → planifier un appel (jour et heure), pas noter un appel
+  sans_date: 'planifier',
   // demandes_defauts : un message programmé la nuit : on ouvre la fiche sur « Nos échanges » (le message, Modifier, Ne pas l'envoyer)
   message_programme: 'lire',
 };
 
 /** Pictogramme du bouton selon le geste (le mot vient de la base). */
 const ICONE: Partial<Record<Geste, string>> = {
-  point: 'tel', lire: 'bulle', repondre: 'bulle', orienter: 'lien-ext', plan: 'taches', tache: 'coche', bilan: 'coche', relais: 'pole', prendre: 'moi',
+  point: 'tel', planifier: 'calendrier', lire: 'bulle', repondre: 'bulle', orienter: 'lien-ext', plan: 'taches', tache: 'coche', bilan: 'coche', relais: 'pole', prendre: 'moi',
 };
 
 export const gesteDe = (regle: RegleProchaine): Geste => GESTE[regle] ?? 'fiche';

@@ -21,6 +21,7 @@ import Besoin, { AideBesoin, AnnonceBloc, DemarchesBesoin, EnTeteBesoin, besoinP
 import AvecFamille, { BonASavoir, CeQuElleADit, Echanges } from './AvecFamille';
 import Chronologie, { ChronoComplete, Notes } from './Chronologie';
 import FeuillePoint from './FeuillePoint';
+import FeuillePlanifier from './FeuillePlanifier';
 import FeuilleRelais from './FeuilleRelais';
 import FeuilleOrienter from './FeuilleOrienter';
 import Composer from './Composer';
@@ -197,12 +198,14 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
       case 'tache_due': case 'tache_a_venir': case 'attente_relais': if (p.cible_id) ouvrir(`tache/${p.cible_id}`); return;
       case 'tout_regle': ouvrir('bilan'); return;
       case 'terminee': aller('fd-bilan'); return;
+      // qui_fait_quoi : rien de prévu → PLANIFIER un appel (jour et heure), pas noter un appel qui n'a pas eu lieu
+      case 'sans_date': ouvrir('planifier'); return;
       default: // urgence_sans_contact, prefere_appel, point_du_jour, attente_famille, attente_organisme, sans_date
         ouvrir(`point${p.cible_id ? `/${p.cible_id}` : ''}`);
     }
   };
   const appelerAvant = () => { try { sessionStorage.setItem(`fd-appel-${id}`, String(Date.now())); } catch { /* rien */ } };
-  const estAppel = ['urgence_sans_contact', 'prefere_appel', 'point_du_jour', 'attente_famille', 'sans_date', 'attente_organisme'].includes(p.regle);
+  const estAppel = ['urgence_sans_contact', 'prefere_appel', 'point_du_jour', 'attente_famille', 'attente_organisme'].includes(p.regle);
 
   const prendre = async () => {
     const r = await prendreDemande(sb, id);
@@ -218,10 +221,11 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
   };
   const actionsPour = (go: (s: string) => void, avant: () => void = () => {}): ActionMenu[] => (!complet || !ouverte ? [] : [
     { cle: 'repondre', mot: 'Répondre par écrit', icone: 'bulle', aide: 'le seul chemin pour écrire', faire: () => go('repondre') },
-    { cle: 'point', mot: 'Faire le point', icone: 'tel', aide: `un appel avec ${prenom}`, faire: () => go('point') },
+    { cle: 'planifier', mot: 'Planifier un appel ou un rendez-vous', icone: 'calendrier', aide: `jour et heure : ${prenom} le voit, rappel la veille`, faire: () => go('planifier') },
+    { cle: 'point', mot: 'Faire le point', icone: 'tel', aide: `noter un appel avec ${prenom}`, faire: () => go('point') },
     ...(!f.demande.sante ? [{ cle: 'relais', mot: 'Passer le relais à un pôle', icone: 'pole', faire: () => go('relais') }] : []),
     { cle: 'orienter', mot: 'Orienter vers l’extérieur', icone: 'lien-ext', faire: () => go('orienter') },
-    { cle: 'ajout', mot: 'Ajouter une explication, un point, une mobilisation', icone: 'plus', faire: () => go('ajout/expliquer') },
+    { cle: 'ajout', mot: 'Ajouter une explication, une mobilisation', icone: 'plus', faire: () => go('ajout/expliquer') },
     ...(peutPrendre ? [{ cle: 'prendre', mot: 'Je m’en occupe', icone: 'moi', faire: () => { avant(); void prendre(); } }] : []),
     ...(peutConfier ? [{ cle: 'confier', mot: 'Confier à…', icone: 'groupe', faire: () => go('confier') }] : []),
     ...(peutClore ? [{ cle: 'bilan', mot: 'Terminer avec le bilan', icone: 'cible', danger: true, faire: () => go('bilan') }] : []),
@@ -242,6 +246,8 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
     // « orienter/<démarche bloquée> » (depuis la liste) ou « orienter/<besoin>[/<tâche du plan>] »
     else if (cle === 'orienter') feuille = <FeuilleOrienter besoinId={besoinDe(reste[0])} remplace={reste[1]} fermer={fermer} />;
     else if (cle === 'bilan') feuille = <BilanCloture fermer={fermer} />;
+    // qui_fait_quoi : un point de suivi ou un rendez-vous se planifie (jour ET heure, façon, visible de la famille)
+    else if (cle === 'planifier' || (cle === 'ajout' && (reste[0] === 'point_suivi' || reste[0] === 'rdv'))) feuille = <FeuillePlanifier remplaceId={cle === 'planifier' ? reste[0] : undefined} depart={reste[0] === 'rdv' ? { mode: 'sur_place' } : undefined} fermer={fermer} />;
     else if (cle === 'ajout') feuille = <FeuilleAjout type={(['expliquer', 'point_suivi', 'mobiliser', 'rdv'].includes(reste[0]) ? reste[0] : 'expliquer') as 'expliquer'} besoinId={reste[1]} fermer={fermer} />;
     else if (cle === 'tache' && reste[0]) feuille = <FeuilleTache key={reste[0]} tacheId={reste[0]} fermer={fermer} />;
     else if (cle === 'plan') feuille = <FeuillePlan fermer={fermer} />;
@@ -376,7 +382,7 @@ function Ajouts({ ouvrir, court }: { ouvrir: (s: string) => void; court?: boolea
       {!court && <span className="bo-meta">Ajouter :</span>}
       <button type="button" className="fd-pil" onClick={() => ouvrir('ajout/expliquer')}><Icone n="plus" />{court ? 'Expliquer' : 'Une explication'}</button>
       <button type="button" className="fd-pil" onClick={() => ouvrir('orienter')}><Icone n="plus" />{court ? 'Orienter' : 'Une orientation'}</button>
-      <button type="button" className="fd-pil" onClick={() => ouvrir('ajout/point_suivi')}><Icone n="plus" />{court ? 'Point de suivi' : 'Un point de suivi'}</button>
+      <button type="button" className="fd-pil" onClick={() => ouvrir('planifier')}><Icone n="calendrier" />{court ? 'Rendez-vous' : 'Un appel, un rendez-vous'}</button>
       <button type="button" className="fd-pil" onClick={() => ouvrir('ajout/mobiliser')}><Icone n="plus" />{court ? 'Mobiliser' : 'Une mobilisation'}</button>
     </div>
   );
