@@ -78,9 +78,11 @@ function Depot({ deposer, occupe, accept, libelle = 'Choisir un fichier' }: { de
  * un panneau titré, et rien du tout quand il n'y a ni pièce, ni demande du pôle, ni lien à proposer.
  * `suggestions` : côté équipe, documents de la fiche d'aide proposés en puces dans « Demander une pièce ».
  */
-export default function Pieces({ demande, modifiable = true, equipe = false, mode = 'sur_demande', types, natures, vide, cadre, titre, suggestions = [], sante = false, recharge = 0 }: {
+export default function Pieces({ demande, modifiable = true, equipe = false, mode = 'sur_demande', types, natures, vide, cadre, titre, suggestions = [], sante = false, recharge = 0, coffre }: {
   demande: string; modifiable?: boolean; equipe?: boolean; mode?: ModePiecesFamille; types?: string[]; natures?: string[];
   vide?: string; cadre?: boolean; titre?: string; suggestions?: string[]; sante?: boolean; recharge?: number;
+  /** Côté équipe : accès au coffre (coffre_contenu.acces) : 'equipe' | 'engagement' | 'aucun'. */
+  coffre?: string;
 }) {
   const sb = createClient();
   const libres = (types ?? natures ?? []).filter((k) => (equipe ? true : NATURES_LIBRES.includes(k)));
@@ -106,6 +108,8 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
 
   const rep = useMemo(() => reponsesAuxAttentes(pieces ?? []), [pieces]);
   const demandees = (pieces ?? []).filter((x) => x.etat === 'demandee');
+  // Côté équipe sans accès au coffre : une pièce demandée puis envoyée (ligne « reçue » sans fichier visible) = « au coffre »
+  const auCoffre = equipe && coffre !== 'equipe' ? (pieces ?? []).filter((x) => !x.chemin && x.etat === 'recue') : [];
   const fichiers = (pieces ?? []).filter((x) => x.chemin && x.etat !== 'demandee');
   // Pièce attendue par le pôle et pas encore envoyée (demandée, ou à refaire sans remplacement) : la zone libre disparaît
   const enAttente = (pieces ?? []).some((x) => (x.etat === 'demandee' || (x.etat === 'a_refaire' && x.chemin)) && !rep.get(x.id));
@@ -118,15 +122,16 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
     if (e) setErr(e); else { setOk(`« ${f.name} » est bien envoyé.`); if (cle === 'libre') setOuvert(false); }
     charger();
   };
-  // Pièce du coffre : ouverture notée au journal (côté équipe), lien signé d'une minute
+  // Pièce du coffre côté équipe : le SERVEUR contrôle (coffre_ouvrir, noté au journal) et signe un lien de 60 secondes
   const ouvrir = async (x: R, telecharger = false) => {
     if (!equipe || !x.confidentiel) { ouvrirPiece(x, telecharger); return; }
     setErr('');
-    const { data, error } = await sb.rpc('coffre_ouvrir', { p_piece: x.id, p_telecharger: telecharger });
-    if (error) { setErr(error.message || 'La pièce ne s’ouvre pas. Réessayez.'); return; }
-    const chemin = (data as R)?.chemin;
-    const { data: u } = await sb.storage.from('pieces').createSignedUrl(chemin, 60, telecharger ? { download: x.nom_fichier || true } : undefined);
-    if (u?.signedUrl) window.open(u.signedUrl, '_blank', 'noopener'); else setErr('La pièce ne s’ouvre pas. Réessayez.');
+    const fenetre = window.open('about:blank', '_blank');            // ouverte tout de suite (sinon le navigateur la bloque)
+    const r = await fetch('/api/coffre/fichier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ piece: x.id, telecharger }) })
+      .then((x) => x.json()).catch(() => ({ erreur: 'La pièce ne s’ouvre pas. Vérifiez la connexion, puis réessayez.' }));
+    if (r?.url && fenetre) { fenetre.opener = null; fenetre.location.href = r.url; return; }
+    fenetre?.close();
+    setErr(r?.erreur || 'La pièce ne s’ouvre pas. Réessayez.');
   };
   const retirerCoffre = async (x: R) => {
     setErr(''); setOk(''); setRetrait(null);
@@ -237,6 +242,12 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           })}</ul>
         </>)}
 
+        {auCoffre.length > 0 && (
+          <ul className="em-liste">{auCoffre.map((x) => (
+            <li key={x.id} className="em-piece">
+              <span className="em-badge">{libNature(x.nature)}</span>
+              <span className="em-piece-nom"><b>{x.libelle || libNature(x.nature)}</b><small>Envoyée par la famille · au coffre</small></span>
+            </li>))}</ul>)}
         {(fichiers.length > 0 || (equipe && demandees.length > 0)) && <p className="pc-sous">{equipe ? 'Pièces reçues' : 'Vos documents'}</p>}
         {fichiers.length ? (
           <ul className="em-liste">{fichiers.map((x) => {
@@ -296,7 +307,9 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           <div className="puces" role="radiogroup" aria-label="Type de document">{(libres.length ? libres : NATURES.map(([k]) => k)).map((k) => (
             <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>
           <Depot accept={nature === 'photo' ? 'image/*' : ACCEPTE_EMPLOI} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
-          <small className="muted">Photo, PDF ou Word, 10 Mo au plus. {['cv', 'lettre', 'photo'].includes(nature) ? '' : 'Pièce du coffre : signez d’abord l’engagement de confidentialité (panneau « Coffre »).'}</small>
+          <small className="muted">Photo, PDF ou Word, 10 Mo au plus. {['cv', 'lettre', 'photo'].includes(nature) || coffre === 'equipe' ? ''
+            : coffre === 'engagement' ? 'Pièce du coffre : signez d’abord l’engagement de confidentialité (panneau « Coffre »).'
+            : 'Pièce du coffre : seuls la personne qui suit la demande et le responsable du pôle la déposent.'}</small>
           <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
         </div>
       ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Ajouter une pièce soi-même</button>)}

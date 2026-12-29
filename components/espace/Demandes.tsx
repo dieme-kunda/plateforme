@@ -7,7 +7,7 @@ import { valeursConnues } from '@/components/guides/connus';
 import BlocRecherche, { rechercheEnBase, rechercheVide, type Recherche } from '@/components/emploi/BlocRecherche';
 import SuiviEmploi from '@/components/emploi/SuiviEmploi';
 import Pieces from '@/components/demandes/Pieces';
-import Coffre from '@/components/demandes/Coffre';
+import Coffre, { MasquerPassage } from '@/components/demandes/Coffre';
 import { AvisTexte } from '@/components/demandes/AvisTexte';
 import SuiviParcours from '@/components/demandes/SuiviParcours';
 import SuiviCourrierFamille from '@/components/courrier/SuiviCourrierFamille';
@@ -487,7 +487,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
             </div>)}
           {!f.motif && <label className="champ"><span>En une phrase</span>
             <small>Vous n’aimez pas écrire ? Touchez le micro de votre clavier et parlez.</small>
-            <input ref={objetRef} className="input" value={f.objet} maxLength={200} enterKeyHint="done" onChange={(e) => setF({ ...f, objet: e.target.value })}
+            <input ref={objetRef} className="input" value={f.objet} maxLength={200} enterKeyHint="done" onChange={(e) => { setF({ ...f, objet: e.target.value }); setErr(''); }}
               placeholder={confidentiel ? 'Exemple : j’aimerais une visite pour ma mère' : 'Exemple : je n’ai pas reçu ma retraite de mars'} aria-invalid={!!err && !f.objet.trim()} /></label>}
           {!modeDeuil && <AvisTexte texte={f.objet} sante={confidentiel} />}
           {offre && <div className="es-conf" style={{ borderColor: 'var(--bronze)' }}><Picto n="emploi" />Pour l’offre de la famille : <b>{offre.titre}</b>{offre.structure ? ` (${offre.structure})` : ''}. Le pôle fait le lien avec le membre qui la propose.</div>}
@@ -508,7 +508,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
               <small>{natureDepot === 'cv' ? 'PDF, Word ou photo, 10 Mo au plus. Seuls vous et la personne qui suit la demande le voient.' : 'Masquez les numéros (sécurité sociale, allocataire, compte) avant la photo. Photo ou PDF, 10 Mo au plus.'}</small></div>)}
           <label className="champ"><span>Précisions (facultatif)</span>
             <small>Vous n’aimez pas écrire ? Touchez le micro de votre clavier et parlez.</small>
-            <textarea className="input" value={f.precisions} onChange={(e) => setF({ ...f, precisions: e.target.value })}
+            <textarea className="input" value={f.precisions} onChange={(e) => { setF({ ...f, precisions: e.target.value }); setErr(''); }}
               placeholder={confidentiel ? 'Ce dont vous avez besoin concrètement (sans détail médical)' : 'Ce qui s’est passé, les dates, ce que vous avez déjà essayé…'} /></label>
           <AvisTexte texte={f.precisions} sante={confidentiel} />
           {urgenceDemandee && <div className="champ"><span>Est-ce urgent ?</span>
@@ -715,16 +715,27 @@ const SANS_ECRIRE = REPONSES_RAPIDES;
 /** « Ce que vous avez écrit », avec « Modifier ma demande » tant que personne ne l'a prise (modifier_ma_demande, coffre_pieces).
  *  La ligne « — Pour me recontacter : … » reste telle quelle (elle se change dans Moi). */
 const SUFFIXE_CONTACT = /\n*— Pour me recontacter :[\s\S]*$/;
-function CeQueVousAvezEcrit({ d, modifiable, fait }: { d: R; modifiable: boolean; fait: () => void }) {
+const MENTION = '[Précisions réservées';
+function CeQueVousAvezEcrit({ d, modifiable, fait, messages = [] }: { d: R; modifiable: boolean; fait: () => void; messages?: { id: string; libelle: string }[] }) {
   const sb = createClient();
-  const texteSeul = String(d.description ?? '').replace(SUFFIXE_CONTACT, '');
-  const suffixe = String(d.description ?? '').slice(texteSeul.length);
+  // Les précisions sont rangées à part (coffre_pieces) : la famille les relit ici ; la description n'en garde qu'une mention
+  const [prec, setPrec] = useState<string | null>(null);
+  const [maj, setMaj] = useState(0);
+  useEffect(() => {
+    sb.from('demande_precisions').select('texte').eq('demande_id', d.id).maybeSingle()
+      .then(({ data, error }) => setPrec(error ? null : ((data as R | null)?.texte ?? null)));
+  }, [sb, d.id, d.description, maj]);
+  const brut = String(d.description ?? '');
+  const reservee = brut.startsWith(MENTION);
+  const texteSeul = reservee ? (prec ?? '') : brut.replace(SUFFIXE_CONTACT, '');
+  const suffixe = brut.includes('— Pour me recontacter :') ? brut.slice(brut.indexOf('— Pour me recontacter :')) : '';
+  const affiche = [texteSeul, suffixe].filter(Boolean).join('\n\n');
   const [edition, setEdition] = useState(false);
   const [objet, setObjet] = useState(String(d.objet ?? '')); const [precisions, setPrecisions] = useState(texteSeul);
   const [envoi, setEnvoi] = useState(false); const [err, setErr] = useState('');
   const enregistrer = async () => {
     setEnvoi(true); setErr('');
-    const desc = [precisions.trim(), suffixe.trim()].filter(Boolean).join('\n\n');
+    const desc = [precisions.trim(), suffixe.trim()].filter(Boolean).join('\n\n');   // la base range de nouveau les précisions à part
     const { error } = await sb.rpc('modifier_ma_demande', { p_demande: d.id, p_objet: objet.trim(), p_description: desc });
     setEnvoi(false);
     if (error) { setErr(error.message || 'La modification n’est pas enregistrée. Réessayez.'); return; }
@@ -733,7 +744,9 @@ function CeQueVousAvezEcrit({ d, modifiable, fait }: { d: R; modifiable: boolean
   if (!edition) return (
     <div className="panneau" style={{ display: 'grid', gap: 10 }}>
       <p className="es-lab" style={{ margin: 0 }}>Ce que vous avez écrit</p>
-      {d.description ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p> : <p className="muted" style={{ margin: 0 }}>Pas de précisions.</p>}
+      {affiche ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{affiche}</p> : <p className="muted" style={{ margin: 0 }}>Pas de précisions.</p>}
+      {reservee && <small className="muted">Vos précisions ne sont lues que par la personne qui suit votre demande et le responsable du pôle.</small>}
+      {!modifiable && d.statut !== 'close' && <MasquerPassage demande={d.id} messages={messages} famille fait={() => { setMaj((n) => n + 1); fait(); }} />}
       {modifiable && <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => { setObjet(String(d.objet ?? '')); setPrecisions(texteSeul); setEdition(true); }}>Modifier ma demande</button>}
       {modifiable && <small className="muted">Vous pouvez la modifier tant que personne ne l’a prise en charge.</small>}
     </div>);
@@ -741,10 +754,10 @@ function CeQueVousAvezEcrit({ d, modifiable, fait }: { d: R; modifiable: boolean
     <form className="panneau" style={{ display: 'grid', gap: 12 }} onSubmit={(e) => { e.preventDefault(); if (objet.trim().length >= 3) enregistrer(); }}>
       <p className="es-lab" style={{ margin: 0 }}>Modifier ma demande</p>
       <label className="champ"><span>En quelques mots</span>
-        <input className="input" value={objet} maxLength={200} onChange={(e) => setObjet(e.target.value)} /></label>
+        <input className="input" value={objet} maxLength={200} onChange={(e) => { setObjet(e.target.value); setErr(''); }} /></label>
       <AvisTexte texte={objet} sante={!!d.sante} />
       <label className="champ"><span>Précisions</span>
-        <textarea className="input" value={precisions} maxLength={3800} onChange={(e) => setPrecisions(e.target.value)} /></label>
+        <textarea className="input" value={precisions} maxLength={3800} onChange={(e) => { setPrecisions(e.target.value); setErr(''); }} /></label>
       <AvisTexte texte={precisions} sante={!!d.sante} />
       <span className="es-actions"><button className="btn sm" disabled={envoi || objet.trim().length < 3}>{envoi ? 'Enregistrement…' : 'Enregistrer'}</button>
         <button type="button" className="btn o sm" onClick={() => { setEdition(false); setErr(''); }}>Annuler</button></span>
@@ -895,7 +908,8 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
           <p style={{ margin: 0 }}>Les membres qui viennent, leurs messages et les voitures sont réunis ici, pour vous seulement.</p>
           <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => aller?.('memoire', { rassemblement })}>Voir les présences et les messages</button>
         </div>)}
-      {(d.description || modifiable) && <CeQueVousAvezEcrit d={d} modifiable={modifiable} fait={() => { setResultat('Votre demande est modifiée.'); actualiser(); }} />}
+      {(d.description || modifiable) && <CeQueVousAvezEcrit d={d} modifiable={modifiable} fait={() => { setResultat('Votre demande est à jour.'); actualiser(); }}
+        messages={msgs.filter((m) => m.auteur_id === p.id).map((m) => ({ id: m.id, libelle: `Mon message du ${fmtDate(m.created_at, { day: 'numeric', month: 'short' })} : ${String(m.contenu ?? '').slice(0, 50)}…` }))} />}
       {resultat && <p className="succes" role="status">{resultat}</p>}
       {OUVERTE(d.statut) && <ActionsFamille d={d} enRetard={!!suivi?.en_retard && suivi?.attendu_de !== 'famille'} deuilRecent={deuilRecent} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}
       {vosReponses.length > 0 && <div className="panneau"><p className="es-lab">Vos réponses{d.motif ? ` · ${d.motif}` : ''}</p><ul className="gd-recap">{vosReponses.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
@@ -923,7 +937,7 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
         {d.statut !== 'close' && (
           <form className="es-ecrire" onSubmit={async (e) => { e.preventDefault(); if (await ecrire(texte)) setTexte(''); }}>
             <label className="sr" htmlFor="dm-texte">Votre message</label>
-            <textarea id="dm-texte" className="input" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Écrire à la maison…" maxLength={4000} />
+            <textarea id="dm-texte" className="input" value={texte} onChange={(e) => { setTexte(e.target.value); setErr(''); }} placeholder="Écrire à la maison…" maxLength={4000} />
             <button className="btn" disabled={envoi || !texte.trim()}>Envoyer</button>
           </form>)}
         {d.statut !== 'close' && <AvisTexte texte={texte} sante={!!d.sante} />}

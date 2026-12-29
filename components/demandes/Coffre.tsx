@@ -49,12 +49,16 @@ function Engagement({ e, signe }: { e: R; signe: () => void }) {
 }
 
 /** « Masquer un passage » : le passage exact est retiré du texte (et des notifications déjà créées dans l'application). */
-function MasquerPassage({ demande, messages, fait }: { demande: string; messages: MessagePourMasque[]; fait: () => void }) {
+export function MasquerPassage({ demande, messages, fait, famille = false }: { demande: string; messages: MessagePourMasque[]; fait: () => void; famille?: boolean }) {
   const sb = createClient();
   const [ouvert, setOuvert] = useState(false);
   const [source, setSource] = useState(''); const [extrait, setExtrait] = useState(''); const [genre, setGenre] = useState<'numero' | 'sante' | 'autre'>('numero');
   const [envoi, setEnvoi] = useState(false); const [err, setErr] = useState(''); const [ok, setOk] = useState('');
-  if (!ouvert) return <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => { setOuvert(true); setOk(''); }}>Masquer un passage écrit en clair (numéro, détail de santé)</button>;
+  if (!ouvert) return (<>
+    <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => { setOuvert(true); setOk(''); }}>
+      {famille ? 'Retirer un passage de ce que j’ai écrit (numéro, détail de santé)' : 'Masquer un passage écrit en clair (numéro, détail de santé)'}</button>
+    {ok && <p className="succes" role="status" style={{ margin: 0 }}>{ok}</p>}
+  </>);
   const masquer = async () => {
     setEnvoi(true); setErr(''); setOk('');
     const { data, error } = await sb.rpc('coffre_masquer_passage', { p_demande: demande, p_message: source || null, p_extrait: extrait, p_genre: genre });
@@ -71,11 +75,11 @@ function MasquerPassage({ demande, messages, fait }: { demande: string; messages
       <p className="pc-sous" style={{ margin: 0 }}>Masquer un passage</p>
       <label className="champ"><span>Où est-il écrit ?</span>
         <select className="input" value={source} onChange={(e) => setSource(e.target.value)}>
-          <option value="">Ce que la famille a écrit (la demande)</option>
+          <option value="">{famille ? 'Ma demande (objet, précisions, réponses)' : 'La demande (objet, précisions, réponses)'}</option>
           {messages.map((m) => <option key={m.id} value={m.id}>{m.libelle}</option>)}
         </select></label>
       <label className="champ"><span>Copiez le passage exact à masquer</span>
-        <textarea className="input" value={extrait} maxLength={2000} onChange={(e) => setExtrait(e.target.value)} placeholder="Exemple : je dois me faire opérer du genou en janvier" /></label>
+        <textarea className="input" value={extrait} maxLength={2000} onChange={(e) => { setExtrait(e.target.value); setErr(''); }} placeholder="Exemple : je dois me faire opérer du genou en janvier" /></label>
       <div className="puces" role="radiogroup" aria-label="Ce que c’est">
         {([['numero', 'Un numéro'], ['sante', 'Un détail de santé'], ['autre', 'Autre chose']] as const).map(([k, l]) => (
           <button key={k} type="button" role="radio" className="puce-choix" aria-checked={genre === k} onClick={() => setGenre(k)}>{l}</button>))}
@@ -89,8 +93,10 @@ function MasquerPassage({ demande, messages, fait }: { demande: string; messages
   );
 }
 
-export default function Coffre({ demande, cote, messages = [], apresChangement }: {
+export default function Coffre({ demande, cote, messages = [], apresChangement, surAcces }: {
   demande: string; cote: 'famille' | 'equipe'; messages?: MessagePourMasque[]; apresChangement?: () => void;
+  /** Côté équipe : l'accès au coffre ('equipe' | 'engagement' | 'aucun'), pour que « Pièces » dise la vérité. */
+  surAcces?: (acces: string) => void;
 }) {
   const sb = createClient();
   const [c, setC] = useState<R | null>(null);
@@ -101,7 +107,8 @@ export default function Coffre({ demande, cote, messages = [], apresChangement }
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('coffre_contenu', { p_demande: demande });
     setC(error ? null : (data as R));
-  }, [sb, demande]);
+    if (!error) surAcces?.(String((data as R)?.acces ?? 'aucun'));
+  }, [sb, demande]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { charger(); }, [charger]);
   const apres = () => { charger(); apresChangement?.(); };
 

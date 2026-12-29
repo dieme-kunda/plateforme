@@ -41,3 +41,7 @@
 .cf-info { padding: 10px 12px; border-radius: 10px; background: var(--creme2); font-size: 17px; }
 .cf-valeur { font-family: ui-monospace, monospace; letter-spacing: .04em; overflow-wrap: anywhere; }
 .pc-coffre { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--bronze-t); }
+/* Zones de toucher d'au moins 44 px (vérification M8) */
+.cf-coffre .lien, .pieces-bloc .lien, .cf-coffre .btn.sm, .pieces-bloc .btn.sm { min-height: 44px; display: inline-flex; align-items: center; }
+.cf-coffre .lien, .pieces-bloc .lien { padding: 0 8px; }
+.cf-mark { background: #ffe08a; color: inherit; padding: 0 2px; border-radius: 3px; }

@@ -330,7 +330,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
                   {majuscule(r.titre || r.libelle.replace(/^Envoyer (l’|la |le )?/, ''))}</button>))}
             </div>)}
           <label className="champ pe-modele"><span>{`Message à ${pe.prenom_famille || 'la famille'} (modifiable)`}</span>
-            <textarea className="input pe-texte" value={message} maxLength={4000} onChange={(e) => setMessage(e.target.value)} rows={9} /></label>
+            <textarea className="input pe-texte" value={message} maxLength={4000} onChange={(e) => { setMessage(e.target.value); setErr(''); }} rows={9} /></label>
           <AvisTexte texte={message} equipe />
           {message !== auto && auto && <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={async () => { if (await confirmer({ question: 'Recomposer le message à partir des actions cochées ? Vos retouches seront perdues.', oui: 'Recomposer' })) recomposer(base, coches, questions, true); }}>Mettre à jour le message selon les actions cochées</button>}
           {champsRestants.length > 0 && <p className="pe-retard small" style={{ margin: 0 }}>Complétez ou retirez : {champsRestants.join(', ')}</p>}
