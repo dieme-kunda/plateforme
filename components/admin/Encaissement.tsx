@@ -352,7 +352,7 @@ export function EcranRecu({ recu, avertissement, parQui, fermer, encore }: { rec
   const [copie, setCopie] = useState(false);
   const total = recu.lignes.reduce((s, l) => s + l.montant, 0);
   const numeros = recu.lignes.map((l) => l.numero).filter(Boolean) as string[];
-  const texte = `Diémé Kunda — ${recu.carnet ? `carnet ${recu.carnet} (reçu établi au retour du réseau)` : `reçu ${numeros.join(', ')}`}\n${recu.nom}\n${groupe(recu.lignes).map(([o, n, m]) => `${o}${n > 1 ? ` × ${n}` : ''} : ${eur(m)}`).join('\n')}\nTotal : ${eur(total)} (${libMoyen(recu.moyen)})${recu.aJour ? `\nCotisation à jour jusqu’au ${fmtDate(recu.aJour, { dateStyle: 'long' })}` : ''}\nLe ${fmtDate(recu.le, { dateStyle: 'long', timeStyle: 'short' })}. Merci !`;
+  const texte = `Diémé Kunda — ${recu.carnet ? `carnet ${recu.carnet} (reçu établi au retour du réseau)` : `reçu ${numeros.join(', ')}`}\n${recu.nom}\n${groupe(recu.lignes).map(([o, n, m]) => `${o}${n > 1 ? ` × ${n}` : ''} : ${eur(m)}`).join('\n')}\nTotal : ${eur(total)} (${libMoyen(recu.moyen)})\nLe ${fmtDate(recu.le, { dateStyle: 'long', timeStyle: 'short' })}. Merci !`;
   const sms = recu.telephone ? `sms:${recu.telephone.replace(/\s/g, '')}?&body=${encodeURIComponent(texte)}` : null;
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
