@@ -1,5 +1,6 @@
 // Produit les exemples PDF des documents du Fonds d'avenir à partir d'un fichier de données FICTIVES.
-// Usage : node outils/avenir/exemples.mjs <donnees.json> <dossier de sortie>
+// Usage : node outils/avenir/exemples.mjs outils/avenir/exemples-donnees.json <dossier de sortie>
+// (exemples-donnees.json : données FICTIVES, dates cohérentes, noms inventés ; produites depuis une base d'essai puis anonymisées)
 // Le même code de mise en page que l'application (components/avenir/documents.ts) est transpilé à la volée (sans service
 // externe), puis Chrome sans écran imprime chaque page en PDF (« Imprimer ou enregistrer en PDF » de l'application).
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';

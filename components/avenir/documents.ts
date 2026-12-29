@@ -136,7 +136,8 @@ export function pageDecision(dd: Donnees) {
     <h2>Comment la commission a décidé</h2>
     <p>Ont voté : ${votants.map((v) => h(v.nom)).join(', ') || '—'} (${Number(dd.pour ?? 0)} pour, ${Number(dd.refus ?? 0)} refus, ${Number(dd.report ?? 0)} report).
       ${deportes.length ? `Se sont retirés, comme le prévoit le règlement : ${deportes.map((x) => `${h(x.nom)} (${h(x.motif)})`).join(', ')}.` : 'Aucun membre ne s’est retiré.'}
-      ${dd.contre_majorite ? ' La décision s’écarte de la majorité des votes : le motif en est conservé avec la décision.' : ''}</p>
+      ${dd.contre_majorite ? ' La décision s’écarte de la majorité des votes : le motif en est conservé avec la décision.' : ''}
+      ${Number(dd.deports_leves) > 0 ? ` ${Number(dd.deports_leves)} déport d’office pour un lien éloigné a été levé, sur motif écrit du président contresigné par la trésorière.` : ''}</p>
     <h2>Et maintenant</h2>
     ${accord ? `<p>Votre ${Number(dd.montant_pret) > 0 ? 'contrat de prêt' : 'convention d’aide'} est prêt à signer dans votre espace, rubrique « Fonds d’avenir ». Rien n’est versé avant votre signature et celle de la présidence.</p>` : ''}
     <p>Si vous n’êtes pas d’accord, vous pouvez demander à la commission de réexaminer votre dossier, dans les deux mois, en lui écrivant depuis votre espace et en apportant un élément nouveau. ${dd.decision === 'refuse' || dd.decision === 'reporte' ? 'Vous pouvez aussi déposer un nouveau dossier quand votre projet aura avancé.' : ''}</p>
@@ -161,6 +162,7 @@ export function pagePV(dd: Donnees) {
       ${votants.map((v) => `<tr><td>${h(v.nom)}</td><td>${h(AVIS[v.avis] ?? v.avis ?? '')}</td><td class="n">${v.total ?? ''}</td></tr>`).join('')}
       <tr class="total"><td>Résultat</td><td>${Number(dd.pour ?? 0)} pour, ${Number(dd.refus ?? 0)} refus, ${Number(dd.report ?? 0)} report</td><td class="n">${dd.moyenne ?? ''}</td></tr></tbody></table>
     <h2>Déports</h2>
+    ${(dd.deports_leves ?? []).length ? `<p class="encadre">Déport(s) d’office levé(s), sur motif écrit du président contresigné par la trésorière : ${(dd.deports_leves as Donnees[]).map((l) => `${h(l.nom)} (« ${h(l.motif)} »)`).join(' ; ')}.</p>` : ''}
     ${deportes.length ? `<table><thead><tr><th>Membre</th><th>Motif</th></tr></thead><tbody>${deportes.map((x) => `<tr><td>${h(x.nom)}</td><td>${h(x.motif)}</td></tr>`).join('')}</tbody></table>
       <p class="mention">Les membres déportés n’ont participé ni à l’audition, ni au vote, ni à la signature de la décision.</p>` : '<p>Aucun déport.</p>'}
     <h2>Décision</h2>
@@ -182,7 +184,7 @@ export function pageRapportAG(r: Donnees) {
     <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · édité le ${h(jour(r.edite_le ?? aujourdhui()))}</p>
     <div class="chiffres"><div><b>${Number(r.deposes ?? 0)}</b>dossiers déposés</div><div><b>${Number(r.decisions_nombre ?? 0)}</b>décisions</div></div>
     <p class="encadre">Moins de 3 dossiers aidés sur la période : les montants ne sont pas détaillés, pour qu’on ne puisse reconnaître personne.</p>
-    <p>Déports notés en commission : ${Number(r.deports ?? 0)}. Chaque décision est écrite et motivée ; les membres liés au demandeur se retirent.</p>`);
+    <p>Déports notés en commission : ${Number(r.deports ?? 0)}${Number(r.deports_leves) > 0 ? ` ; déport(s) d’office levé(s) : ${Number(r.deports_leves)}` : ''}. Chaque décision est écrite et motivée ; les membres liés au demandeur se retirent.</p>`);
   return pageDoc(`
     <h1>Fonds d’avenir : rapport à l’assemblée générale</h1>
     <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · sans nom ni montant par personne · édité le ${h(jour(r.edite_le ?? aujourdhui()))}</p>
@@ -199,7 +201,7 @@ export function pageRapportAG(r: Donnees) {
     <h2>Projets soutenus, par type</h2>
     <table><tbody>${Object.entries(typ).map(([k, v]) => `<tr><td>${h(TYPES[k] ?? k)}</td><td class="n">${v}</td></tr>`).join('') || '<tr><td>Aucun</td><td></td></tr>'}</tbody></table>
     <h2>Transparence</h2>
-    <p>Aides accordées à des membres exerçant une fonction de direction : <b>${r.dirigeants?.masque ? 'moins de 3' : Number(r.dirigeants?.nombre ?? 0)}</b>${r.dirigeants?.masque ? ' (montant non détaillé)' : `, pour un total de <b>${eur(r.dirigeants?.total ?? 0)}</b>`}. Déports notés en commission : ${Number(r.deports ?? 0)}.</p>
+    <p>Aides accordées à des membres exerçant une fonction de direction : <b>${r.dirigeants?.masque ? 'moins de 3' : Number(r.dirigeants?.nombre ?? 0)}</b>${r.dirigeants?.masque ? ' (montant non détaillé)' : `, pour un total de <b>${eur(r.dirigeants?.total ?? 0)}</b>`}. Déports notés en commission : ${Number(r.deports ?? 0)}${Number(r.deports_leves) > 0 ? ` ; déport(s) d’office levé(s) : ${Number(r.deports_leves)}` : ''}.</p>
     <p class="mention">Chaque décision est écrite et motivée ; les membres liés au demandeur se retirent. Les détails restent confidentiels.</p>`);
 }
 
