@@ -22,6 +22,7 @@ import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 import { FORUM_DATE, FORUM_LIGNE, joursAvant } from '@/lib/donnees';
 import { telechargerIcs } from '@/app/carte/cache';
+import { avisCarte, etatCarte } from '@/lib/carte';
 
 // Étape de vie → service et motif précis de la demande (le formulaire s'ouvre sur les bonnes questions)
 const ETAPES = [
@@ -102,6 +103,7 @@ function useMaintenant() {
 export default function Site() {
   const sb = createClient();
   const [connecte, setConnecte] = useState(false);
+  const [avisCarteTexte, setAvisCarteTexte] = useState('');
   const [carteActive, setCarteActive] = useState<boolean | null>(null); // null : inconnu ou non connecté
   const [inscrits, setInscrits] = useState<number | null>(null);
   const [filtre, setFiltre] = useState('tous');
@@ -115,8 +117,9 @@ export default function Site() {
   useEffect(() => {
     sb.auth.getUser().then(({ data }) => {
       setConnecte(!!data.user);
-      if (data.user) sb.from('profils').select('statut').eq('id', data.user.id).maybeSingle()
-        .then(({ data: pr }: { data: { statut?: string } | null }) => { if (pr) setCarteActive(pr.statut === 'active'); });
+      // La date compte aussi (une carte « active » dont le 31 décembre est passé est expirée)
+      if (data.user) sb.from('profils').select('statut,carte_valide_jusquau').eq('id', data.user.id).maybeSingle()
+        .then(({ data: pr }: { data: { statut?: string; carte_valide_jusquau?: string | null } | null }) => { if (pr) { setCarteActive(etatCarte(pr).etat === 'active'); setAvisCarteTexte(avisCarte(etatCarte(pr), 'demandes')); } });
     }).catch(() => {});
     sb.rpc('compteur_forum').then(({ data }) => { if (typeof data === 'number') setInscrits(data); });
   }, [sb]);
@@ -139,7 +142,7 @@ export default function Site() {
   const demande = (s: string, m?: string) => lienDemande(connecte, s, m);
   // Connecté sans carte active : on le dit AVANT le clic (la demande s'ouvre dès que la carte est activée)
   const sansCarte = connecte && carteActive === false;
-  const AVIS_CARTE = 'Votre carte est en attente : les demandes s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau). Vous pouvez déjà découvrir chaque service.';
+  const AVIS_CARTE = avisCarteTexte || 'Les demandes s’ouvrent avec une carte valable (30 € par an). Vous pouvez déjà découvrir chaque service.';
   const maintenant = useMaintenant();
   const forumAVenir = maintenant < FORUM_FIN.getTime();
   // Jours de calendrier, heure de Paris (le 16 à 10 h : « Demain », plus « Dans 2 jours »)

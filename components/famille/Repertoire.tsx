@@ -7,6 +7,7 @@ import { Picto } from '@/components/espace/base';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ChoixVillage from '@/components/ChoixVillage';
 import { FORUM_DATE } from '@/lib/donnees';
+import { useEtatCarte } from '@/lib/carte';
 import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
 import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
 import { emailsVisibles } from '@/lib/bo/api';
@@ -24,6 +25,7 @@ function lienWhatsapp(t: string) {
 }
 
 export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte: boolean; ouvrirPersonne?: { id: string; nom: string } | null }) {
+  const carte = useEtatCarte();
   const [ouverte, setOuverteBrut] = useState<Membre | null>(null);
   const fichePoussee = useRef(false);
   const setOuverte = useCallback((m: Membre | null) => {
@@ -105,9 +107,9 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
 
   if (!porteCarte) return (
     <div className="panneau fa-vide">{PICTOS.carte}
-      <h3>Le répertoire est réservé aux porteurs de la carte</h3>
+      <h3>{carte?.etat === 'expiree' ? `${carte.titre} : le répertoire est en pause` : 'Le répertoire est réservé aux porteurs d’une carte valable'}</h3>
       <p style={{ margin: 0 }}>Avec la carte, vous retrouvez la famille : un électricien, une infirmière, quelqu’un de votre village ou qui parle joola près de chez vous. 30 € par an.</p>
-      <p className="small" style={{ margin: 0 }}>Au forum du {FORUM_DATE.court}, réglez en espèces à l’accueil : votre carte s’active sur-le-champ. Le paiement en ligne ouvre bientôt.</p>
+      <p className="small" style={{ margin: 0 }}>En ligne par carte bancaire dans Mes paiements, au forum du {FORUM_DATE.court} en espèces à l’accueil, ou auprès de la trésorerie toute l’année.</p>
     </div>);
   if (moi && mineur) return (
     <div className="panneau fa-vide">{PICTOS.maison}<p style={{ margin: 0 }}>Le répertoire est réservé aux membres majeurs. Vos parents peuvent vous aider à retrouver un membre de la famille.</p></div>);

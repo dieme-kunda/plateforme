@@ -11,6 +11,7 @@ import NavSite from './NavSite';
 import PiedSite from './PiedSite';
 import Icone from './Icone';
 import { ETAPES_DEMANDE, lienDemande, lienEspace, type PoleSite } from './poles';
+import { avisCarte, etatCarte } from '@/lib/carte';
 
 const QUESTIONS_JURIDIQUE: [string, string][] = [
   ['L’aide du pôle est-elle payante ?', 'Non. Comprendre un courrier, être orienté, se faire aider pour un dossier, les permanences et les fiches pratiques sont inclus pour les membres. Seule la prestation de l’avocate est payante, et elle vous facture directement.'],
@@ -20,14 +21,16 @@ const QUESTIONS_JURIDIQUE: [string, string][] = [
 
 export default function PagePole({ p }: { p: PoleSite }) {
   const [connecte, setConnecte] = useState(false);
+  const [avisCarteTexte, setAvisCarteTexte] = useState('');
   const [carteActive, setCarteActive] = useState<boolean | null>(null);
   const [ouverte, setOuverte] = useState<number | null>(0);
   useEffect(() => {
     const sb = createClient();
     sb.auth.getUser().then(({ data }) => {
       setConnecte(!!data.user);
-      if (data.user) sb.from('profils').select('statut').eq('id', data.user.id).maybeSingle()
-        .then(({ data: pr }: { data: { statut?: string } | null }) => { if (pr) setCarteActive(pr.statut === 'active'); });
+      // La date compte aussi (une carte « active » dont le 31 décembre est passé est expirée)
+      if (data.user) sb.from('profils').select('statut,carte_valide_jusquau').eq('id', data.user.id).maybeSingle()
+        .then(({ data: pr }: { data: { statut?: string; carte_valide_jusquau?: string | null } | null }) => { if (pr) { setCarteActive(etatCarte(pr).etat === 'active'); setAvisCarteTexte(avisCarte(etatCarte(pr), 'demandes')); } });
     }).catch(() => {});
   }, []);
   const sansCarte = connecte && carteActive === false;
@@ -53,7 +56,7 @@ export default function PagePole({ p }: { p: PoleSite }) {
               <Link className="btn" href={sansCarte ? '/espace#demandes' : demande}>{sansCarte ? 'Découvrir ce service' : 'Faire une demande'}</Link>
             </div>
           </div>
-          {sansCarte && <p className="avis-carte" role="note">Votre carte est en attente : les demandes s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau). Vous pouvez déjà découvrir chaque service.</p>}
+          {sansCarte && <p className="avis-carte" role="note">{avisCarteTexte || 'Les demandes s’ouvrent avec une carte valable (30 € par an). Vous pouvez déjà découvrir chaque service.'}</p>}
 
           <div className={`offre-pole${juridique ? '' : ' seule'}`}>
             <section className="bloc-offre inclus" aria-labelledby="inclus-titre">

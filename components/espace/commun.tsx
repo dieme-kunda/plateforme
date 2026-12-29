@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { POLES } from '@/lib/donnees';
 import { type Aller, GROUPES, MOTIFS, Picto, pictoService, type R, URGENCE, URGENCE_TEL } from './base';
 import { CommentPayer } from './Paiements';
+import { avisCarte, useEtatCarte } from '@/lib/carte';
 
 /* ---------------------------------------------------------------- Feuille « Toutes les rubriques » */
 export function Feuille({ onglet, aller, fermer, gouv, backOffice, sortir }: { onglet: string; aller: Aller; fermer: () => void; gouv: boolean; backOffice: boolean; sortir: () => void }) {
@@ -38,9 +39,12 @@ export function Feuille({ onglet, aller, fermer, gouv, backOffice, sortir }: { o
   );
 }
 
-/** Feuille qui explique un service à quelqu'un sans carte active : jamais un toucher qui ne fait rien. */
-export function FeuilleService({ s, aller, fermer }: { s: R; aller: Aller; fermer: () => void }) {
+/** Feuille qui explique un service à quelqu'un sans carte valable : jamais un toucher qui ne fait rien.
+ *  « Adhésion & carte » reste ouvert sans carte (P59-5) : la feuille propose alors d'écrire ou d'être rappelé. */
+export function FeuilleService({ s, aller, fermer, ecrire, rappelCarte }: { s: R; aller: Aller; fermer: () => void; ecrire?: () => void; rappelCarte?: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  const c = useEtatCarte();
+  const ouvert = !!s.ouvert_sans_carte || s.id === 'adhesion';
   const [payer, setPayer] = useState(false);
   const fermerRef = useRef(fermer); fermerRef.current = fermer;
   useEffect(() => {
@@ -72,12 +76,21 @@ export function FeuilleService({ s, aller, fermer }: { s: R; aller: Aller; ferme
           <p style={{ margin: 0 }}>{exemples.join(' · ')}</p>
         </>)}
         <p style={{ margin: 0 }}>Vous expliquez votre besoin en quelques mots ; une personne du pôle vous recontacte et vous accompagne. {(s.confidentiel || s.id === 'sante') ? 'Cette demande reste confidentielle.' : ''}</p>
-        <div className="es-fs-carte">
-          <span className="pastille att">Carte requise</span>
-          <p style={{ margin: 0 }}>Ce service s’ouvre dès que votre carte est activée : 30 € par an.</p>
-        </div>
+        {ouvert ? (
+          <div className="es-fs-carte">
+            <span className="pastille ok">Ouvert à tous</span>
+            <p style={{ margin: 0 }}>Ce service reste ouvert même sans carte valable : c’est justement pour l’activer, la renouveler ou poser une question sur votre cotisation.</p>
+          </div>
+        ) : (
+          <div className="es-fs-carte">
+            <span className="pastille att">Carte obligatoire</span>
+            <p style={{ margin: 0 }}>{c ? avisCarte(c, 'service') : 'Ce service s’ouvre avec une carte valable : 30 € par an.'}</p>
+          </div>
+        )}
         <div className="es-actions">
-          <button type="button" className="btn" onClick={() => { fermer(); aller('paiements'); }}>Activer ma carte</button>
+          {c?.etat !== 'suspendue' && <button type="button" className="btn" onClick={() => { fermer(); aller('paiements'); }}>{c?.bouton ?? 'Ma carte · 30 €'}</button>}
+          {ouvert && rappelCarte && <button type="button" className="btn o" onClick={() => { fermer(); rappelCarte(); }}>Être rappelé pour ma carte</button>}
+          {ouvert && ecrire && <button type="button" className="btn o" onClick={() => { fermer(); ecrire(); }}>Écrire à la trésorerie</button>}
           <button type="button" className="btn o" aria-expanded={payer} onClick={() => setPayer((v) => !v)}>Comment payer ?</button>
         </div>
         {payer && <CommentPayer />}

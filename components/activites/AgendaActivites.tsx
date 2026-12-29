@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client';
 import QR from '@/components/QR';
 import { ecrireCarte, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { fmtDate, carteValable } from '@/lib/donnees';
+import BoutonCarte from '@/components/carte/BoutonCarte';
 import { COLS_EV, CarteActivite, MENTION_ESSAI, Picto, TYPES, aVenir, euros, infosActivite, nomCourt, prixDe, prochaineDate, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
 import { lireEvenementsDemo, titreEssai } from '@/components/actualites/actualites';
 
@@ -274,7 +275,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                   ) : <div><button className="lien" onClick={() => setQuitter(e.id)}>Me désinscrire</button></div>)}
                 </div>
               ) : annulee ? null : reserve && !e.demo ? (
-                <div className="es-actions"><span className="pastille att">Réservé aux porteurs de la carte</span><button className="btn o sm" onClick={() => aller('paiements')}>Activer ma carte</button></div>
+                <div className="es-actions"><span className="pastille att">Réservé aux porteurs d’une carte valable</span><BoutonCarte aller={aller} className="btn o sm" /></div>
               ) : complet && !e.demo && ouvert !== e.id ? (
                 <div className="es-actions"><span className="pastille att">Complet</span><button className="btn o sm" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button></div>
               ) : !e.inscriptions_ouvertes && !e.demo ? (

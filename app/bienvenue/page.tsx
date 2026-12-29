@@ -28,7 +28,8 @@ import {
 import '../espace.css';
 import './bienvenue.css';
 import { peutEtreSenior, useReglagesTarifs } from '@/lib/remise';
-import { FORUM_DATE } from '@/lib/donnees';
+import { FORUM_DATE, finCarte } from '@/lib/donnees';
+import { etatCarte, usePaiementEnLigne } from '@/lib/carte';
 
 type Profil = Record<string, any>;
 // Les mêmes questions qu'avant, regroupées en 10 écrans (au lieu de 23) pour un parcours plus court à vivre
@@ -149,6 +150,11 @@ export default function Bienvenue() {
   const age = ageDe(p?.date_naissance);
   const { pct, ageSenior } = useReglagesTarifs();
   const seniorOk = peutEtreSenior(p?.date_naissance, ageSenior);
+  // P59-2 : un membre qui a déjà eu une carte (active, expirée ou suspendue) n'est jamais traité comme un nouveau :
+  // pas de « Vous rejoignez la maison », pas d'« Étape 7 sur 8 », pas de « Votre carte est prête » à côté d'une carte expirée.
+  const ec = etatCarte(p);
+  const ancienMembre = !!p && (!!p.carte_valide_jusquau || ec.etat !== 'jamais');
+  const enLigne = usePaiementEnLigne();
   const ecransEtape = ECRANS.filter((x) => x.e === etape);
   const rang = ecransEtape.findIndex((x) => x.id === ecran);
 
@@ -342,7 +348,9 @@ export default function Bienvenue() {
                 </li>);
             })}
           </ol>
-          <p className="bv-ou"><b>Étape {etape + 1} sur {ETAPES.length}</b> · {ETAPES[etape]}{ecransEtape.length > 1 && ` · question ${rang + 1} sur ${ecransEtape.length}`}</p>
+          <p className="bv-ou">{ancienMembre && p.fiche_complete
+            ? <><b>Ma fiche</b> · {ETAPES[etape]}</>
+            : <><b>Étape {etape + 1} sur {ETAPES.length}</b> · {ETAPES[etape]}{ecransEtape.length > 1 && ` · question ${rang + 1} sur ${ecransEtape.length}`}</>}</p>
         </nav>
 
         <div ref={corps} tabIndex={-1} key={ecran} className={`bv-ecran ${sens > 0 ? 'avance' : 'recule'}`} aria-live="polite">
@@ -588,8 +596,10 @@ export default function Bienvenue() {
             <h1 className="bv-titre">Vos choix et votre formule</h1>
             <p className="bv-lead">Pour les photos, les nouvelles et les pôles, rien n’est activé sans votre accord. Vous pouvez changer d’avis à tout moment.</p>
             <div className="panneau" role="note" style={{ display: 'grid', gap: 6, margin: '0 0 18px' }}>
-              <b>{age !== null && age < 18 ? 'Votre famille est prévenue de votre arrivée' : 'Vous rejoignez la maison'}</b>
-              <p style={{ margin: 0 }}>{age !== null && age < 18
+              <b>{ancienMembre ? 'Vous êtes déjà membre de la maison' : age !== null && age < 18 ? 'Votre famille est prévenue de votre arrivée' : 'Vous rejoignez la maison'}</b>
+              <p style={{ margin: 0 }}>{ancienMembre
+                ? 'Votre arrivée a été annoncée à votre inscription : rien n’est annoncé de nouveau. Ici, vous changez seulement vos choix de partage et votre formule.'
+                : age !== null && age < 18
                 ? 'Votre arrivée est annoncée à votre famille seulement. Les mineurs n’apparaissent pas dans le répertoire.'
                 : `Comme chaque membre adulte, vous apparaissez dans le répertoire de la maison et les membres sont prévenus : « ${p.prenom || 'Vous'} a rejoint la maison ». Seuls les membres le voient, jamais le site public. Votre téléphone et votre e-mail restent cachés : vous pourrez choisir de les montrer dans « Moi ».`}</p>
             </div>
@@ -630,14 +640,18 @@ export default function Bienvenue() {
 
           {/* ===== 9. Récapitulatif ===== */}
           {ecran === 'recap' && (<>
-            <h1 className="bv-titre">Votre carte est prête</h1>
-            <p className="bv-lead">Elle s’active dès que vos 30 € sont réglés. En attendant, votre espace est ouvert.</p>
+            <h1 className="bv-titre">{ec.etat === 'expiree' ? ec.titre : ec.etat === 'active' ? 'Votre carte' : ec.etat === 'suspendue' ? ec.titre : 'Votre carte est prête'}</h1>
+            <p className="bv-lead">{ec.etat === 'expiree' ? `Renouvelez-la pour rouvrir les demandes, les salons et les prix membres : 30 €, valable jusqu’au 31 décembre ${finCarte().slice(0, 4)}. Votre espace reste ouvert.`
+              : ec.etat === 'active' ? `Valable jusqu’au ${ec.finTexte}. Vos choix sont enregistrés.`
+              : ec.etat === 'suspendue' ? 'Prenez contact avec la trésorerie : le service « Adhésion & carte » reste ouvert.'
+              : 'Elle s’active dès que vos 30 € sont réglés. En attendant, votre espace est ouvert.'}</p>
             <div className="bv-carte"><CarteMembre c={{ prenom: p.prenom, nom: p.nom, numero: p.numero_membre, formule: p.statut === 'active' ? p.formule : p.formule_souhaitee, statut: p.statut, valide_jusquau: p.carte_valide_jusquau, jeton: p.carte_jeton }} /></div>
-            {p.statut !== 'active' && (
+            {(ec.etat === 'jamais' || ec.etat === 'expiree') && (
               <div className="panneau bv-activer">
-                <p className="lab">Comment activer ma carte</p>
-                <p><b>Au forum du {FORUM_DATE.court} :</b> réglez en espèces à l’accueil. Vous recevez un reçu numéroté et la carte s’active sur-le-champ.</p>
-                <p><b>En ligne :</b> le paiement par carte bancaire et par prélèvement ouvre bientôt. Nous vous préviendrons dans votre espace.</p>
+                <p className="lab">{ec.etat === 'expiree' ? 'Comment renouveler ma carte' : 'Comment activer ma carte'}</p>
+                {enLigne?.actif && <p><b>En ligne, tout de suite :</b> par carte bancaire, depuis Mes paiements (paiement sécurisé HelloAsso). <a className="lien" href="/espace#paiements">{ec.bouton}</a></p>}
+                <p><b>Au forum du {FORUM_DATE.court} :</b> réglez en espèces à l’accueil. Vous recevez un reçu numéroté et la carte {ec.etat === 'expiree' ? 'est renouvelée' : 's’active'} sur-le-champ.</p>
+                <p><b>Toute l’année :</b> auprès de la trésorerie de la maison (espèces, chèque ou virement).</p>
                 <p className="small" style={{ margin: 0 }}>Un décès, une hospitalisation ? Appelez tout de suite le <a href="tel:+33652358960">06 52 35 89 60</a>.</p>
               </div>)}
             {/* L2b : facultatif, sans écran obligatoire en plus */}

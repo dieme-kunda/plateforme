@@ -23,6 +23,7 @@ import { confirmer } from '@/components/Confirmer';
 import { messageErreur } from '@/components/famille/commun';
 import { type Aller, initialesDe, Picto, type R, teinteDe } from './base';
 import { BandeauCarte } from './Paiements';
+import BoutonCarte from '@/components/carte/BoutonCarte';
 import { bucketDe, presenceLisible, type Presence, useAccuses, useEcrit, usePresences, useReglagesMessagerie, uuid, type EtatCoche } from './messagerie';
 import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur } from './Vocal';
 import { ApercuPiece, type Brouillon, MediasConversation, MenuPieces, PieceBulle, preparer, VuePiece } from './Pieces';
@@ -174,7 +175,7 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
         <h1 tabIndex={-1}>Messages{total ? <span className="sr">, {total} non lu{total > 1 ? 's' : ''}</span> : null}</h1>
         {valide && <button type="button" className="btn-icone doux msg-ecrire" onClick={() => aller('repertoire')} aria-label="Nouveau message : choisir quelqu’un dans le répertoire" title="Nouveau message"><Picto n="crayon" /></button>}
       </div>
-      {!valide && <BandeauCarte aller={aller} texte="Votre carte est en attente : vous lisez déjà les annonces officielles. Les salons de la maison, pour écrire à la famille, s’ouvrent dès qu’elle est activée (30 € par an, réglés au forum ou auprès du bureau)." />}
+      {!valide && <BandeauCarte aller={aller} ou="salons" />}
       <label className="recherche msg-recherche"><Picto n="loupe" /><span className="sr">Chercher une personne, un salon</span>
         <input className="input" type="search" placeholder="Chercher une personne, un salon" value={recherche} onChange={(e) => setRecherche(e.target.value)} /></label>
       <div className="filtres" role="group" aria-label="Trier les conversations">
@@ -512,7 +513,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
         {vocal.erreur && <p className="voc-refus" role="alert"><span>{vocal.erreur}</span><button type="button" className="lien" onClick={() => vocal.setErreur('')}>Compris</button></p>}
         {conv.bloque ? <p className="msg-info">Vous avez bloqué ce membre. Débloquez-le dans Moi, Sécurité, pour lui écrire.</p>
           : !conv.lecture_seule && !valide && conv.section === 'salon' ? (
-            <div className="msg-info"><p>Pour écrire dans ce salon, votre carte doit être active.</p><button className="btn sm" onClick={() => aller('paiements')}>Activer ma carte</button></div>
+            <div className="msg-info"><p>Pour écrire dans ce salon, il faut une carte valable.</p><BoutonCarte aller={aller} className="btn sm" /></div>
           ) : ecrire ? (
             <form onSubmit={soumettre} className={`msg-composer${enregistre ? ' enreg' : ''}`}>
               {vocal.etat === 'apercu' && vocal.resultat ? <ApercuVocal enr={vocal.resultat} annuler={vocal.annuler} envoyer={envoyerVocal} /> : <>
