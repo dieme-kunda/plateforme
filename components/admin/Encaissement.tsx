@@ -157,6 +157,8 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
       ...(!sansCompte && parAutre && payePar && l.objet !== 'don' && l.objet !== 'service' ? { p_paye_par: payePar.id } : {}) };
   };
   const cleGeste = useRef<string | undefined>(undefined);
+  // N1 : un autre geste (autre membre, autres lignes, autre moyen, nouvelle ouverture) = une nouvelle clé
+  useEffect(() => { cleGeste.current = undefined; }, [ouverte, membre?.id, lignes.length, total, moyen, reference, payePar?.id]);
   const valider = async () => {
     if (!pret) return;
     setEnvoi(true); setErr('');
@@ -175,7 +177,7 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
         setEnvoi(false); rechargerMembres(); return;
       }
       if (g.annule) { cleGeste.current = undefined; setEnvoi(false); setErr('Rien n’a été encaissé.'); return; }
-      if (!g.absente) throw g.erreur;
+      if (!g.absente) { if ((g.erreur as { hint?: string } | undefined)?.hint === 'dk_geste_autre') cleGeste.current = undefined; throw g.erreur; }
     } catch (e) {
       setEnvoi(false);
       if (erreurReseau(e)) { setHorsLigne(true); return; }
