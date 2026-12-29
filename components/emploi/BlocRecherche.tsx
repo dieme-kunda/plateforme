@@ -2,7 +2,7 @@
 // Ce que cherche le jeune (ou l'adulte) : type, métier, ville, dates, secteurs, CV et lettre de motivation.
 // Tout est facultatif sauf le type ; les fichiers partent après l'envoi de la demande, dans son dossier privé.
 import { useEffect, useState } from 'react';
-import { ChampSuggestions, chercherMetiers, chercherVilles } from '@/components/saisie/Suggestions';
+import { ChampSuggestions, chercherMetiersEmploi, chercherVilles } from '@/components/saisie/Suggestions';
 import { chargerRefs, type RefCompetence } from '@/components/famille/commun';
 import { ACCEPTE_PIECES, TYPES_RECHERCHE, tailleFichier } from './commun';
 import './emploi.css';
@@ -44,7 +44,7 @@ export default function BlocRecherche({ r, changer, prenom }: { r: Recherche; ch
       </div>
       <div className="em-deux">
         <div className="champ"><label htmlFor="em-metier">Métier ou domaine visé</label>
-          <ChampSuggestions id="em-metier" valeur={r.metier} chercher={chercherMetiers} maxLength={140}
+          <ChampSuggestions id="em-metier" valeur={r.metier} chercher={chercherMetiersEmploi} maxLength={140}
             placeholder={r.type === 'stage_observation' ? 'Ex. : vétérinaire, informatique, BTP… ou « peu importe »' : 'Ex. : électricien, aide-soignant, commerce…'}
             onChange={(v) => changer({ ...r, metier: v, romes: v === r.metier ? r.romes : '' })}
             onChoisir={(s) => changer({ ...r, metier: s.valeur, romes: s.donnees?.romes ?? '' })} />

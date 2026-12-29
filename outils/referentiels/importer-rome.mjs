@@ -88,6 +88,14 @@ const ALIAS = [
   ['vigile', 'Agent / Agente de sécurité'], ['infirmière', 'Infirmier / Infirmière en soins généraux (IDE)'], ['infirmier', 'Infirmier / Infirmière en soins généraux (IDE)'], ['ATSEM', 'Agent territorial spécialisé / Agente territoriale spécialisée des écoles maternelles (ATSEM)'],
   ['routier', 'Conducteur routier / Conductrice routière'], ['manutentionnaire', 'Agent / Agente de conditionnement et de manutention'],
   ['aide à la personne', 'Aide à domicile'], ['auxiliaire de vie sociale', 'Auxiliaire de vie'],
+  // demandés par le pôle Éducation (vague 3, P28-11) : sigles et mots courants
+  ['CPE', 'Conseiller principal / Conseillère principale d\'éducation'], ['AED', 'Assistant / Assistante d\'éducation'],
+  ['surveillant d’école', 'Assistant / Assistante d\'éducation'], ['tresseuse', 'Coiffeur / Coiffeuse'], ['coiffeuse afro', 'Coiffeur / Coiffeuse'],
+  ['coiffure afro', 'Coiffeur / Coiffeuse'], ['chauffeur PL', 'Chauffeur / Chauffeuse de poids lourd'], ['poids lourd', 'Chauffeur / Chauffeuse de poids lourd'],
+  ['travailleur social', 'Assistant social / Assistante sociale'], ['travailleur social', 'Educateur spécialisé / Educatrice spécialisée'],
+  ['commerçant', 'Gérant / Gérante de commerce de détail'], ['commerçant', 'Responsable de magasin'],
+  ['hôtesse de l’air', 'Steward / Hôtesse de l\'air'], ['animateur périscolaire', 'Animateur / Animatrice d\'activités périscolaires'],
+  ['conducteur RATP', 'Conducteur / Conductrice de métro'], ['agent RATP', 'Agent / Agente de contrôle des transports de voyageurs'],
 ];
 const index = new Map(appellations.map(([l], i) => [l, i]));
 const alias = [];

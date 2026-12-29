@@ -72,8 +72,9 @@ function valeur(q: Question, c: ContexteConnu): string {
     case 'classe': {
       const cl = String(enfant?.classe ?? proche?.classe ?? '').trim();
       if (!cl) return '';
-      const s = sansAccent(cl.split(' · ')[0].trim()); // « BTS · MCO » : la classe seule pour retrouver l'option
-      return option(q, (o) => o === s || o.startsWith(`${s} `) || o.includes(s), cl);
+      // « BTS 1re année · MCO » → « bts 1re annee » ; « CM2 (Sénégal) » → « cm2 » pour retrouver l'option « CM2 » ou « BTS »
+      const s = sansAccent(cl.split(' · ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim());
+      return option(q, (o) => o === s || o.startsWith(`${s} `) || o.includes(s) || s.startsWith(`${o} `), cl);
     }
     case 'ville': return String((moi ? p.ville : proche?.ville) ?? '').trim();
     case 'village': return moi ? String(p.village ?? '').trim() : '';

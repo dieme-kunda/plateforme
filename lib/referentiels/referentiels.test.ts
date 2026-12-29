@@ -15,7 +15,7 @@ import { chercherLieuxAfrique, REGIONS_SENEGAL } from './senegal.ts';
 // @ts-ignore
 import { lireAdresses, lireCommunes, lireEcoles, lireFormations, lireSuperieur, prefixeCP, sessionsParcoursup, urlAdresses, urlCommunes, urlEcoles, urlFormations, urlSuperieur } from './distants.ts';
 // @ts-ignore
-import { composerClasse, classeDe, specialiteDe, cycleDe } from '../classes.ts';
+import { composerClasse, classeDe, specialiteDe, cycleDe, CYCLES, TOUTES_CLASSES, chercherClassesListe } from '../classes.ts';
 
 const lire = (f: string) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const ref = lire('./donnees/metiers.json');
@@ -144,4 +144,56 @@ test('communes et adresses : code postal et ville remplis, jamais de nom de pers
   assert.equal(a[0].donnees!.ville, 'Lens');
   assert.equal(a[0].donnees!.departement, '62');
   assert.equal(a[1].titre, 'Lens', 'une commune seule garde son libellé');
+});
+
+test('situations en tête quand on tape ces mots (étudiant, retraité, sans emploi, au foyer, auto-entrepreneur, fonctionnaire)', () => {
+  const premier = (q: string) => metiers(q)[0];
+  assert.equal(premier('étudiante').titre, 'Étudiant(e)');
+  assert.equal(premier('retraité').titre, 'Retraité(e)');
+  assert.equal(premier('chômage').titre, 'Sans emploi, en recherche d’emploi');
+  assert.equal(premier('mère au foyer').titre, 'Au foyer');
+  assert.equal(premier('auto-entrepreneur').titre, 'Auto-entrepreneur, à son compte');
+  assert.equal(premier('fonctionnaire').titre, 'Fonctionnaire');
+  assert.equal(premier('fonctionnaire').detail, 'Situation');
+  assert.ok(!metiers('boulanger').some((s: any) => s.detail === 'Situation'));
+  assert.ok(!metiers('commerce').some((s: any) => s.detail === 'Situation'));
+});
+
+test('sigles et mots courants du pôle Éducation (P28-11)', () => {
+  const t = (q: string) => titres(q)[0] ?? '';
+  assert.match(t('CPE'), /^Conseiller principal/);
+  assert.match(t('AESH'), /AESH/);
+  assert.match(t('AED'), /^Assistant \/ Assistante d'éducation$/);
+  assert.match(t("assistant d'éducation"), /^Assistant \/ Assistante d'éducation/);
+  assert.match(t('ATSEM'), /ATSEM/);
+  assert.equal(t('sapeur-pompier'), 'Sapeur-pompier / Sapeuse-pompière');
+  assert.equal(t('tresseuse'), 'Coiffeur / Coiffeuse');
+  assert.equal(t('coiffeuse afro'), 'Coiffeur / Coiffeuse');
+  assert.equal(t('chauffeur poids lourd'), 'Chauffeur / Chauffeuse de poids lourd');
+  assert.equal(t('chauffeur PL'), 'Chauffeur / Chauffeuse de poids lourd');
+  assert.equal(t('agent immobilier'), 'Agent / Agente immobilier');
+  assert.ok(titres('commerçant').includes('Gérant / Gérante de commerce de détail'));
+  assert.equal(t('agriculteur'), 'Agriculteur / Agricultrice');
+  assert.ok(titres('travailleur social').includes('Assistant social / Assistante sociale'));
+});
+
+test('classes : nouvelles classes, anciennes valeurs toujours reconnues, 60 caractères', () => {
+  for (const c of TOUTES_CLASSES) assert.ok(c.length <= 60, c);
+  assert.equal(new Set(TOUTES_CLASSES).size, TOUTES_CLASSES.length, 'pas de doublon');
+  for (const ancienne of ['2nde', 'CAP', 'BTS', 'BUT', 'Master', 'CP', 'Licence 2', 'Formation professionnelle']) assert.notEqual(cycleDe(ancienne), '', ancienne);
+  assert.equal(cycleDe('BTS · MCO'), 'sup');
+  assert.equal(cycleDe('ULIS collège'), 'adapte');
+  assert.equal(cycleDe('CM2 (Sénégal)'), 'senegal');
+  assert.equal(cycleDe('CM2'), 'primaire');
+  assert.equal(cycleDe('3e secondaire (Belgique)'), 'belgique');
+  assert.equal(cycleDe('Non scolarisé(e)'), 'situation');
+  assert.ok(CYCLES.some((c) => c.cle === 'senegal' && c.classes.includes('CI (Sénégal)')));
+  assert.deepEqual(chercherClassesListe('but'), ['BUT 1', 'BUT 2', 'BUT 3']);
+  assert.equal(niveauDeClasse('CAP 1re année'), 'CAP');
+  assert.equal(niveauDeClasse('BUT 2'), 'BUT');
+  assert.equal(niveauDeClasse('Prépa (CPGE)'), 'Prépa');
+  assert.equal(niveauDeClasse('PASS (santé)'), 'Santé');
+  assert.equal(niveauDeClasse('Formation professionnelle'), 'Titre pro');
+  assert.equal(niveauDeClasse('2nde professionnelle'), 'Bac pro');
+  assert.equal(niveauDeClasse('Terminale (Sénégal, année du bac)'), null);
 });

@@ -38,6 +38,7 @@ export default function ChoixClasse({ valeur, onChange, label = 'Classe' }: { va
         <div className="puces" role="group" aria-label={`${label} : ${c.titre}`} id={`${uid}-c`}>
           {c.classes.map((k) => <button key={k} type="button" className="puce-choix" aria-pressed={base === k} onClick={() => choisirClasse(k)}>{k}</button>)}
         </div>)}
+      {c?.note && <p className="sa-note" role="note">{c.note}</p>}
       {avecSpecialite && (
         <div className="champ">
           <label htmlFor={`${uid}-s`}><span>Spécialité ou filière <small>(facultatif)</small></span></label>

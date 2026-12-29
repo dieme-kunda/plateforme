@@ -118,6 +118,8 @@ export function chercherFormations(niveau?: string | null): Source {
 
 /** Métiers (ROME 4.0, plus de 14 000 appellations) et domaines larges (« Commerce, vente… » avant les métiers précis). */
 export const chercherMetiers: Source = (q, signal) => referentiel('metier', q, signal);
+/** Même recherche pour trouver des offres : sans les situations (étudiant, retraité…), qui ne sont pas des métiers. */
+export const chercherMetiersEmploi: Source = async (q, signal) => (await chercherMetiers(q, signal)).filter((s) => s.donnees?.type !== 'situation');
 
 const ecolesPartout: Source = (q, signal) => chercherEcoles()(q, signal);
 /** La bonne source de suggestions pour une question libre, d'après son libellé. */

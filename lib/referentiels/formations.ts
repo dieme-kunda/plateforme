@@ -77,17 +77,20 @@ export const FORMATIONS: [string, Niveau][] = [
 /** Le niveau proposé d'après la classe choisie (ChoixClasse) : « BTS » → BTS, « Licence 2 » → Licence… */
 export function niveauDeClasse(classe?: string | null): Niveau | null {
   const k = sansAccent(classe ?? '');
-  if (!k) return null;
+  if (!k || /\((senegal|belgique)/.test(k)) return null; // autres systèmes : pas de liste de spécialités ici
   if (k.startsWith('bts')) return 'BTS';
   if (k.startsWith('but')) return 'BUT';
   if (k.startsWith('licence')) return 'Licence';
   if (k.startsWith('master') || k.startsWith('doctorat')) return 'Master';
-  if (k === 'cap') return 'CAP';
+  if (k.startsWith('cap')) return 'CAP';
+  if (k.startsWith('prepa')) return 'Prépa';
+  if (k.startsWith('pass') || k.startsWith('l.as')) return 'Santé';
+  if (k.startsWith('ecole d') && /infirmier|ifsi/.test(k)) return 'Diplôme d’État';
+  if (k.startsWith('ecole')) return 'École';
+  if (k.startsWith('formation') || k.startsWith('apprentissage')) return 'Titre pro';
   if (/professionnelle/.test(k)) return 'Bac pro';
   if (/technologique/.test(k)) return 'Bac techno';
   if (/generale/.test(k)) return 'Bac général';
-  if (k.startsWith('ecole')) return 'École';
-  if (k.startsWith('formation')) return 'Titre pro';
   return null;
 }
 

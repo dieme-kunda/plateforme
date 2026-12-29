@@ -26,8 +26,20 @@ function construire(ref: RefMetiers) {
     metiers.push({ libelle: cible[0], rome: cible[1], js: jetons(mot), exacts: new Set([exact(mot)]), alias: mot });
   }
   const domaines = ref.domaines.map(([libelle, romes]) => ({ libelle, romes, js: jetons(libelle) }));
-  return { metiers, domaines };
+  const situations = SITUATIONS.map(([valeur, phrases]) => ({ valeur, js: phrases.map((ph) => jetons(ph)) }));
+  return { metiers, domaines, situations };
 }
+
+/** Situations qui ne sont pas des métiers mais qu'on écrit dans « Mon métier » : proposées en tête quand on tape ces mots.
+ *  [valeur gardée, mots qui la font sortir]. */
+export const SITUATIONS: [string, string[]][] = [
+  ['Étudiant(e)', ['étudiant', 'étudiante', 'étudiants', 'en études', 'lycéen', 'lycéenne', 'élève']],
+  ['Retraité(e)', ['retraité', 'retraitée', 'retraite', 'à la retraite']],
+  ['Sans emploi, en recherche d’emploi', ['sans emploi', 'chômage', 'chômeur', 'chômeuse', 'en recherche', 'recherche d’emploi', 'demandeur d’emploi', 'demandeuse d’emploi', 'sans travail']],
+  ['Au foyer', ['au foyer', 'mère au foyer', 'père au foyer', 'femme au foyer', 'homme au foyer']],
+  ['Auto-entrepreneur, à son compte', ['auto-entrepreneur', 'autoentrepreneur', 'auto-entrepreneuse', 'micro-entrepreneur', 'entrepreneur', 'entrepreneuse', 'à son compte', 'à mon compte', 'indépendant', 'indépendante', 'freelance', 'créateur d’entreprise', 'créatrice d’entreprise']],
+  ['Fonctionnaire', ['fonctionnaire', 'fonction publique', 'agent public', 'agente publique']],
+];
 
 /** Prépare l'index une fois (≈ 14 000 libellés) et renvoie la fonction de recherche. */
 export function creerChercheurMetiers(ref: RefMetiers) {
@@ -44,6 +56,10 @@ export function creerChercheurMetiers(ref: RefMetiers) {
     .filter((x) => x.note >= 10 * mots.length)
     .sort((a, b) => b.note - a.note).slice(0, 2)
     .map(({ d }) => ({ cle: `d-${d.libelle}`, titre: d.libelle, detail: 'Domaine', valeur: valeurCourte(d.libelle, MAX_METIER), donnees: { romes: d.romes.slice(0, 10).join(','), type: 'domaine' } }));
+
+  const situations = index.situations
+    .filter((x) => x.js.some((j) => noter(x.valeur, mots, j) >= 10 * mots.length))
+    .map((x) => ({ cle: `s-${x.valeur}`, titre: x.valeur, detail: 'Situation', valeur: x.valeur, donnees: { type: 'situation' } }));
 
   const vus = new Set<string>();
   const notes = index.metiers
@@ -63,6 +79,6 @@ export function creerChercheurMetiers(ref: RefMetiers) {
   }
   const exacts = mets.filter((m) => m.exact), autres = mets.filter((m) => !m.exact);
   const net = (l: (Suggestion & { exact: boolean })[]): Suggestion[] => l.map(({ exact: _e, ...s }) => s);
-  return [...net(exacts), ...doms, ...net(autres)].slice(0, n);
+  return [...situations, ...net(exacts), ...doms, ...net(autres)].slice(0, n);
 }
 }
