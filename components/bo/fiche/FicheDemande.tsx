@@ -68,6 +68,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
     const f = r.data!;
     setFiche(f); setEtat('ok');
     if (f.niveau === 'complet') {
+      sb.rpc('marquer_demande_lue', { p_demande: did }).then(() => {}, () => {});   // lot M : ses notifications sont lues (rien ne sonne pour du déjà lu)
       const [m, c] = await Promise.all([
         sb.from('demande_messages').select('id, auteur_id, auteur_nom, contenu, created_at, interne').eq('demande_id', did).order('created_at'),
         f.personne.profil_id ? sb.rpc('contact_demande', { p_demande: did }) : Promise.resolve({ data: null, error: null }),

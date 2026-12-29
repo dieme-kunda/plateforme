@@ -3,7 +3,11 @@
  * Messages, façon messagerie du téléphone : la LISTE des conversations (nom de l'autre, aperçu, heure, non-lus),
  * puis le FIL en plein écran (« ‹ Messages » ou le bouton Retour du téléphone ramènent à la liste).
  * Base (lot L6) : mes_conversations, marquer_canal_lu, retirer_mon_message ; L4 : bloquer_membre, garde des envois ;
- * lot communauté : signaler_contenu (repli si absent). Repli complet si les fonctions L6 manquent (lecture des salons).
+ * lot communauté : signaler_contenu. Repli complet si les fonctions L6 manquent (lecture des salons).
+ * Lot M (messagerie_defauts, 29/12) : « Signaler » sans repli par e-mail (le bureau reçoit l'extrait, jamais la conversation) ;
+ * un message retiré par son auteur reste signalable ; plus d'effacement direct (seul retirer_mon_message, qui garde la trace) ;
+ * chaque message a un identifiant choisi par l'appareil : « Réessayer » après une coupure ne crée jamais de doublon ;
+ * ouvrir la conversation ferme ses notifications sur le téléphone ; liens et numéros cliquables (TexteLie).
  * Le message envoyé s'affiche tout de suite (petite horloge), puis l'heure ; en cas de refus, « Non envoyé · Réessayer »
  * et le texte revient dans le champ.
  * Lot L14 : messages vocaux (micro à droite de la saisie), pièces jointes (« + »), coches (aucune = pas encore arrivé,
@@ -22,6 +26,8 @@ import { BandeauCarte } from './Paiements';
 import { bucketDe, presenceLisible, type Presence, useAccuses, useEcrit, usePresences, useReglagesMessagerie, uuid, type EtatCoche } from './messagerie';
 import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur } from './Vocal';
 import { ApercuPiece, type Brouillon, MediasConversation, MenuPieces, PieceBulle, preparer, VuePiece } from './Pieces';
+import { TexteLie } from './TexteLie';
+import { recompterNotifications } from '@/components/Notifications';
 import './messages.css';
 import './messagerie.css';
 
@@ -31,13 +37,27 @@ type Conv = { id: string; type: string; section: 'prive' | 'salon' | 'annonces' 
 type Msg = R & { etat?: 'envoi' | 'erreur'; erreur?: string; _spec?: Envoi; _local?: string | null; _localMini?: string | null };
 /** Ce qu'il faut pour (re)tenter l'envoi d'une pièce : le fichier reste sur l'appareil tant qu'il n'est pas parti. */
 type Envoi = { genre: 'vocal' | 'photo' | 'video' | 'document'; blob: Blob; type: string; ext: string; ms?: number; largeur?: number; hauteur?: number;
-  nom?: string; mini?: Blob | null; legende?: string; local: string; localMini?: string | null };
+  nom?: string; mini?: Blob | null; legende?: string; local: string; localMini?: string | null;
+  /** Lot M : chemin du fichier choisi au premier essai et gardé pour « Réessayer » (le même fichier, jamais un second) */
+  base?: string };
 
 const MOTIFS: [string, string][] = [
   ['blessant', 'Blessant ou insultant'], ['faux', 'Faux ou trompeur'], ['prive', 'Dévoile la vie privée de quelqu’un'],
   ['mineur', 'Met un enfant en danger ou en scène'], ['arnaque', 'Arnaque ou vente'], ['division', 'Propos qui divisent la famille'], ['autre', 'Autre raison'],
 ];
 const fonctionAbsente = (e: any) => /does not exist|PGRST202|Could not find the function/i.test(String(e?.message ?? ''));
+/** Un fichier déjà déposé au même endroit (« Réessayer » après une coupure) : ce n'est pas une erreur. */
+const dejaDepose = (e: any) => /already exists|Duplicate|409/i.test(String(e?.message ?? '') + String(e?.statusCode ?? ''));
+
+/** Ferme sur le téléphone les notifications déjà affichées de cette conversation (Android, ordinateur ; l'iPhone les garde). */
+function fermerNotificationsDe(url: string) {
+  try {
+    navigator.serviceWorker?.getRegistration?.().then((r) => r?.getNotifications?.().then((l) => l.forEach((n) => {
+      const u = (n.data as { url?: string } | null)?.url ?? '';
+      if (u === url || u.endsWith(url)) n.close();
+    }))).catch(() => {});
+  } catch { /* rien */ }
+}
 
 const ini = (nom: string) => { const m = nom.trim().split(/\s+/); return initialesDe(m[0], m.length > 1 ? m[m.length - 1] : ''); };
 
@@ -238,8 +258,10 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
   const ecrit = useEcrit(conv.id, { id: p.id, prenom: p.prenom }, ecrire || conv.section === 'prive');
   const vocal = useEnregistreur();
 
+  // Lot M : la base marque aussi lues les notifications de la conversation (celle pas encore partie ne sonnera pas)
   const marquerLu = useCallback(() => {
-    sb.rpc('marquer_canal_lu', { p_canal: conv.id }).then(() => dispatchEvent(new Event('dk:messages-lus')));
+    sb.rpc('marquer_canal_lu', { p_canal: conv.id }).then(() => { dispatchEvent(new Event('dk:messages-lus')); recompterNotifications(); });
+    fermerNotificationsDe(`/espace#messages/${conv.id}`);
   }, [sb, conv.id]);
   const lire = useCallback(async () => {
     const { data } = await sb.from('messages').select('*').eq('canal_id', conv.id).order('created_at', { ascending: false }).limit(200);
@@ -255,7 +277,8 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
     const ch = sb.channel(`c-${conv.id}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `canal_id=eq.${conv.id}` }, (pl: any) => {
         const n = pl.new as Msg;
-        setMsgs((m) => ((m ?? []).some((x) => x.id === n.id) ? m : [...(m ?? []), n]));
+        // Lot M : la bulle « en cours » ou « Non envoyé » porte déjà l'identifiant du message : le temps réel la confirme
+        setMsgs((m) => ((m ?? []).some((x) => x.id === n.id) ? (m ?? []).map((x) => (x.id === n.id ? { ...n, _local: x._local, _localMini: x._localMini } : x)) : [...(m ?? []), n]));
         if (n.auteur_id !== p.id) {
           setAnnonce(`Nouveau message de ${n.auteur_nom || 'un membre'} : ${String(n.contenu).slice(0, 120)}`);
           if (document.visibilityState === 'visible') marquerLu();
@@ -275,11 +298,18 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
   useEffect(() => { const el = defil.current; if (el && enBas.current) el.scrollTop = el.scrollHeight; }, [msgs, ecrit.noms.length]);
   useEffect(() => { ecran.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }); }, []);
 
+  /** Lot M : après un refus ou une coupure, le message est-il quand même arrivé ? (même identifiant, choisi par l'appareil) */
+  const dejaArrive = async (id: string) => {
+    const { data } = await sb.from('messages').select('*').eq('id', id).eq('auteur_id', p.id).maybeSingle();
+    return (data as Msg | null) ?? null;
+  };
   const envoyer = async (contenu: string, remplace?: string) => {
-    const tmp: Msg = { id: remplace ?? `tmp-${Date.now()}`, canal_id: conv.id, auteur_id: p.id, auteur_nom: 'Vous', contenu, created_at: new Date().toISOString(), etat: 'envoi' };
+    // L'identifiant est choisi ici et gardé pour « Réessayer » : la base refuse un second message avec le même (clé primaire)
+    const tmp: Msg = { id: remplace ?? uuid(), canal_id: conv.id, auteur_id: p.id, auteur_nom: 'Vous', contenu, created_at: new Date().toISOString(), etat: 'envoi' };
     setMsgs((m) => (remplace ? (m ?? []).map((x) => (x.id === remplace ? tmp : x)) : [...(m ?? []), tmp]));
     enBas.current = true;
-    const { data, error } = await sb.from('messages').insert({ canal_id: conv.id, contenu }).select('*').single();
+    let { data, error } = await sb.from('messages').insert({ id: tmp.id, canal_id: conv.id, contenu }).select('*').single();
+    if (error || !data) { const la = await dejaArrive(tmp.id); if (la) { data = la; error = null; } }
     if (error || !data) {
       const raison = conv.lecture_seule ? 'Seul le gouvernement écrit dans les annonces.' : messageErreur(error);
       setMsgs((m) => (m ?? []).map((x) => (x.id === tmp.id ? { ...x, etat: 'erreur', erreur: raison } : x)));
@@ -297,7 +327,8 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
 
   /* -------- Pièces : vocal, photo, vidéo, document. Dépôt dans le rangement privé, puis le message (règles de la base). */
   const envoyerPiece = async (x: Envoi, remplace?: string) => {
-    const id = remplace ?? `tmp-${Date.now()}`;
+    const id = remplace ?? uuid();
+    x.base = x.base ?? `${conv.id}/${p.id}/${uuid()}`;   // même fichier à chaque essai
     const lib = x.genre === 'vocal' ? 'Message vocal' : x.genre === 'photo' ? 'Photo' : x.genre === 'video' ? 'Vidéo' : `Document : ${x.nom}`;
     const tmp: Msg = { id, canal_id: conv.id, auteur_id: p.id, auteur_nom: 'Vous', contenu: lib, created_at: new Date().toISOString(), etat: 'envoi',
       piece_genre: x.genre, piece_duree_ms: x.ms, piece_nom: x.nom, piece_taille: x.blob.size, piece_largeur: x.largeur, piece_hauteur: x.hauteur,
@@ -309,22 +340,27 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
       toast(raison, { type: 'err', duree: 7000 });
     };
     const bucket = bucketDe(x.genre);
-    const base = `${conv.id}/${p.id}/${uuid()}`;
+    const base = x.base;
     const chemin = `${base}.${x.ext}`;
     const { error: e1 } = await sb.storage.from(bucket).upload(chemin, x.blob, { contentType: x.type, upsert: false });
-    if (e1) { echec(/exceeded|too large|413/i.test(e1.message) ? 'Fichier trop lourd pour être envoyé.' : 'Le fichier n’est pas parti : la connexion a dû couper. Touchez « Réessayer ».'); return; }
+    if (e1 && !dejaDepose(e1)) { echec(/exceeded|too large|413/i.test(e1.message) ? 'Fichier trop lourd pour être envoyé.' : 'Le fichier n’est pas parti : la connexion a dû couper. Touchez « Réessayer ».'); return; }
     let mini: string | null = null;
     if (x.genre === 'video' && x.mini) {
       const { error: e2 } = await sb.storage.from('pieces_messages').upload(`${base}.mini.jpg`, x.mini, { contentType: 'image/jpeg', upsert: false });
-      if (!e2) mini = `${base}.mini.jpg`;
+      if (!e2 || dejaDepose(e2)) mini = `${base}.mini.jpg`;
     }
-    const { data, error } = await sb.from('messages').insert({
-      canal_id: conv.id, contenu: x.legende?.trim() || '', piece_genre: x.genre, piece_chemin: chemin, piece_mini: mini, piece_nom: x.nom ?? null,
+    let { data, error } = await sb.from('messages').insert({
+      id, canal_id: conv.id, contenu: x.legende?.trim() || '', piece_genre: x.genre, piece_chemin: chemin, piece_mini: mini, piece_nom: x.nom ?? null,
       piece_mime: x.type, piece_taille: x.blob.size, piece_duree_ms: x.ms != null ? Math.round(x.ms) : null,
       piece_largeur: x.largeur ?? null, piece_hauteur: x.hauteur ?? null,
     }).select('*').single();
+    if (error || !data) { const la = await dejaArrive(id); if (la) { data = la; error = null; } }   // déjà parti au premier essai
     if (error || !data) {
-      sb.storage.from(bucket).remove([chemin, ...(mini ? [mini] : [])]).then(() => {}, () => {});   // rien ne reste dans le rangement
+      // Refus de la base : rien ne reste dans le rangement. Coupure : le fichier reste pour « Réessayer » (même chemin)
+      if (!/Failed to fetch|NetworkError|network|fetch failed/i.test(String(error?.message ?? ''))) {
+        sb.storage.from(bucket).remove([chemin, ...(mini ? [mini] : [])]).then(() => {}, () => {});
+        x.base = undefined;
+      }
       echec(messageErreur(error)); return;
     }
     const d = { ...(data as Msg), _local: x.local, _localMini: x.localMini } as Msg;
@@ -377,8 +413,8 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
   const retirer = async (m: Msg) => {
     setAction(null);
     if (!(await confirmer({ question: 'Retirer ce message ?', detail: m.piece_genre ? 'Les autres verront « Message retiré par son auteur ». Le fichier est effacé.' : 'Les autres verront « Message retiré par son auteur ».', oui: 'Retirer', danger: true }))) return;
-    let { error } = await sb.rpc('retirer_mon_message', { p_id: m.id });
-    if (error && fonctionAbsente(error)) ({ error } = await sb.from('messages').delete().eq('id', m.id));
+    // Lot M : jamais d'effacement direct (la base le refuse) : le retrait garde l'original pour un éventuel signalement
+    const { error } = await sb.rpc('retirer_mon_message', { p_id: m.id });
     if (error) { toast(messageErreur(error), { type: 'err' }); return; }
     // Le fichier part tout de suite (l'auteur peut effacer un fichier dont le message est retiré) ; le ménage repasse derrière
     if (m.piece_chemin) sb.storage.from(bucketDe(m.piece_genre)).remove([m.piece_chemin, ...(m.piece_mini ? [m.piece_mini] : [])]).then(() => {}, () => {});
@@ -397,12 +433,14 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
 
   // Appui long sur une bulle (téléphone) ou clic droit : les gestes du message (et « Lu par »)
   const appui = useRef<number | null>(null);
+  // Lot M : un message retiré par son auteur reste signalable par les autres (30 jours, la base garde l'original)
+  const aDesGestes = (m: Msg) => !m.etat && (!m.retire_le || (m.retire_motif === 'auteur' && m.auteur_id !== p.id));
   const gestes = (m: Msg) => ({
-    onPointerDown: (e: React.PointerEvent) => { if (e.pointerType === 'mouse' || m.etat || m.retire_le) return; appui.current = window.setTimeout(() => setAction(m), 500); },
+    onPointerDown: (e: React.PointerEvent) => { if (e.pointerType === 'mouse' || !aDesGestes(m)) return; appui.current = window.setTimeout(() => setAction(m), 500); },
     onPointerUp: () => { if (appui.current) clearTimeout(appui.current); },
     onPointerLeave: () => { if (appui.current) clearTimeout(appui.current); },
     onPointerCancel: () => { if (appui.current) clearTimeout(appui.current); },
-    onContextMenu: (e: React.MouseEvent) => { if (m.etat || m.retire_le) return; e.preventDefault(); setAction(m); },
+    onContextMenu: (e: React.MouseEvent) => { if (!aDesGestes(m)) return; e.preventDefault(); setAction(m); },
   });
 
   const groupes = useMemo(() => {
@@ -450,14 +488,14 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
                       <li key={m.id} className={`msg-bulle${moi ? ' moi' : ' recu'}${suite ? ' suite' : ''}${m.retire_le ? ' retire' : ''}${m.etat ? ` ${m.etat}` : ''}${piece ? ` avec-${m.piece_genre}` : ''}`} {...gestes(m)}>
                         {!moi && !suite && conv.section !== 'prive' && <b className="msg-auteur">{m.auteur_nom}</b>}
                         {piece && m.piece_genre === 'vocal' ? <LecteurVocal id={m.id} chemin={m.piece_chemin} urlLocale={m._local} ms={m.piece_duree_ms} auteur={moi ? undefined : nomCourt(m.auteur_nom)} moi={moi} />
-                          : piece ? <><PieceBulle m={m} ouvrir={setVue} />{m.piece_legende && <p>{m.piece_legende}</p>}</>
-                            : <p>{m.contenu}</p>}
+                          : piece ? <><PieceBulle m={m} ouvrir={setVue} />{m.piece_legende && <p><TexteLie texte={m.piece_legende} /></p>}</>
+                            : <p>{m.retire_le || m.etat ? m.contenu : <TexteLie texte={m.contenu} />}</p>}
                         <span className="msg-pied">
                           {m.etat === 'erreur' ? <><span className="msg-err">Non envoyé</span><button type="button" className="lien" onClick={() => (m._spec ? envoyerPiece(m._spec, m.id) : envoyer(m.contenu, m.id))}>Réessayer</button>
                               <button type="button" className="lien" onClick={() => setMsgs((l) => (l ?? []).filter((x) => x.id !== m.id))}>Effacer</button></>
                             : <time dateTime={m.created_at}>{fmtHeure(m.created_at)}</time>}
                           {moi && !m.retire_le && m.etat !== 'erreur' && <Coches e={etatDe(m)} />}
-                          {!m.etat && !m.retire_le && <button type="button" className="msg-opt" onClick={() => setAction(m)} aria-label={`Options du message${moi ? '' : ` de ${m.auteur_nom}`}${moi && conv.section !== 'annonces' ? ', et qui l’a lu' : ''}`}><Picto n="points" /></button>}
+                          {aDesGestes(m) && <button type="button" className="msg-opt" onClick={() => setAction(m)} aria-label={`Options du message${moi ? '' : ` de ${m.auteur_nom}`}${moi && conv.section !== 'annonces' ? ', et qui l’a lu' : ''}`}><Picto n="points" /></button>}
                         </span>
                       </li>);
                   })}
@@ -497,8 +535,8 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
       {action && (
         <FeuilleActions titre={action === 'canal' ? conv.nom : 'Ce message'} fermer={() => setAction(null)}>
           {action !== 'canal' && action.auteur_id === p.id && conv.section !== 'annonces' && <LuPar m={action} acc={acc} prive={conv.section === 'prive'} jeMontre={reglages?.montrer_lu !== false} />}
-          {action !== 'canal' && action.auteur_id === p.id && <button type="button" onClick={() => retirer(action)}>Retirer mon message</button>}
-          {action !== 'canal' && texteDe(action) && <button type="button" onClick={() => copier(action)}>Copier le texte</button>}
+          {action !== 'canal' && action.auteur_id === p.id && !action.retire_le && <button type="button" onClick={() => retirer(action)}>Retirer mon message</button>}
+          {action !== 'canal' && !action.retire_le && texteDe(action) && <button type="button" onClick={() => copier(action)}>Copier le texte</button>}
           {action !== 'canal' && action.auteur_id !== p.id && <button type="button" onClick={() => { setSignaler(action); setAction(null); }}>{action.piece_genre ? 'Signaler ce message ou ce fichier' : 'Signaler ce message'}</button>}
           {action !== 'canal' && action.auteur_id !== p.id && action.auteur_id && <button type="button" className="danger" onClick={() => bloquer(action.auteur_id, action.auteur_nom || 'ce membre')}>Bloquer {action.auteur_nom || 'ce membre'}</button>}
           {action === 'canal' && <button type="button" onClick={() => { setAction(null); setGalerie(true); }}>Médias et documents</button>}
@@ -582,10 +620,12 @@ function FeuilleSignaler({ m, fermer, bloquer }: { m: Msg; fermer: () => void; b
   }, [fermer]);
   const envoyer = async (e: React.FormEvent) => {
     e.preventDefault(); if (!motif) return; setEnvoi(true);
-    const { error } = await sb.rpc('signaler_contenu', { p_type: 'message', p_id: m.id, p_motif: motif, p_precision: precision.trim() || null });
+    const { data, error } = await sb.rpc('signaler_contenu', { p_type: 'message', p_id: m.id, p_motif: motif, p_precision: precision.trim() || null });
     setEnvoi(false);
-    if (error && !fonctionAbsente(error)) { toast(messageErreur(error), { type: 'err' }); return; }
-    toast(error ? 'Le signalement en ligne arrive bientôt. En attendant, écrivez à contactdiemekunda@gmail.com : le bureau regarde.' : 'Merci. Le bureau regarde ce message, et seulement lui. Votre nom n’est pas donné à l’auteur.', error ? { type: 'err', duree: 8000 } : {});
+    // Lot M : plus de repli par e-mail. Le signalement reste ouvert tant qu'il n'est pas parti (le choix est gardé)
+    if (error) { toast(fonctionAbsente(error) ? 'Le signalement n’a pas pu partir. Réessayez dans un moment.' : messageErreur(error), { type: 'err', duree: 7000 }); return; }
+    toast(data === 'deja' ? 'Vous avez déjà signalé ce message. Le bureau le regarde.'
+      : 'Merci. Le bureau regarde ce message, et seulement lui, pas votre conversation. Votre nom n’est pas donné à l’auteur. La décision vous sera envoyée.', { duree: 7000 });
     fermer(); if (aussiBloquer) bloquer();
   };
   return createPortal(
@@ -594,6 +634,7 @@ function FeuilleSignaler({ m, fermer, bloquer }: { m: Msg; fermer: () => void; b
       <div className="msg-feuille" role="dialog" aria-modal="true" aria-labelledby="sig-t" ref={ref}>
         <form onSubmit={envoyer} className="msg-signaler">
           <p className="msg-feuille-t" id="sig-t">Signaler ce message</p>
+          <p className="msg-sig-aide">Le bureau (présidence, secrétariat, pôle Communication) reçoit ce message seul, jamais votre conversation.</p>
           <fieldset><legend className="sr">Pourquoi ?</legend>
             {MOTIFS.map(([k, l]) => <label key={k} className="msg-choix"><input type="radio" name="motif" value={k} checked={motif === k} onChange={() => setMotif(k)} /><span>{l}</span></label>)}
           </fieldset>
