@@ -39,13 +39,22 @@ export default function ReseauMaison({ d, peutTraiter }: { d: R; peutTraiter: bo
     setReponses((rel as R[]) ?? []);
   }, [sb, d.id, peutTraiter]);
   useEffect(() => { charger(); }, [charger]);
-  // Message par défaut préparé une seule fois par demande : on n'écrase pas ce que le pôle est en train d'écrire
+  // Message par défaut préparé une fois par demande. Quand on passe à une autre demande, tout repart de zéro :
+  // le message, les personnes cochées et les avis de la demande précédente ne doivent jamais partir pour celle-ci.
   useEffect(() => {
-    if (!d.pour_personne_id) { setMessage((m) => m || messageParDefaut(d)); return; }
-    sb.from('personnes').select('date_naissance,annee_naissance').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => {
-      const a = data?.date_naissance ? Math.floor((Date.now() - new Date(data.date_naissance).getTime()) / 31557600000) : data?.annee_naissance ? new Date().getFullYear() - data.annee_naissance : null;
-      setAge(a); setMessage((m) => m || messageParDefaut(d, a));
-    });
+    let annule = false;
+    setChoix(new Set()); setErr(''); setOk(''); setAge(null); setReponses([]);
+    setMessage(messageParDefaut(d));
+    if (d.pour_personne_id) {
+      sb.from('personnes').select('date_naissance,annee_naissance').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => {
+        if (annule) return;
+        const a = data?.date_naissance ? Math.floor((Date.now() - new Date(data.date_naissance).getTime()) / 31557600000) : data?.annee_naissance ? new Date().getFullYear() - data.annee_naissance : null;
+        setAge(a);
+        // on ne remplace que le texte par défaut, jamais ce que le pôle a commencé à écrire entre-temps
+        setMessage((m) => (m === messageParDefaut(d) ? messageParDefaut(d, a) : m));
+      });
+    }
+    return () => { annule = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sb, d.id, d.pour_personne_id]);
   const [offre, setOffre] = useState<R | null>(null);

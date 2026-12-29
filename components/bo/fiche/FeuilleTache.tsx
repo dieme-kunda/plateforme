@@ -227,7 +227,8 @@ export function FeuilleConfier({ fermer }: { fermer: () => void }) {
       const { data } = await sb.from('pole_membres').select('profil_id, fonction').eq('pole_id', fiche.demande.pole_id);
       const ids = ((data ?? []) as { profil_id: string; fonction: string }[]).filter((m) => m.fonction !== 'jeune_releve');
       if (!ids.length) { setMembres([]); return; }
-      const { data: pr } = await sb.from('profils').select('id, prenom, nom').in('id', ids.map((m) => m.profil_id));
+      // La table profils n'est lisible que pour son propre compte : on passe par noms_profils() (prénom, nom seulement).
+      const { data: pr } = await sb.rpc('noms_profils', { p_ids: ids.map((m) => m.profil_id) });
       setMembres(ids.map((m) => { const p = ((pr ?? []) as { id: string; prenom: string; nom: string | null }[]).find((x) => x.id === m.profil_id);
         return { id: m.profil_id, prenom: p?.prenom ?? 'Un membre', nom: p?.nom ?? null, fonction: m.fonction }; }));
     })();
