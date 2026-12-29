@@ -76,8 +76,9 @@ export const faireLePoint = (sb: Sb, demande: Uuid, p: FaireLePoint) => rpc<Resu
 export const composerReponse = (sb: Sb, demande: Uuid, modele: ModeleReponse, options: Record<string, string> = {}) =>
   rpc<ReponseComposee>(sb, 'composer_reponse', { p_demande: demande, p_modele: modele, p_options: options });
 /** Le SEUL chemin pour écrire à la famille. faire : tâches « expliquer/orienter » passées à fait en même temps. */
-export const envoyerReponse = (sb: Sb, demande: Uuid, texte: string, modele?: ModeleReponse, faire: Uuid[] = []) =>
-  rpc<Uuid>(sb, 'envoyer_reponse', { p_demande: demande, p_texte: texte, p_modele: modele ?? null, p_faire: faire });
+/** demandes_defauts : `id` = identifiant choisi par l'appareil, gardé pour « Réessayer » : la base rend le message déjà enregistré au lieu d'en créer un second. */
+export const envoyerReponse = (sb: Sb, demande: Uuid, texte: string, modele?: ModeleReponse, faire: Uuid[] = [], id?: Uuid) =>
+  rpc<Uuid>(sb, 'envoyer_reponse', { p_demande: demande, p_texte: texte, p_modele: modele ?? null, p_faire: faire, ...(id ? { p_id: id } : {}) });
 
 // ---------- Bilan, avis, témoignage ----------
 export const chiffresDemande = (sb: Sb, demande: Uuid) => rpc<ChiffresDemande>(sb, 'chiffres_demande', { p_demande: demande });

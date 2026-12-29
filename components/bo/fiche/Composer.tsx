@@ -14,6 +14,8 @@ import { erreur, heureMots, jourMots, quandMots } from './outils';
 import '@/components/demandes/objets.css';
 
 const TOUS = Object.keys(MODELES) as ModeleReponse[];
+const nouvelId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 3) | 8).toString(16); }));
 /** demandes_defauts : une phrase qui promet un envoi. Elle exige un objet joint (la base refuse aussi : dk_promesse). */
 const PROMESSE = /je vous (envoie|transmets|joins|fais suivre)|ci-jointe?|vous trouverez (ci-dessous|joint|en pièce)/i;
 const AIDE_BLOC: Record<string, string> = {
@@ -57,6 +59,9 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
   const [enCours, setEnCours] = useState(false);
   const [msg, setMsg] = useState('');
   const vu = useRef(0);
+  // demandes_defauts : l'identifiant du message, choisi ici et gardé tant qu'il n'est pas parti : « Réessayer » après une coupure
+  // renvoie le même identifiant, et la base rend le message déjà enregistré (jamais deux messages)
+  const idMessage = useRef<string>(nouvelId());
 
   const composer = useCallback(async (m: ModeleReponse, o: Record<string, string>, garder: boolean) => {
     const n = ++vu.current;
@@ -98,7 +103,7 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
     if (promesseVide) { setMsg(MESSAGES.promesse(promesse!)); return; }
     if (deja) { setMsg(MESSAGES.deja_programme); return; }
     setEnCours(true);
-    const e = await envoyerReponse(sb, id, texte, modele, joints.map((x) => x.id));
+    const e = await envoyerReponse(sb, id, texte, modele, joints.map((x) => x.id), idMessage.current);
     setEnCours(false);
     if (e.error) {
       // demandes_defauts : un second envoi n'est pas une panne — on dit quoi faire, sans « Réessayez »
@@ -107,6 +112,7 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
       if (e.error.hint === 'dk_promesse') { setMsg(erreur(e.error)); return; }
       setMsg(`${MESSAGES.pas_parti} ${erreur(e.error, '')}`.trim()); return;
     }
+    idMessage.current = nouvelId();
     await recharger();
     // bo2 : la nuit (hors deuil et urgence), la base garde le message relu et l'envoie à 8 h ; on peut encore le retenir
     if (r?.nuit && e.data) {
@@ -200,7 +206,7 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
               <ul>
                 {r.en_meme_temps.expliquer_a_envoyer.map((x) => (
                   <li key={x.id}><label className="fd-coche petit"><input type="checkbox" checked={!!faire[x.id]} onChange={(e) => setFaire((s) => ({ ...s, [x.id]: e.target.checked }))} />
-                    <span>Joindre {x.objet.titre} : {prenom} l’ouvre sous le message, et la tâche passe à « envoyé ».</span></label></li>
+                    <span>Joindre {x.objet.titre.charAt(0).toLowerCase() + x.objet.titre.slice(1)} : {prenom} l’ouvre sous le message, et la tâche passe à « envoyé ».</span></label></li>
                 ))}
                 {(r.en_meme_temps.sans_objet ?? []).map((x) => (
                   <li key={x.id} className="point">« {x.libelle.charAt(0).toUpperCase() + x.libelle.slice(1)} » : aucun document à joindre pour l’instant. Rien n’est promis dans le message ; expliquez-le au téléphone ou ajoutez une fiche à la tâche.</li>

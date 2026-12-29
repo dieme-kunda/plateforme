@@ -5,6 +5,7 @@
 // reste sans lien (lecture à voix haute) : la carte est hors du texte. Utilisé côté famille (espace) et côté accompagnant (fiche).
 // Le lien public partageable et le PDF du guide viendront au lot B.
 import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { GuideFamille, ObjetJoint } from '@/lib/bo/types';
 import { guideFamille } from '@/lib/bo/api';
@@ -71,7 +72,9 @@ export function FeuilleObjet({ sb, objet, fermer }: { sb: Sb; objet: ObjetJoint;
   }, [fermer]);
   const etapesFiche = Array.isArray(fiche?.etapes) ? (fiche!.etapes as unknown[]).map((x) => (typeof x === 'string' ? x : String((x as any)?.texte ?? (x as any)?.titre ?? ''))).filter(Boolean) : [];
   const d = objet.detail ?? {};
-  return (
+  // rendue dans <body> : au-dessus de l'en-tête et de la barre du bas, sans hériter des styles de la liste qui l'ouvre
+  if (typeof document === 'undefined') return null;
+  return createPortal(
     <div className="oj-voile" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) fermer(); }}>
       <div className="oj-feuille" role="dialog" aria-modal="true" aria-labelledby={`${id}-t`} tabIndex={-1} ref={ref}>
         <div className="oj-tete">
@@ -124,6 +127,7 @@ export function FeuilleObjet({ sb, objet, fermer }: { sb: Sb; objet: ObjetJoint;
         )}
         <div className="oj-pied"><button type="button" className="oj-btn" onClick={fermer}>Fermer</button></div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
