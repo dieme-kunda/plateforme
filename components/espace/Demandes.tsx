@@ -27,6 +27,8 @@ import SuiviAvocate, { LigneAvocat } from '@/components/avocate/SuiviAvocate';
 import EspaceAvocate from '@/components/avocate/EspaceAvocate';
 // Refonte (D) : l'espace de la famille pour sa demande (étapes, prochain point, annonces, avis) ; repli silencieux sans le socle
 import EspaceDemande, { type EtatSocle } from './demande/EspaceDemande';
+import { uuid } from './messagerie';
+import { recompterNotifications } from '@/components/Notifications';
 import { estMineurDate } from '@/components/famille/commun';
 import { ObjetsDuMessage } from '@/components/demandes/ObjetsJoints';
 import { REPONSES_RAPIDES } from '@/lib/bo/lexique';
@@ -758,21 +760,44 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
     sb.from('demande_message_objets').select('message_id,type,ref,titre,detail').eq('demande_id', d.id).not('message_id', 'is', null).order('cree_le')
       .then(({ data, error }) => setObjets(error ? [] : ((data ?? []) as ObjetJoint[])));
   }, [sb, d.id]);
+  // Lot M (messagerie_defauts) : ouvrir la demande marque lues ses notifications (« Réponse à votre demande ») ;
+  // une réponse arrivée pendant qu'on la regarde ne fait pas sonner le téléphone
+  const marquerLue = useCallback(() => {
+    sb.rpc('marquer_demande_lue', { p_demande: d.id }).then(({ error }) => { if (!error) recompterNotifications(); });
+  }, [sb, d.id]);
   useEffect(() => {
+    marquerLue();
     sb.from('demande_messages').select('id,auteur_id,auteur_nom,contenu,created_at').eq('demande_id', d.id).eq('interne', false).order('created_at')
       .then(({ data }) => setMsgs(data ?? []));
     chargerObjets();
     const ch = sb.channel(`dm-${d.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'demande_messages', filter: `demande_id=eq.${d.id}` },
-      (pl: any) => { if (!pl.new.interne) { setMsgs((m) => (m.some((x) => x.id === pl.new.id) ? m : [...m, pl.new])); chargerObjets(); } }).subscribe();
-    return () => { sb.removeChannel(ch); };
-  }, [sb, d.id, chargerObjets]);
+      (pl: any) => {
+        if (pl.new.interne) return;
+        setMsgs((m) => (m.some((x) => x.id === pl.new.id) ? m : [...m, pl.new]));
+        chargerObjets();
+        if (pl.new.auteur_id !== p.id && document.visibilityState === 'visible') marquerLue();
+      }).subscribe();
+    const vis = () => { if (document.visibilityState === 'visible') marquerLue(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { sb.removeChannel(ch); document.removeEventListener('visibilitychange', vis); };
+  }, [sb, d.id, p.id, marquerLue, chargerObjets]);
+  // Lot M : identifiant choisi par l'appareil, gardé tant que le même texte n'est pas parti. « Réessayer » après une coupure
+  // renvoie le même identifiant : la base refuse le double (clé primaire), et on retrouve le message déjà arrivé.
+  const enAttente = useRef<{ contenu: string; id: string } | null>(null);
   const ecrire = async (contenu: string) => {
-    setErr(''); if (!contenu.trim()) return false;
+    setErr(''); const c = contenu.trim(); if (!c) return false;
+    const id = enAttente.current?.contenu === c ? enAttente.current.id : uuid();
+    enAttente.current = { contenu: c, id };
     setEnvoi(true);
-    const { data, error } = await sb.from('demande_messages').insert({ demande_id: d.id, contenu: contenu.trim() }).select('id,auteur_id,auteur_nom,contenu,created_at').single();
+    let { data, error } = await sb.from('demande_messages').insert({ id, demande_id: d.id, contenu: c }).select('id,auteur_id,auteur_nom,contenu,created_at').single();
+    if (error) {
+      const { data: la } = await sb.from('demande_messages').select('id,auteur_id,auteur_nom,contenu,created_at').eq('id', id).maybeSingle();
+      if (la) { data = la; error = null; }
+    }
     setEnvoi(false);
     // Refus de la base (IBAN, n° de sécurité sociale…) : afficher sa raison, sinon la famille réessaie en boucle
     if (error) { setErr(error.hint === 'dk_message_interdit' && error.message ? error.message : 'Le message n’est pas parti. Réessayez.'); return false; }
+    enAttente.current = null;
     if (data) setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]));
     return true;
   };

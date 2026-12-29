@@ -126,14 +126,23 @@ self.addEventListener('push', (e) => {
   e.waitUntil(self.registration.showNotification(d.titre || 'Diémé Kunda', options)
     .catch(() => self.registration.showNotification(d.titre || 'Diémé Kunda', { body: d.corps || '', icon: '/img/icon-192.png', tag: d.tag, data: { url: d.url || '/espace' }, lang: 'fr' })));
 });
+// Lot M (messagerie_defauts) : toucher la notification la marque lue dans la cloche, sinon le fil reste « non lu »
+// et les messages suivants se regroupent sans sonner. Appel à notre propre site (même origine, cookie de session de
+// la personne) : /api/notifications/lue ne marque que SES notifications. L'étiquette « dk-<id> » donne le numéro.
+function marquerLue(tag) {
+  const m = /^dk-(\d{1,18})$/.exec(tag || '');
+  if (!m) return Promise.resolve();
+  return fetch('/api/notifications/lue', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: Number(m[1]) }) }).catch(() => null);
+}
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   // Jamais de lien vers un autre site depuis une notification
   let u = new URL((e.notification.data && e.notification.data.url) || '/espace', self.location.origin);
   if (u.origin !== self.location.origin) u = new URL('/espace', self.location.origin);
   const url = u.href;
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((fen) => {
+  e.waitUntil(Promise.all([marquerLue(e.notification.tag), self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((fen) => {
     for (const f of fen) { if (f.url.startsWith(self.location.origin) && 'focus' in f) { f.navigate(url); return f.focus(); } }
     return self.clients.openWindow(url);
-  }));
+  })]));
 });

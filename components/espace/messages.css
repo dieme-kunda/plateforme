@@ -110,3 +110,12 @@
 .msg-champ textarea { min-height: 72px; }
 /* La vue animée (transform) servirait de cadre au fil fixe : pas d'animation quand une conversation est ouverte */
 .es-vue:has(.msg-fil-ecran) { animation: none; }
+
+/* Lot M (messagerie_defauts) : liens et numéros cliquables dans les bulles, domaine du site extérieur montré en clair */
+.msg-lien { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.msg-bulle.recu .msg-lien { color: var(--nuit); }
+.msg-lien:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 2px; }
+.msg-lien-ext { font-size: var(--t-meta); text-decoration: none; display: inline-block; opacity: .8; overflow-wrap: anywhere; }
+/* Vérification : un caractère d'inversion (U+202E) écrit avant ou dans un lien ne retourne pas le domaine montré en clair */
+.msg-lien, .msg-lien-ext { unicode-bidi: isolate; direction: ltr; }
+.msg-sig-aide { margin: -6px 0 0; font-size: var(--t-meta); color: var(--encre-2, #4a4a4a); line-height: 1.4; }

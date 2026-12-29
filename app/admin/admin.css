@@ -1111,3 +1111,10 @@ html .ad .forum .feuille .btn.o { background: var(--blanc); border-color: var(--
 .ad .rg-inter input[type=checkbox]:checked { background: var(--riziere); }
 .ad .rg-inter input[type=checkbox]:checked::after { transform: translateX(20px); }
 .ad .rg-inter input[type=checkbox]:focus-visible { outline: 3px solid var(--bronze); outline-offset: 2px; }
+
+/* Lot M (messagerie_defauts) : messages signalés */
+.ad-signalement { align-items: flex-start; }
+.ad-signalement.prioritaire { border-color: var(--laterite, #b5532f); box-shadow: inset 4px 0 0 var(--laterite, #b5532f); }
+.ad-extrait { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 18px; margin: 6px 0; }
+.ad-sig-actions { flex: 1 1 260px; justify-content: flex-end; align-items: flex-end; }
+.ad-sig-motif { display: grid; gap: 6px; width: 100%; font-size: 17px; }
