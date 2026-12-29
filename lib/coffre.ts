@@ -67,7 +67,17 @@ export function reperer(texte: string, ibanMaison = ''): Repere[] {
   for (const m of t.matchAll(new RegExp(`(^|\\D)(\\d(?:${SEP}{0,4}[\\dAB]){11,22})(?!\\d)`, 'gi'))) {
     if (m[1] === '+') continue;   // (vérification 3, I1) juste après « + » : un téléphone (indicatif), ni carte ni n° de sécurité sociale
     const brut = m[2].replace(/[^0-9AB]/gi, '').toUpperCase();
-    if (brut.length === 23 && /^\d+$/.test(brut)) {
+    const bornes = new Map<number, number>();   // nombre de chiffres -> fin du groupe dans m[2]
+    let n = 0;
+    for (let i = 0; i < m[2].length; i++) {
+      if (/[0-9AB]/i.test(m[2][i])) { n++; if (i + 1 < m[2].length && new RegExp(SEP).test(m[2][i + 1])) bornes.set(n, i + 1); }
+    }
+    bornes.set(n, m[2].length);
+    const fin = (m.index ?? 0) + m[1].length + m[2].length;
+    const suite = new RegExp(`^${SEP}{1,4}\\d`).test(t.slice(fin, fin + 6));
+    const groupes = (l: number) => { const g: number[] = []; let p = 0; for (const b of [...bornes.keys()].sort((a, c) => a - c)) if (b <= l) { g.push(b - p); p = b; } return g.join('-'); };
+    // (vérification finale, m1) un RIB s'écrit en un bloc ou en 5-5-11-2 : deux téléphones accolés n'en sont pas un
+    if (brut.length === 23 && /^\d+$/.test(brut) && ['23', '5-5-11-2'].includes(groupes(23))) {
       const ok = (89 * Number(brut.slice(0, 5)) + 15 * Number(brut.slice(5, 10)) + 3 * Number(brut.slice(10, 21)) + Number(brut.slice(21))) % 97 === 0;
       if (ok) { out.push({ genre: 'rib', valeur: brut, brut: m[2] }); continue; }
     }
@@ -78,15 +88,6 @@ export function reperer(texte: string, ibanMaison = ''): Repere[] {
     // (vérification 3, I1) le début doit être GROUPÉ comme le numéro qu'il prétend être (n° de sécurité sociale en un bloc, en
     // 1-2-2-2-3-3(-2) ou 13 + 2 ; carte en un bloc, en groupes de 4, en 4-6-5 ou 4-6-4), et une carte n'est suivie que de 7
     // chiffres au plus (date, cryptogramme). Deux téléphones côte à côte ne sont donc pas une carte.
-    const bornes = new Map<number, number>();   // nombre de chiffres -> fin du groupe dans m[2]
-    let n = 0;
-    for (let i = 0; i < m[2].length; i++) {
-      if (/[0-9AB]/i.test(m[2][i])) { n++; if (i + 1 < m[2].length && new RegExp(SEP).test(m[2][i + 1])) bornes.set(n, i + 1); }
-    }
-    bornes.set(n, m[2].length);
-    const fin = (m.index ?? 0) + m[1].length + m[2].length;
-    const suite = new RegExp(`^${SEP}{1,4}\\d`).test(t.slice(fin, fin + 6));
-    const groupes = (l: number) => { const g: number[] = []; let p = 0; for (const b of [...bornes.keys()].sort((a, c) => a - c)) if (b <= l) { g.push(b - p); p = b; } return g.join('-'); };
     const essai = (l: number) => (l < brut.length && bornes.has(l) ? brut.slice(0, l) : null);
     let trouve: Repere | null = null;
     for (const l of [15, 13]) {
