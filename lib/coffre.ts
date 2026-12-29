@@ -65,6 +65,7 @@ export function reperer(texte: string, ibanMaison = ''): Repere[] {
   }
   // Suites de chiffres
   for (const m of t.matchAll(new RegExp(`(^|\\D)(\\d(?:${SEP}{0,4}[\\dAB]){11,22})(?!\\d)`, 'gi'))) {
+    if (m[1] === '+') continue;   // (vérification 3, I1) juste après « + » : un téléphone (indicatif), ni carte ni n° de sécurité sociale
     const brut = m[2].replace(/[^0-9AB]/gi, '').toUpperCase();
     if (brut.length === 23 && /^\d+$/.test(brut)) {
       const ok = (89 * Number(brut.slice(0, 5)) + 15 * Number(brut.slice(5, 10)) + 3 * Number(brut.slice(10, 21)) + Number(brut.slice(21))) % 97 === 0;
@@ -74,15 +75,31 @@ export function reperer(texte: string, ibanMaison = ''): Repere[] {
     if (carteOk(brut)) { out.push({ genre: 'carte', valeur: brut, brut: m[2] }); continue; }
     // (vérification 2, E1) la suite entière n'est rien : essayer les débuts qui finissent à une frontière de groupe (carte suivie
     // de la date d'expiration ou du cryptogramme, n° de sécurité sociale suivi d'un téléphone). Même ordre que la base.
+    // (vérification 3, I1) le début doit être GROUPÉ comme le numéro qu'il prétend être (n° de sécurité sociale en un bloc, en
+    // 1-2-2-2-3-3(-2) ou 13 + 2 ; carte en un bloc, en groupes de 4, en 4-6-5 ou 4-6-4), et une carte n'est suivie que de 7
+    // chiffres au plus (date, cryptogramme). Deux téléphones côte à côte ne sont donc pas une carte.
     const bornes = new Map<number, number>();   // nombre de chiffres -> fin du groupe dans m[2]
     let n = 0;
     for (let i = 0; i < m[2].length; i++) {
       if (/[0-9AB]/i.test(m[2][i])) { n++; if (i + 1 < m[2].length && new RegExp(SEP).test(m[2][i + 1])) bornes.set(n, i + 1); }
     }
+    bornes.set(n, m[2].length);
+    const fin = (m.index ?? 0) + m[1].length + m[2].length;
+    const suite = new RegExp(`^${SEP}{1,4}\\d`).test(t.slice(fin, fin + 6));
+    const groupes = (l: number) => { const g: number[] = []; let p = 0; for (const b of [...bornes.keys()].sort((a, c) => a - c)) if (b <= l) { g.push(b - p); p = b; } return g.join('-'); };
     const essai = (l: number) => (l < brut.length && bornes.has(l) ? brut.slice(0, l) : null);
     let trouve: Repere | null = null;
-    for (const l of [15, 13]) { const v = essai(l); if (!trouve && v && nirOk(v)) trouve = { genre: 'nir', valeur: v, brut: m[2].slice(0, bornes.get(l)) }; }
-    for (let l = 19; l >= 13 && !trouve; l--) { const v = essai(l); if (v && carteOk(v)) trouve = { genre: 'carte', valeur: v, brut: m[2].slice(0, bornes.get(l)) }; }
+    for (const l of [15, 13]) {
+      const v = essai(l);
+      if (!trouve && v && nirOk(v) && [String(l), '1-2-2-2-3-3', '1-2-2-2-3-3-2', '13-2'].includes(groupes(l))) trouve = { genre: 'nir', valeur: v, brut: m[2].slice(0, bornes.get(l)) };
+    }
+    for (let l = 19; l >= 13 && !trouve && !suite; l--) {
+      const v = essai(l);
+      if (!v || brut.length - l > 7 || !carteOk(v)) continue;
+      const g = groupes(l).split('-').map(Number);
+      const okGroupes = g.length === 1 || ['4-6-5', '4-6-4'].includes(g.join('-')) || (g[g.length - 1] >= 1 && g[g.length - 1] <= 4 && g.slice(0, -1).every((x) => x === 4));
+      if (okGroupes) trouve = { genre: 'carte', valeur: v, brut: m[2].slice(0, bornes.get(l)) };
+    }
     if (trouve) out.push(trouve);
   }
   return out;
@@ -113,6 +130,9 @@ export function dotMontantPassage(texte: string): string | null {
   const ANNONCES = ['sera', 'est', 'serait', 'vaut', 'fait', 'fera', 'montant', 'somme', 'etait'];
   const UNITES = ['personnes', 'personne', 'invites', 'invitees', 'convives', 'gens', 'km', 'kilometres', 'metres', 'm', 'm2', 'ans', 'an', 'places', 'minutes', 'min', 'jours', 'mois', 'familles', 'enfants', 'chaises', 'tables', 'kg', 'grammes', 'litres', 'pages', 'heures', 'h', 'eme', 'e', 'er', 'ere'];
   const PREFIXES = ['salle', 'appartement', 'appart', 'appt', 'apt', 'porte', 'bus', 'code', 'n', 'no', 'num', 'numero', 'ligne', 'chambre', 'bureau', 'etage', 'batiment', 'bat', 'lot', 'escalier', 'tram', 'metro', 'rn', 'rd', 'route', 'boite', 'bp', 'cs', 'vol', 'train', 'quai', 'voie', 'digicode', 'interphone', 'poste', 'tel', 'telephone', 'dossier', 'reference', 'ref', 'km'];
+  // (vérification 3) un montant qui chiffre AUTRE CHOSE (« facture de 150 euros pour la salle de la dot ») ne compte pas
+  const FRAIS = ['facture', 'factures', 'loyer', 'location', 'salle', 'traiteur', 'repas', 'billet', 'billets', 'transport', 'transports', 'robe', 'tenue', 'tenues', 'essence', 'taxi', 'avion', 'hotel', 'nourriture', 'boissons', 'musique', 'dj', 'photographe', 'decoration', 'courses', 'cadeau', 'cadeaux', 'bus', 'train'];
+  const autreFrais = (i: number, j: number) => m.slice(Math.min(i, j) + 1, Math.max(i, j)).some((x) => FRAIS.includes(x)) || m.slice(Math.max(i - 3, 0), i).some((x) => FRAIS.includes(x));
   const dots = m.flatMap((w, i) => (w === 'dot' ? [i] : []));   // « dots » (polka dots) ne compte pas
   if (!dots.length) return null;
   const estNombre = (w: string) => /^\d+$/.test(w);
@@ -121,7 +141,7 @@ export function dotMontantPassage(texte: string): string | null {
     const fort = MONNAIES.includes(w) || (ARGOT.includes(w) && (estNombre(prev) || NOMBRES.test(prev)))
       || (w === 'f' && (estNombre(prev) || NOMBRES.test(prev) || ['mille', 'million', 'millions'].includes(prev)))
       || ((w === 'cent' || w === 'cents') && (NOMBRES.test(prev) || estNombre(prev)));
-    if (fort && dots.some((j) => Math.abs(i - j) <= 8)) return estNombre(prev) ? prev : (w === '€' || w === '$' ? prev || w : w);
+    if (fort && dots.some((j) => Math.abs(i - j) <= 8 && !autreFrais(i, j))) return estNombre(prev) ? prev : (w === '€' || w === '$' ? prev || w : w);
     if (/^\d{3,}$/.test(w) && !UNITES.includes(suiv) && !PREFIXES.includes(prev) && !(PREFIXES.includes(prev2) && ANNONCES.includes(prev))) {
       if (dots.some((j) => j < i && i - j <= 4 && m.slice(j + 1, i).every((x) => LIENS.includes(x)))) return w;
       if (ANNONCES.includes(prev)) return w;

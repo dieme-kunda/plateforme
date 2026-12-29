@@ -61,7 +61,15 @@ export async function POST(req: Request) {
   const r = await envoyerBrevo(m, pieces);
   if (r.ok) {
     await resultat({ p_ok: true, p_id_fournisseur: r.id });
-    if (admin && (m.pieces ?? []).some((p) => (p as { coffre?: boolean }).coffre)) await admin.rpc('coffre_noter_envoi', { p_message: message });
+    if (admin && (m.pieces ?? []).some((p) => (p as { coffre?: boolean }).coffre)) {
+      // (vérification 3) l'envoi d'une pièce du coffre DOIT être au journal de la famille : un second essai, puis on le dit
+      let { error: ej } = await admin.rpc('coffre_noter_envoi', { p_message: message });
+      if (ej) ({ error: ej } = await admin.rpc('coffre_noter_envoi', { p_message: message }));
+      if (ej) {
+        console.error('coffre_noter_envoi', message, ej.message);
+        return reponse({ statut: 'envoye', avertissement: 'Le courrier est parti, mais l’envoi de la pièce protégée n’a pas pu être noté au journal de la famille. Prévenez la direction du pôle.' });
+      }
+    }
     return reponse({ statut: 'envoye' });
   }
   await resultat({ p_ok: false, p_erreur: r.erreur });

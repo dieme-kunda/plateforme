@@ -88,7 +88,7 @@ export default function EcrireService({ fil, ouverte, fermer, fait, prenom, depa
     setErr(''); setEnCours(true);
     const c = await sb.rpc('courrier_confirmer', { p_message: recap.id });
     if (c.error) { setEnCours(false); setErr(erreurCourrier(c.error)); return; }
-    let r: { statut?: string; message?: string } = {};
+    let r: { statut?: string; message?: string; avertissement?: string } = {};
     try {
       const rep = await fetch('/api/courrier/envoyer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: recap.id }) });
       r = await rep.json().catch(() => ({}));
@@ -98,7 +98,10 @@ export default function EcrireService({ fil, ouverte, fermer, fait, prenom, depa
       r = { statut: 'echec', message: 'Pas de réseau : rien n’est parti. Réessayez depuis le fil.' };
     }
     setEnCours(false);
-    if (r.statut === 'envoye') { toast(`Message envoyé à ${recap.a_nom}.`); fait(); fermer(); return; }
+    if (r.statut === 'envoye') {
+      toast(r.avertissement ? `Message envoyé à ${recap.a_nom}. ${r.avertissement}` : `Message envoyé à ${recap.a_nom}.`, r.avertissement ? { type: 'err', duree: 10000 } : undefined);
+      fait(); fermer(); return;
+    }
     if (r.statut === 'brouillon') { toast('L’envoi d’e-mails n’est pas encore branché : message gardé en brouillon.', { type: 'err', duree: 8000 }); fait(); fermer(); return; }
     setErr(r.message || 'L’envoi a échoué. Le message est gardé : vous pouvez réessayer depuis le fil.');
     fait();

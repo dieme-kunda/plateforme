@@ -440,7 +440,9 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             <div className="ad-qui"><div><b>Référent</b><span>{referent ? nomDe(referent) : 'Personne pour le moment'}</span></div></div>
             {peutTraiter ? <>
             <div className="ad-barre">
-              {d.referent_id !== moi.id && <button className="btn" onClick={() => maj({ referent_id: moi.id, ...(statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Vous êtes référent de cette demande.')}>Je m’en occupe</button>}
+              {/* (coffre, vérification 3) quand quelqu'un suit déjà la demande, seule la direction du pôle la reprend (même règle en base) */}
+              {d.referent_id !== moi.id && (!d.referent_id || dirigePole) && !['resolue', 'close'].includes(statut) && <button className="btn" onClick={() => maj({ referent_id: moi.id, ...(statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Vous êtes référent de cette demande.')}>Je m’en occupe</button>}
+              {d.referent_id && d.referent_id !== moi.id && !dirigePole && <p className="muted" style={{ margin: 0 }}>{nomDe(d.referent_id)} suit cette demande : pour la reprendre, demandez à la direction du pôle de vous la confier.</p>}
               {peutAttribuer && <label className="champ"><span>Attribuer à…</span>
                 <select className="input" value={choixRef ?? d.referent_id ?? ''} onChange={(e) => setChoixRef(e.target.value)}>
                   <option value="">Personne</option>
