@@ -211,12 +211,10 @@ function PayerPourUnProche({ p }: { p: R }) {
   const [actif, setActif] = useState<{ actif: boolean; test?: boolean } | null>(null);
   const [envoi, setEnvoi] = useState('');
   const [err, setErr] = useState('');
-  const [faits, setFaits] = useState<R[]>([]);
+  // La liste de ce qui a été réglé pour les proches est affichée plus haut (« Ce que j’ai réglé pour mes proches », reçus) : pas de doublon ici.
   useEffect(() => {
     fetch('/api/paiement').then((r) => r.json()).then(setActif).catch(() => setActif({ actif: false }));
-    sb.from('paiements_en_ligne').select('id, objet, montant, echeances, numero_recu, pour_libelle, paye_le').eq('payeur_id', p.id).eq('statut', 'paye')
-      .order('paye_le', { ascending: false }).limit(20).then(({ data }) => setFaits(data ?? []));
-  }, [sb, p.id]);
+  }, []);
   const chercher = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setProche(null);
     if (!numero.trim() || !nom.trim()) { setErr('Indiquez son numéro de membre et son nom de famille, tels qu’écrits sur sa carte.'); return; }
@@ -286,12 +284,6 @@ function PayerPourUnProche({ p }: { p: R }) {
         )}
         {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
       </>)}
-      {faits.length > 0 && (
-        <div className="es-proche-h">
-          <span className="es-lab">Ce que j’ai payé pour mes proches</span>
-          {faits.map((f) => <p key={f.id} style={{ margin: 0 }}>{f.pour_libelle} · {f.objet === 'carte' ? 'carte' : f.echeances > 1 ? 'cotisation chaque mois' : 'cotisation'} · {eurs(f.montant)}{f.echeances > 1 ? '/mois' : ''}{f.numero_recu ? ` · reçu ${f.numero_recu}` : ''} · {fmtDate(f.paye_le, { dateStyle: 'medium' })}</p>)}
-        </div>
-      )}
     </section>
   );
 }
