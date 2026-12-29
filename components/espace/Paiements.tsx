@@ -190,8 +190,12 @@ function PayerPourUnProche({ p }: { p: R }) {
     setEnvoi('chercher');
     const { data, error } = await sb.rpc('trouver_proche', { p_numero: numero.trim(), p_nom: nom.trim() });
     setEnvoi('');
-    if (error) { setErr(/numéro|propre|Connectez/.test(error.message) ? error.message : 'La recherche n’a pas fonctionné. Réessayez dans un instant.'); return; }
-    setProche(data as R);
+    // Messages écrits pour les familles : exception (limite d'essais, ancienne version) ou { erreur } (personne non trouvée)
+    if (error) { setErr(error.code === 'P0001' ? error.message : 'La recherche n’a pas fonctionné. Réessayez dans un instant.'); return; }
+    const d = (data ?? null) as R | null;
+    if (!d || typeof d.erreur === 'string' || !d.prenom) { setErr(d?.erreur ?? 'La recherche n’a pas fonctionné. Réessayez dans un instant.'); return; }
+    if (d.numero) setNumero(String(d.numero));   // numéro tapé court (« 61 ») : on affiche le numéro complet
+    setProche(d);
   };
   const payer = async (pour: 'carte' | 'cotisation_mensuelle', echeances = 1) => {
     setErr(''); setEnvoi(`${pour}-${echeances}`);
@@ -204,11 +208,22 @@ function PayerPourUnProche({ p }: { p: R }) {
     } catch { setErr('Pas de réseau. Réessayez dans un instant.'); setEnvoi(''); }
   };
   const eurs = (n: any) => `${Number(n ?? 0).toLocaleString('fr-FR')} €`;
-  const qui = proche ? `${proche.prenom} ${proche.initiale}.` : '';
+  const qui = proche ? `${proche.prenom}${proche.initiale ? ` ${proche.initiale}.` : ''}` : '';
+  // Ce que la base renvoie dépend du lien de famille : un proche lié voit ce qui est à régler (carte, cotisation), sans date ;
+  // quelqu'un d'autre voit seulement « carte à régler ». Les champs absents ne s'affichent pas.
+  const lie = proche?.lien !== false;
+  const carteARegler = !!proche && (proche.carte_a_regler ?? !proche.carte_valide) === true;
+  const cotisPossible = !!proche && lie && (proche.cotisation_possible ?? proche.carte_valide) === true && proche.tarif_cotisation != null;
+  const cotisARegler = !!proche && (proche.cotisation_a_regler ?? !(proche.cotisation_jusquau && proche.cotisation_jusquau >= auj())) === true;
+  const bloque = !!proche && lie && (proche.suspendue === true || proche.charte === false);
+  const etatProche = !proche ? '' : proche.suspendue === true ? 'Carte suspendue : voir avec le bureau.'
+    : proche.charte === false ? 'N’a pas encore signé la charte : l’accueil peut l’aider.'
+    : !lie ? (carteARegler ? 'Sa carte est à régler.' : 'Rien à régler en ligne pour sa carte. Pour une question, voyez la trésorerie.')
+    : `${carteARegler ? (cotisPossible ? 'Carte à renouveler.' : 'Carte à régler.') : 'Carte réglée.'}${cotisPossible ? (cotisARegler ? ' Cotisation à régler.' : ' Cotisation à jour.') : ''}`;
   return (
     <section className="panneau es-proche" aria-labelledby="t-proche">
       <h3 id="t-proche">Payer pour un proche</h3>
-      <p style={{ margin: 0 }}>Réglez la carte ou la cotisation de votre père, de votre mère, d’un oncle ou d’une tante. Le reçu et la carte sont à son nom.</p>
+      <p style={{ margin: 0 }}>Réglez la carte d’un membre de la famille (un oncle, une tante, un neveu…), ou la cotisation d’un proche de votre foyer, de votre conjoint, de vos parents, enfants, frères et sœurs ou grands-parents. Le reçu et la carte sont à son nom.</p>
       {!ouvert ? <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Payer pour un proche</button> : (<>
         <PucesFamille titre="Mes proches déjà membres : une touche remplit son numéro et son nom" choisi={null} filtre={adulteMembre}
           onChoisir={(x) => { setNumero(x.numero_membre); setNom(x.nom ?? ''); setProche(null); setErr(''); }} />
@@ -223,17 +238,16 @@ function PayerPourUnProche({ p }: { p: R }) {
         {proche && (
           <div className="es-proche-r" role="status">
             <b>{qui}</b>
-            <span>{proche.suspendue ? 'Carte suspendue : voir avec le bureau.' : !proche.charte ? 'N’a pas encore signé la charte : l’accueil peut l’aider.'
-              : proche.carte_valide ? `Carte active jusqu’au ${fmtDate(proche.carte_jusquau, { dateStyle: 'long' })}.${proche.cotisation_jusquau && proche.cotisation_jusquau >= auj() ? ` Cotisation réglée jusqu’au ${fmtDate(proche.cotisation_jusquau, { dateStyle: 'long' })}.` : ''}`
-              : 'Carte pas encore active.'}</span>
+            <span>{etatProche}</span>
+            {!lie && <p className="small muted" style={{ margin: 0 }}>Sa cotisation se règle en ligne seulement par un proche de sa famille (même foyer, conjoint, parent, enfant, frère ou sœur, grand-parent), ou auprès de la trésorerie.</p>}
             {!actif?.actif ? <p className="small muted" style={{ margin: 0 }}>Le paiement en ligne n’est pas encore ouvert : réglez au forum ou auprès de la trésorerie, en donnant son numéro.</p>
-              : proche.charte && !proche.suspendue && (
+              : !bloque && (carteARegler || cotisPossible) && (
               <div className="es-proche-b">
-                {!proche.carte_valide && <button className="btn" disabled={!!envoi} onClick={() => payer('carte')}>{envoi === 'carte-1' ? 'Ouverture…' : `Payer sa carte (${eurs(proche.tarif_carte)}, valable jusqu’au 31/12/${finCarte().slice(0, 4)})`}</button>}
-                {proche.carte_valide && <button className="btn" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle')}>{envoi === 'cotisation_mensuelle-1' ? 'Ouverture…' : `Payer un mois de cotisation (${eurs(proche.tarif_cotisation)})`}</button>}
-                {proche.carte_valide && !proche.plan_actif && <button className="btn o" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle', 12)}>{envoi === 'cotisation_mensuelle-12' ? 'Ouverture…' : `Sa cotisation chaque mois sur ma carte (${eurs(proche.tarif_cotisation)} par mois, jusqu’en décembre)`}</button>}
-                {proche.plan_actif && <p className="small" style={{ margin: 0 }}>Sa cotisation par carte est déjà en place.</p>}
-                <p className="small muted" style={{ margin: 0 }}>Paiement sécurisé par HelloAsso, avec votre carte bancaire.{proche.senior ? ' Tarif senior appliqué.' : ''}{actif.test ? ' (Mode test : aucun débit réel.)' : ''}</p>
+                {carteARegler && proche.tarif_carte != null && <button className="btn" disabled={!!envoi} onClick={() => payer('carte')}>{envoi === 'carte-1' ? 'Ouverture…' : `Payer sa carte (${eurs(proche.tarif_carte)}, valable jusqu’au 31/12/${finCarte().slice(0, 4)})`}</button>}
+                {cotisPossible && <button className="btn" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle')}>{envoi === 'cotisation_mensuelle-1' ? 'Ouverture…' : `Payer un mois de cotisation (${eurs(proche.tarif_cotisation)})`}</button>}
+                {cotisPossible && !proche.plan_actif && <button className="btn o" disabled={!!envoi} onClick={() => payer('cotisation_mensuelle', 12)}>{envoi === 'cotisation_mensuelle-12' ? 'Ouverture…' : `Sa cotisation chaque mois sur ma carte (${eurs(proche.tarif_cotisation)} par mois, jusqu’en décembre)`}</button>}
+                {cotisPossible && proche.plan_actif === true && <p className="small" style={{ margin: 0 }}>Sa cotisation par carte est déjà en place.</p>}
+                <p className="small muted" style={{ margin: 0 }}>Paiement sécurisé par HelloAsso, avec votre carte bancaire.{actif.test ? ' (Mode test : aucun débit réel.)' : ''}</p>
               </div>)}
           </div>
         )}
