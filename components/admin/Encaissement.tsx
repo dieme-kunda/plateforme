@@ -13,9 +13,10 @@ import { ageDe, peutEtreSenior, useAgeSenior } from '@/lib/remise';
 import { Feuille, Ico, correspond, erreurReseau, etatCarte, eur, exporterCsv, initiales, messageErreur, nomDe, copier, vibrer, useAdmin, type R } from './outils';
 import { CLE_REFUS, envoyerCarnet, lireCarnet, lireLS, ecrireLS, noterAuCarnet, useCarnet, useReglagesCaisse, type Article } from './forumOutils';
 import { evenementParDefaut, useEvenements } from './Forum';
+import { encaisserEnUnGeste } from './finances/encaissementLot';
 
 type Ligne = { objet: 'carte' | 'cotisation_mensuelle' | 'cotisation_senior' | 'don' | 'service'; montant: number; numero?: string; libelle?: string };
-type Recu = { nom: string; lignes: Ligne[]; moyen: string; le: string; telephone?: string; parSansCompte?: boolean; carnet?: string };
+type Recu = { nom: string; lignes: Ligne[]; moyen: string; le: string; telephone?: string; parSansCompte?: boolean; carnet?: string; aJour?: string | null };
 type Moyen = 'especes' | 'cheque' | 'virement' | 'carte_bancaire';
 
 // Recherche d'un membre (nom, téléphone, numéro, ville, village). Sans la liste des membres (chargé de mission
@@ -154,6 +155,24 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
   const valider = async () => {
     if (!pret) return;
     setEnvoi(true); setErr('');
+    // tresorerie (P20-4) : tout le geste en une fois (tout ou rien) ; sans encaisser_lot en base, ligne par ligne comme avant
+    try {
+      const ref1 = moyen !== 'especes' ? reference.trim() : '';
+      const g = await encaisserEnUnGeste(sb, { profil: sansCompte ? null : membre!.id, lignes, moyen, note: sansCompte ? payeur.trim() : null,
+        reference: ref1 || null, payePar: !sansCompte && parAutre && payePar ? payePar.id : null });
+      if (g.fait) {
+        vibrer(60);
+        setRecu({ nom: sansCompte ? payeur.trim() : `${nomDe(membre)}${parAutre && payePar ? ` (réglé par ${nomDe(payePar)})` : ''}`, lignes: lignes.map((l, i) => ({ ...l, numero: g.numeros[i] })),
+          moyen, le: new Date().toISOString(), telephone: membre?.telephone, parSansCompte: sansCompte, aJour: cotis ? g.aJour : null });
+        setEnvoi(false); rechargerMembres(); return;
+      }
+      if (g.annule) { setEnvoi(false); setErr('Rien n’a été encaissé.'); return; }
+      if (!g.absente) throw g.erreur;
+    } catch (e) {
+      setEnvoi(false);
+      if (erreurReseau(e)) { setHorsLigne(true); return; }
+      setErr(messageErreur(e)); return;
+    }
     const faits: Ligne[] = [];
     try {
       for (const l of lignes) {
@@ -333,7 +352,7 @@ export function EcranRecu({ recu, avertissement, parQui, fermer, encore }: { rec
   const [copie, setCopie] = useState(false);
   const total = recu.lignes.reduce((s, l) => s + l.montant, 0);
   const numeros = recu.lignes.map((l) => l.numero).filter(Boolean) as string[];
-  const texte = `Diémé Kunda — ${recu.carnet ? `carnet ${recu.carnet} (reçu établi au retour du réseau)` : `reçu ${numeros.join(', ')}`}\n${recu.nom}\n${groupe(recu.lignes).map(([o, n, m]) => `${o}${n > 1 ? ` × ${n}` : ''} : ${eur(m)}`).join('\n')}\nTotal : ${eur(total)} (${libMoyen(recu.moyen)})\nLe ${fmtDate(recu.le, { dateStyle: 'long', timeStyle: 'short' })}. Merci !`;
+  const texte = `Diémé Kunda — ${recu.carnet ? `carnet ${recu.carnet} (reçu établi au retour du réseau)` : `reçu ${numeros.join(', ')}`}\n${recu.nom}\n${groupe(recu.lignes).map(([o, n, m]) => `${o}${n > 1 ? ` × ${n}` : ''} : ${eur(m)}`).join('\n')}\nTotal : ${eur(total)} (${libMoyen(recu.moyen)})${recu.aJour ? `\nCotisation à jour jusqu’au ${fmtDate(recu.aJour, { dateStyle: 'long' })}` : ''}\nLe ${fmtDate(recu.le, { dateStyle: 'long', timeStyle: 'short' })}. Merci !`;
   const sms = recu.telephone ? `sms:${recu.telephone.replace(/\s/g, '')}?&body=${encodeURIComponent(texte)}` : null;
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
@@ -352,6 +371,7 @@ export function EcranRecu({ recu, avertissement, parQui, fermer, encore }: { rec
           <li><span>Moyen</span><b>{libMoyen(recu.moyen)}</b></li>
           <li><span>Encaissé par</span><b>{parQui}</b></li>
           <li><span>Le</span><b>{fmtDate(recu.le, { dateStyle: 'medium', timeStyle: 'short' })}</b></li>
+          {recu.aJour && <li><span>Cotisation à jour jusqu’au</span><b>{fmtDate(recu.aJour, { dateStyle: 'long' })}</b></li>}
         </ul>
         {numeros.length > 1 && <p className="small">Reçus : {numeros.join(', ')}</p>}
         {avertissement && <p className="erreur" role="alert">{avertissement}</p>}

@@ -32,20 +32,34 @@ function ADeposer() {
   // Sorties d'espèces à déduire de l'enveloppe : remboursements en espèces et dépenses validées payées en espèces, pas encore déduits
   const [sorties, setSorties] = useState<R[]>([]);
   const charger = useCallback(async () => {
-    const [a, b, c] = await Promise.all([
+    const [a, b, c, av] = await Promise.all([
       toutesLesLignes((de, f) => sb.from('paiements').select('*').eq('sens', 'encaissement').in('moyen', ['especes', 'cheque'])
         .is('depose_en_banque_le', null).order('created_at').order('id').range(de, f)),
       sb.from('paiements').select('*').eq('sens', 'remboursement').eq('moyen', 'especes').is('depose_en_banque_le', null).order('created_at').limit(1000),
       sb.from('depenses').select('*').eq('moyen', 'especes').is('depot_id', null).not('valide_le', 'is', null).is('annule_le', null).order('date_depense').limit(1000),
+      // tresorerie (P20-1) : remboursements du prêt du Fonds d'avenir reçus en espèces ou par chèque (sans nom : quittance et dossier)
+      sb.rpc('remboursements_avenir_a_deposer'),
     ]);
     if (a.error) { setErr(messageErreur(a.error)); return; }
-    setErr(''); setListe((a.data as R[]) ?? []);
+    const remb = (av.error ? [] : ((av.data as R[]) ?? [])).map((x) => ({ id: x.id, montant: x.montant, moyen: x.moyen, created_at: `${x.date_paiement}T12:00:00`,
+      payeur_nom: `Fonds d’avenir ${x.dossier ?? ''}`, numero_recu: x.quittance, encaisse_par: x.encaisse_par, _type: 'av' }));
+    setErr(''); setListe([...((a.data as R[]) ?? []), ...remb]);
     // (b, c en erreur = base pas encore à jour : aucune sortie à déduire)
     setSorties([...((b.data as R[]) ?? []).map((x) => ({ ...x, _type: 'remb' })),
       ...((c.error ? [] : (c.data as R[]) ?? [])).map((x) => ({ ...x, _type: 'dep', created_at: `${x.date_depense}T12:00:00` }))]);
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
   const duMoyen = useMemo(() => (liste ?? []).filter((x) => x.moyen === moyen), [liste, moyen]);
+  // tresorerie (P20-5) : un chèque qui paie plusieurs mois = UNE ligne au bordereau (même geste d'encaissement, ou même n° de
+  // chèque du même membre le même jour pour les reçus d'avant)
+  const groupes = useMemo(() => {
+    const m = new Map<string, R[]>();
+    for (const x of duMoyen) {
+      const k = moyen !== 'cheque' || x._type === 'av' ? x.id : x.lot_id ?? (x.reference ? `${x.profil_id ?? x.payeur_nom}|${x.reference}|${jourDe(x.created_at)}` : x.id);
+      m.set(k, [...(m.get(k) ?? []), x]);
+    }
+    return [...m.values()];
+  }, [duMoyen, moyen]);
   const sortiesVues = useMemo(() => (moyen === 'especes' ? sorties : []), [sorties, moyen]);
   useEffect(() => { setChoix(new Set([...duMoyen, ...sortiesVues].map((x) => x.id))); }, [duMoyen, sortiesVues]);
   const nomPar = useNoms(useMemo(() => [...(liste ?? []), ...sorties].map((x) => x.encaisse_par ?? x.saisi_par), [liste, sorties]));
@@ -54,6 +68,7 @@ function ADeposer() {
   const selSorties = sortiesVues.filter((x) => choix.has(x.id));
   const net = Math.round((total(sel) - total(selSorties)) * 100) / 100;
   const esp = (liste ?? []).filter((x) => x.moyen === 'especes'), chq = (liste ?? []).filter((x) => x.moyen === 'cheque');
+  const nbCheques = (l: R[]) => new Set(l.map((x) => x._type === 'av' ? x.id : x.lot_id ?? (x.reference ? `${x.profil_id ?? x.payeur_nom}|${x.reference}|${jourDe(x.created_at)}` : x.id))).size;
   const espNet = Math.round((total(esp) - total(sorties)) * 100) / 100;
   const anc = duMoyen[0] ? Math.floor((Date.now() - +new Date(duMoyen[0].created_at)) / 864e5) : 0;
   const basculer = (id: string) => setChoix((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
@@ -64,7 +79,7 @@ function ADeposer() {
       {msg && <p className="succes" role="status">{msg}</p>}
       <div className="tuiles petites" role="group" aria-label="Que déposez-vous ?">
         <button type="button" className="tuile" aria-pressed={moyen === 'especes'} onClick={() => setMoyen('especes')}><b>Espèces · {eur(espNet)}</b><span>{esp.length} reçu(s) en attente{sorties.length ? ` · ${sorties.length} sortie(s) à déduire` : ''}</span></button>
-        <button type="button" className="tuile" aria-pressed={moyen === 'cheque'} onClick={() => setMoyen('cheque')}><b>Chèques · {eur(total(chq))}</b><span>{chq.length} chèque(s) en attente</span></button>
+        <button type="button" className="tuile" aria-pressed={moyen === 'cheque'} onClick={() => setMoyen('cheque')}><b>Chèques · {eur(total(chq))}</b><span>{nbCheques(chq)} chèque(s) en attente</span></button>
       </div>
       <p className="small">Un bordereau par moyen : les espèces et les chèques se déposent séparément.</p>
       {!liste ? (!err && <Chargement />) : !duMoyen.length ? <Vide titre={moyen === 'especes' ? 'Toutes les espèces sont déposées.' : 'Tous les chèques sont déposés.'} /> : (<>
@@ -74,16 +89,15 @@ function ADeposer() {
           <button className="btn o sm" onClick={() => setChoix(new Set())}>Tout décocher</button>
         </div>
         <ul className="ad-liste">
-          {duMoyen.map((x) => (
+          {groupes.map((g) => { const x = g[0]; const coche = g.every((y) => choix.has(y.id)); return (
             <li key={x.id} className="ad-item">
               <label className="coche ad-coche-item">
-                <input type="checkbox" checked={choix.has(x.id)} onChange={() => basculer(x.id)} />
-                <span><b>{x.payeur_nom || '—'}</b> — {libObjet(x.objet)}{x.reference ? ` · n° ${x.reference}` : ''}<br />
-                  <span className="small">{x.numero_recu} · {fmtDate(x.created_at, { dateStyle: 'short', timeStyle: 'short' })} · par {nomPar(x.encaisse_par)}</span></span>
+                <input type="checkbox" checked={coche} onChange={() => setChoix((s) => { const n = new Set(s); g.forEach((y) => (coche ? n.delete(y.id) : n.add(y.id))); return n; })} />
+                <span><b>{x.payeur_nom || '—'}</b> — {x._type === 'av' ? 'Remboursement de prêt' : g.length > 1 ? `${libObjet(x.objet)} × ${g.length}` : libObjet(x.objet)}{x.reference ? ` · n° ${x.reference}` : ''}<br />
+                  <span className="small">{g.map((y) => y.numero_recu).join(', ')} · {fmtDate(x.created_at, { dateStyle: 'short', timeStyle: x._type === 'av' ? undefined : 'short' })} · par {nomPar(x.encaisse_par)}</span></span>
               </label>
-              <b className="ad-montant">{eur(x.montant)}</b>
-            </li>
-          ))}
+              <b className="ad-montant">{eur(total(g))}</b>
+            </li>); })}
         </ul>
         {sortiesVues.length > 0 && (<>
           <h3 className="ad-h2">Sorties d’espèces à déduire</h3>
@@ -104,12 +118,12 @@ function ADeposer() {
         <button className="btn xl" disabled={!sel.length || net <= 0} onClick={() => { setMsg(''); setFeuille(true); }}><Ico n="banque" /> Préparer le bordereau de {eur(net)}</button>
         {sel.length > 0 && net <= 0 && <p className="erreur">Les sorties cochées dépassent les encaissements : rien à déposer.</p>}
       </>)}
-      {feuille && <FeuilleBordereau moyen={moyen} sel={sel} sorties={selSorties} fermer={() => setFeuille(false)} fait={(m) => { setFeuille(false); setMsg(m); charger(); }} />}
+      {feuille && <FeuilleBordereau moyen={moyen} sel={sel} nb={nbCheques(sel)} sorties={selSorties} fermer={() => setFeuille(false)} fait={(m) => { setFeuille(false); setMsg(m); charger(); }} />}
     </div>
   );
 }
 
-function FeuilleBordereau({ moyen, sel, sorties, fermer, fait }: { moyen: 'especes' | 'cheque'; sel: R[]; sorties: R[]; fermer: () => void; fait: (m: string) => void }) {
+function FeuilleBordereau({ moyen, sel, nb, sorties, fermer, fait }: { moyen: 'especes' | 'cheque'; sel: R[]; nb: number; sorties: R[]; fermer: () => void; fait: (m: string) => void }) {
   const sb = createClient();
   const brut = Math.round(sel.reduce((s, x) => s + Number(x.montant), 0) * 100) / 100;
   const deduit = Math.round(sorties.reduce((s, x) => s + Number(x.montant), 0) * 100) / 100;
@@ -140,7 +154,7 @@ function FeuilleBordereau({ moyen, sel, sorties, fermer, fait }: { moyen: 'espec
       pied={<><p className="erreur" role="alert">{err}</p><button className="btn xl plein" disabled={!ok} onClick={valider}>{envoi ? 'Enregistrement…' : `Confirmer le dépôt de ${Number.isFinite(c) ? eur(c) : '…'}`}</button></>}>
       <div className="ad-pile">
         <ul className="ad-detail-total">
-          <li><span>{sel.length} {moyen === 'especes' ? 'reçu(s) en espèces' : 'chèque(s)'}</span><b>{eur(brut)}</b></li>
+          <li><span>{moyen === 'especes' ? `${sel.length} reçu(s) en espèces` : `${nb} chèque(s)${nb !== sel.length ? ` pour ${sel.length} reçus` : ''}`}</span><b>{eur(brut)}</b></li>
           {sorties.length > 0 && <li><span>{sorties.length} sortie(s) d’espèces déduite(s)</span><b>− {eur(deduit)}</b></li>}
           <li className="total"><span>Attendu selon le registre</span><b>{eur(attendu)}</b></li>
         </ul>

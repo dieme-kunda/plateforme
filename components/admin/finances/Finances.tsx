@@ -12,15 +12,22 @@ import Comptabilite from './Comptabilite';
 import AssembleeGenerale from './AssembleeGenerale';
 import HelloAsso from './HelloAsso';
 import Cagnottes from './Cagnottes';
+import Releve from './Releve';
+import EnLigneASuivre from './EnLigneASuivre';
 import { ReglagesBanque } from '../ReglagesTarifs';
 
-export type Onglet = 'tableau' | 'helloasso' | 'cagnottes' | 'registre' | 'depots' | 'depenses' | 'compta' | 'ag';
+// tresorerie (P20-14) : le bloc « Compte bancaire de la maison » (IBAN, BIC) est MASQUÉ en attendant l'arbitrage du président
+// (aucun RIB de l'association stocké). Le composant ReglagesBanque est gardé : passer à true si le président le décide.
+const IBAN_MAISON_VISIBLE = false;
+
+export type Onglet = 'tableau' | 'helloasso' | 'cagnottes' | 'registre' | 'depots' | 'releve' | 'depenses' | 'compta' | 'ag';
 const ONGLETS: [Onglet, string, string][] = [
   ['tableau', 'Tableau de bord', 'graphique'],
   ['helloasso', 'En ligne (HelloAsso)', 'nuage'],
   ['cagnottes', 'Cagnottes', 'rembourser'],
   ['registre', 'Registre', 'recu'],
   ['depots', 'Dépôts & clôtures', 'banque'],
+  ['releve', 'Relevé bancaire', 'balance'],
   ['depenses', 'Dépenses', 'piece'],
   ['compta', 'Comptabilité', 'balance'],
   ['ag', 'Assemblée générale', 'imprimer'],
@@ -51,10 +58,11 @@ export default function Finances({ param }: { param?: string }) {
         ))}
       </nav>
       {onglet === 'tableau' && <TableauFinances vers={vers} />}
-      {onglet === 'helloasso' && <HelloAsso />}
+      {onglet === 'helloasso' && <><EnLigneASuivre /><HelloAsso /></>}
       {onglet === 'cagnottes' && <Cagnottes />}
       {onglet === 'registre' && <Registre recu={sous} vers={vers} />}
-      {onglet === 'depots' && <><Depots /><ReglagesBanque /></>}
+      {onglet === 'depots' && <><Depots />{IBAN_MAISON_VISIBLE && <ReglagesBanque />}</>}
+      {onglet === 'releve' && <Releve />}
       {onglet === 'depenses' && <Depenses key={sous ?? ''} filtre={sous} />}
       {onglet === 'compta' && <Comptabilite />}
       {onglet === 'ag' && <AssembleeGenerale />}

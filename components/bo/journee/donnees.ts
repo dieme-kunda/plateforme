@@ -62,7 +62,9 @@ export function useMaJournee(actif = true): EtatJournee {
  *  tâche d'avant (sauf si sa demande est déjà dans la journée). Les lignes de demandes sont remplacées par la journée ;
  *  les nouveaux inscrits et les propositions à trier ont leur ligne repliée. */
 export const ANCIENNES_GARDEES = new Set(['deces_permanence', 'cagnotte_sortie', 'avenir_depose', 'avenir_vote', 'accompagnement', 'pole_sans_direction',
-  'courrier_a_trier', 'tache_interne']);
+  'courrier_a_trier', 'tache_interne',
+  // tresorerie : l'argent qui attend un accord (dépenses, remboursements, versements du Fonds), dépôts en retard, paiements en ligne
+  'argent_a_valider', 'especes_a_deposer', 'paiement_double', 'paiements_en_ligne']);
 export const ancienneGardee = (l: { type: string; demande_id?: string | null }, dansJournee: Set<string>) =>
   ANCIENNES_GARDEES.has(l.type) && !(l.type === 'tache_interne' && l.demande_id && dansJournee.has(l.demande_id));
 

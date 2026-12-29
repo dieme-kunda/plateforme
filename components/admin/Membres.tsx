@@ -17,7 +17,7 @@ import { confirmer } from '@/components/Confirmer';
 import { CarteSuppression, resumeDeces } from './DecesSignales';
 import MembreSansEmail from './MembreSansEmail';
 
-type Filtre = 'tous' | 'sans_carte' | 'active' | 'expiree' | 'suspendue' | 'cotisants' | 'seniors' | 'echeance' | 'benevoles' | 'intervenants' | 'gouvernement' | 'reprendre' | 'inacheves';
+type Filtre = 'tous' | 'sans_carte' | 'active' | 'expiree' | 'suspendue' | 'cotisants' | 'seniors' | 'retard' | 'echeance' | 'benevoles' | 'intervenants' | 'gouvernement' | 'reprendre' | 'inacheves';
 
 export default function Membres({ param }: { param?: string }) {
   const { membres, aller } = useAdmin();
@@ -54,6 +54,8 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
     suspendue: (m) => etatCarte(m).cle === 'suspendue',
     cotisants: (m) => estCotisant(m) && m.formule === 'cotisant',
     seniors: (m) => estCotisant(m) && m.formule === 'senior',
+    // tresorerie : cotisant ou senior, carte active, cotisation plus à jour (la relance douce J+7 part dans son espace)
+    retard: (m) => (m.formule === 'cotisant' || m.formule === 'senior') && etatCarte(m).cle === 'active' && !!m.cotisation_a_jour_jusquau && m.cotisation_a_jour_jusquau < aujourdhui(),
     echeance: (m) => etatCarte(m).cle === 'active' && !!m.carte_valide_jusquau && m.carte_valide_jusquau <= dans30,
     benevoles: (m) => !!m.benevole,
     intervenants: (m) => !!m.intervenant,
@@ -94,7 +96,7 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
       <Puces<Filtre> label="Filtrer les membres" valeur={filtre} changer={(f) => { setFiltre(f); setN(50); }} options={[
         ['tous', 'Tous', compte('tous')], ['sans_carte', 'Sans carte', compte('sans_carte')], ['active', 'Carte active', compte('active')],
         ['echeance', 'Échéance < 30 j', compte('echeance')], ['expiree', 'Expirée', compte('expiree')], ['suspendue', 'Suspendue', compte('suspendue')],
-        ...(finances ? [['cotisants', 'Cotisants', compte('cotisants')], ['seniors', 'Seniors', compte('seniors')]] as [Filtre, string, number][] : []), ['benevoles', 'Bénévoles', compte('benevoles')],
+        ...(finances ? [['cotisants', 'Cotisants', compte('cotisants')], ['seniors', 'Seniors', compte('seniors')], ['retard', 'En retard', compte('retard')]] as [Filtre, string, number][] : []), ['benevoles', 'Bénévoles', compte('benevoles')],
         ['intervenants', 'Intervenants', compte('intervenants')], ['gouvernement', 'Gouvernement', compte('gouvernement')],
         ['reprendre', 'Fiche famille à reprendre', aReprendre ? compte('reprendre') : undefined], ['inacheves', 'Inscription inachevée', compte('inacheves')],
       ]} />
@@ -112,6 +114,7 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
                     <span>{[m.numero_membre, m.telephone, m.ville].filter(Boolean).join(' · ') || m.email}</span>
                     <span className="ad-lm-tags">
                       {estCotisant(m) && <em>{FORMULES[m.formule]}</em>}
+                      {filtre === 'retard' && <em>Cotisation due depuis le {fmtDate(m.cotisation_a_jour_jusquau, { dateStyle: 'short' })}</em>}
                       {m.benevole && <em>Bénévole</em>}{m.intervenant && <em>Intervenant</em>}
                       {(m.role === 'gouvernement' || m.role === 'admin') && <em>Gouvernement</em>}
                     </span>

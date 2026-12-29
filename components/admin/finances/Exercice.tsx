@@ -26,7 +26,9 @@ export function FondsSolidarite({ debut, fin }: { debut: string; fin: string }) 
         <Tuile libelle="Entrées sur la période" valeur={eur2(f.entrees_periode)} detail={`Sur ${eur2(f.cotisations_periode)} de cotisations`} />
         <Tuile libelle="Aides versées sur la période" valeur={eur2(f.aides_periode)} />
         <Tuile libelle="Solde du fonds" valeur={eur2(f.solde)} ton={Number(f.solde) < 0 ? 'err' : 'ok'} detail={`Depuis la création : ${eur2(f.entrees_total)} entrés, ${eur2(f.aides_total)} versés`} />
-        <Tuile libelle="Disponible pour des aides" valeur={eur2(f.disponible)} detail={`Réserve gardée : ${eur2(f.reserve)}`} />
+        {/* tresorerie (P20-1) : même nombre que « Disponible pour des projets » du Fonds d'avenir (prêts en cours et accords déduits) */}
+        <Tuile libelle="Disponible pour des aides (aujourd’hui)" valeur={eur2(f.disponible_aujourdhui ?? f.disponible)}
+          detail={f.avenir ? `Réserve gardée ${eur2(f.reserve)} · prêté en cours ${eur2(f.avenir.encours_prete)} · accordé non versé ${eur2(f.avenir.engage)}${Number(f.avenir.dons) ? ` · dons au Fonds d’avenir ${eur2(f.avenir.dons)}` : ''}` : `Réserve gardée : ${eur2(f.reserve)}`} />
       </div>
     </section>
   );

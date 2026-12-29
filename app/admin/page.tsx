@@ -414,7 +414,9 @@ export default function Admin() {
   const active = barre.some((r) => r.cle === rub.k) ? (rub.k as CleRubrique) : undefined;
   // Pastilles : ce qui attend dans chaque écran (lu dans « À traiter »)
   const nbType = (...t: string[]) => (lignesAT ?? []).filter((l) => t.includes(l.type)).length;
-  const PASTILLE: Partial<Record<VueBo, number>> = { villages: nbType('village'), 'a-revoir': nbType('a_revoir'), mots: nbType('mot_joola'), avenir: nbType('avenir_depose', 'avenir_vote') };
+  const PASTILLE: Partial<Record<VueBo, number>> = { villages: nbType('village'), 'a-revoir': nbType('a_revoir'), mots: nbType('mot_joola'), avenir: nbType('avenir_depose', 'avenir_vote'),
+    // tresorerie : argent à valider, payé deux fois, dépôts en retard, paiements en ligne à suivre
+    finances: nbType('argent_a_valider', 'paiement_double', 'especes_a_deposer', 'paiements_en_ligne') };
   const recherche = ok('dossier') && vue !== 'forum';
   const raccourcis: [Vue, string, string][] = rubriques.filter((r) => barre.some((b) => b.cle === r.k) && r.k !== 'journee').map((r) => [r.sous[0] as Vue, r.l, r.i]);
   // Téléphone : Journée · Demandes · Personnes · Scanner (accueil et scan) · Plus (maquette 04b)

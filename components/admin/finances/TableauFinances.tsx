@@ -70,7 +70,13 @@ export default function TableauFinances({ vers }: { vers: (o: Onglet, s?: string
             detail={Number(ad.especes) + Number(ad.cheques) > 0 && ad.plus_ancien ? `Le plus ancien : ${dateFr(ad.plus_ancien)} (${anc} j)` : 'Tout est déposé'} />
           <Tuile libelle="Chèques à déposer" valeur={eur(ad.cheques)} ton={Number(ad.cheques) > 0 && anc > 7 ? 'err' : Number(ad.cheques) > 0 ? 'att' : ''} onClick={() => vers('depots')} />
           <Tuile libelle="Dépenses à valider" valeur={String(t.depenses_a_valider ?? 0)} ton={t.depenses_a_valider > 0 ? 'att' : ''} onClick={() => vers('depenses', 'a_valider')}
-            detail={t.depenses_a_valider > 0 ? 'Proposées par les pôles' : 'Rien en attente'} />
+            detail={t.depenses_a_valider > 0 ? `${eur(t.a_valider?.depenses_montant)} en attente d’accord` : 'Rien en attente'} />
+          {/* tresorerie : versements du Fonds d'avenir préparés, paiements en ligne à suivre */}
+          {Number(t.a_valider?.versements_avenir ?? 0) > 0 && <Tuile libelle="Versements du Fonds à valider" valeur={String(t.a_valider.versements_avenir)} ton="att"
+            detail={`${eur(t.a_valider.versements_avenir_montant)} préparés, deux accords`} />}
+          {(Number(t.en_ligne?.en_attente ?? 0) > 0 || Number(t.en_ligne?.doubles_a_traiter ?? 0) > 0) && <Tuile libelle="Paiements en ligne à suivre" valeur={String(t.en_ligne.en_attente)}
+            ton={Number(t.en_ligne.doubles_a_traiter) > 0 ? 'err' : 'att'} onClick={() => vers('helloasso')}
+            detail={Number(t.en_ligne.doubles_a_traiter) > 0 ? `${t.en_ligne.doubles_a_traiter} payé(s) deux fois à traiter` : 'Commencés, pas confirmés'} />}
           <Tuile libelle="Écarts de caisse" valeur={eur(Math.abs(ecartDep) + Math.abs(ecartClo))} ton={ecartDep || ecartClo ? 'err' : 'ok'} onClick={() => vers('depots')}
             detail={ecartDep || ecartClo ? `Manques et surplus cumulés · dépôts ${eur(ecartDep)} · clôtures ${eur(ecartClo)}` : 'Aucun écart'} />
         </div>
@@ -84,11 +90,33 @@ export default function TableauFinances({ vers }: { vers: (o: Onglet, s?: string
           <Donut titre="Recettes par moyen de paiement" parts={parts(t.par_moyen, libMoyen, (k) => PALETTE[ORDRE_MOYENS.indexOf(k)] ?? '#9a948c')} centre="recettes nettes" />
         </div>
 
+        {t.tresorerie && (
+          <section className="ad-pile" aria-labelledby="t-treso">
+            <h2 id="t-treso" className="ad-h2">Trésorerie au {dateFr(t.tresorerie.au)} (soldes comptables)</h2>
+            <div className="fin-tuiles">
+              <Tuile libelle="Banque (512)" valeur={eur(t.tresorerie.banque)} onClick={() => vers('releve')}
+                detail={t.releve?.date_fin ? `Dernier relevé pointé : jusqu’au ${dateFr(t.releve.date_fin)}` : 'Aucun relevé pointé : à comparer au relevé'} />
+              <Tuile libelle="Caisse (530)" valeur={eur(t.tresorerie.caisse)} detail="Espèces pas encore déposées" />
+              <Tuile libelle="Chèques à encaisser (511)" valeur={eur(t.tresorerie.cheques)} />
+              <Tuile libelle="Chez HelloAsso (467)" valeur={eur(t.tresorerie.helloasso)} detail="Paiements en ligne pas encore versés" />
+              <Tuile libelle="Prêts du Fonds d’avenir (2748)" valeur={eur(t.tresorerie.prets_en_cours)} detail="Encours : l’argent prêté, pas encore rendu" />
+            </div>
+          </section>)}
+        {t.fonds_avenir && (
+          <section className="ad-pile" aria-labelledby="t-avenir">
+            <h2 id="t-avenir" className="ad-h2">Fonds d’avenir</h2>
+            <div className="fin-tuiles">
+              <Tuile libelle="Prêté sur la période" valeur={eur(t.fonds_avenir.prete_periode)} detail={`Donné : ${eur(t.fonds_avenir.aide_periode)}`} />
+              <Tuile libelle="Rendu sur la période" valeur={eur(t.fonds_avenir.rembourse_periode)} detail={Number(t.fonds_avenir.abandonne_periode) ? `Dette abandonnée : ${eur(t.fonds_avenir.abandonne_periode)} (charge 654)` : undefined} />
+              <Tuile libelle="Disponible pour des aides et des projets" valeur={eur(t.fonds_avenir.disponible)} detail={`Engagé, pas encore versé : ${eur(t.fonds_avenir.engage)} · plafond d’une aide ${eur(t.fonds_avenir.plafond)}`} />
+            </div>
+          </section>)}
         <section className="ad-pile" aria-labelledby="t-adh">
           <h2 id="t-adh" className="ad-h2">Adhésions aujourd’hui</h2>
           <div className="fin-tuiles">
             <Tuile libelle="Cartes actives" valeur={String(t.adhesion?.cartes_actives ?? 0)} />
-            <Tuile libelle="Cotisants à jour" valeur={String(t.adhesion?.cotisants_a_jour ?? 0)} />
+            <Tuile libelle="Cotisants à jour" valeur={String(t.adhesion?.cotisants_a_jour ?? 0)}
+              detail={Number(t.adhesion?.cotisants_en_retard ?? 0) ? `${t.adhesion.cotisants_en_retard} en retard (liste : Membres, filtre « En retard »)` : undefined} />
             <Tuile libelle="Cotisations attendues par mois" valeur={eur(t.adhesion?.cotisations_mensuelles_attendues)} detail="Mensuelles et seniors, cartes actives" />
           </div>
         </section>
