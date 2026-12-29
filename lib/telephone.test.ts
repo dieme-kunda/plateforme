@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-ignore — l'extension .ts est demandée par Node (types effacés) ; le compilateur du projet n'en a pas besoin
-import { analyser, normaliser, lireStocke, telLisible, telNational, telHref, telWhatsapp, telErreur, telAvertissement, telCorrespond, telCsv, isoDuPays, paysProbable, PAYS_TEL, EN_TETE_TEL, paysTel } from './telephone.ts';
+import { analyser, normaliser, lireStocke, telLisible, telNational, telHref, telWhatsapp, telErreur, telAvertissement, telCorrespond, telCsv, telSuggestion, isoDuPays, paysProbable, PAYS_TEL, EN_TETE_TEL, paysTel } from './telephone.ts';
 // @ts-ignore
 import { reperer, dotMontant } from './coffre.ts';
 
@@ -235,4 +235,32 @@ test('coffre : un numéro avec indicatif n’est jamais pris pour un IBAN, un NI
   // et le coffre repère toujours les vrais numéros sensibles
   assert.equal(reperer('Mon IBAN FR76 3000 6000 0112 3456 7890 189')[0]?.genre, 'iban');
   assert.equal(reperer('sécu 1 85 05 78 006 084 91')[0]?.genre, 'nir');
+});
+
+test('contre-vérification 2 : + suivi de 0, +1 suivi de 0 ou 1, Belgique et portable français, affichage hors liste', () => {
+  // « +0033… » se lit comme « 0033… »
+  assert.equal(normaliser('+0033 6 12 34 56 78'), '+33612345678');
+  assert.equal(normaliser('+00221 77 123 45 67'), '+221771234567');
+  // « +06… » : aucun indicatif ne commence par 0 → refus clair, jamais de wa.me
+  assert.equal(analyser('+06 12 34 56 78').e164, null);
+  assert.match(telErreur('+06 12 34 56 78') ?? '', /Aucun indicatif ne commence par 0/);
+  assert.match(telErreur(normaliser('+06 12 34 56 78')) ?? '', /retirez le \+/);
+  assert.equal(telWhatsapp('+0612345678'), '');
+  // « +1 06… » : indicatif régional nord-américain impossible
+  assert.equal(analyser('+1 0612345678').e164, null);
+  assert.match(telErreur('+1 0612345678') ?? '', /indicatif régional/);
+  assert.match(telErreur('+1 1612345678') ?? '', /indicatif régional/);
+  assert.equal(telErreur('+1 212 555 1234'), null);
+  // Belgique choisie + « 0612345678 » : avertissement « portable français » et proposition +33
+  const be = normaliser('0612345678', 'BE');
+  assert.equal(be, '+32612345678');
+  assert.equal(telSuggestion(be)?.iso, 'FR');
+  assert.match(telAvertissement(be) ?? '', /portable français/);
+  assert.equal(telSuggestion('+32470123456'), null);
+  assert.equal(normaliser('0612345678', 'FR'), '+33612345678');
+  // hors liste : l'indicatif entier (3 chiffres), puis les chiffres groupés
+  assert.equal(telLisible('+67771234567'), '+677 71 23 45 67');
+  assert.equal(telLisible('+6727123456'), '+672 712 34 56');
+  assert.equal(telErreur('+67771234567'), null);
+  assert.match(telAvertissement('+67771234567') ?? '', /peu courant/);
 });

@@ -267,6 +267,8 @@ export type Analyse = {
   etat: EtatTel; pays: PaysTel; nsn: string; e164: string | null;
   /** écrit avec un indicatif (+… ou 00…) */
   international: boolean;
+  /** pourquoi le numéro est sûrement faux (message à montrer), quand on le sait */
+  raison?: string;
 };
 
 function etatLongueur(p: PaysTel, nsn: string): EtatTel {
@@ -288,7 +290,10 @@ export function analyser(brut: string | null | undefined, isoDefaut: string = PA
   const plus = /^[^\d]*\+/.test(s);
   const international = plus || d.startsWith('00');
   if (international) {
-    if (!plus) d = d.slice(2);
+    if (!plus || d.startsWith('00')) d = d.slice(2);   // « 0033… » comme « +0033… »
+    // aucun indicatif ne commence par 0 : « +06 12… » est un numéro national précédé d'un + par erreur
+    if (d.startsWith('0')) return { etat: 'invalide', pays: defaut, nsn: d, e164: null, international,
+      raison: 'Aucun indicatif ne commence par 0 : retirez le +, ou mettez l’indicatif du pays (ex. +33 6 12 34 56 78).' };
     let p: PaysTel | undefined;
     let code = '';
     for (let n = 1; n <= 3 && !p; n++) {
@@ -296,12 +301,16 @@ export function analyser(brut: string | null | undefined, isoDefaut: string = PA
       if (defaut.code === code) p = defaut; else p = PAR_CODE.get(code);
     }
     // indicatif absent de la liste (+672, +681…) : accepté tel quel avec un avertissement, jamais refusé
+    // (tous les indicatifs à 1 ou 2 chiffres sont dans la liste : un indicatif inconnu a 3 chiffres)
     if (!p) return d.length < 7 || d.length > 15 ? { etat: d.length < 4 ? 'court' : 'invalide', pays: defaut, nsn: d, e164: null, international }
-      : { etat: 'ok', pays: HORS_LISTE, nsn: d, e164: `+${d}`, international };
+      : { etat: 'ok', pays: { ...HORS_LISTE, code: d.slice(0, 3) }, nsn: d.slice(3), e164: `+${d}`, international };
     let nsn = d.slice(p.code.length);
     if (p.zero && nsn.startsWith('0')) nsn = nsn.slice(1);   // « +33 (0)6… », « +44 07… »
     // Indicatif partagé (+1, +7, +262, +590…) : le pays choisi est gardé s'il a le même indicatif (boucle ci-dessus)
     if (p.code === '262' && p.iso !== 'YT' && /^(269|639)/.test(nsn)) p = paysTel('YT');
+    // Amérique du Nord : l'indicatif régional ne commence jamais par 0 ni par 1
+    if (p.code === '1' && /^[01]/.test(nsn)) return { etat: 'invalide', pays: p, nsn, e164: null, international,
+      raison: 'Après +1, le numéro commence par l’indicatif régional (2 à 9). Un numéro « 06… » est français : mettez +33.' };
     const etat = etatLongueur(p, nsn);
     return { etat, pays: p, nsn, e164: nsn ? `+${p.code}${nsn}` : null, international };
   }
@@ -429,7 +438,7 @@ export const telNational = (a: Pick<Analyse, 'nsn' | 'pays'>) => (a.nsn ? groupe
 export function telLisible(v: string | null | undefined, pays?: string | null): string {
   const a = lireStocke(v, pays);
   if (!a || !a.nsn) return (v ?? '').trim();
-  if (a.pays.iso === 'ZZ') return `+${grouper(a.nsn, 'ZZ')}`;
+  if (a.pays.iso === 'ZZ') return `+${a.pays.code} ${grouper(a.nsn, 'ZZ')}`;
   return `+${a.pays.code} ${grouper(a.nsn, a.pays.iso)}`;
 }
 
@@ -465,6 +474,7 @@ export function telErreur(v: string | null | undefined, opts: { requis?: boolean
   const d = s.replace(/\D/g, '');
   if (opts.court && !s.includes('+') && d.length >= 2 && d.length <= 6) return null;
   const a = lireStocke(s, opts.pays) ?? analyser(s, isoDe(opts.pays) ?? PAYS_DEFAUT_TEL, opts);
+  if (a.raison) return a.raison;
   if (a.etat === 'invalide') return a.e164 ? 'Ce numéro a trop de chiffres : vérifiez-le.' : 'Cet indicatif n’existe pas : vérifiez le début du numéro (+33, +221…).';
   if (a.nsn.length < 4) return 'Ce numéro est trop court : vérifiez-le.';
   if (a.pays.sur && a.etat === 'court') return `Il manque des chiffres : il en faut ${longueurs(a.pays)} après +${a.pays.code} (${a.pays.nom})${a.pays.zero ? ', sans compter le 0 du début' : ''}.`;
@@ -483,6 +493,8 @@ export function telAvertissement(v: string | null | undefined): string | null {
 /** « +33 6 90… » : un numéro d'outre-mer écrit avec +33. Rend le territoire à proposer (Guadeloupe +590…), ou null. */
 export function telSuggestion(v: string | null | undefined): { iso: string; message: string } | null {
   const a = lireStocke(v);
+  // Belgique choisie et « 06… » / « 07… » : les numéros belges à 9 chiffres commencent par 4 ; c'est un portable français
+  if (a && a.pays.iso === 'BE' && /^[67]\d{8}$/.test(a.nsn)) return { iso: 'FR', message: 'Ce numéro ressemble à un portable français : son indicatif est +33, pas +32.' };
   if (!a || a.pays.iso !== 'FR' || !a.international || a.nsn.length !== 9 || a.nsn.startsWith('63998')) return null;
   const om = OUTRE_MER.find(([r]) => r.test(a.nsn));
   if (!om) return null;
