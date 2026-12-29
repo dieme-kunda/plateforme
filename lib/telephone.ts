@@ -215,7 +215,13 @@ VN|Viêt Nam|84|9|10|0
 WF|Wallis-et-Futuna|681|6|6|
 YE|Yémen|967|7|9|0
 ZM|Zambie|260|9|9|0
-ZW|Zimbabwe|263|9|9|0`;
+ZW|Zimbabwe|263|9|9|0
+MO|Macao|853|8|8|
+GI|Gibraltar|350|8|8|
+CW|Curaçao|599|7|8|
+AW|Aruba|297|7|7|
+GL|Groenland|299|6|6|
+FO|Îles Féroé|298|6|6|`;
 
 const coll = new Intl.Collator('fr', { sensitivity: 'base' });
 export const PAYS_TEL: PaysTel[] = TABLE.split('\n').map((l) => {
@@ -233,6 +239,8 @@ const PRINCIPAL: Record<string, string> = { '1': 'US', '7': 'RU', '39': 'IT', '2
 const PAR_CODE = new Map<string, PaysTel>();
 for (const p of PAYS_TEL) if (!PAR_CODE.has(p.code) || PRINCIPAL[p.code] === p.iso) PAR_CODE.set(p.code, p);
 
+/** Indicatif qui n'est pas dans la liste : le numéro est gardé en entier (pseudo-pays, jamais proposé dans le choix). */
+export const HORS_LISTE: PaysTel = { iso: 'ZZ', nom: 'indicatif hors de la liste', code: '', min: 6, max: 14, zero: false, sur: false };
 export const paysTel = (iso?: string | null): PaysTel => PAR_ISO.get((iso ?? '').toUpperCase()) ?? PAR_ISO.get(PAYS_DEFAUT_TEL)!;
 
 const sansAccents = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’'-]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -251,6 +259,7 @@ export function isoDuPays(nom?: string | null): string | null {
 export const drapeau = (iso: string) => (/^[A-Z]{2}$/.test(iso) ? String.fromCodePoint(...[...iso].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '');
 
 // Outre-mer : un numéro français « 0690… » est un numéro de Guadeloupe (+590 690…), pas un +33.
+const DOM_FR = ['FR', 'GP', 'GF', 'MQ', 'RE', 'YT'];
 const OUTRE_MER: [RegExp, string][] = [[/^(590|69[01])/, 'GP'], [/^(594|694)/, 'GF'], [/^(596|69[67])/, 'MQ'], [/^(262|69[23])/, 'RE'], [/^(269|639)/, 'YT']];
 
 export type EtatTel = 'vide' | 'ok' | 'court' | 'long' | 'invalide' | 'special';
@@ -286,7 +295,9 @@ export function analyser(brut: string | null | undefined, isoDefaut: string = PA
       code = d.slice(0, n);
       if (defaut.code === code) p = defaut; else p = PAR_CODE.get(code);
     }
-    if (!p) return { etat: d.length < 4 ? 'court' : 'invalide', pays: defaut, nsn: d, e164: null, international };
+    // indicatif absent de la liste (+672, +681…) : accepté tel quel avec un avertissement, jamais refusé
+    if (!p) return d.length < 7 || d.length > 15 ? { etat: d.length < 4 ? 'court' : 'invalide', pays: defaut, nsn: d, e164: null, international }
+      : { etat: 'ok', pays: HORS_LISTE, nsn: d, e164: `+${d}`, international };
     let nsn = d.slice(p.code.length);
     if (p.zero && nsn.startsWith('0')) nsn = nsn.slice(1);   // « +33 (0)6… », « +44 07… »
     // Indicatif partagé (+1, +7, +262, +590…) : le pays choisi est gardé s'il a le même indicatif (boucle ci-dessus)
@@ -307,9 +318,10 @@ export function analyser(brut: string | null | undefined, isoDefaut: string = PA
     if (p.zero && nsn.startsWith('0')) nsn = nsn.slice(1);
   }
   // (06 39 98 xx xx : plage réservée par l'ARCEP aux fictions et aux données d'essai, reste française)
-  if (p.iso === 'FR' && avecZero && nsn.length === 9 && !nsn.startsWith('63998')) {
-    const om = OUTRE_MER.find(([r]) => r.test(nsn));
-    if (om) p = paysTel(om[1]);
+  // France ou outre-mer choisis : le territoire se recalcule sur chaque numéro complet (0690… → +590, 06 12… → +33)
+  if (DOM_FR.includes(p.iso) && avecZero && nsn.length === 9) {
+    const om = nsn.startsWith('63998') ? undefined : OUTRE_MER.find(([r]) => r.test(nsn));
+    p = paysTel(om ? om[1] : 'FR');
   }
   const etat = etatLongueur(p, nsn);
   return { etat, pays: p, nsn, e164: nsn ? `+${p.code}${nsn}` : null, international: false };
@@ -372,10 +384,26 @@ export function lireStocke(v: string | null | undefined, pays?: string | null): 
   if (!d) return null;
   if (/^[^\d]*\+/.test(s) || d.startsWith('00')) { const a = analyser(s); return a.e164 ? a : null; }
   const iso = isoDe(pays);
+  // forme française « 0 + 9 chiffres » : +33 (outre-mer compris), sauf si elle suit EXACTEMENT le plan du pays de la fiche
+  if (/^0[1-9]\d{8}$/.test(d)) {
+    if (iso && PLAN_10[iso]?.test(d)) { const a = analyser(d, iso); if (a.etat === 'ok' && a.e164) return a; }
+    const fr = analyser(d, 'FR');
+    return fr.etat === 'ok' && fr.e164 ? fr : null;
+  }
+  // autre forme sans indicatif : seulement dans le pays de la fiche (jamais lue en France sans son 0)
   if (iso && iso !== 'FR') { const a = analyser(d, iso); if (a.etat === 'ok' && a.e164) return a; }
-  const fr = analyser(d, 'FR');
-  return fr.etat === 'ok' && fr.e164 ? fr : null;
+  return null;
 }
+
+/** Pays dont le plan national a aussi des numéros « 0 + 9 chiffres » : la forme exacte qui leur appartient. */
+const PLAN_10: Record<string, RegExp> = {
+  BE: /^04[5-9]\d{7}$/,                                                        // portables belges 04xx xx xx xx
+  // Suisse : sans 061/062, qui ressemblent aux portables français 06 (bien plus fréquents dans la famille)
+  CH: /^0(2[1-7]|3[1-4]|4[134]|5[2568]|7[5-9]|8[01]|91)\d{7}$/,
+  CI: /^(01|05|07|21|25|27)\d{8}$/,                                           // Côte d'Ivoire (10 chiffres depuis 2021)
+  MA: /^05\d{8}$/,                                                            // Maroc : fixes 05 ; 06/07 restent lus français
+  GP: /^0(590|69[01])\d{6}$/, GF: /^0(594|694)\d{6}$/, MQ: /^0(596|69[67])\d{6}$/, RE: /^0(262|69[23])\d{6}$/, YT: /^0(269|639)\d{6}$/,
+};
 
 // Groupes d'affichage du numéro national significatif, par pays et par longueur (défaut : paires, 3 en tête si impair).
 const GROUPES: Record<string, Record<number, number[]>> = {
@@ -401,7 +429,14 @@ export const telNational = (a: Pick<Analyse, 'nsn' | 'pays'>) => (a.nsn ? groupe
 export function telLisible(v: string | null | undefined, pays?: string | null): string {
   const a = lireStocke(v, pays);
   if (!a || !a.nsn) return (v ?? '').trim();
+  if (a.pays.iso === 'ZZ') return `+${grouper(a.nsn, 'ZZ')}`;
   return `+${a.pays.code} ${grouper(a.nsn, a.pays.iso)}`;
+}
+
+/** Pour un tableur (CSV) : forme lisible, jamais réinterprétée en nombre ni en formule (tabulation de tête invisible). */
+export function telCsv(v: string | null | undefined, pays?: string | null): string {
+  const l = telLisible(v, pays);
+  return /^[+=\-@\d]/.test(l) ? `\t${l}` : l;
 }
 
 /** Lien « Appeler » : tel:+33612345678 (les deux formats marchent, depuis la France comme de l'étranger). */
@@ -439,8 +474,20 @@ export function telErreur(v: string | null | undefined, opts: { requis?: boolean
 /** Avertissement doux (longueur inhabituelle pour un pays dont on n'est pas sûr), jamais bloquant. */
 export function telAvertissement(v: string | null | undefined): string | null {
   const a = lireStocke(v) ?? (v ? analyser(v) : null);
+  if (a?.pays.iso === 'ZZ') return 'Indicatif peu courant : vérifiez le début du numéro.';
+  const sug = telSuggestion(v);
+  if (sug) return sug.message;
   if (!a || a.pays.sur || (a.etat !== 'court' && a.etat !== 'long')) return null;
   return `Longueur inhabituelle pour +${a.pays.code} (${a.pays.nom}) : vérifiez le numéro.`;
+}
+/** « +33 6 90… » : un numéro d'outre-mer écrit avec +33. Rend le territoire à proposer (Guadeloupe +590…), ou null. */
+export function telSuggestion(v: string | null | undefined): { iso: string; message: string } | null {
+  const a = lireStocke(v);
+  if (!a || a.pays.iso !== 'FR' || !a.international || a.nsn.length !== 9 || a.nsn.startsWith('63998')) return null;
+  const om = OUTRE_MER.find(([r]) => r.test(a.nsn));
+  if (!om) return null;
+  const p = paysTel(om[1]);
+  return { iso: p.iso, message: `Ce numéro ressemble à un numéro de ${p.nom} : son indicatif est +${p.code}, pas +33.` };
 }
 const longueurs = (p: PaysTel) => (p.min === p.max ? `${p.min}` : `${p.min} à ${p.max}`);
 

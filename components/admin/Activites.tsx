@@ -2,6 +2,7 @@
 // Activités des pôles (back-office) : chaque pôle crée ses sorties, cours, ateliers et événements,
 // publie (responsable, adjoint ou bureau), suit les inscrits, les paiements, la présence, et informe les inscrits.
 // Adresses : #pole/<pôle>/activites[/<id>|/nouvelle|/<id>/modifier] · #poles/<pôle>/activites… · #communication/activites…
+import { telCsv } from '@/lib/telephone';
 import PanneauAffiche from '@/components/affiches/PanneauAffiche';
 import { afficheParDefaut } from '@/components/affiches/proposer';
 import { ChampAdresse } from '@/components/saisie/Suggestions';
@@ -600,7 +601,7 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
 
   const exporter = () => exporterCsv(`activite-${e.slug}-${aujourdhui()}.csv`,
     ['Nom', 'Personnes', 'Accompagnants', 'Téléphone', 'E-mail', 'Contact d’urgence', 'Téléphone d’urgence', 'Remarque', 'Prix par personne', 'Payé le', 'Reçu', 'Présent', 'Membre', 'Carte active', 'Inscrit le'],
-    l.map((i) => [i.nom, i.nb_personnes, avec.filter((x) => x.inscription_id === i.id).map((x) => `${x.prenom} ${x.nom ?? ''}${x.telephone ? ` (${telVu(x.telephone)})` : ''}${x.lien_maison ? ` – ${nomLien(x.lien_maison)}` : ''}`.trim()).join(' ; '), i.telephone, i.email, i.contact_urgence_nom, i.contact_urgence_tel, i.remarque, i.prix ?? '',
+    l.map((i) => [i.nom, i.nb_personnes, avec.filter((x) => x.inscription_id === i.id).map((x) => `${x.prenom} ${x.nom ?? ''}${x.telephone ? ` (${telVu(x.telephone)})` : ''}${x.lien_maison ? ` – ${nomLien(x.lien_maison)}` : ''}`.trim()).join(' ; '), telCsv(i.telephone), i.email, i.contact_urgence_nom, telCsv(i.contact_urgence_tel), i.remarque, i.prix ?? '',
       i.paye_le ? fmtDate(i.paye_le, { dateStyle: 'short' }) : '', i.paye_le ? i.paye_note ?? '' : '', i.pointe_le ? `oui (${fmtHeure(i.pointe_le)})` : '', i.membre ? 'oui' : 'non',
       i.carte_active ? 'oui' : 'non', fmtDate(i.inscrit_le, { dateStyle: 'short', timeStyle: 'short' })]));
 

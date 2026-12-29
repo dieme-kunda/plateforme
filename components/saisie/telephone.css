@@ -19,3 +19,4 @@
 .tel-note-err { color: var(--laterite); font-weight: 600; }
 @media (forced-colors: active) { .tel-pays:focus-within { outline: 3px solid Highlight; } }
 @media (max-width: 380px) { .tel-pays { min-width: 88px; } .tel-pays-vu { padding: 0 6px 0 8px; gap: 4px; } }
+.tel-confirmer { justify-self: start; min-height: 44px; }

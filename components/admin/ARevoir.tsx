@@ -3,7 +3,7 @@
 // pour les pôles que l'on dirige (tout pour le gouvernement). « Revu » confirme la source et relance la date de revue ;
 // « Vérifié, valider » rend actif un contenu « à faire valider ». Édition par la direction du pôle, chaque modification
 // garde l'ancienne version (modifier_contenu, versions_de). Repli : message clair si la base n'est pas encore à jour.
-import { telLisible } from '@/lib/telephone';
+import { telErreur, telLisible } from '@/lib/telephone';
 import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -211,6 +211,7 @@ export function Editeur({ objet, ligne, fermer }: { objet: Objet; ligne: R; ferm
       champs[c.k] = c.type === 'lignes' ? String(apres).split('\n').map((x) => x.trim()).filter(Boolean) : c.type === 'case' ? !!apres : (typeof apres === 'string' ? apres.trim() : apres);
     }
     if (!Object.keys(champs).length) { fermer(); return; }
+    if (typeof champs.telephone === 'string' && champs.telephone) { const et = telErreur(champs.telephone, { court: true }); if (et) { setErr(`Téléphone : ${et}`); return; } }
     setEnvoi(true); setErr('');
     const { data, error } = await sb.rpc('modifier_contenu', { p_objet: objet, p_cle: ligne[TABLE[objet].cle], p_champs: champs });
     setEnvoi(false);

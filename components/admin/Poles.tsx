@@ -1,6 +1,7 @@
 'use client';
 // Pôles : tableau de chaque pôle (vue_pole) — demandes du pôle, chiffres lisibles en projection,
 // liste nominative pour le responsable, l'adjoint et le bureau. Seules les familles qui ont donné leur accord apparaissent.
+import { telCsv } from '@/lib/telephone';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, FONCTIONS } from '@/lib/donnees';
@@ -208,7 +209,7 @@ function TableauPole({ pole, demande, vue, retourListe }: { pole: string; demand
     if (!liste) return;
     exporterCsv(`pole-${pole}-${new Date().toISOString().slice(0, 10)}.csv`,
       ['Prénom', 'Nom', ...cols.map(([, l]) => l), 'Référent du foyer', 'Téléphone du référent'],
-      liste.map((l) => [l.prenom ?? '', l.nom ?? '', ...cols.map(([, , f]) => f(l)), l.referent ?? '', l.referent_tel ?? '']));
+      liste.map((l) => [l.prenom ?? '', l.nom ?? '', ...cols.map(([, , f]) => f(l)), l.referent ?? '', telCsv(l.referent_tel)]));
   };
 
   return (

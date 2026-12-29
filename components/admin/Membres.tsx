@@ -5,7 +5,7 @@
 // L4 : ouvert au secrétariat et à la présidence (lecture ; encaisser, rôles et suspension restent à leurs titulaires) ;
 // « Sortie et fin de compte » : décès, démission ou exclusion, effacement, parent de rattachement ; retrait d'un pôle avec
 // l'aperçu des dossiers confiés ; demandes de suppression ; membre sans e-mail (D19, ouvert après le forum).
-import { paysProbable, telComposer, telLisible, telWhatsapp } from '@/lib/telephone';
+import { paysProbable, telComposer, telCsv, telLisible, telWhatsapp } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { FORMULES, OBJETS_PAIEMENT, MOYENS, STATUTS_DEMANDE, TON_STATUT, FONCTIONS, POLES, fmtDate } from '@/lib/donnees';
@@ -68,7 +68,7 @@ function ListeMembres({ filtreDepart }: { filtreDepart?: Filtre }) {
 
   const exporter = () => exporterCsv(`membres-dieme-kunda-${aujourdhui()}.csv`,
     ['Numéro', 'Prénom', 'Nom', 'E-mail', 'Téléphone', 'Ville', 'Département', 'Village', 'Carte', 'Valable jusqu’au', 'Formule', 'Cotisation à jour jusqu’au', 'Bénévole', 'Intervenant', 'Charte signée le'],
-    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, m.telephone, m.ville, m.departement, m.village, etatCarte(m).libelle,
+    vus.map((m) => [m.numero_membre, m.prenom, m.nom, m.email, telCsv(m.telephone, paysProbable(m)), m.ville, m.departement, m.village, etatCarte(m).libelle,
       m.carte_valide_jusquau ?? '', FORMULES[m.formule] ?? '', m.cotisation_a_jour_jusquau ?? '', m.benevole ? 'oui' : '', m.intervenant ? 'oui' : '',
       m.charte_signee_le ? fmtDate(m.charte_signee_le, { dateStyle: 'short' }) : '']));
 

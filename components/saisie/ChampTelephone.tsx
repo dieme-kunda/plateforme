@@ -7,7 +7,7 @@
 // - Accessibilité : vrai <select> natif (clavier, lecteurs d'écran, roue du téléphone), étiquette reliée au champ, cibles de
 //   52 px, tient sur 360 px ; le changement automatique d'indicatif est annoncé.
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { analyser, drapeau, EN_TETE_TEL, isoDuPays, lireStocke, normaliser, PAYS_DEFAUT_TEL, PAYS_TEL, paysTel, telAvertissement, telErreur, telNational } from '@/lib/telephone';
+import { analyser, drapeau, EN_TETE_TEL, isoDuPays, lireStocke, normaliser, PAYS_DEFAUT_TEL, PAYS_TEL, paysTel, telAvertissement, telErreur, telNational, telSuggestion } from '@/lib/telephone';
 import './telephone.css';
 
 type Props = {
@@ -86,11 +86,17 @@ export default function ChampTelephone({ valeur, onChange, label, facultatif, ai
     let iso = e.iso, saisie = texte;
     if (/^\s*(\+|00)/.test(texte)) {
       const a = analyser(texte, iso, { court });
-      if (a.e164 || (a.etat === 'vide' && a.international && texte.replace(/\D/g, '').length >= 1)) {
+      // indicatif hors de la liste (+672…) : le texte reste tel quel, avec son indicatif (averti, pas refusé)
+      if (a.pays.iso !== 'ZZ' && (a.e164 || (a.etat === 'vide' && a.international && texte.replace(/\D/g, '').length >= 1))) {
         if (a.pays.iso !== iso) setAnnonce(`Indicatif changé : ${a.pays.nom}, +${a.pays.code}.`);
         iso = a.pays.iso;
         saisie = a.nsn ? (texte.replace(/\D/g, '').length > a.pays.code.length + 3 ? telNational(a) : a.nsn) : '';
       }
+    }
+    // numéro complet : le pays se recalcule (outre-mer ↔ métropole), à chaque saisie
+    if (!/^\s*(\+|00)/.test(saisie)) {
+      const b = analyser(saisie, iso, { court });
+      if (b.etat === 'ok' && b.pays.iso !== 'ZZ' && b.pays.iso !== iso) { iso = b.pays.iso; setAnnonce(`Indicatif : ${b.pays.nom}, +${b.pays.code}.`); }
     }
     setE({ iso, saisie, aConfirmer: false });
     emettre(normaliser(saisie, iso, { court }));
@@ -102,21 +108,26 @@ export default function ChampTelephone({ valeur, onChange, label, facultatif, ai
     setE({ iso, saisie, aConfirmer: false });
     emettre(normaliser(saisie, iso, { court }));
   };
+  // Quitter le champ ne fait que remettre en forme : jamais d'écriture tant que la personne n'a pas tapé, choisi un pays
+  // ou confirmé celui qui est affiché (ancien numéro sans indicatif).
   const quitter = () => {
     setTouche(true);
-    if (e.aConfirmer || !e.saisie.trim()) return;
+    if (e.aConfirmer || e.lu || !e.saisie.trim()) return;
     const a = analyser(e.saisie, e.iso, { court });
-    if (a.etat === 'special') return;
-    if (a.e164 && a.pays.iso !== e.iso) { setE({ iso: a.pays.iso, saisie: telNational(a), aConfirmer: false }); setAnnonce(`Indicatif : ${a.pays.nom}, +${a.pays.code}.`); return; }
-    if (a.e164) setE((x) => ({ ...x, saisie: telNational(a), lu: undefined }));
-    // un ancien numéro sans indicatif, relu et laissé tel quel : quitter le champ vaut confirmation du pays affiché
-    const n = normaliser(e.saisie, e.iso, { court });
-    if (n && n !== emis.current) emettre(n);
+    if (a.etat === 'special' || a.pays.iso === 'ZZ' || !a.e164) return;
+    if (a.pays.iso !== e.iso) setAnnonce(`Indicatif : ${a.pays.nom}, +${a.pays.code}.`);
+    setE((x) => ({ ...x, iso: a.pays.iso, saisie: telNational(a) }));
+  };
+  const confirmer = () => {
+    setE((x) => ({ ...x, lu: undefined }));
+    emettre(normaliser(e.saisie, e.iso, { court }));
+    setAnnonce(`Indicatif confirmé : ${pays.nom}, +${pays.code}.`);
   };
 
   const valeurCourante = (valeur ?? '').trim();
   const erreur = touche && !e.aConfirmer && valeurCourante ? telErreur(valeurCourante, { court, pays: defaut }) : null;
   const doute = touche && !erreur && valeurCourante ? telAvertissement(valeurCourante) : null;
+  const suggestion = touche && !erreur && valeurCourante ? telSuggestion(valeurCourante) : null;
   const note = e.aConfirmer ? 'Ce numéro a été enregistré sans indicatif : vérifiez le pays devant le numéro, puis corrigez-le si besoin.' : erreur ?? doute ?? e.lu ?? '';
   const idNote = `${idChamp}-note`;
   const decrit = [describedBy, note ? idNote : null].filter(Boolean).join(' ') || undefined;
@@ -145,6 +156,8 @@ export default function ChampTelephone({ valeur, onChange, label, facultatif, ai
   );
   const bas = <>
     <p id={idNote} className={`tel-note${erreur ? ' tel-note-err' : ''}`} hidden={!note}>{note}</p>
+    {e.lu && !disabled && <button type="button" className="btn o sm tel-confirmer" onClick={confirmer}>Oui, c’est bien +{pays.code} ({pays.nom})</button>}
+    {suggestion && !disabled && <button type="button" className="btn o sm tel-confirmer" onClick={() => choisir(suggestion.iso)}>Utiliser +{paysTel(suggestion.iso).code} ({paysTel(suggestion.iso).nom})</button>}
     <span className="sr" aria-live="polite">{annonce}</span>
   </>;
 

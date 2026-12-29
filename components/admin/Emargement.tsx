@@ -2,6 +2,7 @@
 // Feuille d'émargement : une séance, toutes les personnes (inscrits, accompagnants, enfants), présent / absent.
 // Pour la visio comme sur place : le prof fait l'appel ; le scan des billets coche aussi la présence.
 // Les retards et absences signalés par les inscrits apparaissent ici.
+import { telCsv } from '@/lib/telephone';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { datesDe, dateLongue, type R } from '@/components/activites/commun';
@@ -31,7 +32,7 @@ export default function Emargement({ e }: { e: R }) {
   const liste = l ?? [];
   const presents = liste.filter((x) => x.present === true).length, absents = liste.filter((x) => x.present === false).length;
   const exporter = () => exporterCsv(`emargement-${e.slug}-${seance.slice(0, 10)}.csv`, ['Nom', 'Âge', 'Responsable', 'Téléphone', 'Présence', 'Signalé', 'Message'],
-    liste.map((x) => [x.nom, x.age ?? '', x.responsable ?? '', x.telephone ?? '', x.present === true ? 'présent' : x.present === false ? 'absent' : '', x.signalement === 'retard' ? 'retard' : x.signalement === 'absence' ? 'excusé' : '', x.message ?? '']));
+    liste.map((x) => [x.nom, x.age ?? '', x.responsable ?? '', telCsv(x.telephone), x.present === true ? 'présent' : x.present === false ? 'absent' : '', x.signalement === 'retard' ? 'retard' : x.signalement === 'absence' ? 'excusé' : '', x.message ?? '']));
   return (
     <section className="ad-pile em" aria-labelledby="t-em">
       <div className="ad-titre"><h2 id="t-em" className="ad-h2" style={{ margin: 0 }}>Feuille d’émargement</h2>

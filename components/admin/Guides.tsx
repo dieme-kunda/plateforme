@@ -2,6 +2,7 @@
 // Guides d'accompagnement : pour chaque service et motif, les questions posées à la famille au moment de sa demande
 // et la fiche d'aide de l'équipe. Écriture : bureau, responsable et adjoint du pôle du service (RLS) ; lecture : membres des pôles.
 import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { telErreur } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, SERVICES } from '@/lib/donnees';
@@ -175,6 +176,8 @@ function EditeurGuide({ services, guide, serviceDepart, guides, retour }: {
     if (guides.some((x) => x.service_id === g.service_id && x.cle !== g.cle && memeMotif(x.motif, motif))) return setErr('Ce service a déjà un guide pour ce motif.');
     const sansOptions = qs.find((q) => q.label.trim() && (q.type === 'choix' || q.type === 'multi') && !q.options.some((o) => o.trim()));
     if (sansOptions) return setErr(`Ajoutez au moins une réponse possible à « ${sansOptions.label.trim()} », ou choisissez « Texte court ».`);
+    { const mauvais = fe.orientations.find((o) => o.tel.trim() && telErreur(o.tel, { court: true }));
+      if (mauvais) return setErr(`Téléphone de « ${mauvais.nom.trim() || 'l’orientation'} » : ${telErreur(mauvais.tel, { court: true })}`); }
     const questions = questionsFinales();
     setEnreg(true);
     let cle = g.cle;

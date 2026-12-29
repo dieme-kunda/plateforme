@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-ignore — l'extension .ts est demandée par Node (types effacés) ; le compilateur du projet n'en a pas besoin
-import { analyser, normaliser, lireStocke, telLisible, telNational, telHref, telWhatsapp, telErreur, telAvertissement, telCorrespond, isoDuPays, paysProbable, PAYS_TEL, EN_TETE_TEL, paysTel } from './telephone.ts';
+import { analyser, normaliser, lireStocke, telLisible, telNational, telHref, telWhatsapp, telErreur, telAvertissement, telCorrespond, telCsv, isoDuPays, paysProbable, PAYS_TEL, EN_TETE_TEL, paysTel } from './telephone.ts';
 // @ts-ignore
 import { reperer, dotMontant } from './coffre.ts';
 
@@ -69,6 +69,19 @@ test('Espagne, Italie, Royaume-Uni, Canada / États-Unis, Maroc, outre-mer', () 
   assert.equal(analyser('+262 639 12 34 56').pays.iso, 'YT');
 });
 
+test('outre-mer : le territoire se recalcule à chaque numéro complet', () => {
+  assert.equal(analyser('06 12 34 56 78', 'GP').pays.iso, 'FR');
+  assert.equal(normaliser('06 12 34 56 78', 'GP'), '+33612345678');
+  assert.equal(analyser('0692 12 34 56', 'GP').pays.iso, 'RE');
+  assert.equal(analyser('0690 12 34 56', 'RE').pays.iso, 'GP');
+});
+
+test('export tableur : texte lisible, jamais un nombre', () => {
+  assert.equal(telCsv('+221771234567'), '\t+221 77 123 45 67');
+  assert.equal(telCsv('06 12 34 56 78'), '\t+33 6 12 34 56 78');
+  assert.equal(telCsv(''), '');
+});
+
 test('saisie progressive : l’indicatif bascule dès qu’il est complet', () => {
   assert.equal(analyser('+2').e164, null);
   assert.equal(analyser('+22').e164, null);
@@ -106,9 +119,20 @@ test('anciens numéros sans indicatif : pays du membre, sinon +33 (affichage seu
   assert.equal(telHref('70 12 34 56', 'Mali'), 'tel:+22370123456');
   assert.equal(telHref('07 01 23 45 67', 'CI'), 'tel:+2250701234567');
   assert.equal(telHref('0470 12 34 56', 'BE'), 'tel:+32470123456');
-  // pays inconnu : lu en France (+33), affiché avec l'indicatif pour que le membre corrige
-  assert.equal(telLisible('77 123 45 67'), '+33 7 71 23 45 67');
-  assert.equal(telHref('77 123 45 67'), 'tel:+33771234567');
+  // pays inconnu et pas de 0 : jamais lu en France (vérification indépendante, point 2) ; montré tel quel, pas de wa.me
+  assert.equal(telLisible('77 123 45 67'), '77 123 45 67');
+  assert.equal(telWhatsapp('77 123 45 67'), '');
+  assert.equal(lireStocke('612345678'), null);
+  // « 0 + 9 chiffres » d'un membre hors de France : +33, sauf plan national exact du pays de la fiche (point 1)
+  for (const iso of ['BE', 'GB', 'DE', 'IT', 'US', 'SN', 'ES', 'ML', 'GM', 'GW', 'GN', 'MR', 'CH', 'MA'])
+    assert.equal(telHref('06 12 34 56 78', iso), 'tel:+33612345678', iso);
+  assert.equal(telHref('01 99 00 54 78', 'BE'), 'tel:+33199005478');
+  assert.equal(telHref('0470 12 34 56', 'BE'), 'tel:+32470123456');   // vrai portable belge
+  assert.equal(telHref('07 12 34 56 78', 'CI'), 'tel:+2250712345678'); // plan ivoirien exact
+  assert.equal(telHref('06 12 34 56 78', 'MA'), 'tel:+33612345678');   // 06/07 : portables français, bien plus fréquents
+  assert.equal(telHref('05 22 12 34 56', 'MA'), 'tel:+212522123456');  // fixe marocain
+  assert.equal(telHref('078 123 45 67', 'CH'), 'tel:+41781234567');    // plan suisse exact
+  assert.equal(telHref('06 12 34 56 78', 'CI'), 'tel:+33612345678');   // 06 n'est pas ivoirien
   // membre de Dakar avec un numéro français « 01 … » : illisible au Sénégal, donc lu en France
   assert.equal(telHref('01 99 00 55 85', 'SN'), 'tel:+33199005585');
   // illisible partout : montré tel quel, jamais de wa.me sans indicatif (lien cassé)
@@ -140,7 +164,11 @@ test('vérification : bloque le sûrement faux, accepte en cas de doute', () => 
   assert.match(telErreur('+3361234567') ?? '', /manque/);
   assert.match(telErreur('+336123456789') ?? '', /trop/);
   assert.match(telErreur('+22177123456') ?? '', /manque/);
-  assert.match(telErreur('+999123456') ?? '', /indicatif/);
+  assert.equal(telErreur('+999123456'), null);              // indicatif hors liste : averti, pas refusé
+  assert.match(telAvertissement('+999123456') ?? '', /peu courant/);
+  for (const x of ['+853 6123 4567', '+350 200 12345', '+599 9 123 4567', '+297 560 1234']) assert.equal(telErreur(normaliser(x)), null, x);
+  assert.equal(telLisible('+85361234567'), '+853 61 23 45 67');
+  assert.match(telAvertissement('+33690123456') ?? '', /Guadeloupe/);  // « +33 6 90… » : proposer +590
   assert.match(telErreur('+33612345678901234') ?? '', /trop/);
   assert.equal(telErreur('', { requis: false }), null);
   assert.match(telErreur('', { requis: true }) ?? '', /Indiquez/);

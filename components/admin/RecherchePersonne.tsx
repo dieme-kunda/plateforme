@@ -4,6 +4,7 @@
 // ouvrir le dossier ; le téléphone n'est donné qu'à qui a droit au contact. Raccourci : « / ».
 // L4 (A9, A10) : saisie tolérante (« 0622 », « +33 6… », « dk 2026 20 », « DOS 2026 0005 », « dos 2026 5 ») : la base normalise ;
 // le terme est surligné ; 5 dernières recherches gardées sur l'appareil ; jamais le téléphone d'un mineur (« contacter le parent »).
+import { telLisible } from '@/lib/telephone';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { erreurDossier, nomPersonne, type PersonneTrouvee } from '@/lib/dossier';
@@ -103,7 +104,7 @@ export default function RecherchePersonne({ grande }: { grande?: boolean }) {
                   <button key={p.personne_id} id={`${idListe}-${i}`} type="button" role="option" aria-selected={i === sel} className="ad-rp-ligne"
                     onMouseEnter={() => setSel(i)} onClick={() => ouvrir(p)}>
                     <b><Surligne texte={nomPersonne(p)} q={q} /></b>
-                    <span>{[p.numero_membre, p.age != null ? `${p.age} ans` : '', p.ville, p.est_membre ? '' : 'sans compte', mineur(p) ? 'Mineur · contacter le parent' : p.telephone].filter(Boolean).join(' · ')}</span>
+                    <span>{[p.numero_membre, p.age != null ? `${p.age} ans` : '', p.ville, p.est_membre ? '' : 'sans compte', mineur(p) ? 'Mineur · contacter le parent' : telLisible(p.telephone)].filter(Boolean).join(' · ')}</span>
                     {p.dossiers_total > 0 && <em>{p.dossiers_ouverts > 0 ? `${p.dossiers_ouverts} dossier${p.dossiers_ouverts > 1 ? 's' : ''} en cours` : `${p.dossiers_total} dossier${p.dossiers_total > 1 ? 's' : ''}`}</em>}
                   </button>))}
         </div>)}
