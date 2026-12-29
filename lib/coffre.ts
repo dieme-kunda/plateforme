@@ -58,7 +58,8 @@ export function reperer(texte: string, ibanMaison = ''): Repere[] {
   const out: Repere[] = [];
   // IBAN
   // (pas de « lookbehind » : il casse les anciens iPhone)
-  for (const m of t.matchAll(new RegExp(`(^|[^A-Za-z0-9])([A-Za-z]{2}\\d{2}(?:${SEP}{0,4}[A-Za-z0-9]){8,30})`, 'g'))) {
+  // (contre-vérification, B1) une lettre juste avant est permise (« IBANFR76… ») : pays, longueur et clé 97 restent exigés
+  for (const m of t.matchAll(new RegExp(`(^|[^0-9])([A-Za-z]{2}\\d{2}(?:${SEP}{0,4}[A-Za-z0-9]){8,30})`, 'g'))) {
     const brut = m[2].replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     const n = LONGUEUR_IBAN[brut.slice(0, 2)];
     if (n && brut.length >= n && ibanOk(brut.slice(0, n)) && brut.slice(0, n) !== maison) out.push({ genre: 'iban', valeur: brut.slice(0, n), brut: m[2] });
@@ -77,12 +78,18 @@ export function reperer(texte: string, ibanMaison = ''): Repere[] {
     const suite = new RegExp(`^${SEP}{1,4}\\d`).test(t.slice(fin, fin + 6));
     const groupes = (l: number) => { const g: number[] = []; let p = 0; for (const b of [...bornes.keys()].sort((a, c) => a - c)) if (b <= l) { g.push(b - p); p = b; } return g.join('-'); };
     // (vérification finale, m1) un RIB s'écrit en un bloc ou en 5-5-11-2 : deux téléphones accolés n'en sont pas un
-    if (brut.length === 23 && /^\d+$/.test(brut) && ['23', '5-5-11-2'].includes(groupes(23))) {
+    // (contre-vérification, B1) un RIB recopié groupé par 4 (4-4-4-4-4-3) est reconnu aussi
+    if (brut.length === 23 && /^\d+$/.test(brut) && ['23', '5-5-11-2', '4-4-4-4-4-3'].includes(groupes(23))) {
       const ok = (89 * Number(brut.slice(0, 5)) + 15 * Number(brut.slice(5, 10)) + 3 * Number(brut.slice(10, 21)) + Number(brut.slice(21))) % 97 === 0;
       if (ok) { out.push({ genre: 'rib', valeur: brut, brut: m[2] }); continue; }
     }
     if ((brut.length === 13 || brut.length === 15) && nirOk(brut)) { out.push({ genre: 'nir', valeur: brut, brut: m[2] }); continue; }
-    if (carteOk(brut)) { out.push({ genre: 'carte', valeur: brut, brut: m[2] }); continue; }
+    // (contre-vérification, I3) la suite entière aussi doit être groupée comme une carte (deux numéros nationaux accolés n'en sont pas une)
+    const groupeCarte = (l: number) => {
+      const g = groupes(l).split('-').map(Number);
+      return g.length === 1 || ['4-6-5', '4-6-4'].includes(g.join('-')) || (g[g.length - 1] >= 1 && g[g.length - 1] <= 4 && g.slice(0, -1).every((x) => x === 4));
+    };
+    if (carteOk(brut) && groupeCarte(brut.length)) { out.push({ genre: 'carte', valeur: brut, brut: m[2] }); continue; }
     // (vérification 2, E1) la suite entière n'est rien : essayer les débuts qui finissent à une frontière de groupe (carte suivie
     // de la date d'expiration ou du cryptogramme, n° de sécurité sociale suivi d'un téléphone). Même ordre que la base.
     // (vérification 3, I1) le début doit être GROUPÉ comme le numéro qu'il prétend être (n° de sécurité sociale en un bloc, en
@@ -97,9 +104,7 @@ export function reperer(texte: string, ibanMaison = ''): Repere[] {
     for (let l = 19; l >= 13 && !trouve && !suite; l--) {
       const v = essai(l);
       if (!v || brut.length - l > 7 || !carteOk(v)) continue;
-      const g = groupes(l).split('-').map(Number);
-      const okGroupes = g.length === 1 || ['4-6-5', '4-6-4'].includes(g.join('-')) || (g[g.length - 1] >= 1 && g[g.length - 1] <= 4 && g.slice(0, -1).every((x) => x === 4));
-      if (okGroupes) trouve = { genre: 'carte', valeur: v, brut: m[2].slice(0, bornes.get(l)) };
+      if (groupeCarte(l)) trouve = { genre: 'carte', valeur: v, brut: m[2].slice(0, bornes.get(l)) };
     }
     if (trouve) out.push(trouve);
   }
