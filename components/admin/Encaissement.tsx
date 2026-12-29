@@ -136,22 +136,25 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
   // l'inscription et en ligne (la base refuse aussi). On propose la cotisation mensuelle ou de corriger la fiche.
   const seniorDouteux = !sansCompte && !!membre && objets.has('cotisation_senior') && !peutEtreSenior(membre.date_naissance, ageSenior);
   const ageMembre = ageDe(membre?.date_naissance);
-  const payeurOk = !parAutre || (!!payePar && payePar.id !== membre?.id);
+  const payeurOk = !parAutre || !(objets.has('carte') || objets.has('cotisation_mensuelle') || objets.has('cotisation_senior')) || (!!payePar && payePar.id !== membre?.id);
   const pret = tresorerie && lignes.length > 0 && (sansCompte ? payeur.trim().length > 1 : !!membre) && !seniorDouteux && payeurOk && !envoi;
   // « À jour jusqu'au … » et ce que donne l'encaissement (même règle que la base : un mois de plus à partir de l'échéance, ou d'aujourd'hui)
   const aujP = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
   const cotisJusquau: string | null = membre?.cotisation_a_jour_jusquau ? String(membre.cotisation_a_jour_jusquau).slice(0, 10) : null;
-  const apresCotis = (() => {
-    if (!cotis || !membre) return null;
-    const [a, m, j] = (cotisJusquau && cotisJusquau >= aujP ? cotisJusquau : aujP).split('-').map(Number);
-    const d = new Date(Date.UTC(a, m - 1 + mois, 1)); const dernier = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-    return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(Math.min(j, dernier)).padStart(2, '0')}`;
-  })();
+  // Aperçu calculé par la base (cotisation_apres : le même calcul que l'encaissement, fin de mois comprise)
+  const [apresCotis, setApresCotis] = useState<string | null>(null);
+  useEffect(() => {
+    setApresCotis(null);
+    if (!cotis || !membre || sansCompte) return;
+    let vivant = true;
+    sb.rpc('cotisation_apres', { p_jusquau: cotisJusquau, p_mois: mois }).then(({ data, error }) => { if (vivant && !error && typeof data === 'string') setApresCotis(data); });
+    return () => { vivant = false; };
+  }, [cotis, membre?.id, sansCompte, cotisJusquau, mois]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const argsDe = (l: Ligne) => {
     const ref = moyen !== 'especes' ? reference.trim() : '';
     return { p_profil: sansCompte ? null : membre!.id, p_objet: l.objet, p_montant: l.montant, p_moyen: moyen, p_note: sansCompte ? payeur.trim() : null, p_reference: ref || null,
-      ...(!sansCompte && parAutre && payePar ? { p_paye_par: payePar.id } : {}) };
+      ...(!sansCompte && parAutre && payePar && l.objet !== 'don' && l.objet !== 'service' ? { p_paye_par: payePar.id } : {}) };
   };
   const valider = async () => {
     if (!pret) return;
@@ -299,14 +302,14 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
           {cotis && !sansCompte && apresCotis && (
             <p className="small" role="status" style={{ margin: 0 }}>Après ce paiement : cotisation à jour jusqu’au <b>{fmtDate(apresCotis, { dateStyle: 'long' })}</b> ({mois} reçu{mois > 1 ? 's' : ''}, un par mois).</p>
           )}
-          {!sansCompte && membre && (
+          {!sansCompte && membre && (objets.has('carte') || cotis) && (
             <fieldset className="ad-fs">
-              <legend className="lab">Qui paie ?</legend>
+              <legend className="lab">Qui paie ? (carte et cotisation)</legend>
               <label className="coche"><input type="checkbox" checked={parAutre} onChange={(e) => { setParAutre(e.target.checked); if (!e.target.checked) setPayePar(null); }} />
                 <span>Payé par un autre membre (un enfant, un neveu…) : le reçu reste au nom de {membre.prenom ?? 'ce membre'}, le payeur est noté et prévenu.</span></label>
               {parAutre && (payePar
                 ? <p style={{ margin: 0 }}>Payé par <b>{nomDe(payePar)}</b>{payePar.numero_membre ? ` (${payePar.numero_membre})` : ''} <button type="button" className="lien" onClick={() => setPayePar(null)}>Changer</button></p>
-                : <RechercheMembre choisir={(m) => setPayePar(m.id === membre.id ? null : m)} autoFocus={false} limite={5} />)}
+                : <RechercheMembre choisir={(m) => setPayePar(m.id === membre.id || m.sortie_le || m.decede_le ? null : m)} autoFocus={false} limite={5} />)}
               {parAutre && !payePar && <p className="small muted" style={{ margin: 0 }}>Cherchez le membre qui paie.</p>}
             </fieldset>
           )}

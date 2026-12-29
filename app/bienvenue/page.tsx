@@ -92,6 +92,8 @@ export default function Bienvenue() {
   const [parrainChoisi, setParrainChoisi] = useState<{ id: string; texte: string } | null>(null);
   const [villages, setVillages] = useState<Record<'village' | 'village2', { id: number | null; lieu?: Lieu | null }>>({ village: { id: null }, village2: { id: null } });
   const metierInitial = useRef<string>('');
+  // M3 : une fois la fiche complète, la date de naissance ne se change plus ici (la base refuse ; la trésorerie corrige)
+  const naissanceFigee = useRef(false);
   const corps = useRef<HTMLDivElement>(null);
   const onSig = useCallback((d: string | null) => setSig(d), []);
   const cle = p ? `dk-bienvenue-${p.id}` : '';
@@ -114,7 +116,7 @@ export default function Bienvenue() {
       if (!u.data.user) { router.replace('/connexion'); return; }
       const { data } = await sb.from('profils').select('*').eq('id', u.data.user.id).maybeSingle();
       if (!data) { setPerdu(true); return; }
-      setP(data); setEmail(u.data.user?.email ?? data.email ?? ''); setRgpd(!!data.consentement_rgpd); metierInitial.current = String(data.metier ?? '').trim();
+      setP(data); setEmail(u.data.user?.email ?? data.email ?? ''); setRgpd(!!data.consentement_rgpd); metierInitial.current = String(data.metier ?? '').trim(); naissanceFigee.current = !!data.fiche_complete && !!data.date_naissance;
       try { setAide(localStorage.getItem(`dk-aide-${data.id}`) === '1'); } catch { /* stockage indisponible */ }
       if (data.charte_signee_le) await chargerFiche();
       const qs = new URLSearchParams(location.search);
@@ -441,7 +443,9 @@ export default function Bienvenue() {
             <h2 className="bv-sous">Ma naissance</h2>
             <p className="small bv-pourquoi">Pour vous proposer les bonnes activités, et la cotisation senior à partir de {ageSenior} ans. Jamais montrée aux autres membres.</p>
             <Champ id="date_naissance" label="Je suis né(e) le" erreur={errs.date_naissance}>
-              <DateTrois valeur={p.date_naissance} onChange={(v) => maj('date_naissance', v || null)} invalide={!!errs.date_naissance} label="Date de naissance" />
+              {naissanceFigee.current && p.date_naissance
+                ? <p style={{ margin: 0 }}><b>{new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${String(p.date_naissance).slice(0, 10)}T12:00:00Z`))}</b><br /><span className="small">Déjà enregistrée. Une erreur ? Écrivez à la trésorerie (Demandes › Adhésion &amp; carte) : elle la corrige.</span></p>
+                : <DateTrois valeur={p.date_naissance} onChange={(v) => maj('date_naissance', v || null)} invalide={!!errs.date_naissance} label="Date de naissance" />}
             </Champ>
             <h2 className="bv-sous">Me joindre</h2>
             <Champ label="Vous êtes connecté avec"><p className="bv-email">{email || '—'}</p></Champ>
