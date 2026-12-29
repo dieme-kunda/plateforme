@@ -37,6 +37,7 @@ test('métiers qui manquaient : pompier, avocat, caissière, agent de sécurité
   assert.ok(titres('footballeur')[0].includes('football'));
   assert.ok(titres('aide a domicile').includes('Aide à domicile'));
   assert.equal(titres('nounou')[0], 'Assistant maternel / Assistante maternelle');
+  assert.equal(titres("agent d'entretien")[0], 'Agent / Agente de propreté de locaux', 'apostrophe droite comme courbe');
 });
 
 test('les domaines larges passent avant les métiers précis (« commerce »)', () => {
@@ -106,6 +107,8 @@ test('formations locales : le niveau de la classe passe d’abord', () => {
   assert.match(r[0].titre, /^BTS · Management/);
   assert.ok(chercherFormationsLocales('droit').some((s: any) => s.titre === 'Licence · Droit'));
   assert.ok(chercherFormationsLocales('cap cuisine').some((s: any) => s.titre === 'CAP · Cuisine'));
+  assert.deepEqual(chercherFormationsLocales('xyzzy', 'BTS'), [], 'le niveau ne fait pas ressortir ce qui ne correspond pas');
+  assert.ok(chercherFormationsLocales('mco', 'BTS').every((s: any) => /MCO/.test(s.titre)));
 });
 
 test('classe et spécialité : 60 caractères au plus, sigle si besoin', () => {

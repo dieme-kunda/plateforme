@@ -100,8 +100,10 @@ export function chercherFormationsLocales(q: string, niveau?: Niveau | null, n =
   if (!mots.length) return [];
   if (!index) index = FORMATIONS.map(([nom, niv]) => ({ nom, niveau: niv, js: jetons(`${nom} ${niv}`) }));
   return index
-    .map((e) => ({ e, note: noter(`${e.nom} ${e.niveau}`, mots, e.js) + (niveau && e.niveau === niveau ? 30 : 0) }))
+    // le bonus du niveau ne s'ajoute qu'à une formation qui correspond (sinon « xyz » ressortait tous les BTS)
+    .map((e) => ({ e, note: noter(`${e.nom} ${e.niveau}`, mots, e.js) }))
     .filter((x) => x.note >= 0)
+    .map((x) => ({ ...x, note: x.note + (niveau && x.e.niveau === niveau ? 30 : 0) }))
     .sort((a, b) => b.note - a.note)
     .slice(0, n)
     .map(({ e }) => ({

@@ -9,18 +9,21 @@ import { formes, jetons, motsRecherche, noter, sansAccent, valeurCourte, type Je
 export type RefMetiers = { appellations: [string, string][]; domaines: [string, string[]][]; alias: [string, number][] };
 type Entree = { libelle: string; rome: string; js: Jeton[]; exacts: Set<string>; alias?: string };
 
+/** Forme comparée pour « exactement le mot tapé » : sans accent, apostrophes droites ou courbes confondues. */
+const exact = (s: string) => sansAccent(s).replace(/[’`´]/g, "'").replace(/\s+/g, ' ');
+
 /** Longueur maximale gardée dans une fiche (profils.metier : 80 caractères). */
 export const MAX_METIER = 80;
 
 function construire(ref: RefMetiers) {
   const metiers: Entree[] = ref.appellations.map(([libelle, rome]) => {
     const { masculin, feminin } = formes(libelle);
-    return { libelle, rome, js: jetons(libelle), exacts: new Set([sansAccent(masculin), sansAccent(feminin), sansAccent(libelle)]) };
+    return { libelle, rome, js: jetons(libelle), exacts: new Set([exact(masculin), exact(feminin), exact(libelle)]) };
   });
   for (const [mot, i] of ref.alias) {
     const cible = ref.appellations[i];
     if (!cible) continue;
-    metiers.push({ libelle: cible[0], rome: cible[1], js: jetons(mot), exacts: new Set([sansAccent(mot)]), alias: mot });
+    metiers.push({ libelle: cible[0], rome: cible[1], js: jetons(mot), exacts: new Set([exact(mot)]), alias: mot });
   }
   const domaines = ref.domaines.map(([libelle, romes]) => ({ libelle, romes, js: jetons(libelle) }));
   return { metiers, domaines };
@@ -33,7 +36,7 @@ export function creerChercheurMetiers(ref: RefMetiers) {
   const mots = motsRecherche(q);
   if (!mots.length || mots.join('').length < 2) return [];
   if (!index) index = construire(ref);
-  const brut = sansAccent(q).replace(/\s+/g, ' ');
+  const brut = exact(q);
 
   const doms = index.domaines
     .map((d) => ({ d, note: noter(d.libelle, mots, d.js) }))

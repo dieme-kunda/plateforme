@@ -14,7 +14,7 @@ import { Chargement, Feuille, Puces, Vide, correspond, messageErreur, type R } f
 
 type Onglet = 'langues' | 'villages' | 'autres';
 const LISTES: Record<string, string> = {
-  bailleur: 'Bailleurs', structure: 'Entreprises et organismes', metier: 'Métiers', ecole: 'Écoles', hopital: 'Hôpitaux',
+  bailleur: 'Bailleurs', structure: 'Entreprises et organismes', metier: 'Métiers', ecole: 'Écoles', formation: 'Études et filières', hopital: 'Hôpitaux',
   service_exterieur: 'Services extérieurs', lieu_activite: 'Lieux d’activité', fournisseur: 'Fournisseurs', autre: 'Autres',
 };
 
