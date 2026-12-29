@@ -226,7 +226,10 @@ function Cloture() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [envoi, setEnvoi] = useState<string | null>(null);
   const [res, setRes] = useState<Record<string, R>>({});
+  // tresorerie : remboursements du prêt du Fonds d'avenir reçus en espèces ce jour-là (comptés dans l'attendu, comme la base)
+  const [prets, setPrets] = useState<R[]>([]);
   const charger = useCallback(async () => {
+    sb.rpc('remboursements_avenir_du_jour', { p_jour: jour }).then(({ data, error }) => setPrets(error ? [] : ((data as R[]) ?? [])));
     const lendemain = new Date(`${jour}T12:00:00Z`); lendemain.setUTCDate(lendemain.getUTCDate() + 2);
     const veille = new Date(`${jour}T12:00:00Z`); veille.setUTCDate(veille.getUTCDate() - 1);
     const [a, b] = await Promise.all([
@@ -246,8 +249,12 @@ function Cloture() {
       if (x.moyen === 'especes') { v.esp += s; v.n++; } else { v.autres += s; v.nA++; }
       m.set(k, v);
     }
+    for (const x of prets) {
+      const k = x.encaisse_par ?? '—'; const v = m.get(k) ?? { esp: 0, n: 0, autres: 0, nA: 0 };
+      v.esp += Number(x.montant); v.n += Number(x.nb); m.set(k, v);
+    }
     return [...m.entries()].sort((a, b) => b[1].esp - a[1].esp);
-  }, [pmts]);
+  }, [pmts, prets]);
   const nomPar = useNoms(useMemo(() => [...parPersonne.map(([k]) => k), ...clos.map((c) => c.personne_id), ...clos.map((c) => c.faite_par)], [parPersonne, clos]));
   const dejaClos = (k: string) => clos.filter((c) => c.jour === jour && c.personne_id === k);
 
