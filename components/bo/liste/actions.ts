@@ -12,6 +12,8 @@ const GESTE: Partial<Record<RegleProchaine, Geste>> = {
   urgence_sans_contact: 'point', sans_referent: 'prendre', plan_a_valider: 'plan', famille_a_repondu: 'lire', prefere_appel: 'point',
   premiere_reponse: 'repondre', famille_bloquee: 'orienter', point_du_jour: 'point', famille_a_avance: 'lire', tache_due: 'tache',
   tout_regle: 'bilan', attente_relais: 'relais', attente_organisme: 'point', tache_a_venir: 'tache', attente_famille: 'point', sans_date: 'point',
+  // demandes_defauts : un message programmé la nuit : on ouvre la fiche sur « Nos échanges » (le message, Modifier, Ne pas l'envoyer)
+  message_programme: 'lire',
 };
 
 /** Pictogramme du bouton selon le geste (le mot vient de la base). */

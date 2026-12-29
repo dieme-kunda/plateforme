@@ -54,7 +54,7 @@ export function Pastilles({ f }: { f: FicheDemande }) {
       {(d.urgente && !d.deuil) && <li><PastilleAlerte mot="Urgent" forte /></li>}
       {d.sante && <li><span className="fd-etq clair"><Icone n="cadenas" />Confidentiel : santé, pôle Solidarité seulement</span></li>}
       {p.prefere_appel && <li><span className="fd-etq mil"><Icone n="tel" />Préfère un appel{d.creneau_prefere ? `, ${d.creneau_prefere}` : ''}</span></li>}
-      {p.coche_elle_meme && <li><span className="fd-etq riz"><Icone n="coche" />Coche ses étapes elle-même</span></li>}
+      {p.coche_elle_meme && <li><span className="fd-etq riz"><Icone n="coche" />Coche ses étapes dans son espace</span></li>}
       {p.partage_poles && <li><span className="fd-etq riz"><Icone n="coche" />Partage avec les pôles accepté</span></li>}
     </ul>
   );
@@ -96,13 +96,15 @@ export function MenuAutre({ actions }: { actions: ActionMenu[] }) {
 /** « Mariage : la cérémonie coutumière du mardi 9 novembre 2027, en France » (le motif, puis ce qu'elle a écrit, en une ligne). */
 export function motifLong(f: FicheDemande) {
   const m = f.demande.motif;
-  const dit = f.dit ? ditEquipe(f.dit.split(/(?<=\.)\s/)[0]).replace(/^Elle nous a écrit pour /, '').replace(/\.$/, '') : '';
+  const dit = f.dit ? ditEquipe(f.dit.split(/(?<=\.)\s/)[0], '§').replace(/^§ nous a écrit pour /, '').replace(/\.$/, '') : '';
   return dit && dit !== 'son demande' && !dit.toLowerCase().includes(m.toLowerCase()) ? `${m} : ${dit}` : m;
 }
 
 export function nousDevons(f: FicheDemande): { premier?: string; suite?: string } {
+  // demandes_defauts : ce qui part avec un message programmé (la nuit) n'est plus « à faire » : on ne le redemande pas
+  const programmees = new Set((f.programmes ?? []).flatMap((p) => p.objets.map((o) => o.accompagnement_id)).filter(Boolean));
   const taches = [...f.besoins.flatMap((b) => b.accompagnement), ...f.hors_besoin]
-    .filter((a) => a.etat === 'a_faire' && a.type !== 'relais')
+    .filter((a) => a.etat === 'a_faire' && a.type !== 'relais' && !programmees.has(a.id))
     .sort((a, b) => (a.echeance ?? '9999').localeCompare(b.echeance ?? '9999'));
   const rel = [...f.besoins.flatMap((b) => b.accompagnement), ...f.hors_besoin].find((a) => a.type === 'relais' && a.etat === 'a_faire');
   const mot = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -146,7 +148,7 @@ export default function EnTeteFiche({ f, tel, principal, actions, telephone, lie
       <section className={`fd-heros${termine ? ' termine' : ''}`} aria-labelledby="fd-prochaine-titre">
         <div className="fd-faits">
           <div className="fd-fait">
-            <div className="lab">Elle doit{ed.total > 0 && !telephone && <Avancement compte={compte} />}</div>
+            <div className="lab">{prenom} doit{ed.total > 0 && !telephone && <Avancement compte={compte} />}</div>
             <div className="val">
               {elle && !termine ? <>{elle.morceaux.map((m, i) => (
                 <span key={i}>{i > 0 && (i === elle.morceaux.length - 1 ? ' et ' : ', ')}{i === 0 ? m.texte : m.texte.charAt(0).toLowerCase() + m.texte.slice(1)}{m.bloque && <b className="lat-t"> (bloqué)</b>}</span>

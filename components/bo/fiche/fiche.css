@@ -173,6 +173,13 @@
 .fd-bulle.elle { background: var(--banco); border-bottom-left-radius: var(--r-bulle-queue); }
 .fd-bulle.nous { background: var(--nuit); color: var(--encre-sur-nuit); border-bottom-right-radius: var(--r-bulle-queue); margin-left: auto; }
 .fd-bulle.nous .h { color: var(--sable); }
+/* demandes_defauts : message relu la nuit, pas encore parti (pointillés, « Programmé · part à 8 h ») */
+.fd-bulle.fd-programme { background: var(--blanc); color: var(--nuit); border: 2px dashed var(--nuit); display: grid; gap: 8px; }
+.fd-bulle.fd-programme .h { color: var(--encre-2); }
+.fd-programme-etq { display: inline-flex; align-items: center; gap: 6px; font: 700 var(--t-meta)/1.3 var(--f-texte); color: var(--nuit); }
+.fd-programme-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.fd-programme-err { margin: 0; color: var(--laterite); font-weight: 600; }
+.fd-bulle.fd-programme .oj-liste.sombre .oj-carte { background: var(--kapok); color: var(--nuit); border-color: var(--bronze-texte); }
 .fd-rang { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 16px; }
 .fd-chrono-carte .fd-bloc-titre { margin-bottom: 6px; }
 .fd-chrono { list-style: none; margin: 12px 0 0; padding: 0; position: relative; }

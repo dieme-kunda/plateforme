@@ -271,26 +271,26 @@ export default function FeuillePoint({ accompagnementId, fermer }: { accompagnem
           <Zone titre="Ses accords" id="fp-accords">
             <div className="fd-carte-champ">
               <Interrupteur on={accordPartage} changer={setAccordPartage} etiquette="Accord pour en parler à un autre pôle">
-                Elle est d’accord pour qu’on en parle au pôle {polesRelais.map(nomPole).join(' et ')}
+                {prenom} est d’accord pour qu’on en parle au pôle {polesRelais.map(nomPole).join(' et ')}
               </Interrupteur>
             </div>
             {accordManquant && <p className="bo-meta lat-t">Demandez-le-lui pendant l’appel. Sans son accord, le relais ne part pas.</p>}
           </Zone>
         )}
 
-        <Zone titre="Prochain point avec elle" aide="obligatoire, elle le voit" id="fp-prochain">
+        <Zone titre={`Prochain point avec ${prenom}`} aide={`obligatoire, ${prenom} le voit`} id="fp-prochain">
           <Pilules etiquette="Prochain point" valeur={prochain} changer={setProchain}
             choix={[
               { v: 'semaine', mot: `${jourMots(`${jourOuvre(7)}T12:00:00Z`).replace(/^./, (c) => c.toUpperCase())}` },
               { v: 'deux', mot: 'Dans 2 semaines' }, { v: 'mois', mot: 'Dans 1 mois' }, { v: 'autre', mot: 'Autre', icone: 'calendrier' },
             ] as { v: Prochain; mot: string; icone?: string }[]} />
           {prochain === 'autre' && <JourHeure etiquette="Date du prochain point" jour={autreJour} heure={autreHeure} min={jourParis(0)} changer={(j, h) => { setAutreJour(j); setAutreHeure(h); }} />}
-          {iso && <p className="bo-meta">Le {jourMots(iso)}, vers {heureMots(iso)}{fiche.demande.creneau_prefere ? ` (elle préfère ${fiche.demande.creneau_prefere})` : ''}. Jamais entre 21 h et 8 h.</p>}
+          {iso && <p className="bo-meta">Le {jourMots(iso)}, vers {heureMots(iso)}{fiche.demande.creneau_prefere ? ` (${prenom} préfère ${fiche.demande.creneau_prefere})` : ''}. Jamais entre 21 h et 8 h.</p>}
         </Zone>
 
         <Zone titre="En une phrase" aide="facultatif" id="fp-phrase">
           <TexteDictee etiquette="En une phrase" valeur={phrase} changer={setPhrase} max={400}
-            placeholder="Par exemple : Oncles réunis. Pas de narrateur. Elle souhaite des anciens."
+            placeholder="Par exemple : Oncles réunis. Pas de narrateur. Souhaite des anciens."
             aide="Des faits, pas d’avis. Ni montant ni contenu de dot. Jamais de religion, de nationalité ni de titre de séjour." />
         </Zone>
 

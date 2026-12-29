@@ -45,7 +45,7 @@ export function detailTache(a: TAcc): string {
       if (a.relais_statut === 'pas_possible') return `Pas possible pour le pôle ${pole}${a.relais_motif ? ` : ${a.relais_motif}` : '.'}`;
       return `Relais au pôle ${pole}${a.echeance ? `, pour ${quandMots(a.echeance)}` : ''}.`;
     case 'expliquer':
-      if (a.etat === 'fait') return `Envoyé ${a.fait_le ? quandMots(a.fait_le) : ''}. Elle le retrouve dans son espace.`;
+      if (a.etat === 'fait') return `Envoyé ${a.fait_le ? quandMots(a.fait_le) : ''}. La famille le retrouve dans son espace, sous le message.`;
       return a.detail ?? (a.echeance ? `À lui envoyer ${quandMots(a.echeance)}.` : 'À lui envoyer.');
     case 'orienter':
       if (a.etat === 'fait') return `${a.service?.nom ? `${a.service.nom}. ` : ''}Avec la carte « À montrer au guichet », dans son espace.${a.retour_prevu_le ? ` Point de retour ${quandMots(a.retour_prevu_le)}.` : ''}`;
@@ -53,7 +53,7 @@ export function detailTache(a: TAcc): string {
     case 'point_suivi': case 'appel':
       if (a.etat === 'fait') return `Fait ${a.fait_le ? quandMots(a.fait_le) : ''}${a.duree_min ? `, ${a.duree_min} min` : ''}${a.compte_rendu ? ` : ${a.compte_rendu}` : '.'}`;
       if (a.echeance) { const q = quandMots(a.echeance); return `${q.charAt(0).toUpperCase()}${q.slice(1)}, au téléphone, ${a.creneau ?? `vers ${heureMots(a.echeance)}`}.`; }
-      return 'Date à fixer avec elle.';
+      return 'Date à fixer avec la famille.';
     case 'rdv': case 'deplacement':
       return `${a.rdv_le ? `${jourMots(a.rdv_le)}, ${heureMots(a.rdv_le)}` : a.echeance ? quandMots(a.echeance) : 'Date à fixer'}${a.lieu ? `, ${a.lieu}` : ''}.`;
     default:

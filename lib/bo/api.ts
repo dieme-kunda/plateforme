@@ -8,7 +8,7 @@ import type {
   ChiffresDemande, ClotureBilan, ResultatBilan, Issue, MonEngagement, FinancesBenevolat, Attestation, BilanMaison, MaisonEnChiffres,
   PreparationAnnonce, AnnoncePreparee, Arrivee, MonArrivee, Coucou, EtatDemarche, EtatBesoin, ResultatTache, ObjetAccord, MoyenAccord,
   BonneNouvelle, Avis, NatureTemps, NatureFrais, AvocateRelais, BonneNouvelleAccueil, RemboursementAttente, ReponseEnAttente,
-  CompteurInscriptions,
+  CompteurInscriptions, GuideFamille,
 } from './types';
 
 export { fonctionManquante, messageBase } from '../parcours';
@@ -148,6 +148,10 @@ export const avocateRelais = (sb: Sb) => rpc<AvocateRelais | null>(sb, 'avocate_
 /** Les messages relus la nuit, qui partent à 8 h. */
 export const reponsesEnAttente = (sb: Sb, demande: Uuid) => rpc<ReponseEnAttente[]>(sb, 'reponses_en_attente', { p_demande: demande });
 export const annulerReponseDifferee = (sb: Sb, id: Uuid) => rpc<void>(sb, 'annuler_reponse_differee', { p_id: id });
+/** demandes_defauts : corriger le message relu la nuit, jusqu'à 8 h (son auteur, ou la direction du pôle). */
+export const modifierReponseDifferee = (sb: Sb, id: Uuid, texte: string) => rpc<Uuid>(sb, 'modifier_reponse_differee', { p_id: id, p_texte: texte });
+/** demandes_defauts : le contenu d'un guide de famille (étapes, ce qu'il faut savoir) ; aucune donnée privée. */
+export const guideFamille = (sb: Sb, cle: string) => rpc<GuideFamille | null>(sb, 'guide_famille', { p_cle: cle });
 export const bonnesNouvelles = (sb: Sb, limite = 4) => rpc<BonneNouvelleAccueil[]>(sb, 'bonnes_nouvelles', { p_limite: limite });
 export const feliciter = (sb: Sb, annonce: Uuid) => rpc<{ felicite: boolean; nombre: number; deja: boolean }>(sb, 'feliciter', { p_annonce: annonce });
 export const emailsVisibles = (sb: Sb, ids: Uuid[]) => rpc<{ id: Uuid; email: string }[]>(sb, 'emails_visibles', { p_ids: ids });

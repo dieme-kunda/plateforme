@@ -15,6 +15,7 @@ import { AutresDemarches, GuidePrincipal, type Actions, type BesoinEspace } from
 import SectionAnnonces from './Annonce';
 import Avis from './Avis';
 import { I, initiale, majuscule } from './commun';
+import { OuvrirObjet } from '@/components/demandes/ObjetsJoints';
 
 export type EtatSocle = { besoins: boolean; bilan: boolean };
 
@@ -133,7 +134,9 @@ export default function EspaceDemande({ demande, ouverte, sante, mineur, ecrire,
             {accomp.map((a) => (
               <li key={a.id} className={a.etat}>
                 <I n={a.etat === 'fait' ? 'coche' : ICONE_ACC[a.type] ?? 'horloge'} />
-                <div><b>{majuscule(a.libelle)}</b><small>{a.etat === 'fait' ? `${a.type === 'expliquer' || a.type === 'orienter' ? 'Envoyé' : 'Fait'} ${a.mots}` : majuscule(a.mots)}</small></div>
+                <div><b>{majuscule(a.libelle)}</b><small>{a.etat === 'fait' ? `${a.type === 'expliquer' || a.type === 'orienter' ? 'Envoyé' : 'Fait'} ${a.mots}` : majuscule(a.mots)}</small>
+                  {/* demandes_defauts : « Envoyé » porte ce qui a été envoyé (guide, fiche, service) : on l'ouvre ici */}
+                  {a.objet && <OuvrirObjet sb={sb} objet={a.objet} mot={a.objet.type === 'guide' ? 'Ouvrir le guide' : a.objet.type === 'fiche' ? 'Ouvrir la fiche' : 'Voir l’adresse'} />}</div>
               </li>))}
           </ul></div>
         </section>)}

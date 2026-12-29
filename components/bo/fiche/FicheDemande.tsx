@@ -191,6 +191,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
       case 'famille_a_repondu': if (telephone) setOnglet('demarches'); setTimeout(() => aller('fd-echanges'), 60); return;
       case 'premiere_reponse': ouvrir(`repondre/${p.titre && /appel/i.test(p.bouton) ? 'appelez-moi' : 'accuse'}`); return;
       case 'famille_bloquee': ouvrir(`orienter/${premierBloque?.besoin_id ?? '-'}`); return;
+      case 'message_programme': if (telephone) setOnglet('demarches'); setTimeout(() => aller('fd-echanges'), 60); return;
       case 'famille_a_avance': if (telephone) setOnglet('demarches'); setSurbrillance(p.cible_id ?? null); setTimeout(() => aller(`dm-${p.cible_id}`), 60); return;
       case 'tache_due': case 'tache_a_venir': case 'attente_relais': if (p.cible_id) ouvrir(`tache/${p.cible_id}`); return;
       case 'tout_regle': ouvrir('bilan'); return;
@@ -216,7 +217,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
   };
   const actionsPour = (go: (s: string) => void, avant: () => void = () => {}): ActionMenu[] => (!complet || !ouverte ? [] : [
     { cle: 'repondre', mot: 'Répondre par écrit', icone: 'bulle', aide: 'le seul chemin pour écrire', faire: () => go('repondre') },
-    { cle: 'point', mot: 'Faire le point', icone: 'tel', aide: 'un appel avec elle', faire: () => go('point') },
+    { cle: 'point', mot: 'Faire le point', icone: 'tel', aide: `un appel avec ${prenom}`, faire: () => go('point') },
     ...(!f.demande.sante ? [{ cle: 'relais', mot: 'Passer le relais à un pôle', icone: 'pole', faire: () => go('relais') }] : []),
     { cle: 'orienter', mot: 'Orienter vers l’extérieur', icone: 'lien-ext', faire: () => go('orienter') },
     { cle: 'ajout', mot: 'Ajouter une explication, un point, une mobilisation', icone: 'plus', faire: () => go('ajout/expliquer') },
@@ -248,9 +249,9 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
     else if (cle === 'aide') {
       const dm = f.besoins.flatMap((b) => b.demarches ?? []).find((d) => d.id === reste[0]) ?? premierBloque;
       feuille = <FeuilleChoix titre="Quelle aide lui donner ?" fermer={fermer}
-        sousTitre={dm ? `Elle bloque sur « ${dm.libelle} »${dm.bloque_motif ? ` : ${dm.bloque_motif}` : ''}. La maison oriente, explique ou mobilise ; elle ne fait pas à sa place.` : undefined}
+        sousTitre={dm ? `${prenom} bloque sur « ${dm.libelle} »${dm.bloque_motif ? ` : ${dm.bloque_motif}` : ''}. La maison oriente, explique ou mobilise ; elle ne fait pas à sa place.` : undefined}
         actions={[
-          { cle: 'point', mot: 'En parler avec elle', icone: 'tel', aide: 'faire le point et noter l’aide convenue', faire: () => remplacer('point') },
+          { cle: 'point', mot: `En parler avec ${prenom}`, icone: 'tel', aide: 'faire le point et noter l’aide convenue', faire: () => remplacer('point') },
           ...(!f.demande.sante ? [{ cle: 'relais', mot: 'Passer le relais à un pôle', icone: 'pole', aide: 'une seule chose, avec son accord', faire: () => remplacer(`relais/${dm?.besoin_id ?? ''}`) }] : []),
           { cle: 'orienter', mot: 'L’orienter vers un service', icone: 'lien-ext', aide: 'avec la carte « À montrer au guichet »', faire: () => remplacer(`orienter/${dm?.besoin_id ?? '-'}`) },
           { cle: 'expliquer', mot: 'Lui envoyer une fiche ou un guide', icone: 'doc', faire: () => remplacer(`ajout/expliquer/${dm?.besoin_id ?? ''}`) },
@@ -286,10 +287,10 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
 
         {!telephone ? <>
           <div className="fd-titres2" aria-hidden="true">
-            <div><p className="fd-sec-titre"><span className="num">1</span>Ce qu’elle doit faire</p><p className="bo-meta">Ses démarches. Elle les coche dans son espace, ou nous au point de suivi.</p></div>
+            <div><p className="fd-sec-titre"><span className="num">1</span>Ce que {prenom} doit faire</p><p className="bo-meta">Ses démarches. {prenom} les coche dans son espace, ou nous au point de suivi.</p></div>
             <div><p className="fd-sec-titre"><span className="num bronze">2</span>Comment on l’accompagne</p><p className="bo-meta">On explique, on oriente, on fait le point, on mobilise.</p></div>
           </div>
-          <h2 className="bo-sr">Les besoins : ce qu’elle doit faire, et comment on l’accompagne</h2>
+          <h2 className="bo-sr">Les besoins : ce que {prenom} doit faire, et comment on l’accompagne</h2>
           {f.besoins.map((b) => <Besoin key={b.id} fiche={f} besoin={b} prenom={prenom} surbrillance={surbrillance} presse={presse === b.id} ouvrirTache={ouvrirTache} />)}
           {f.hors_besoin.length > 0 && (
             <section className="fd-besoin" aria-label="Hors besoin">
@@ -314,7 +315,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
           </div>
           <div role="tabpanel" id={`fd-pan-${ongletOuvert}`} aria-labelledby={`fd-ong-${ongletOuvert}`} className="fd-panneau">
             {ongletOuvert === 'demarches' && <>
-              <p className="bo-meta">Ce qu’elle doit faire. Elle coche dans son espace, ou nous au point de suivi.</p>
+              <p className="bo-meta">Ce que {prenom} doit faire. {prenom} coche dans son espace, ou nous au point de suivi.</p>
               {f.besoins.map((b) => (
                 <section key={b.id} className="fd-b-tel" aria-label={b.libelle}>
                   <EnTeteBesoin besoin={b} presse={presse === b.id} />

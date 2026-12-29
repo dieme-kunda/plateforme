@@ -107,7 +107,7 @@ type TypeAjout = 'expliquer' | 'point_suivi' | 'mobiliser' | 'rdv';
 const TITRES_AJOUT: Record<TypeAjout, string> = { expliquer: 'Ajouter une explication', point_suivi: 'Ajouter un point de suivi', mobiliser: 'Ajouter une mobilisation', rdv: 'Ajouter un rendez-vous' };
 const SUGGESTIONS: Record<TypeAjout, string[]> = {
   expliquer: ['Lui envoyer la fiche', 'Lui envoyer le guide', 'Lui expliquer la marche à suivre au téléphone'],
-  point_suivi: ['A-t-elle pu avancer ?', 'A-t-elle déposé le dossier ?', 'A-t-elle eu une réponse ?'],
+  point_suivi: ['Avez-vous pu avancer ?', 'Avez-vous déposé le dossier ?', 'Avez-vous eu une réponse ?'],
   mobiliser: ['Prévenir les anciens', 'Trouver un accompagnant', 'Ouvrir une liste par nom de famille'],
   rdv: ['Rendez-vous à la permanence', 'Rendez-vous avec l’avocate de la maison'],
 };
@@ -171,7 +171,7 @@ export function FeuilleAjout({ type: depart, besoinId, fermer }: { type: TypeAjo
       </Zone>
       <Zone>
         <Interrupteur on={visible} changer={setVisible} etiquette={`${prenom} le voit dans son espace`}>{prenom} le voit dans son espace</Interrupteur>
-        {visible && type !== 'point_suivi' && <label className="fd-ligne-champ bloc"><span>Ce qu’elle lit <span className="bo-meta">facultatif</span></span>
+        {visible && type !== 'point_suivi' && <label className="fd-ligne-champ bloc"><span>Ce que {prenom} lit <span className="bo-meta">facultatif</span></span>
           <input className="fd-input" maxLength={200} value={famille} onChange={(e) => setFamille(e.target.value)} placeholder="Par exemple : la fiche pour la mairie" /></label>}
       </Zone>
       <Erreur texte={msg} />

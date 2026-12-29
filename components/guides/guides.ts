@@ -185,11 +185,21 @@ export function motifsDuService(guides: Guide[], service: string, habituels: str
   return [...deGuides, ...autres, 'Autre chose'];
 }
 
-/** Réponses enregistrées avec la demande : clé = id de la question, valeur = réponse lisible. Les questions sans réponse sont omises. */
-export function reponsesLisibles(guide: Guide | undefined, v: Valeurs): Record<string, string> {
-  const out: Record<string, string> = {};
+/**
+ * Réponses enregistrées avec la demande : clé = id de la question, valeur = réponse lisible. Les questions sans réponse sont omises.
+ * demandes_defauts (29/12) : une question « Plusieurs choix » (multi) est enregistrée en LISTE (["Informer la famille", "Organisation, salle"]) :
+ * la base ne relit que des listes pour créer les besoins suivis (generer_besoins, _bo_dit). Jointe en texte, « Organisation, salle »
+ * se perdait. Un seul choix, oui/non, texte, nombre : un texte, comme avant.
+ */
+export function reponsesLisibles(guide: Guide | undefined, v: Valeurs): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
   for (const q of guide?.questions ?? []) {
     const x = v[q.id];
+    if (q.type === 'multi') {
+      const l = (Array.isArray(x) ? x : x ? [x] : []).map((y) => String(y).trim().slice(0, 200)).filter(Boolean).slice(0, 20);
+      if (l.length) out[q.id] = l;
+      continue;
+    }
     const s = Array.isArray(x) ? x.join(', ') : (x ?? '').trim();
     if (s) out[q.id] = s.slice(0, 500);
   }

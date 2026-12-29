@@ -130,7 +130,8 @@ export function premierePhrase(t?: string | null, max = 110) {
 /** « d’Awa », « de Kady » : l'élision devant une voyelle. */
 export const deP = (prenom: string) => (/^[aeiouyàâéèêëîïôöûüœh]/i.test(prenom) ? `d’${prenom}` : `de ${prenom}`);
 /** La phrase {dit} (écrite pour la famille, « Vous nous avez écrit… ») remise à la troisième personne pour l'équipe. */
-export const ditEquipe = (dit: string) => dit.replace(/^Vous nous avez écrit pour /, 'Elle nous a écrit pour ').replace(/ Vous avez besoin de /, ' Elle a besoin de ')
+/** demandes_defauts : avec le prénom (« John nous a écrit pour… »), jamais « Elle » : la famille est souvent un homme. */
+export const ditEquipe = (dit: string, prenom = 'La famille') => dit.replace(/^Vous nous avez écrit pour /, `${prenom} nous a écrit pour `).replace(/ Vous avez besoin de /, ` ${prenom === 'La famille' ? 'Elle' : prenom} a besoin de `)
   .replace(/\bvotre\b/g, 'son').replace(/\bvos\b/g, 'ses').replace(/ que j'ai bien notées/, '');
 
 /** Le prénom de la famille, ou « la famille ». */

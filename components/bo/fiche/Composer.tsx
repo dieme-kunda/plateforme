@@ -5,16 +5,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ModeleReponse, ReponseComposee, Uuid } from '@/lib/bo/types';
 import { composerReponse, envoyerReponse, annulerReponseDifferee } from '@/lib/bo/api';
-import { MESSAGES, MODELES } from '@/lib/bo/lexique';
+import { MESSAGES, MODELES, REPONSES_RAPIDES } from '@/lib/bo/lexique';
 import Icone from '@/components/bo/commun/Icone';
 import Avatar from '@/components/bo/commun/Avatar';
 import { useFiche } from './contexte';
 import { Erreur } from './champs';
 import { erreur, heureMots, jourMots, quandMots } from './outils';
+import '@/components/demandes/objets.css';
 
 const TOUS = Object.keys(MODELES) as ModeleReponse[];
+/** demandes_defauts : une phrase qui promet un envoi. Elle exige un objet joint (la base refuse aussi : dk_promesse). */
+const PROMESSE = /je vous (envoie|transmets|joins|fais suivre)|ci-jointe?|vous trouverez (ci-dessous|joint|en pièce)/i;
 const AIDE_BLOC: Record<string, string> = {
-  salutation: 'son prénom, ou la forme choisie', ouverture: 'selon le moment de vie', dit: 'ce qu’elle nous a dit', nous_faisons: 'ce qu’on lui envoie, ce qu’on fait',
+  salutation: 'son prénom, ou la forme choisie', ouverture: 'selon le moment de vie', dit: 'ce que la famille nous a dit', nous_faisons: 'ce qui part avec le message, ce qu’on fait',
   vous_faites: 'ses étapes, dans son espace', prochain_contact: 'obligatoire, avec une date', corps: '', signature: 'vous et votre pôle',
 };
 /** Les variables qu'on peut remplir pour chaque modèle (le reste se remplit tout seul depuis la demande). */
@@ -80,22 +83,37 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
   const secondes = Math.round(mots / 2.4);
   const numeroDedans = /DOS[-‑\s]?\d{4}/i.test(texte);
   const vide = texte.trim().length < 10;
+  // demandes_defauts : ce qui part vraiment avec le message ; une promesse sans objet bloque l'envoi
+  const joints = (r?.en_meme_temps.expliquer_a_envoyer ?? []).filter((x) => faire[x.id]);
+  const promesse = PROMESSE.exec(texte)?.[0] ?? null;
+  const promesseVide = !!promesse && joints.length === 0;
+  const deja = r?.deja_programme ?? null;
   const retour = () => { location.hash = `#demande/${numero}`; };
+  const voirProgramme = () => { retour(); setTimeout(() => document.getElementById('fd-echanges')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250); };
 
   const envoyer = async () => {
     setMsg('');
     if (reste) { setMsg(MESSAGES.a_completer); return; }
     if (vide) { setMsg('Le message est vide.'); return; }
+    if (promesseVide) { setMsg(MESSAGES.promesse(promesse!)); return; }
+    if (deja) { setMsg(MESSAGES.deja_programme); return; }
     setEnCours(true);
-    const e = await envoyerReponse(sb, id, texte, modele, Object.entries(faire).filter(([, v]) => v).map(([k]) => k));
+    const e = await envoyerReponse(sb, id, texte, modele, joints.map((x) => x.id));
     setEnCours(false);
-    if (e.error) { setMsg(`${MESSAGES.pas_parti} ${erreur(e.error, '')}`.trim()); return; }
+    if (e.error) {
+      // demandes_defauts : un second envoi n'est pas une panne — on dit quoi faire, sans « Réessayez »
+      if (e.error.hint === 'dk_deja_programme') { setMsg(MESSAGES.deja_programme); await composer(modele, options, true); return; }
+      if (e.error.hint === 'dk_doublon') { setMsg(MESSAGES.doublon); return; }
+      if (e.error.hint === 'dk_promesse') { setMsg(erreur(e.error)); return; }
+      setMsg(`${MESSAGES.pas_parti} ${erreur(e.error, '')}`.trim()); return;
+    }
     await recharger();
     // bo2 : la nuit (hors deuil et urgence), la base garde le message relu et l'envoie à 8 h ; on peut encore le retenir
     if (r?.nuit && e.data) {
       const differe = e.data;
-      montrer(`Message relu. Il partira à 8 h : ${prenom} le lira à son réveil.`, async () => {
+      montrer(`Message relu. Il partira à 8 h : ${prenom} le lira à son réveil. Il est dans « Nos échanges », marqué « Programmé ».`, async () => {
         const a = await annulerReponseDifferee(sb, differe);
+        await recharger();
         montrer(a.error ? erreur(a.error, 'Le message n’a pas pu être retenu.') : 'Message retenu : il ne partira pas.');
       });
     } else {
@@ -122,6 +140,10 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
             </div>
             {pointRecent && modele === 'bo:recapitulatif' && <p className="bo-meta">Proposé tout seul : vous avez fait le point avec {prenom} {quandMots(dernierPoint.le)} à {heureMots(dernierPoint.le)}.</p>}
             {r && r.statut_modele !== 'valide' && <p className="fd-note mil"><Icone n="alerte" />Modèle proposé, pas encore validé par le pôle : relisez avant d’envoyer.</p>}
+            {deja && (
+              <p className="fd-note lat" role="status"><Icone n="horloge" />Un message part déjà à 8 h pour {prenom}{deja.par ? ` (relu par ${deja.par})` : ''}. Un second envoi est refusé :
+                {' '}<button type="button" className="bo-lien" onClick={voirProgramme}>le modifier ou ne pas l’envoyer</button>.</p>
+            )}
           </div>
 
           {(opts.length > 0 || r?.aine_sans_forme) && (
@@ -129,7 +151,7 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
               {r?.aine_sans_forme && (
                 <label className="fd-ligne-champ bloc"><span>Comment l’appeler <span className="bo-meta">dès 60 ans, c’est vous qui choisissez</span></span>
                   <input className="fd-input" maxLength={60} value={options.appel ?? ''} onChange={(e) => setOptions((o) => ({ ...o, appel: e.target.value }))}
-                    placeholder="Madame Diatta, Monsieur Sagna, ou une forme que vous utilisez avec elle" /></label>
+                    placeholder="Madame Diatta, Monsieur Sagna, ou la forme que vous utilisez" /></label>
               )}
               {opts.map((o) => (
                 <label key={o.cle} className="fd-ligne-champ bloc"><span>{o.mot}{o.aide && <span className="bo-meta"> {o.aide}</span>}</span>
@@ -167,17 +189,21 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
               <li className={reste ? 'lat' : 'riz'}><Icone n={reste ? 'alerte' : 'coche'} />{reste ? `${reste} [à compléter] : l’envoi attend` : 'Rien à compléter'}</li>
               <li className={numeroDedans ? 'lat' : 'riz'}><Icone n={numeroDedans ? 'alerte' : 'coche'} />{numeroDedans ? 'Retirez le numéro de dossier : il est dans son espace' : 'Aucun numéro de dossier'}</li>
               <li className={mots > 120 ? 'mil' : 'riz'}><Icone n={mots > 120 ? 'alerte' : 'coche'} />{mots > 120 ? MESSAGES.trop_long(mots) : `${mots} mots, environ ${secondes} secondes à l’écoute`}</li>
+              {promesse && <li className={promesseVide ? 'lat' : 'riz'}><Icone n={promesseVide ? 'alerte' : 'coche'} />{promesseVide ? MESSAGES.promesse(promesse) : `Promesse tenue : ${joints.map((x) => x.objet.titre).join(', ')} part avec le message`}</li>}
               {r.nuit && <li className="mil"><Icone n="horloge" />{MESSAGES.nuit}</li>}
             </ul>
           )}
 
-          {r && (r.en_meme_temps.expliquer_a_envoyer.length > 0 || r.en_meme_temps.prochain_point) && (
+          {r && (r.en_meme_temps.expliquer_a_envoyer.length > 0 || (r.en_meme_temps.sans_objet ?? []).length > 0 || r.en_meme_temps.prochain_point) && (
             <div className="fd-enmeme">
               <b>En même temps, sans rien écrire de plus</b>
               <ul>
                 {r.en_meme_temps.expliquer_a_envoyer.map((x) => (
                   <li key={x.id}><label className="fd-coche petit"><input type="checkbox" checked={!!faire[x.id]} onChange={(e) => setFaire((s) => ({ ...s, [x.id]: e.target.checked }))} />
-                    <span>{x.libelle.charAt(0).toUpperCase() + x.libelle.slice(1)} : passe à « envoyé » et s’affiche dans son espace.</span></label></li>
+                    <span>Joindre {x.objet.titre} : {prenom} l’ouvre sous le message, et la tâche passe à « envoyé ».</span></label></li>
+                ))}
+                {(r.en_meme_temps.sans_objet ?? []).map((x) => (
+                  <li key={x.id} className="point">« {x.libelle.charAt(0).toUpperCase() + x.libelle.slice(1)} » : aucun document à joindre pour l’instant. Rien n’est promis dans le message ; expliquez-le au téléphone ou ajoutez une fiche à la tâche.</li>
                 ))}
                 {r.en_meme_temps.prochain_point && <li className="point">Le point de suivi du {r.en_meme_temps.prochain_point.mots ?? jourMots(r.en_meme_temps.prochain_point.le)} reste dans votre journée.</li>}
               </ul>
@@ -185,7 +211,7 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
           )}
           <Erreur texte={msg} />
           <div className="fd-envoi">
-            <button type="button" className="bo-btn fd-grand" disabled={enCours || !r || !!reste || vide} onClick={envoyer}><Icone n="envoyer" />{enCours ? 'Envoi…' : `Envoyer à ${prenom}`}</button>
+            <button type="button" className="bo-btn fd-grand" disabled={enCours || !r || !!reste || vide || promesseVide || !!deja} onClick={envoyer}><Icone n="envoyer" />{enCours ? 'Envoi…' : `Envoyer à ${prenom}`}</button>
             <button type="button" className="bo-lien" onClick={retour}>Annuler</button>
           </div>
           {!!reste && <p className="bo-meta">Le bouton s’active quand il ne reste aucun « [à compléter] ».</p>}
@@ -198,13 +224,15 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
             <div className="ecran">
               <div className="barre"><Avatar cle={fiche.demande.pole_id} prenom={fiche.demande.pole_nom} taille="s" /><div><b>Pôle {fiche.demande.pole_nom.split(/[ ,&]/)[0]}</b><span>{fiche.demande.motif}</span></div></div>
               <div className="corps">
-                <div className="msg">{texte.split('\n').map((l, i) => <p key={i}>{l.split(/(\[[^\]]*\])/).map((m, k) => (/^\[/.test(m) ? <mark key={k}>{m}</mark> : m))}</p>)}</div>
-                <div className="rep"><span>Merci, c’est noté</span><span>Appelez-moi plutôt</span><span>J’ai besoin d’aide</span></div>
+                <div className="msg">{texte.split('\n').map((l, i) => <p key={i}>{l.split(/(\[[^\]]*\])/).map((m, k) => (/^\[/.test(m) ? <mark key={k}>{m}</mark> : m))}</p>)}
+                  {joints.length > 0 && <ul className="oj-liste">{joints.map((x) => <li key={x.id}><span className="oj-carte"><span className="oj-pic">▤</span><span className="oj-txt"><small>Pièce jointe</small><b>{x.objet.titre}</b></span><span className="oj-ouvrir">Ouvrir</span></span></li>)}</ul>}</div>
+                {/* demandes_defauts : les mêmes réponses rapides que dans son espace */}
+                <div className="rep">{REPONSES_RAPIDES.map(([l]) => <span key={l}>{l}</span>)}</div>
               </div>
             </div>
           </div>
-          <p className="bo-sr">Aperçu du message : {texte}</p>
-          <p className="bo-meta">Objectif : 90 mots, 120 au plus. Lu à voix haute : sans parenthèses, sans sigles, sans lien.</p>
+          <p className="bo-sr">Aperçu du message : {texte}{joints.length ? `. Pièce jointe : ${joints.map((x) => x.objet.titre).join(', ')}.` : ''}</p>
+          <p className="bo-meta">Objectif : 90 mots, 120 au plus. Lu à voix haute : sans parenthèses, sans sigles, sans lien. Ce qui est promis part en pièce jointe, sous le message.</p>
         </aside>
       </div>
     </div>

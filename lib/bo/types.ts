@@ -19,7 +19,9 @@ export type Niveau = 'complet' | 'supervision' | 'resume';
 export type RegleProchaine =
   | 'urgence_sans_contact' | 'sans_referent' | 'plan_a_valider' | 'famille_a_repondu' | 'prefere_appel' | 'premiere_reponse'
   | 'famille_bloquee' | 'point_du_jour' | 'famille_a_avance' | 'tache_due' | 'tout_regle' | 'attente_relais'
-  | 'attente_organisme' | 'tache_a_venir' | 'attente_famille' | 'sans_date' | 'terminee';
+  | 'attente_organisme' | 'tache_a_venir' | 'attente_famille' | 'sans_date' | 'terminee'
+  /** demandes_defauts : un message relu la nuit attend 8 h (rien à refaire). */
+  | 'message_programme';
 
 export type EtatBesoin = 'a_traiter' | 'en_cours' | 'regle' | 'oriente' | 'abandonne';
 export type ResultatBesoin = 'abouti_aide' | 'fait_seule' | 'regle' | 'oriente_ailleurs' | 'plus_besoin' | 'pas_abouti';
@@ -125,9 +127,21 @@ export type FicheDemande = {
   dit?: string; reponses?: Record<string, unknown>; description?: string | null; points?: PointSuivi[];
   accords?: { objet: ObjetAccord; precision?: string; moyen: MoyenAccord; donne_le: Horodatage }[];
   bilan?: Bilan | null;
+  /** demandes_defauts : messages relus la nuit, qui partent à 8 h (modifiables, annulables). */
+  programmes?: MessageProgramme[];
+  /** demandes_defauts : ce qui est parti AVEC les messages (carte sous le message). */
+  objets?: ObjetJoint[];
   // lecture restreinte seulement
   echanges?: string;
 };
+
+/** demandes_defauts : un objet joint à un message (guide de famille, fiche démarche, service). */
+export type ObjetJoint = { message_id?: Uuid; accompagnement_id?: Uuid; type: 'guide' | 'fiche' | 'service'; ref: string; titre: string;
+  detail?: { nom?: string; adresse?: string; horaires?: string; telephone?: string; site?: string; a_apporter?: string[] } };
+export type GuideFamille = { cle: string; titre: string; intro?: string; a_savoir?: string; version: number; maj_le: Horodatage;
+  etapes: { n: number; titre: string; comment_faire?: string; a_dire?: string; a_noter?: string }[] };
+export type MessageProgramme = { id: Uuid; contenu: string; part_le: Horodatage; cree_le: Horodatage; par: string | null; a_moi: boolean;
+  peut_modifier: boolean; objets: ObjetJoint[] };
 
 // ---------- Liste et Ma journée ----------
 export type LigneDemande = {
@@ -174,7 +188,7 @@ export type EspaceDemande = {
     accompagnant?: string; prochain_point?: { le: Horodatage; mots: string; creneau?: string } };
   besoins: { id: Uuid; libelle: string; sous_titre?: string; a_savoir?: string; a_la_maison: boolean; etat: EtatBesoin;
     progression: { faites: number; total: number }; demarches: Demarche[] }[];
-  accompagnement: { id: Uuid; type: TypeAccompagnement; libelle: string; etat: 'a_faire' | 'fait'; quand: Horodatage; mots: string }[];
+  accompagnement: { id: Uuid; type: TypeAccompagnement; libelle: string; etat: 'a_faire' | 'fait'; quand: Horodatage; mots: string; objet?: ObjetJoint }[];
   annonces: { id: Uuid; nature: BonneNouvelle; etat: EtatAnnonce; niveau: 'prenoms' | 'prenoms_village'; texte?: string; titre?: string;
     date_evenement?: Jour; heure?: string; lieu_large?: string; publiee_le?: Horodatage }[];
   bilan?: { resultat: ResultatBilan; phrase?: string; avis?: Avis; avis_le?: Horodatage; avis_a_donner: boolean; deuil: boolean };
@@ -212,7 +226,14 @@ export type ReponseComposee = {
   modele: ModeleReponse; titre: string; statut_modele: 'propose' | 'valide' | 'a_reverifier' | 'archive';
   blocs: { ordre: number; bloc: BlocReponse; titre: string; texte: string | null; vide: boolean }[];
   texte: string; a_completer: number; mots: number; secondes: number; trop_long: boolean; nuit: boolean; aine_sans_forme: boolean;
-  en_meme_temps: { expliquer_a_envoyer: { id: Uuid; libelle: string }[]; prochain_point: { id: Uuid; le: Horodatage; mots: string } | null };
+  /** demandes_defauts : un message part déjà à 8 h pour cette demande (un second envoi est refusé : le modifier). */
+  deja_programme?: { id: Uuid; part_le: Horodatage; par: string | null } | null;
+  en_meme_temps: {
+    /** Seulement les tâches qui ont un objet à joindre : l'objet part avec le message. */
+    expliquer_a_envoyer: { id: Uuid; libelle: string; objet: { type: ObjetJoint['type']; ref: string; titre: string } }[];
+    /** Tâches « expliquer / orienter » sans objet : rien n'est promis ni marqué « envoyé ». */
+    sans_objet?: { id: Uuid; libelle: string }[];
+    prochain_point: { id: Uuid; le: Horodatage; mots: string } | null };
 };
 
 // ---------- Bilan ----------

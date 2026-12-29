@@ -28,6 +28,9 @@ import EspaceAvocate from '@/components/avocate/EspaceAvocate';
 // Refonte (D) : l'espace de la famille pour sa demande (étapes, prochain point, annonces, avis) ; repli silencieux sans le socle
 import EspaceDemande, { type EtatSocle } from './demande/EspaceDemande';
 import { estMineurDate } from '@/components/famille/commun';
+import { ObjetsDuMessage } from '@/components/demandes/ObjetsJoints';
+import { REPONSES_RAPIDES } from '@/lib/bo/lexique';
+import type { ObjetJoint } from '@/lib/bo/types';
 
 const MODES = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)'], ['email', 'Par e-mail']];
 const CRENEAUX = ['Le matin', 'L’après-midi', 'Le soir', 'Le week-end'];
@@ -700,11 +703,8 @@ function ActionsFamille({ d, fait, enRetard, deuilRecent }: { d: R; fait: (messa
   );
 }
 
-const SANS_ECRIRE: [string, string][] = [
-  ['Appelez-moi plutôt', 'Appelez-moi plutôt, s’il vous plaît.'],
-  ['Je n’ai pas compris : expliquez-moi au téléphone', 'Je n’ai pas compris : pouvez-vous m’appeler pour m’expliquer ?'],
-  ['Merci, c’est noté', 'Merci, c’est noté.'],
-];
+// Les mêmes réponses rapides que l'aperçu du composeur de l'accompagnant (demandes_defauts : lib/bo/lexique REPONSES_RAPIDES)
+const SANS_ECRIRE = REPONSES_RAPIDES;
 
 function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d: R; services: R[]; retour: () => void; actualiser: () => void; aller?: Aller }) {
   const sb = createClient();
@@ -752,13 +752,20 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
     if (!d.pour_personne_id) return;
     sb.from('personnes').select('prenom').eq('id', d.pour_personne_id).maybeSingle().then(({ data }) => { const x = (data?.prenom as string | undefined)?.trim(); if (x) setPrenomPour(x.charAt(0).toUpperCase() + x.slice(1)); });
   }, [sb, d.pour_personne_id]);
+  // demandes_defauts : ce qui est parti AVEC les messages de la maison (guide, fiche, service) — une carte sous le message
+  const [objets, setObjets] = useState<ObjetJoint[]>([]);
+  const chargerObjets = useCallback(() => {
+    sb.from('demande_message_objets').select('message_id,type,ref,titre,detail').eq('demande_id', d.id).not('message_id', 'is', null).order('cree_le')
+      .then(({ data, error }) => setObjets(error ? [] : ((data ?? []) as ObjetJoint[])));
+  }, [sb, d.id]);
   useEffect(() => {
     sb.from('demande_messages').select('id,auteur_id,auteur_nom,contenu,created_at').eq('demande_id', d.id).eq('interne', false).order('created_at')
       .then(({ data }) => setMsgs(data ?? []));
+    chargerObjets();
     const ch = sb.channel(`dm-${d.id}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'demande_messages', filter: `demande_id=eq.${d.id}` },
-      (pl: any) => { if (!pl.new.interne) setMsgs((m) => (m.some((x) => x.id === pl.new.id) ? m : [...m, pl.new])); }).subscribe();
+      (pl: any) => { if (!pl.new.interne) { setMsgs((m) => (m.some((x) => x.id === pl.new.id) ? m : [...m, pl.new])); chargerObjets(); } }).subscribe();
     return () => { sb.removeChannel(ch); };
-  }, [sb, d.id]);
+  }, [sb, d.id, chargerObjets]);
   const ecrire = async (contenu: string) => {
     setErr(''); if (!contenu.trim()) return false;
     setEnvoi(true);
@@ -831,7 +838,8 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
           {msgs.length ? msgs.map((m) => (
             <div key={m.id} className={`es-bulle${m.auteur_id === p.id ? ' moi' : ''}`}>
               <small>{m.auteur_id === p.id ? 'Vous' : m.auteur_nom || 'La maison'} · {fmtDate(m.created_at, { day: 'numeric', month: 'short' })} à {fmtHeure(m.created_at)}</small>
-              <p>{m.contenu}</p></div>))
+              <p>{m.contenu}</p>
+              <ObjetsDuMessage sb={sb} objets={objets.filter((o) => o.message_id === m.id)} sombre={m.auteur_id === p.id} /></div>))
             : <p className="muted" style={{ margin: 0 }}>Pas encore d’échange. La personne qui prend votre demande en charge vous écrira ici ou vous recontactera directement.</p>}
         </div>
         {/* Répondre sans écrire (aînés) : sous le dernier message de la maison, un message type part dans le fil (aucune IA) */}

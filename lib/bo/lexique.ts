@@ -131,6 +131,14 @@ export const BOUTONS = {
   annoncer: 'Annoncer cette bonne nouvelle aux membres', coucou: 'Faire un coucou', message: 'Envoyer un message',
 } as const;
 
+/** demandes_defauts : les réponses rapides sous le message de la maison — les MÊMES dans l'espace de la famille et dans l'aperçu
+ *  du composeur (bouton, message qui part dans le fil). */
+export const REPONSES_RAPIDES: readonly (readonly [string, string])[] = [
+  ['Appelez-moi plutôt', 'Appelez-moi plutôt, s’il vous plaît.'],
+  ['Je n’ai pas compris : expliquez-moi au téléphone', 'Je n’ai pas compris : pouvez-vous m’appeler pour m’expliquer ?'],
+  ['Merci, c’est noté', 'Merci, c’est noté.'],
+];
+
 /** Messages d'état (04 § 1.6). */
 export const MESSAGES = {
   envoye: 'Message parti.',
@@ -144,6 +152,10 @@ export const MESSAGES = {
   heures_a_valider: 'Au-delà d’une heure pour une seule tâche, ou de 8 heures dans la journée, votre temps attend une validation.',
   trop_long: (mots: number) => `Message un peu long pour un téléphone : ${mots} mots, environ ${Math.round(mots / 2.4)} secondes à l’écoute. Visez 90.`,
   nuit: 'Il est tard : le message partira à 8 h, quand la famille est réveillée. Un deuil ou une urgence part tout de suite.',
+  /** demandes_defauts (hints dk_deja_programme, dk_doublon, dk_promesse) */
+  deja_programme: 'Un message part déjà à 8 h pour cette demande : modifiez-le dans « Nos échanges », ou choisissez de ne pas l’envoyer.',
+  doublon: 'Ce message vient déjà de partir : il n’est pas envoyé une seconde fois.',
+  promesse: (quoi: string) => `Vous écrivez « ${quoi} », mais rien n’est joint : cochez le document à joindre, ou retirez la phrase.`,
   interdit: 'Cette phrase touche à un sujet qu’on ne demande jamais (religion, nationalité, titre de séjour, santé hors Solidarité). Reformulez.',
   pas_de_recu: 'La maison ne délivre pas de reçu fiscal. Votre temps est compté et remercié dans le rapport annuel.',
   valorisation: (taux: number) => `Valorisé dans les comptes de la maison, au SMIC horaire en vigueur (${taux.toFixed(2).replace('.', ',')} € de l’heure). Ce n’est ni un salaire ni un reçu fiscal : c’est la preuve que votre temps compte.`,
