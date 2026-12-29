@@ -152,6 +152,8 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
             <p className="small" style={{ margin: 0 }}>Audition souhaitée : {d.audition_mode === 'famille' ? `en famille${d.famille_invitee ? ` (avec ${d.famille_invitee})` : ''}` : d.audition_mode === 'huis_clos' ? 'à huis clos' : 'en visio'}{d.telephone ? ` · tél. ${telLisible(d.telephone)}` : ''}</p>
           </section>
 
+          {d.decision_a_confirmer && <Reprise d={d} envoi={envoi} agir={agir} />}
+          {d.pilote && !d.decide_le && <Accompagnant d={d} envoi={envoi} agir={agir} />}
           {['depose', 'incomplet', 'instruction', 'audition', 'deliberation', 'reporte'].includes(d.statut) && !decl && <Declaration d={d} envoi={envoi} agir={agir} />}
           {decl && d.pilote && ['depose', 'incomplet', 'instruction'].includes(d.statut) && <Etude d={d} envoi={envoi} agir={agir} />}
           {decl && ['instruction', 'audition', 'reporte'].includes(d.statut) && !d.audition_tenue_le && <Audition d={d} envoi={envoi} agir={agir} />}
@@ -169,13 +171,56 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
                 {(d.votes ?? []).map((v: R, i: number) => <div key={i} className="av-vote"><b>{v.votant}</b><span>{v.deport ? v.commentaire : `${AVIS.find(([k]) => k === v.avis)?.[1] ?? '—'} · ${v.total}/100${v.commentaire ? ` · « ${v.commentaire} »` : ''}`}</span></div>)}
               </details>
             </section>)}
+          {place && ['contrat_a_signer', 'accorde', 'accorde_partiel'].includes(d.statut) && !d.decision_a_confirmer && !(d.versements ?? []).some((v: R) => v.valide_le && !v.annule_le) && <Clore d={d} envoi={envoi} agir={agir} />}
           {place && d.conditions_suspensives && !d.conditions_levees_le && ['contrat_a_signer', 'accorde', 'accorde_partiel'].includes(d.statut) && <Conditions d={d} envoi={envoi} agir={agir} />}
           {d.contrat && <Contrat dossierId={d.id} role={place === 'presidence' ? 'presidence' : 'lecture'} fini={() => { charger(); recharger(); }} />}
-          {decide && place && ['accorde', 'accorde_partiel', 'verse_partiel', 'verse', 'en_remboursement'].includes(d.statut) && d.contrat?.contresigne_le && (!d.conditions_suspensives || d.conditions_levees_le) && <Versements d={d} envoi={envoi} agir={agir} />}
+          {decide && place && ['accorde', 'accorde_partiel', 'verse_partiel', 'verse', 'en_remboursement'].includes(d.statut) && ((d.contrat?.contresigne_le && (!d.conditions_suspensives || d.conditions_levees_le)) || (d.versements ?? []).some((v: R) => !v.valide_le && !v.annule_le)) && <Versements d={d} envoi={envoi} agir={agir} />}
           {Number(d.montant_pret) > 0 && (d.echeances ?? []).length > 0 && <Remboursements d={d} decide={decide} place={place} envoi={envoi} agir={agir} />}
           {d.decide_le && <Documents d={d} ouvrir={ouvrirDoc} envoi={envoi} agir={agir} />}
         </div>)}
     </Feuille>
+  );
+}
+
+/** Décision d'avant la mise à jour (sans contrat, parfois signée par une personne qui n'est plus habilitée) : confirmer ou refaire. */
+function Reprise({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
+  const [motif, setMotif] = useState('');
+  return (
+    <section className="panneau ad-pile">
+      <h3 style={{ margin: 0 }}>Décision d’avant la mise à jour : à confirmer</h3>
+      <p style={{ margin: 0 }}>Signée par {d.decide_par_nom ?? '—'}{d.decide_le ? ` le ${fmtDate(d.decide_le, { dateStyle: 'long' })}` : ''}{d.decide_par_habilite === false ? <b className="erreur"> — cette personne n’est pas habilitée à signer une décision du fonds.</b> : ''}. Part donnée {euros(d.montant_aide)}, part prêtée {euros(d.montant_pret)}. Aucun contrat n’existe encore.</p>
+      {!d.place ? <p className="small" style={{ margin: 0 }}>Le président ou la trésorière confirme ou refait la décision.</p> : (<>
+        <button className="btn" disabled={envoi} onClick={() => agir('confirmer_decision_avenir', { p_id: d.id }, 'Décision confirmée : le contrat est prêt à signer dans l’espace du demandeur.')}>Confirmer la décision (le contrat est préparé)</button>
+        <label className="champ"><span>Ou la refaire (motif)</span><input className="input" value={motif} maxLength={300} onChange={(e) => setMotif(e.target.value)} placeholder="Ex. décision signée par une personne non habilitée ; montant à revoir" /></label>
+        <button className="btn o sm" disabled={envoi || motif.trim().length < 10} onClick={() => agir('refaire_decision_avenir', { p_id: d.id, p_motif: motif }, 'Le dossier revient au vote de la commission ; les versements préparés sont annulés.')}>Refaire la décision</button>
+      </>)}
+    </section>
+  );
+}
+
+/** Noter le membre qui a aidé à préparer le dossier : il est déporté d'office (il lit seulement avec l'accord du demandeur). */
+function Accompagnant({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
+  const [m, setM] = useState<R | null>(null);
+  return (
+    <details className="panneau"><summary>{d.accompagnant ? `Accompagnant : ${d.accompagnant}` : 'Noter l’accompagnant du dossier'}</summary>
+      <div className="ad-pile" style={{ marginTop: 8 }}>
+        <ChoixMembre valeur={m} changer={setM} libelle="Le membre qui a aidé à préparer ce dossier" aide="Il est déporté d’office : il ne vote pas et ne signe rien pour ce dossier." />
+        <button className="btn o sm" disabled={envoi || !m} onClick={() => m && agir('noter_accompagnant_avenir', { p_id: d.id, p_profil: m.id }, 'Accompagnant noté (déporté d’office).')}>Noter l’accompagnant</button>
+      </div>
+    </details>
+  );
+}
+
+/** Clore un accord qui ne sera pas utilisé (aucun versement) : libère le montant réservé. */
+function Clore({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
+  const [motif, setMotif] = useState('');
+  return (
+    <details className="panneau"><summary>Clore cet accord (le montant réservé est libéré)</summary>
+      <div className="ad-pile" style={{ marginTop: 8 }}>
+        <label className="champ"><span>Pourquoi</span><input className="input" value={motif} maxLength={1000} onChange={(e) => setMotif(e.target.value)} placeholder="Ex. condition non remplie ; projet abandonné" /></label>
+        <button className="btn o sm" disabled={envoi || motif.trim().length < 10} onClick={async () => (await confirmer({ question: 'Clore cet accord ?', detail: 'Rien ne sera versé ; le contrat est annulé et le montant réservé redevient disponible.', oui: 'Clore l’accord', danger: true })) && agir('changer_statut_avenir', { p_id: d.id, p_statut: 'clos', p_message: motif }, 'Accord clos : le montant est libéré.')}>Clore l’accord</button>
+      </div>
+    </details>
   );
 }
 
@@ -340,8 +385,9 @@ function Versements({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
       <p className="small" style={{ margin: 0 }}>Virement direct à l’auto-école, l’école, le bailleur ou le fournisseur, sur facture ou devis signé, en une ou deux fois par part. Jamais d’espèces. Le RIB du prestataire n’est jamais tapé ici : il est saisi dans l’espace de la banque (bénéficiaire vérifié). Deux accords : l’un de la présidence, l’autre de la trésorerie.</p>
       {(d.versements ?? []).map((v: R) => (
         <div key={v.id} className="av-vote"><b>{v.part === 'aide' ? 'Part donnée' : 'Part prêtée'} · {euros(v.montant)} → {v.prestataire}{v.reference ? ` (${v.reference})` : ''}</b>
-          <span>Préparé par {v.prepare_par}{v.valide_le ? ` · validé par ${v.valide_par} le ${fmtDate(v.valide_le, { dateStyle: 'short' })} · attestation ${v.numero}` : ''}</span>
-          {!v.valide_le && (v.prepare_moi ? <span className="small">En attente de l’accord de {place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span>
+          <span>Préparé par {v.prepare_par}{v.valide_le ? ` · validé par ${v.valide_par} le ${fmtDate(v.valide_le, { dateStyle: 'short' })} · attestation ${v.numero}` : ''}{v.annule_le ? ` · annulé : ${v.annule_motif}` : ''}</span>
+          {!v.valide_le && !v.annule_le && <AnnulerVersement v={v} envoi={envoi} agir={agir} />}
+          {!v.valide_le && !v.annule_le && (v.prepare_moi ? <span className="small">En attente de l’accord de {place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span>
             : !place ? <span className="small">En attente de la validation (présidence ou trésorière).</span>
             : v.prepare_place && v.prepare_place === place ? <span className="small">Préparé par {v.prepare_place === 'presidence' ? 'la présidence' : 'la trésorerie'} : en attente de l’accord de {v.prepare_place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span>
             : <button className="btn sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={() => agir('valider_versement_avenir', { p_versement: v.id }, 'Versement validé : le bénéficiaire est prévenu et reçoit son attestation.')}>Valider ce versement</button>)}
@@ -357,6 +403,17 @@ function Versements({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
       <label className="champ"><span>Référence de la facture ou du devis signé</span><input className="input" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
       {place && <button className="btn" disabled={envoi || nombre(montant) <= 0 || !presta.trim() || ref.trim().length < 3} onClick={() => agir('preparer_versement_avenir', { p_id: d.id, p_part: part, p_montant: nombre(montant), p_prestataire: presta, p_reference: ref }, 'Versement préparé : il attend l’accord de l’autre partie (présidence ou trésorière).')}>Préparer le versement</button>}
     </section>
+  );
+}
+
+function AnnulerVersement({ v, envoi, agir }: { v: R; envoi: boolean; agir: Agir }) {
+  const [motif, setMotif] = useState(''); const [ouvert, setOuvert] = useState(false);
+  if (!ouvert) return <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Annuler ce versement</button>;
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+      <label className="champ" style={{ flex: 1, minWidth: 200 }}><span>Motif de l’annulation</span><input className="input" value={motif} maxLength={300} onChange={(e) => setMotif(e.target.value)} /></label>
+      <button className="btn o sm" disabled={envoi || motif.trim().length < 10} onClick={() => agir('annuler_versement_avenir', { p_versement: v.id, p_motif: motif }, 'Versement annulé (noté au journal).')}>Annuler</button>
+    </div>
   );
 }
 

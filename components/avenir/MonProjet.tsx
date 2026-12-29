@@ -82,10 +82,10 @@ function CeQueVousPouvezDemander({ r }: { r: Dossier }) {
     <section className="av-etapes" aria-labelledby="t-av-regles">
       <h2 id="t-av-regles">Ce que vous pouvez demander</h2>
       <ul className="av-liste">
-        <li><b>Jusqu’à environ {euros(r.plafond)} aujourd’hui</b> : une aide ne dépasse pas {r.plafond_pct} % de ce que le fonds a de disponible le jour de la décision. Ce plafond bouge avec les cotisations, les dons et les remboursements.</li>
-        <li><b>Une part donnée, une part prêtée à 0 %, ou les deux</b> : vous dites ce que vous préférez, la commission décide selon votre situation.</li>
-        <li><b>Le prêt est sans intérêt, sans frais, sans pénalité</b> : jusqu’à {r.duree_max_mois} mois, avec un délai avant la première mensualité si besoin (jusqu’à {r.differe_max_mois} mois). Par exemple, {euros(440)} sur 10 mois = {ex.n} mensualités de {euros(ex.m)}.</li>
-        <li><b>Un contrat écrit, signé dans l’application</b> : vous écrivez vous-même la somme prêtée, puis la présidence contresigne. Rien n’est versé avant.</li>
+        <li><b>Jusqu’à environ {euros(r.plafond)} aujourd’hui</b> : une aide ne dépasse pas {r.plafond_pct} % de ce que le fonds a de disponible le jour de la décision. Ce plafond bouge avec les cotisations, les dons et les remboursements.</li>
+        <li><b>Une part donnée, une part prêtée à 0 %, ou les deux</b> : vous dites ce que vous préférez, la commission décide selon votre situation.</li>
+        <li><b>Le prêt est sans intérêt, sans frais, sans pénalité</b> : jusqu’à {r.duree_max_mois} mois, avec un délai avant la première mensualité si besoin (jusqu’à {r.differe_max_mois} mois). Par exemple, {euros(440)} sur 10 mois = {ex.n} mensualités de {euros(ex.m)}.</li>
+        <li><b>Un contrat écrit, signé dans l’application</b> : vous écrivez vous-même la somme prêtée, puis la présidence contresigne. Rien n’est versé avant.</li>
         <li><b>L’argent va directement au prestataire</b> (auto-école, école, bailleur, fournisseur), par virement, sur présentation de la facture ou du devis, avec l’accord de deux personnes (présidence et trésorerie).</li>
         <li><b>Une réponse écrite et motivée</b>, dans les {r.delai_decision_jours} jours après la commission.</li>
       </ul>

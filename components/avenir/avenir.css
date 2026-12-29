@@ -50,3 +50,9 @@
 .av-piece { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .av-relecture, .av-suivi { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
 .av-tresor { display: grid; gap: 8px; }
+
+/* 360 px : les nombres des critères ne se coupent plus */
+.av-criteres li span { min-width: 0; }
+.av-criteres li b { white-space: nowrap; flex: none; }
+.av-critere b { overflow-wrap: normal; word-break: normal; }
+@media (max-width: 420px) { .av-critere { grid-template-columns: 1fr 72px; } }
