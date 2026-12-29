@@ -4,6 +4,8 @@
  * fait (urgent d'office, permanence décès, relances de nuit, parcours sante:deuil) continue dans la demande.
  * Équipe (accompagnant, direction Solidarité) : tout. Trésorerie seule : les caisses et les listes.
  */
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { telErreur, telLisible } from '@/lib/telephone';
 import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from '@/components/Toast';
@@ -111,6 +113,7 @@ function Capitaine({ dossier, recharger, compact }: { dossier: R; recharger: () 
   const [nom, setNom] = useState(''); const [tel, setTel] = useState('');
   const c = dossier.capitaine as R | null;
   const regler = async (profil: string | null, n?: string, t?: string) => {
+    { const et = telErreur(t); if (et) { toast(et, { type: 'err' }); return; } }
     const { error } = await sb.rpc('deuil_regler_capitaine', { p_dossier: dossier.id, p_profil: profil, p_nom: n ?? null, p_tel: t ?? null });
     if (error) { toast(msg(error), { type: 'err' }); return; }
     toast(profil || n ? 'Capitaine désigné.' : 'Capitaine retiré.'); setOuvert(false); recharger();
@@ -126,7 +129,7 @@ function Capitaine({ dossier, recharger, compact }: { dossier: R; recharger: () 
       <h2 id={`dl-cap-${compact ? 'c' : 'p'}`} className="ad-h2"><Ico n="equipe" /> Le capitaine</h2>
       {!compact && <p className="small">Une personne de la famille, mandatée pour faire les démarches : certificat de décès à l’hôpital et à la mairie, pompes funèbres, assurances, organisation générale. Elle voit ses tâches et les contacts utiles dans son espace.</p>}
       {c ? (
-        <div className="dl-cap-qui"><b>{c.nom}</b><span>{c.compte ? 'Membre : voit ses tâches dans son espace' : 'Sans compte : suivi par téléphone'}{c.telephone ? ` · ${c.telephone}` : ''}</span>
+        <div className="dl-cap-qui"><b>{c.nom}</b><span>{c.compte ? 'Membre : voit ses tâches dans son espace' : 'Sans compte : suivi par téléphone'}{c.telephone ? ` · ${telLisible(c.telephone)}` : ''}</span>
           <span className="ad-barre">{c.telephone && <a className="btn o sm" href={`tel:${telNet(c.telephone)}`}><Ico n="tel" taille={20} /> Appeler</a>}<button type="button" className="lien" onClick={() => setOuvert(true)}>Changer</button></span></div>
       ) : <button type="button" className="btn sm" onClick={() => setOuvert(true)}>Désigner le capitaine</button>}
       <Feuille titre="Désigner le capitaine" ouverte={ouvert} fermer={() => setOuvert(false)}>
@@ -137,7 +140,7 @@ function Capitaine({ dossier, recharger, compact }: { dossier: R; recharger: () 
           <form className="ad-pile" onSubmit={(e) => { e.preventDefault(); regler(null, nom, tel); }}>
             <p className="lab">Ou, s’il n’a pas de compte</p>
             <label className="champ"><span>Son nom</span><input className="input" value={nom} maxLength={120} onChange={(e) => setNom(e.target.value)} /></label>
-            <label className="champ"><span>Son téléphone</span><input className="input" type="tel" inputMode="tel" value={tel} maxLength={30} onChange={(e) => setTel(e.target.value)} /></label>
+            <ChampTelephone label="Son téléphone" valeur={tel} autoComplete="off" onChange={setTel} />
             <button className="btn" disabled={nom.trim().length < 2}>Noter ce capitaine</button>
           </form>
           {c && <button type="button" className="lien danger" onClick={() => regler(null)}>Retirer le capitaine</button>}

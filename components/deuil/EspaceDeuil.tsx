@@ -5,6 +5,7 @@
  *  - famille et capitaine : relire et valider l'avis (en décochant ce qu'elle veut), les tâches du capitaine,
  *    les contacts utiles transmis, les totaux des caisses, qui sera présent, le bilan.
  */
+import { telHref, telLisible } from '@/lib/telephone';
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from '@/components/Toast';
@@ -239,8 +240,8 @@ function Famille({ d, recharger }: { d: R; recharger: () => void }) {
         <section className="carte-blanche dl-bloc" aria-labelledby="dl-e-contacts">
           <h3 id="dl-e-contacts">Les contacts utiles</h3>
           <ul className="dl-e-contacts">
-            {d.accompagnant && <li><div><b>{d.accompagnant.nom}</b><span>Votre accompagnant, pôle Solidarité</span></div>{d.accompagnant.telephone && <a className="btn o sm" href={`tel:${String(d.accompagnant.telephone).replace(/[^\d+]/g, '')}`}><Picto n="tel" /> Appeler</a>}</li>}
-            {(d.contacts as R[]).map((c, i) => <li key={i}><div><b>{c.nom}</b><span>{libRole(c.role)}{c.village_zone ? ` · ${c.village_zone}` : ''}</span></div>{c.telephone && <a className="btn o sm" href={`tel:${String(c.telephone).replace(/[^\d+]/g, '')}`}><Picto n="tel" /> {c.telephone}</a>}</li>)}
+            {d.accompagnant && <li><div><b>{d.accompagnant.nom}</b><span>Votre accompagnant, pôle Solidarité</span></div>{d.accompagnant.telephone && <a className="btn o sm" href={telHref(String(d.accompagnant.telephone))}><Picto n="tel" /> Appeler</a>}</li>}
+            {(d.contacts as R[]).map((c, i) => <li key={i}><div><b>{c.nom}</b><span>{libRole(c.role)}{c.village_zone ? ` · ${c.village_zone}` : ''}</span></div>{c.telephone && <a className="btn o sm" href={telHref(String(c.telephone))}><Picto n="tel" /> {telLisible(String(c.telephone))}</a>}</li>)}
           </ul>
         </section>
       ) : null}

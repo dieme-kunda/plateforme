@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { TexteSimple } from '@/components/guides/QuestionsGuide';
 import { dateLongue, dejaRepondues, ficheEstVide, type Connu, type FicheEquipe } from '@/components/guides/guides';
-import { copier, Ico, telNet } from './outils';
+import { copier, Ico, telNet, telVu } from './outils';
 import '@/components/guides/guides.css';
 
 /** `dossier` : bouton « Dossier de [prénom] » (ouvre le dossier de la personne) ; `pour` : prénom du proche quand la demande est faite pour lui. */
@@ -82,7 +82,7 @@ export default function FicheAide({ fiche, motif, inserer, prenom, connus = [], 
                 {(o.url || o.tel) && (
                   <div className="gd-orient-actions">
                     {o.url && <a className="btn o sm" href={/^https?:\/\//.test(o.url) ? o.url : `https://${o.url}`} target="_blank" rel="noopener noreferrer"><Ico n="recherche" taille={22} /> Ouvrir le site</a>}
-                    {o.tel && <a className="btn o sm" href={`tel:${telNet(o.tel)}`}><Ico n="tel" taille={22} /> {o.tel}</a>}
+                    {o.tel && <a className="btn o sm" href={`tel:${telNet(o.tel)}`}><Ico n="tel" taille={22} /> {telVu(o.tel)}</a>}
                   </div>
                 )}
               </li>

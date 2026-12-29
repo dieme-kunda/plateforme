@@ -1,4 +1,5 @@
 'use client';
+import { paysProbable } from '@/lib/telephone';
 import { pieceInterdite } from '@/lib/piecesInterdites';
 import { texteRefuse } from '@/lib/coffre';
 import Coffre from '@/components/demandes/Coffre';
@@ -22,7 +23,7 @@ import ProchaineEtape from './ProchaineEtape';
 import InclusOuPrestation from './InclusOuPrestation';
 import CourrierDossier from '@/components/courrier/CourrierDossier';
 import { COLONNES_GUIDE, lireFiche, lireGuide, memeMotif, pairesReponses, piecesDuMotif, type Connu, type FicheEquipe, type Guide } from '@/components/guides/guides';
-import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue } from './outils';
+import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, whatsapp, type R, type Vue, telVu } from './outils';
 import { paramDossier } from '@/lib/dossier';
 import { confirmer } from '@/components/Confirmer';
 import { toast } from '@/components/Toast';
@@ -250,7 +251,8 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const nomAuteur = (contact?.nom as string | undefined)?.trim() || '';
   const prenomAuteur = nomAuteur.split(' ')[0] || '';
   const telAuteur = (contact?.telephone as string | undefined) ?? '';
-  const waAuteur = whatsapp(telAuteur);
+  const paysAuteur = paysProbable(contact);
+  const waAuteur = whatsapp(telAuteur, paysAuteur);
   // Dossier de la personne : le proche pour qui la demande est faite, sinon l'auteur (beneficiaire_id après la mise à jour de la base)
   const [prenomPour, setPrenomPour] = useState('');
   const [proche, setProche] = useState<R | null>(null); // fiche du proche (prénom, âge, ville, classe) si la base la donne
@@ -395,7 +397,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
           <p><b>Demande de santé : confidentielle.</b></p>
           <p>Vous voyez la catégorie et le statut. Seuls le référent et la direction du pôle Solidarité lisent le contenu et y répondent.</p>
           <p className="small">Reçue le {fmtDate(s.created_at, { dateStyle: 'long', timeStyle: 'short' })} · mise à jour le {fmtDate(s.updated_at, { dateStyle: 'long', timeStyle: 'short' })}.</p>
-          {s.urgente && <p>En cas d’urgence (décès, hospitalisation), le numéro de la maison est le <a href="tel:0652358960"><b>06 52 35 89 60</b></a>.</p>}
+          {s.urgente && <p>En cas d’urgence (décès, hospitalisation), le numéro de la maison est le <a href="tel:+33652358960"><b>06 52 35 89 60</b></a>.</p>}
         </div>
       ) : (
         <div className={`ad-dem-mise${guide ? ' avec-aide' : ''}`}>
@@ -411,9 +413,9 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
               </>) : <p className="ad-texte">{d.description}</p>}
             {contact && (
               <div className="ad-qui ad-contact">
-                <div><b>{nomAuteur || 'Membre'}</b><span>{[fiche?.numero_membre, contact.ville, telAuteur].filter(Boolean).join(' · ')}</span></div>
+                <div><b>{nomAuteur || 'Membre'}</b><span>{[fiche?.numero_membre, contact.ville, telAuteur && telVu(telAuteur, paysAuteur)].filter(Boolean).join(' · ')}</span></div>
                 <div className="ad-item-actions">
-                  {telAuteur && <a className="btn o sm" href={`tel:${telNet(telAuteur)}`}><Ico n="tel" /> Appeler</a>}
+                  {telAuteur && <a className="btn o sm" href={`tel:${telNet(telAuteur, paysAuteur)}`}><Ico n="tel" /> Appeler</a>}
                   {waAuteur && <a className="btn o sm" href={waAuteur} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" /> WhatsApp</a>}
                   {contact.email && <a className="btn o sm" href={`mailto:${contact.email}?subject=${encodeURIComponent(`Votre demande : ${d.objet ?? s.service}`)}`}><Ico n="mail" /> E-mail</a>}
                   {gouv && fiche && <button className="lien" onClick={() => aller('membres', fiche.id)}>Fiche</button>}

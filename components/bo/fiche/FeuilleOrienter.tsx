@@ -2,6 +2,7 @@
 // « Orienter vers l'extérieur » (maquettes 07b et 07c) : le geste central de la maison. Le bon service (carnet vérifié),
 // la fiche, la marche à suivre, la carte « À montrer au guichet » que la famille reçoit dans son espace, et toujours une date
 // pour faire le point. La famille fait ses démarches ; la maison oriente. Sans retour daté, ce n'est pas une aide, c'est un renvoi.
+import { telLisible } from '@/lib/telephone';
 import { useEffect, useMemo, useState } from 'react';
 import type { NiveauOrientation, Uuid } from '@/lib/bo/types';
 import { annulerAccompagnement, orienter } from '@/lib/bo/api';
@@ -145,7 +146,7 @@ export default function FeuilleOrienter({ besoinId: besoinDepart, remplace, ferm
             {service.limites && <p className="fd-limite">{service.limites}</p>}
             {(service.adresse || service.horaires || service.telephone) && (
               <div className="ligne"><div className="lab">Où et quand</div>
-                <p>{[service.adresse, service.horaires, service.telephone && `Téléphone : ${service.telephone}${service.telephone_note ? ` (${service.telephone_note})` : ''}`].filter(Boolean).join('. ')}</p></div>
+                <p>{[service.adresse, service.horaires, service.telephone && `Téléphone : ${telLisible(service.telephone)}${service.telephone_note ? ` (${service.telephone_note})` : ''}`].filter(Boolean).join('. ')}</p></div>
             )}
             {service.a_apporter.length > 0 && (
               <div className="ligne"><div className="lab">Ce que la famille apporte</div><ul>{service.a_apporter.map((x) => <li key={x}>{x}</li>)}</ul></div>

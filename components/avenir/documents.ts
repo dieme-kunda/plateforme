@@ -47,6 +47,13 @@ export function enLettres(m: number): string {
 }
 
 const STYLE_AVENIR = `
+@font-face { font-family: "Chiffres DK"; src: url("/polices/fraunces-latin-variable.woff2") format("woff2"); font-weight: 300 900; unicode-range: U+0030-0039; }
+body { font-family: "Chiffres DK", "Atkinson Next", system-ui, sans-serif; font-size: 14px; line-height: 1.5; }
+h1 { font-size: 24px; } h2 { font-size: 16px; margin: 12px 0 4px; } p { margin: 0 0 7px; } .sous, .ref { margin-bottom: 12px; }
+.encadre { margin: 8px 0; padding: 8px 12px; }
+header.doc { margin-bottom: 14px; padding-bottom: 8px; } footer.doc { margin-top: 10px; padding-top: 6px; font-size: 10.5px; break-inside: avoid; }
+th, td { padding: 5px 8px; } .signatures { margin-top: 14px; } .signatures div { min-height: 48px; }
+.signatures.une { break-inside: avoid; }
 .modele { border: 2px dashed #9A3B2E; color: #7A2E24; background: #FBF1EE; border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 700; margin: 0 0 16px; }
 .ref { font-size: 13px; color: #5A606B; margin: -4px 0 18px; }
 .contrat h1 { font-size: 24px; margin-top: 6px; }
@@ -97,12 +104,13 @@ export function pageContrat(c: Donnees) {
       <div class="sig"><b>${pret ? 'L’emprunteur' : 'Le bénéficiaire'}</b> : ${h(c.emprunteur ?? '')}<br>
         ${signe ? `${c.signature_image ? `<img src="${h(c.signature_image)}" alt="Signature">` : ''}
           ${c.mention ? `Mention écrite : « ${h(c.mention)} »<br>` : ''}Signé dans l’application le ${h(horodatage(c.signe_le))}`
-        : `${pret ? `Mention à écrire à la main : « ${h(c.mention_attendue ?? '')} »<br>` : ''}« Lu et approuvé », date et signature`}</div>
+        : `${pret ? `Mention à écrire à la main :<br>« ${h(c.mention_attendue ?? '')} »<br><br>` : ''}« Lu et approuvé », date et signature :<br><br><br>`}</div>
       <div class="sig"><b>Pour la maison</b>, la présidence${c.contresigne_par ? ` : ${h(c.contresigne_par)}` : ''}<br>
         ${c.contresigne_le ? `${c.contresignature_image ? `<img src="${h(c.contresignature_image)}" alt="Signature">` : ''}Contresigné le ${h(horodatage(c.contresigne_le))}` : 'Date et signature'}</div>
     </div>
-    <p class="preuve">Preuve de signature : texte ${h(c.version ?? '')}, empreinte SHA-256 <code>${h(c.empreinte ?? '')}</code>.
-      Toute modification du texte change l’empreinte. Le journal de signature est conservé par la maison.</p></div>`);
+    ${signe ? `<p class="preuve">Signé dans l’application : texte ${h(c.version ?? '')}, empreinte SHA-256 <code>${h(c.empreinte ?? '')}</code>.
+      Toute modification du texte change l’empreinte. La date et l’heure de chaque signature sont conservées par la maison.</p>`
+      : `<p class="preuve">Exemplaire papier, à signer à la main en deux exemplaires (un pour chaque partie) ; l’emprunteur écrit lui-même la mention ci-dessus. Texte ${h(c.version ?? '')}, empreinte <code>${h(c.empreinte ?? '')}</code>.</p>`}</div>`);
 }
 
 // ---------------------------------------------------------------- décision motivée
@@ -167,9 +175,15 @@ export function pagePV(dd: Donnees) {
 /** Extrait pour l'assemblée générale : aucun nom, aucun montant par personne. */
 export function pageRapportAG(r: Donnees) {
   const dec = r.decisions ?? {}; const typ = r.par_type ?? {};
+  if (r.non_detaille) return pageDoc(`
+    <h1>Fonds d’avenir : rapport à l’assemblée générale</h1>
+    <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · édité le ${h(jour(aujourdhui()))}</p>
+    <div class="chiffres"><div><b>${Number(r.deposes ?? 0)}</b>dossiers déposés</div><div><b>${Number(r.decisions_nombre ?? 0)}</b>décisions</div></div>
+    <p class="encadre">Moins de 3 dossiers aidés sur la période : les montants ne sont pas détaillés, pour qu’on ne puisse reconnaître personne.</p>
+    <p>Déports notés en commission : ${Number(r.deports ?? 0)}. Chaque décision est écrite et motivée ; les membres liés au demandeur se retirent.</p>`);
   return pageDoc(`
     <h1>Fonds d’avenir : rapport à l’assemblée générale</h1>
-    <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · sans nom ni montant par personne</p>
+    <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · sans nom ni montant par personne · édité le ${h(jour(aujourdhui()))}</p>
     <div class="chiffres">
       <div><b>${Number(r.deposes ?? 0)}</b>dossiers déposés</div>
       <div><b>${Object.values(dec).reduce((s: number, v: any) => s + Number(v), 0)}</b>décisions</div>
@@ -183,7 +197,7 @@ export function pageRapportAG(r: Donnees) {
     <h2>Projets soutenus, par type</h2>
     <table><tbody>${Object.entries(typ).map(([k, v]) => `<tr><td>${h(TYPES[k] ?? k)}</td><td class="n">${v}</td></tr>`).join('') || '<tr><td>Aucun</td><td></td></tr>'}</tbody></table>
     <h2>Transparence</h2>
-    <p>Aides accordées à des membres exerçant une fonction de direction : <b>${Number(r.dirigeants?.nombre ?? 0)}</b>, pour un total de <b>${eur(r.dirigeants?.total ?? 0)}</b>. Déports notés en commission : ${Number(r.deports ?? 0)}.</p>
+    <p>Aides accordées à des membres exerçant une fonction de direction : <b>${r.dirigeants?.masque ? 'moins de 3' : Number(r.dirigeants?.nombre ?? 0)}</b>${r.dirigeants?.masque ? ' (montant non détaillé)' : `, pour un total de <b>${eur(r.dirigeants?.total ?? 0)}</b>`}. Déports notés en commission : ${Number(r.deports ?? 0)}.</p>
     <p class="mention">Chaque décision est écrite et motivée ; les membres liés au demandeur se retirent. Les détails restent confidentiels.</p>`);
 }
 
@@ -244,7 +258,7 @@ export function pageEcheancier(dd: Donnees) {
   const e = (dd.echeances ?? []) as Donnees[];
   return pageDoc(`${modele(dd)}
     <h1>Échéancier du prêt</h1>
-    ${reference(dd)}
+    ${reference(dd, ` · état au ${h(jour(dd.au ?? aujourdhui()))}`)}
     <p>${h(dd.emprunteur ?? '')} · prêt sans intérêt de ${eur(dd.prete ?? dd.montant_pret)} · remboursé : ${eur(dd.rendu)} · reste : ${eur(dd.reste)}.</p>
     <table><thead><tr><th>N°</th><th>Date</th><th class="n">Montant</th><th class="n">Payé</th><th>État</th></tr></thead><tbody>
       ${e.map((x) => `<tr><td>${x.rang}</td><td>${h(jour(x.date_echeance))}</td><td class="n">${eur(x.montant)}</td><td class="n">${eur(x.paye)}</td><td class="etat-${h(x.etat)}">${h(ETATS[x.etat] ?? x.etat)}</td></tr>`).join('')}
@@ -256,7 +270,7 @@ export function pageEcheancier(dd: Donnees) {
 export function pageRappel(dd: Donnees) {
   return pageDoc(`${modele(dd)}<div class="lettre">
     <h1>Un petit rappel</h1>
-    ${reference(dd)}
+    ${reference(dd, ` · ${h(jour(dd.le))}`)}
     <p>Bonjour ${prenom(dd.emprunteur)},</p>
     <p>La mensualité du ${h(jour(dd.date_echeance))} de votre prêt du Fonds d’avenir (${eur(dd.montant)}) n’est pas encore arrivée. Cela peut arriver à tout le monde.</p>
     <ul>
@@ -298,7 +312,7 @@ export function pageMiseEnDemeure(dd: Donnees) {
     <p>À défaut, la maison pourra demander au tribunal compétent le paiement des sommes dues (procédure d’injonction de payer). La maison ne réclame ni intérêt de retard ni pénalité.</p>
     <p>La présente lettre vaut mise en demeure au sens de l’article 1344 du Code civil.</p>
     <p>Nous restons disponibles pour en parler : contactdiemekunda@gmail.com.</p>
-    ${fait()}
+    ${fait(dd.le)}
     <div class="signatures"><div>${h(dd.president)}, pour la présidence de ${h(MAISON.nom)}</div><div>Copie : ${h(dd.avocate)}</div></div></div>`);
 }
 

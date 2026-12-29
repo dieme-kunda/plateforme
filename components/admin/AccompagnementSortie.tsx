@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { PUBLICS_ACCOMP } from '@/components/accompagnement/Accompagner';
-import { messageErreur, telNet, type R } from './outils';
+import { messageErreur, telNet, type R, telVu } from './outils';
 
 const euros = (n: any) => `${Number(n ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} €`;
 const STATUTS: Record<string, string> = { volontaire: 'Volontaire', retenu: 'Retenu', pas_retenu: 'Pas retenu', desiste: 'Désisté' };
@@ -61,7 +61,7 @@ export default function AccompagnementSortie({ id, gere }: { id: string; gere: b
                   {' · '}{x.paiement === 'facture' ? `rémunéré : ${euros(a.net)} net` : 'bénévole (frais remboursés)'}</span>
                 {x.message && <span>« {x.message} »</span>}
                 {x.remarque && <span>Profil : {x.remarque}</span>}
-                {x.telephone && <span><a href={`tel:${telNet(x.telephone)}`}>{x.telephone}</a></span>}
+                {x.telephone && <span><a href={`tel:${telNet(x.telephone)}`}>{telVu(x.telephone)}</a></span>}
                 {x.statut === 'retenu' && x.avec_vehicule && (
                   <label className="champ" style={{ maxWidth: 260 }}><span>Kilomètres aller-retour ({euros(a.frais_km)} par km)</span>
                     <input className="input" inputMode="numeric" defaultValue={x.km ?? ''} disabled={!gere}

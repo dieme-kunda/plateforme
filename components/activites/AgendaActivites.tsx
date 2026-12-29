@@ -4,6 +4,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import QR from '@/components/QR';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { telErreur } from '@/lib/telephone';
 import { ecrireCarte, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { fmtDate, carteValable } from '@/lib/donnees';
 import BoutonCarte from '@/components/carte/BoutonCarte';
@@ -126,6 +128,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
 
   const ouvrir = (e: R) => { setOuvert(e.id); setErr(null); setFait(null); setForm({ nb: 1, nom: urgence.nom, tel: urgence.tel, remarque: '' }); };
   const inscrire = async (e: R) => {
+    { const et = telErreur(form.tel); if (et) { setErr({ id: e.id, m: et }); return; } }
     setEnvoi(true); setErr(null);
     const { error } = await sb.rpc('inscrire_activite', {
       p_evenement: e.id, p_nb: form.nb, p_urgence_nom: form.nom.trim() || null, p_urgence_tel: form.tel.trim() || null, p_remarque: form.remarque.trim() || null,
@@ -291,7 +294,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                   </div>
                   <div className="grille2">
                     <label className="champ"><span>Contact en cas d’urgence</span><input className="input" value={form.nom} maxLength={80} autoComplete="off" onChange={(x) => setForm((f) => ({ ...f, nom: x.target.value }))} placeholder="Prénom et nom" /></label>
-                    <label className="champ"><span>Son téléphone</span><input className="input" type="tel" inputMode="tel" value={form.tel} maxLength={30} onChange={(x) => setForm((f) => ({ ...f, tel: x.target.value }))} placeholder="06…" /></label>
+                    <ChampTelephone label="Son téléphone" valeur={form.tel} autoComplete="off" onChange={(x) => setForm((f) => ({ ...f, tel: x }))} />
                   </div>
                   <small className="aide">{urgence.nom || urgence.tel ? 'Repris de votre dernière inscription. ' : ''}Seul l’organisateur le voit, pour vous joindre ou joindre vos proches si besoin.</small>
                   <label className="champ"><span>Une remarque ? (facultatif)</span><input className="input" value={form.remarque} maxLength={300} onChange={(x) => setForm((f) => ({ ...f, remarque: x.target.value }))} placeholder="Allergie, poussette, besoin d’aide…" /></label>

@@ -1,5 +1,6 @@
 'use client';
 /** Famille : mon foyer et mon fromager, répertoire, côté mère, compléter ma fiche, mes informations, partage avec les pôles. */
+import { paysProbable, telLisible } from '@/lib/telephone';
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Famille from '@/components/famille/Famille';
@@ -321,7 +322,7 @@ export function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lign
         <span className="es-lab" style={{ margin: 0 }}>Ce que les autres membres voient</span>
         <p style={{ margin: 0 }}>Par défaut, vos coordonnées et celles de vos proches restent entre vous et votre foyer. Vous pouvez choisir de partager votre téléphone avec les membres du répertoire.</p>
         <label className="coche"><input type="checkbox" role="switch" checked={montrerTel} onChange={basculerTel} disabled={!p.telephone} />
-          <span>{p.telephone ? `Montrer mon téléphone (${p.telephone}) dans le répertoire` : 'Ajoutez d’abord votre téléphone pour pouvoir le partager'}</span></label>
+          <span>{p.telephone ? `Montrer mon téléphone (${telLisible(p.telephone, paysProbable(p))}) dans le répertoire` : 'Ajoutez d’abord votre téléphone pour pouvoir le partager'}</span></label>
         {errTel && <p className="erreur" role="alert">{errTel}</p>}
       </div>
       <PartagePoles p={p} recharger={recharger} miseEnAvant={!!partage} />

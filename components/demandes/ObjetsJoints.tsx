@@ -4,6 +4,7 @@
 // Une carte sous le message (« Pièce jointe : Le guide … »), qui s'ouvre dans une feuille lisible sur téléphone. Le texte du message
 // reste sans lien (lecture à voix haute) : la carte est hors du texte. Utilisé côté famille (espace) et côté accompagnant (fiche).
 // Le lien public partageable et le PDF du guide viendront au lot B.
+import { telHref, telLisible } from '@/lib/telephone';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -119,7 +120,7 @@ export function FeuilleObjet({ sb, objet, fermer }: { sb: Sb; objet: ObjetJoint;
             <dl className="oj-service">
               {d.adresse && <><dt>Adresse</dt><dd>{d.adresse}</dd></>}
               {d.horaires && <><dt>Horaires</dt><dd>{d.horaires}</dd></>}
-              {d.telephone && <><dt>Téléphone</dt><dd><a href={`tel:${d.telephone.replace(/[^\d+]/g, '')}`}>{d.telephone}</a></dd></>}
+              {d.telephone && <><dt>Téléphone</dt><dd><a href={telHref(d.telephone)}>{telLisible(d.telephone)}</a></dd></>}
               {d.a_apporter && d.a_apporter.length > 0 && <><dt>À apporter</dt><dd><ul>{d.a_apporter.map((x) => <li key={x}>{x}</li>)}</ul></dd></>}
               {d.site && <><dt>Site</dt><dd><a href={d.site} target="_blank" rel="noreferrer">{d.site.replace(/^https?:\/\//, '')}</a></dd></>}
             </dl>

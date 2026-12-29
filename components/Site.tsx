@@ -18,6 +18,8 @@ import { POLES_SITE, URGENCE, URGENCE_TEL, lienDemande } from './site/poles';
 import { DECALOGUE } from '@/lib/charte';
 import { createClient } from '@/lib/supabase/client';
 import { messageErreur } from '@/components/famille/commun';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { telErreur, telLisible } from '@/lib/telephone';
 import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from '@/components/actualites/Accompagnants';
 import { prixCotisantDe, useReglagesTarifs } from '@/lib/remise';
 import { FORUM_DATE, FORUM_LIGNE, joursAvant } from '@/lib/donnees';
@@ -444,6 +446,7 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
     if (!v.nom.trim()) return setErr('Indiquez votre nom et prénom.');
     if (!v.tel.trim() && !v.email.trim()) return setErr('Indiquez un téléphone ou un e-mail pour vous retrouver.');
     if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) return setErr('Indiquez le prénom de chaque personne qui vient avec vous.');
+    { const et = telErreur(v.tel) ?? avec.map((x) => telErreur(x.telephone)).find(Boolean); if (et) return setErr(et); }
     setEnvoi(true);
     const { data, error } = await sb.rpc('inscrire_evenement_complet', { ev_slug: 'forum-2027', p_nom: v.nom.trim(), p_tel: v.tel.trim() || null, p_email: v.email.trim() || null, p_lien: v.lien || null, p_contact_ok: v.accord, p_personnes: pourLaBase(avec) });
     setEnvoi(false);
@@ -459,13 +462,13 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
           {connu && !modifier ? (
             <div className="panneau" role="status" style={{ display: 'grid', gap: 4 }}>
               <span>Inscription au nom de <b>{v.nom}</b></span>
-              <span className="small">{[v.tel, v.email].filter(Boolean).join(' · ') || 'Sans téléphone ni e-mail : touchez Modifier.'}</span>
+              <span className="small">{[telLisible(v.tel), v.email].filter(Boolean).join(' · ') || 'Sans téléphone ni e-mail : touchez Modifier.'}</span>
               <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setModifier(true)}>Modifier</button>
             </div>
           ) : (<>
           <label className="champ"><span>Nom et prénom</span><input className="input" autoComplete="name" value={v.nom} onChange={(e) => setV({ ...v, nom: e.target.value })} /></label>
           <div className="grille2">
-            <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(e) => setV({ ...v, tel: e.target.value })} /></label>
+            <ChampTelephone label="Téléphone" valeur={v.tel} onChange={(x) => setV((w) => ({ ...w, tel: x }))} />
             <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(e) => setV({ ...v, email: e.target.value })} /></label>
           </div>
           <ChoixLien id="lien-forum" valeur={v.lien} changer={(x) => setV({ ...v, lien: x })} />

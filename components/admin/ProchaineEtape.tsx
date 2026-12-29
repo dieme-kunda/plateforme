@@ -3,6 +3,7 @@
 // message composé (salutation, un paragraphe par action cochée, signature), récapitulatif avant l'envoi.
 // Aucune IA : les textes sont des modèles remplis par la base. Rien ne part vers la famille sans la feuille « Envoyer ».
 // Repli : si la base n'a pas encore les fonctions du parcours, le panneau ne s'affiche pas (la fiche reste comme avant).
+import { telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
@@ -217,7 +218,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
                 onChange={(e) => setServices((x) => ({ ...x, [a.cle]: e.target.checked ? [...(x[a.cle] ?? []), s.id] : (x[a.cle] ?? []).filter((y) => y !== s.id) }))} />
               <span><b>{s.nom}</b>{s.pres_de_la_personne && <span className="pastille ok">Près de la personne</span>}
                 {s.statut === 'a_reverifier' && <span className="pastille att">Coordonnées à revérifier</span>}
-                <span className="pe-meta">{[s.telephone && `Tél. ${s.telephone}`, s.adresse, s.horaires].filter(Boolean).join(' · ')}</span>
+                <span className="pe-meta">{[s.telephone && `Tél. ${telLisible(s.telephone)}`, s.adresse, s.horaires].filter(Boolean).join(' · ')}</span>
                 {!!s.a_apporter?.length && <span className="pe-meta">À apporter : {s.a_apporter.join(' ; ')}</span>}
                 {s.site && <a className="pe-meta" href={s.site} target="_blank" rel="noopener noreferrer">{s.site.replace(/^https:\/\//, '')}</a>}
               </span></label></li>))}

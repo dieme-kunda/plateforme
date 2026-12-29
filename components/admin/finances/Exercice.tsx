@@ -1,6 +1,7 @@
 'use client';
 // Exercice comptable : fonds de solidarité, cartes à renouveler, clôture d'un exercice.
 // RPC : etat_fonds, cartes_a_renouveler, liste_exercices, clore_exercice.
+import { telCsv, telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
@@ -44,7 +45,7 @@ export function CartesARenouveler() {
   if (!liste) return null;
   const mois = new Date().getMonth() + 1;
   const exporter = () => exporterCsv(`cartes-a-renouveler-${annee}.csv`, ['Nom', 'Numéro', 'Téléphone', 'Fin de carte', 'Rappel du 1er octobre vu le', 'Rappel du 1er décembre vu le'],
-    liste.map((x) => [x.nom, x.numero ?? '', x.telephone ?? '', dateFr(x.fin), x.rappel_octobre ? dateFr(x.rappel_octobre) : '', x.rappel_decembre ? dateFr(x.rappel_decembre) : '']));
+    liste.map((x) => [x.nom, x.numero ?? '', telCsv(x.telephone), dateFr(x.fin), x.rappel_octobre ? dateFr(x.rappel_octobre) : '', x.rappel_decembre ? dateFr(x.rappel_decembre) : '']));
   return (
     <section className="ad-pile" aria-labelledby="t-renouv">
       <h2 id="t-renouv" className="ad-h2">Cartes à renouveler pour {annee + 1}</h2>
@@ -59,7 +60,7 @@ export function CartesARenouveler() {
         </div>)}
       {ouvert && (
         <ul className="fin-liste" style={{ margin: 0, paddingLeft: 18 }}>
-          {liste.map((x) => <li key={x.id}>{x.nom}{x.numero ? ` (${x.numero})` : ''}{x.telephone ? ` · ${x.telephone}` : ''} · rappels vus : {[x.rappel_octobre && `1er octobre le ${dateFr(x.rappel_octobre)}`, x.rappel_decembre && `1er décembre le ${dateFr(x.rappel_decembre)}`].filter(Boolean).join(', ') || 'aucun'}</li>)}
+          {liste.map((x) => <li key={x.id}>{x.nom}{x.numero ? ` (${x.numero})` : ''}{x.telephone ? ` · ${telLisible(x.telephone)}` : ''} · rappels vus : {[x.rappel_octobre && `1er octobre le ${dateFr(x.rappel_octobre)}`, x.rappel_decembre && `1er décembre le ${dateFr(x.rappel_decembre)}`].filter(Boolean).join(', ') || 'aucun'}</li>)}
         </ul>)}
     </section>
   );

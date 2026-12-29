@@ -2,6 +2,7 @@
 // Back-office, fiche d'une demande de stage ou d'emploi : la recherche, les candidatures (les pièces : bloc « Pièces » de FicheDemande),
 // et le réseau de la maison (entrepreneurs, membres qui ont un réseau ou peuvent accueillir un jeune).
 // Le site propose les bonnes personnes ; le pôle choisit et envoie en un clic une fiche sans nom ni CV.
+import { telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Candidatures, OffresPour } from './SuiviEmploi';
@@ -94,7 +95,7 @@ export default function ReseauMaison({ d, peutTraiter }: { d: R; peutTraiter: bo
         {offre && (
           <div className="em-offre famille"><span className="em-badge or">Offre de la famille</span>
             <span className="em-offre-txt"><b>{offre.titre}</b><small>{[libType(offre.type), offre.structure, offre.ville].filter(Boolean).join(' · ')}</small>
-              {offre.auteur && <small>Proposée par <b>{offre.auteur.nom}</b>{offre.auteur.telephone ? ` · ${offre.auteur.telephone}` : ''}{offre.auteur.email ? ` · ${offre.auteur.email}` : ''}</small>}</span></div>)}
+              {offre.auteur && <small>Proposée par <b>{offre.auteur.nom}</b>{offre.auteur.telephone ? ` · ${telLisible(offre.auteur.telephone)}` : ''}{offre.auteur.email ? ` · ${offre.auteur.email}` : ''}</small>}</span></div>)}
         {peutTraiter && <p className="small" style={{ margin: 0 }}>Le CV et la lettre sont dans le bloc « Pièces » de la demande.</p>}
       </section>
 

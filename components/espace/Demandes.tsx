@@ -15,6 +15,8 @@ import CoinEmploi from '@/components/emploi/CoinEmploi';
 import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
 import { ACCORD_SANTE, COLONNES_GUIDE, demandeUrgence, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
 import { messageErreur } from '@/components/famille/commun';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { paysProbable, telErreur, telLisible } from '@/lib/telephone';
 import { POLES, SERVICES, STATUTS_DEMANDE, fmtDate, fmtHeure } from '@/lib/donnees';
 import { echeanceLisible } from '@/lib/parcours';
 import { toast } from '@/components/Toast';
@@ -361,16 +363,18 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
     pas(contactConnu && !contactOuvert ? 4 : 3);
   };
   const suite3 = () => {
-    if ((f.mode === 'appel' || f.mode === 'message') && f.tel.replace(/\D/g, '').length < 9) return montrerErreur('Indiquez un numéro de téléphone pour qu’on vous rappelle.');
+    if ((f.mode === 'appel' || f.mode === 'message') && !f.tel.trim()) return montrerErreur('Indiquez un numéro de téléphone pour qu’on vous rappelle.');
+    if (f.mode === 'appel' || f.mode === 'message') { const et = telErreur(f.tel, { pays: paysProbable(p) }); if (et) return montrerErreur(et); }
     if (f.mode === 'email' && !/^\S+@\S+\.\S+$/.test(f.email.trim())) return montrerErreur('Indiquez une adresse e-mail valide.');
     pas(4);
   };
-  const joindre = `${MODES.find((m) => m[0] === f.mode)?.[1]}${f.mode === 'email' ? ` : ${f.email.trim()}` : ` : ${f.tel.trim()}`}${f.creneaux.length ? `, de préférence ${f.creneaux.join(', ').toLowerCase()}` : ''}`;
+  const joindre = `${MODES.find((m) => m[0] === f.mode)?.[1]}${f.mode === 'email' ? ` : ${f.email.trim()}` : ` : ${telLisible(f.tel, paysProbable(p))}`}${f.creneaux.length ? `, de préférence ${f.creneaux.join(', ').toLowerCase()}` : ''}`;
 
   const envoyer = async () => {
-    if (modeDeuil && f.tel.replace(/\D/g, '').length < 9) return montrerErreur('Indiquez le numéro où la maison peut vous rappeler.');
+    if (modeDeuil && !f.tel.trim()) return montrerErreur('Indiquez le numéro où la maison peut vous rappeler.');
+    if (modeDeuil) { const et = telErreur(f.tel, { pays: paysProbable(p) }); if (et) return montrerErreur(et); }
     setErr(''); setEnvoi(true);
-    const joindreDeuil = `Par téléphone : ${f.tel.trim()}`;
+    const joindreDeuil = `Par téléphone : ${telLisible(f.tel, paysProbable(p))}`;
     const description = [modeDeuil ? '' : f.precisions.trim(), `— Pour me recontacter : ${modeDeuil ? joindreDeuil : joindre}.`].filter(Boolean).join('\n\n');
     const ligne: R = { service_id: f.service_id, objet: modeDeuil ? 'Un décès dans la famille' : (f.objet.trim() || f.motif).slice(0, 200), description,
       urgente: modeDeuil ? true : urgenceDemandee && !!f.urgente };
@@ -406,7 +410,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
         <svg viewBox="0 0 120 120" aria-hidden="true"><g className="env"><rect x="22" y="34" width="76" height="52" rx="6" /><path d="M22 40l38 26 38-26" /></g><path d="M38 100h44" /></svg>
         {modeDeuil ? <>
           <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Toutes nos condoléances</h2>
-          <p style={{ margin: 0, maxWidth: '52ch' }}>La famille Diémé Kunda est avec vous. Une personne de la maison vous rappelle au {f.tel.trim()}, même ce soir. Si personne ne vous a rappelé dans l’heure, appelez le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>
+          <p style={{ margin: 0, maxWidth: '52ch' }}>La famille Diémé Kunda est avec vous. Une personne de la maison vous rappelle au {telLisible(f.tel, paysProbable(p))}, même ce soir. Si personne ne vous a rappelé dans l’heure, appelez le <a href={URGENCE_TEL}>{URGENCE}</a>.</p>
         </> : <>
           <h2 style={{ fontSize: 'clamp(32px,5vw,44px)' }}>Votre demande est bien partie</h2>
           <p style={{ margin: 0, maxWidth: '52ch' }}>Elle est arrivée au pôle {nomPole(s?.pole_id)}. Une personne de la maison vous recontacte {f.mode === 'email' ? 'par e-mail' : f.mode === 'message' ? 'par message' : 'par téléphone'}. Vous suivez tout ici, et la cloche en haut de l’écran vous prévient quand elle avance.</p>
@@ -436,8 +440,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
           <div className="puces" role="radiogroup" aria-label="Prévenir les membres">
             {['Oui', 'Pas encore'].map((x) => <button key={x} type="button" role="radio" className="puce-choix" aria-checked={annonce === x} onClick={() => setAnnonce(annonce === x ? '' : x)}>{x}</button>)}
           </div><small>Vous pourrez changer d’avis : rien ne part sans votre « oui ».</small></div>
-        <label className="champ"><span>Le numéro où l’on vous rappelle</span>
-          <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={f.tel} onChange={(e) => setF({ ...f, tel: e.target.value })} /></label>
+        <ChampTelephone label="Le numéro où l’on vous rappelle" valeur={f.tel} paysDefaut={paysProbable(p)} onChange={(v) => setF((x: typeof f) => ({ ...x, tel: v }))} />
       </div>
       <div className="es-pied colle">
         <p className="erreur" role="alert">{err}</p>
@@ -548,7 +551,7 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
             <div className="tuiles petites" role="radiogroup">{MODES.map(([k, l]) => (
               <button key={k} type="button" role="radio" className="tuile" aria-checked={f.mode === k} onClick={() => setF({ ...f, mode: k })}><b>{l}</b></button>))}</div></div>
           {f.mode !== 'email'
-            ? <label className="champ"><span>Mon numéro de téléphone</span><input className="input" type="tel" inputMode="tel" autoComplete="tel" value={f.tel} onChange={(e) => setF({ ...f, tel: e.target.value })} /></label>
+            ? <ChampTelephone label="Mon numéro de téléphone" valeur={f.tel} paysDefaut={paysProbable(p)} onChange={(v) => setF((x: typeof f) => ({ ...x, tel: v }))} />
             : <label className="champ"><span>Mon adresse e-mail</span><input className="input" type="email" inputMode="email" autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></label>}
           <div className="champ"><span>Plutôt… (facultatif)</span>
             <div className="puces">{CRENEAUX.map((c) => (
@@ -607,10 +610,11 @@ export function EtreRappele({ p, services, fermer, fini }: { p: R; services?: R[
   ];
   const dispo = (id: string) => id === 'rappel' || !services || services.some((x) => x.id === id);
   const envoyer = async () => {
-    if (tel.replace(/\D/g, '').length < 9) { setErr('Indiquez le numéro où l’on vous appelle.'); return; }
+    if (!tel.trim()) { setErr('Indiquez le numéro où l’on vous appelle.'); return; }
+    { const et = telErreur(tel, { pays: paysProbable(p) }); if (et) { setErr(et); return; } }
     setEnvoi(true); setErr('');
     const ligne: R = { service_id: sujet, objet: 'Être rappelé par la maison', motif: 'Être rappelé',
-      description: `— Pour me recontacter : Par téléphone : ${tel.trim()}${creneau ? `, de préférence ${creneau.toLowerCase()}` : ''}.`, reponses: { canal: 'appel' } };
+      description: `— Pour me recontacter : Par téléphone : ${telLisible(tel, paysProbable(p))}${creneau ? `, de préférence ${creneau.toLowerCase()}` : ''}.`, reponses: { canal: 'appel' } };
     let r = await sb.from('demandes').insert(ligne).select('id,numero').single();
     // Base pas encore à jour (pas de service « rappel ») : la demande part au pôle Solidarité
     if (r.error && sujet === 'rappel' && /foreign key|services|violates/i.test(r.error.message ?? '')) r = await sb.from('demandes').insert({ ...ligne, service_id: 'famille' }).select('id,numero').single();
@@ -621,7 +625,7 @@ export function EtreRappele({ p, services, fermer, fini }: { p: R; services?: R[
   if (fait) return (
     <div className="es-pile es-rappel">
       <div className="es-envoye"><h2 style={{ fontSize: 'clamp(30px,5vw,40px)' }}>C’est noté</h2>
-        <p style={{ margin: 0 }}>Une personne de la maison vous appelle au {tel.trim()} sous 48 heures{creneau ? `, ${creneau.toLowerCase()}` : ''}.</p>
+        <p style={{ margin: 0 }}>Une personne de la maison vous appelle au {telLisible(tel, paysProbable(p))} sous 48 heures{creneau ? `, ${creneau.toLowerCase()}` : ''}.</p>
         {fait.numero && <p style={{ margin: 0 }}><NumeroDossier numero={fait.numero} /></p>}</div>
       <div className="es-actions">{fini && <button className="btn xl" onClick={() => fini(fait.id)}>Voir ma demande</button>}<button className="btn o" onClick={fermer}>Fermer</button></div>
     </div>
@@ -637,8 +641,7 @@ export function EtreRappele({ p, services, fermer, fini }: { p: R; services?: R[
             <Picto n={pic} /><b>{l}</b>{id === 'sante' && <span>Confidentiel : seul le pôle Solidarité le voit</span>}</button>))}
       </div>
       {sujet && <>
-        <label className="champ"><span>On vous appelle au</span>
-          <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={tel} onChange={(e) => setTel(e.target.value)} style={{ fontSize: 24 }} /></label>
+        <ChampTelephone label="On vous appelle au" valeur={tel} paysDefaut={paysProbable(p)} onChange={setTel} inputStyle={{ fontSize: 24 }} />
         <div className="champ"><span>Plutôt (facultatif)</span>
           <div className="puces">{['Le matin', 'L’après-midi'].map((c) => <button key={c} type="button" className="puce-choix" aria-pressed={creneau === c} onClick={() => setCreneau(creneau === c ? '' : c)}>{c}</button>)}</div></div>
       </>}

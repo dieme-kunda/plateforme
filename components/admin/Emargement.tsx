@@ -2,10 +2,11 @@
 // Feuille d'émargement : une séance, toutes les personnes (inscrits, accompagnants, enfants), présent / absent.
 // Pour la visio comme sur place : le prof fait l'appel ; le scan des billets coche aussi la présence.
 // Les retards et absences signalés par les inscrits apparaissent ici.
+import { telCsv } from '@/lib/telephone';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { datesDe, dateLongue, type R } from '@/components/activites/commun';
-import { aujourdhui, exporterCsv, messageErreur, telNet, whatsapp, Chargement } from './outils';
+import { aujourdhui, exporterCsv, messageErreur, telNet, whatsapp, Chargement, telVu } from './outils';
 
 export default function Emargement({ e }: { e: R }) {
   const sb = createClient();
@@ -31,7 +32,7 @@ export default function Emargement({ e }: { e: R }) {
   const liste = l ?? [];
   const presents = liste.filter((x) => x.present === true).length, absents = liste.filter((x) => x.present === false).length;
   const exporter = () => exporterCsv(`emargement-${e.slug}-${seance.slice(0, 10)}.csv`, ['Nom', 'Âge', 'Responsable', 'Téléphone', 'Présence', 'Signalé', 'Message'],
-    liste.map((x) => [x.nom, x.age ?? '', x.responsable ?? '', x.telephone ?? '', x.present === true ? 'présent' : x.present === false ? 'absent' : '', x.signalement === 'retard' ? 'retard' : x.signalement === 'absence' ? 'excusé' : '', x.message ?? '']));
+    liste.map((x) => [x.nom, x.age ?? '', x.responsable ?? '', telCsv(x.telephone), x.present === true ? 'présent' : x.present === false ? 'absent' : '', x.signalement === 'retard' ? 'retard' : x.signalement === 'absence' ? 'excusé' : '', x.message ?? '']));
   return (
     <section className="ad-pile em" aria-labelledby="t-em">
       <div className="ad-titre"><h2 id="t-em" className="ad-h2" style={{ margin: 0 }}>Feuille d’émargement</h2>
@@ -55,7 +56,7 @@ export default function Emargement({ e }: { e: R }) {
             <li key={`${x.inscription_id}-${x.personne_id ?? 'i'}`} className={x.present === true ? 'present' : x.present === false ? 'absent' : ''}>
               <div className="em-qui">
                 <b>{x.nom}{x.age != null ? ` · ${x.age} ans` : ''}</b>
-                <span>{x.responsable ? `Parent : ${x.responsable}` : ''}{x.telephone ? <>{x.responsable ? ' · ' : ''}<a href={`tel:${telNet(x.telephone)}`}>{x.telephone}</a>{wa && <> · <a href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}</> : ''}</span>
+                <span>{x.responsable ? `Parent : ${x.responsable}` : ''}{x.telephone ? <>{x.responsable ? ' · ' : ''}<a href={`tel:${telNet(x.telephone)}`}>{telVu(x.telephone)}</a>{wa && <> · <a href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}</> : ''}</span>
                 {x.signalement && <span className={`fin-pastille ${x.signalement === 'retard' ? 'att' : 'err'}`}>{x.signalement === 'retard' ? 'A prévenu : en retard' : 'A prévenu : absent'}{x.message ? ` · « ${x.message} »` : ''}</span>}
                 {Number(x.prix ?? 0) > 0 && !x.paye && <span className="small muted">Pas encore payé</span>}
               </div>

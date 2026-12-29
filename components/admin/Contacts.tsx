@@ -1,11 +1,12 @@
 'use client';
 // Base de contacts : les personnes inscrites aux activités (et celles qui les accompagnent) qui ont accepté
 // de recevoir les nouvelles de la maison. Pour les repartager : export tableur, numéros à copier.
+import { telCsv, telLisible } from '@/lib/telephone';
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { LIENS_MAISON, nomLien } from '@/lib/rubriques';
 import { fmtDate } from '@/lib/donnees';
-import { Chargement, copier, correspond, exporterCsv, aujourdhui, messageErreur, telNet, type R } from './outils';
+import { Chargement, copier, correspond, exporterCsv, aujourdhui, messageErreur, telNet, type R, telVu } from './outils';
 
 export default function Contacts() {
   const sb = createClient();
@@ -43,8 +44,8 @@ export default function Contacts() {
         </select>
         <button className="btn o sm" disabled={!vus.length} onClick={() => exporterCsv(`contacts-dieme-kunda-${aujourdhui()}.csv`,
           ['Prénom', 'Nom', 'Téléphone', 'E-mail', 'Lien avec la maison', 'Membre', 'Venu à', 'Première fois'],
-          vus.map((c) => [c.prenom, c.nom ?? '', c.telephone ?? '', c.email ?? '', nomLien(c.lien_maison), c.membre ? 'oui' : 'non', c.activites.join(' ; '), fmtDate(c.le, { dateStyle: 'short' })]))}>Exporter (tableur)</button>
-        <button className="btn o sm" disabled={!vus.some((c) => c.telephone)} onClick={async () => { if (await copier(vus.filter((c) => c.telephone).map((c) => c.telephone).join('\n'))) { setOk('Numéros copiés.'); setTimeout(() => setOk(''), 2500); } }}>Copier les numéros</button>
+          vus.map((c) => [c.prenom, c.nom ?? '', telCsv(c.telephone), c.email ?? '', nomLien(c.lien_maison), c.membre ? 'oui' : 'non', c.activites.join(' ; '), fmtDate(c.le, { dateStyle: 'short' })]))}>Exporter (tableur)</button>
+        <button className="btn o sm" disabled={!vus.some((c) => c.telephone)} onClick={async () => { if (await copier(vus.filter((c) => c.telephone).map((c) => telLisible(c.telephone)).join('\n'))) { setOk('Numéros copiés.'); setTimeout(() => setOk(''), 2500); } }}>Copier les numéros</button>
       </div>
       {ok && <p className="succes" role="status">{ok}</p>}
       <p className="small muted" style={{ margin: 0 }}>{vus.length} personne{vus.length > 1 ? 's' : ''}</p>
@@ -53,7 +54,7 @@ export default function Contacts() {
           <thead><tr><th>Nom</th><th>Téléphone</th><th>Lien</th><th>Venu à</th></tr></thead>
           <tbody>{vus.map((c, k) => (
             <tr key={k}><td><b>{c.prenom} {c.nom ?? ''}</b>{c.email ? <><br /><small className="muted">{c.email}</small></> : null}{c.membre ? <><br /><small className="muted">membre</small></> : null}</td>
-              <td>{c.telephone ? <a href={`tel:${telNet(c.telephone)}`}>{c.telephone}</a> : '—'}</td>
+              <td>{c.telephone ? <a href={`tel:${telNet(c.telephone)}`}>{telVu(c.telephone)}</a> : '—'}</td>
               <td>{nomLien(c.lien_maison) || '—'}</td><td>{c.activites.join(', ')}</td></tr>))}</tbody>
         </table></div>
       )}

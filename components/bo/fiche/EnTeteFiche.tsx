@@ -1,6 +1,7 @@
 'use client';
 // En-tête de la fiche (maquettes 01, 02) : qui, quoi, les 3 états et « C'est à qui », puis le bloc « Elle doit / Nous devons /
 // Prochaine chose » avec UN seul gros bouton. Tout vient de la base (fiche.prochaine) : l'écran ne fait que l'afficher.
+import { telHref, telLisible } from '@/lib/telephone';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { CestA, FicheDemande } from '@/lib/bo/types';
 import { TYPES } from '@/lib/bo/couleurs';
@@ -184,7 +185,7 @@ export default function EnTeteFiche({ f, tel, principal, actions, telephone, lie
               <button type="button" className={`bo-btn fd-grand${termine ? ' contour' : ''}`} onClick={principal}>
                 <Icone n={termine ? 'cible' : ICONE_BOUTON[p.type]} />{p.bouton}
               </button>
-              {appel && <a className="bo-lien fd-tel" href={`tel:${tel}`}><Icone n="tel" />{tel}</a>}
+              {appel && <a className="bo-lien fd-tel" href={telHref(tel)}><Icone n="tel" />{telLisible(tel)}</a>}
               <MenuAutre actions={actions} />
             </div>
           )}

@@ -20,6 +20,8 @@ import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components
 import Recherche, { noterSiHorsListe, proposerVillage, type Lieu } from '@/components/saisie/Recherche';
 import ChoixLangues from '@/components/saisie/ChoixLangues';
 import ChoixPays from '@/components/saisie/ChoixPays';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { paysProbable, telErreur } from '@/lib/telephone';
 import {
   APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
   Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, neeTexte, nomComplet, nomDepartement, sbClient, useRefs,
@@ -202,7 +204,7 @@ export default function Bienvenue() {
         if (!t('nom')) e.nom = 'Il nous manque votre nom.';
         if (!p.date_naissance) e.date_naissance = 'Choisissez le jour, le mois et l’année.';
         else if (new Date(p.date_naissance) > new Date()) e.date_naissance = 'Cette date est dans le futur.';
-        if (t('telephone').replace(/\D/g, '').length < 9) e.telephone = 'Il nous manque votre numéro de téléphone, avec au moins 9 chiffres.';
+        { const et = telErreur(t('telephone'), { requis: true, pays: paysProbable(p) }); if (et) e.telephone = t('telephone') ? et : 'Il nous manque votre numéro de téléphone.'; }
         if (!t('ville')) e.ville = 'Il nous manque votre ville. Écrivez-la ici.';
         if (p.departement === '99' && !t('pays')) e.pays = 'Dans quel pays vivez-vous ?';
         if (t('metier').length > 80) e.metier = 'Faites court : 80 caractères au plus.';
@@ -443,8 +445,9 @@ export default function Bienvenue() {
             </Champ>
             <h2 className="bv-sous">Me joindre</h2>
             <Champ label="Vous êtes connecté avec"><p className="bv-email">{email || '—'}</p></Champ>
-            <Champ id="telephone" label="Mon téléphone" erreur={errs.telephone} aide="Avec l’indicatif si vous n’êtes pas en France : +221, +220…">
-              <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={p.telephone ?? ''} placeholder="06 12 34 56 78" aria-invalid={!!errs.telephone || undefined} onChange={(e) => maj('telephone', e.target.value)} />
+            <Champ id="telephone" label="Mon téléphone" erreur={errs.telephone} aide="Pas en France ? Touchez +33 et choisissez votre pays (Belgique, Sénégal…).">
+              <ChampTelephone id="telephone-saisie" labelledBy="telephone-l" describedBy={errs.telephone ? 'telephone-e' : undefined} valeur={p.telephone} invalide={!!errs.telephone}
+                paysDefaut={paysProbable(p)} onChange={(v) => maj('telephone', v)} />
             </Champ>
             <h2 className="bv-sous">Où je vis</h2>
             <p className="small bv-pourquoi">Pour les visites, les permanences et les sorties près de chez vous.</p>

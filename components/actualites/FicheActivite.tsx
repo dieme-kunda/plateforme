@@ -11,6 +11,8 @@ import { heureCourte } from '@/lib/donnees';
 import QR from '@/components/QR';
 import { nomFormat } from '@/lib/rubriques';
 import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from './Accompagnants';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { telErreur } from '@/lib/telephone';
 import { lireEvenementsDemo, titreEssai } from './actualites';
 
 const REGLE = 'Une fois payée, la participation n’est pas remboursée en cas d’absence. Si c’est la maison qui annule, vous êtes remboursé.';
@@ -89,6 +91,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
 
   const controler = () => {
     if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) return 'Indiquez le prénom de chaque personne inscrite.';
+    { const et = [moi ? '' : v.tel, v.urgenceTel, ...avec.map((x) => x.telephone)].map((t) => telErreur(t)).find(Boolean); if (et) return et; }
     if (!participe && !autres.length) return pourEnfants ? 'Ajoutez au moins un enfant.' : 'Ajoutez au moins une personne : vous inscrivez quelqu’un sans venir vous-même.';
     if (payant && !v.nonRembourse) return 'Cochez la case : en cas d’absence, le paiement n’est pas remboursé.';
     return '';
@@ -200,7 +203,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
             <form className="act-inscr-champs" onSubmit={moi ? (x) => { x.preventDefault(); sInscrireMembre(); } : sInscrireVisiteur} noValidate>
               {moi ? <p style={{ margin: 0, gridColumn: '1 / -1' }}>Inscription au nom de <b>{moi.prenom} {moi.nom}</b>.{prix && !e.demo ? ` Votre prix : ${euros(prix.mien)} par personne${cotisant ? ' (prix cotisant)' : ''}.` : ''}</p> : (<>
                 <label className="champ"><span>{participe ? 'Nom et prénom' : 'Votre nom et prénom (parent ou responsable)'}</span><input className="input" autoComplete="name" value={v.nom} onChange={(x) => setV({ ...v, nom: x.target.value })} /></label>
-                <label className="champ"><span>Téléphone</span><input className="input" type="tel" autoComplete="tel" value={v.tel} onChange={(x) => setV({ ...v, tel: x.target.value })} /></label>
+                <ChampTelephone label="Téléphone" valeur={v.tel} onChange={(x) => setV((w) => ({ ...w, tel: x }))} />
                 <label className="champ"><span>E-mail</span><input className="input" type="email" autoComplete="email" value={v.email} onChange={(x) => setV({ ...v, email: x.target.value })} /></label>
                 <ChoixLien id="lien-moi" valeur={v.lien} changer={(x) => setV({ ...v, lien: x })} />
               </>)}
@@ -212,7 +215,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
               </fieldset>
               <Accompagnants liste={avec} changer={setAvec} enfants={enfants} avecAge={pourEnfants || !participe} libelle={pourEnfants ? 'Enfant' : participe ? 'Accompagnant' : 'Personne'} />
               {e.type === 'sortie' && <><label className="champ"><span>Personne à prévenir en cas de problème</span><input className="input" value={v.urgenceNom} onChange={(x) => setV({ ...v, urgenceNom: x.target.value })} /></label>
-                <label className="champ"><span>Son téléphone</span><input className="input" type="tel" value={v.urgenceTel} onChange={(x) => setV({ ...v, urgenceTel: x.target.value })} /></label></>}
+                <ChampTelephone label="Son téléphone" valeur={v.urgenceTel} autoComplete="off" onChange={(x) => setV((w) => ({ ...w, urgenceTel: x }))} /></>}
               <p style={{ margin: 0, gridColumn: '1 / -1' }}><b>{nb || 0} personne{nb > 1 ? 's' : ''}</b>{prix && nb && !e.demo ? ` · ${euros((moi ? prix.mien : prix.plein) * nb)} au total` : ''}</p>
               {payant && <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.nonRembourse} onChange={(x) => setV({ ...v, nonRembourse: x.target.checked })} /><span><b>J’ai compris :</b> {REGLE}</span></label>}
               <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.accord} onChange={(x) => setV({ ...v, accord: x.target.checked })} /><span>{autres.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison. Les coordonnées ne sont ni vendues ni transmises.</span></label>

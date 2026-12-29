@@ -132,6 +132,8 @@ import { ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestion
 import Recherche, { noterSiHorsListe, proposerVillage, type Lieu } from '@/components/saisie/Recherche';
 import ChoixClasse from '@/components/saisie/ChoixClasse';
 import ChoixPays from '@/components/saisie/ChoixPays';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { telErreur } from '@/lib/telephone';
 
 export const DISPONIBILITES: [string, string][] = [
   ['soir_semaine', 'Soirs de semaine'], ['weekend', 'Week-ends'], ['vacances', 'Vacances'], ['ponctuel', 'Ponctuellement'], ['a_distance', 'À distance'],
@@ -522,6 +524,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     if (f.accordOrigine && !f.origine) e.origine = 'Choisissez Joola ou Autre, ou décochez l’accord.';
     if (role === 'enfant' && creation && f.filiation !== 'moi' && !f.autreParent) e.filiation = 'Touchez le conjoint concerné.';
     if (voirCoordonnees && f.accordCoord && f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Cette adresse e-mail ne semble pas complète.';
+    if (voirCoordonnees && f.accordCoord && f.telephone.trim()) { const et = telErreur(f.telephone); if (et) e.telephone = et; }
     return e;
   };
 
@@ -838,7 +841,8 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             <label className="coche"><input type="checkbox" checked={f.accordCoord} onChange={(e) => maj('accordCoord', e.target.checked)} />
               <span>Cette personne est d’accord pour que la maison ait son téléphone et son e-mail</span></label>
             {f.accordCoord && <div className="grille2">
-              <Champ label="Téléphone" facultatif><input className="input" type="tel" inputMode="tel" maxLength={30} value={f.telephone} onChange={(e) => maj('telephone', e.target.value)} placeholder="06 12 34 56 78" /></Champ>
+              <Champ id={`${uid}-tel`} label="Téléphone" facultatif erreur={errs.telephone}><ChampTelephone labelledBy={`${uid}-tel-l`} describedBy={errs.telephone ? `${uid}-tel-e` : undefined}
+                invalide={!!errs.telephone} valeur={f.telephone} paysDefaut={f.pays || null} autoComplete="off" onChange={(v) => maj('telephone', v)} /></Champ>
               <Champ id={`${uid}-em`} label="E-mail" facultatif erreur={errs.email}><input className="input" type="email" inputMode="email" maxLength={120} value={f.email} onChange={(e) => maj('email', e.target.value)} aria-invalid={!!errs.email || undefined} /></Champ>
             </div>}
             <Champ label="Ville" facultatif><ChampSuggestions valeur={f.ville} maxLength={80} onChange={(v) => maj('ville', v)} chercher={chercherVilles} placeholder="Par exemple : Montreuil, Ziguinchor" label="Ville" />
