@@ -87,7 +87,7 @@ function CeQueVousPouvezDemander({ r }: { r: Dossier }) {
         <li><b>Le prêt est sans intérêt, sans frais, sans pénalité</b> : jusqu’à {r.duree_max_mois} mois, avec un délai avant la première mensualité si besoin (jusqu’à {r.differe_max_mois} mois). Par exemple, {euros(440)} sur 10 mois = {ex.n} mensualités de {euros(ex.m)}.</li>
         <li><b>Un contrat écrit, signé dans l’application</b> : vous écrivez vous-même la somme prêtée, puis la présidence contresigne. Rien n’est versé avant.</li>
         <li><b>L’argent va directement au prestataire</b> (auto-école, école, bailleur, fournisseur), par virement, sur présentation de la facture ou du devis, avec l’accord de deux personnes (présidence et trésorerie).</li>
-        <li><b>Une réponse écrite et motivée</b>, dans les {r.delai_decision_jours} jours après la commission.</li>
+        <li><b>Une réponse écrite et motivée, dans les {r.delai_decision_jours} jours</b> après la commission.</li>
       </ul>
       <h3 className="av-h3">Les critères de la commission (sur 100)</h3>
       <ul className="av-criteres">{(r.criteres ?? []).map((c: Dossier) => <li key={c.cle}><span>{c.titre}</span><b>{c.sur}</b></li>)}</ul>

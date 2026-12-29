@@ -140,7 +140,7 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
           <section className="av-carte">
             <div className="av-tete"><div><b>{d.titre}</b><span>{libType(d.type)}{d.beneficiaire ? ` · pour ${d.beneficiaire}${d.beneficiaire_mineur ? ' (mineur)' : ''}` : ''}</span></div></div>
             <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{d.description}</p>
-            <p style={{ margin: 0 }}>Coût : <b>{euros(d.cout_total)}</b>{Number(d.apport) > 0 ? ` · apport du membre : ${euros(d.apport)}` : ' · pas d’apport'} · reste à financer : <b>{euros(resteACharge(Number(d.cout_total), aides, Number(d.apport)))}</b> · demandé : <b>{euros(d.montant_demande)}</b>{d.forme_souhaitee ? ` (${libForme(d.forme_souhaitee)})` : ''}</p>
+            <p style={{ margin: 0 }}>Coût : <b>{euros(d.cout_total)}</b>{Number(d.apport) > 0 ? ` · apport du membre : ${euros(d.apport)}` : ' · pas d’apport'} · reste à financer : <b>{euros(resteACharge(Number(d.cout_total), aides, Number(d.apport)))}</b> · demandé : <b>{d.montant_demande != null ? euros(d.montant_demande) : 'non indiqué'}</b>{d.forme_souhaitee ? ` (${libForme(d.forme_souhaitee)})` : ''}</p>
             {(() => { const r = resteACharge(Number(d.cout_total), aides, Number(d.apport)); const pl = Number(d.tableau?.plafond ?? 0);
               return pl > 0 && r > pl ? <p className="fa-note" role="note" style={{ margin: 0 }}><span>Le reste à financer vaut {(r / pl).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} fois le plafond du jour ({euros(pl)}) : un accord en partie ou d’autres aides sont à envisager.</span></p> : null; })()}
             {d.audition_tenue_le && <p className="small" style={{ margin: 0 }}>{d.sans_audition_motif ? `Pas d’audition : ${d.sans_audition_motif}` : `Audition tenue le ${fmtDate(d.audition_tenue_le, { dateStyle: 'long' })} · présents : ${d.audition_presents}`}</p>}
@@ -318,7 +318,12 @@ function Vote({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   return (
     <section className="panneau ad-pile">
       <h3 style={{ margin: 0 }}>Vote de la commission ({votes.filter((v) => !v.deport && v.avis).length} sur {d.tableau?.quorum ?? 3} nécessaires)</h3>
-      {votes.map((v, i) => <div key={i} className="av-vote"><b>{v.votant}{v.moi ? ' (vous)' : ''}</b><span>{v.deport ? v.commentaire : `${AVIS.find(([k]) => k === v.avis)?.[1] ?? '—'} · ${v.total}/100${v.commentaire ? ` · « ${v.commentaire} »` : ''}`}</span></div>)}
+      {votes.map((v, i) => <div key={i} className="av-vote"><b>{v.votant}{v.moi ? ' (vous)' : ''}</b><span>{v.deport ? v.commentaire : `${AVIS.find(([k]) => k === v.avis)?.[1] ?? '—'} · ${v.total}/100${v.commentaire ? ` · « ${v.commentaire} »` : ''}`}</span>
+        {v.deport && v.deport_auto && d.place === 'presidence' && !v.moi && /grand-parent|oncle/.test(v.commentaire ?? '') && !(d.deports_leves ?? []).some((l: R) => l.profil_id === v.votant_id) && <LeverDeport d={d} v={v} envoi={envoi} agir={agir} />}</div>)}
+      {(d.deports_leves ?? []).map((l: R, i: number) => <div key={`l${i}`} className="small" style={{ display: 'grid', gap: 4 }}>
+        <span>Levée du déport de {l.nom} proposée par {l.propose_par} : « {l.motif} » — {l.contresigne_le ? `contresignée par ${l.contresigne_par} (notée au PV, dans la décision et au rapport AG)` : 'en attente de la contresignature de la trésorière'}.</span>
+        {!l.contresigne_le && d.peut_contresigner_levee && <button className="btn o sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={() => agir('contresigner_levee_deport_avenir', { p_id: d.id, p_profil: l.profil_id }, 'Levée contresignée : le membre peut signer sa déclaration et voter.')}>Contresigner la levée</button>}
+      </div>)}
       {moi?.deport ? <p className="fa-note" role="note"><span>Vous vous êtes retiré de ce dossier.</span></p> : (<>
         <div className="av-grille">{CRITERES.map(([k, t, max, aide]) => (
           <label key={k} className="av-critere"><b>{t} (sur {max})</b><input className="input" inputMode="numeric" value={notes[k] ?? ''} onChange={(e) => setNotes({ ...notes, [k]: e.target.value.replace(/\D/g, '').slice(0, 2) })} aria-label={`${t}, sur ${max}`} /><small>{aide}</small></label>))}</div>
@@ -355,7 +360,7 @@ function Decision({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
           <label className="champ"><span>Part donnée (€)</span><input className="input" inputMode="decimal" value={aide} onChange={(e) => setAide(e.target.value.replace(/[^\d.,]/g, ''))} /></label>
           <label className="champ"><span>Part prêtée à 0 % (€)</span><input className="input" inputMode="decimal" value={pret} onChange={(e) => setPret(e.target.value.replace(/[^\d.,]/g, ''))} /></label>
         </div>
-        <p className="small" style={{ margin: 0 }}>Demandé : <b>{euros(d.montant_demande)}</b>{d.forme_souhaitee ? ` (${libForme(d.forme_souhaitee)})` : ''}. Repère : foyer modeste, environ un quart prêté ; revenus moyens, moitié-moitié ; revenus confortables, tout prêté. Plafond aujourd’hui : <b>{euros(plafond)}</b>{tot > plafond ? <b className="erreur"> · dépassé</b> : ''}.</p>
+        <p className="small" style={{ margin: 0 }}>Demandé : <b>{d.montant_demande != null ? euros(d.montant_demande) : 'non indiqué'}</b>{d.forme_souhaitee ? ` (${libForme(d.forme_souhaitee)})` : ''}. Repère : foyer modeste, environ un quart prêté ; revenus moyens, moitié-moitié ; revenus confortables, tout prêté. Plafond aujourd’hui : <b>{euros(plafond)}</b>{tot > plafond ? <b className="erreur"> · dépassé</b> : ''}.</p>
         {nombre(pret) > 0 && <div className="grille2">
           <label className="champ"><span>Première mensualité après (mois)</span><input className="input" inputMode="numeric" value={differe} onChange={(e) => setDiffere(e.target.value.replace(/\D/g, '').slice(0, 2))} /></label>
           <label className="champ"><span>Durée du remboursement (mois, 48 au plus)</span><input className="input" inputMode="numeric" value={duree} onChange={(e) => setDuree(e.target.value.replace(/\D/g, '').slice(0, 2))} /><small>{sim.n} mensualités de {euros(sim.m)}{sim.derniere !== sim.m ? ` (la dernière de ${euros(sim.derniere)})` : ''}, sans frais.</small></label>
@@ -387,10 +392,12 @@ function Versements({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
         <div key={v.id} className="av-vote"><b>{v.part === 'aide' ? 'Part donnée' : 'Part prêtée'} · {euros(v.montant)} → {v.prestataire}{v.reference ? ` (${v.reference})` : ''}</b>
           <span>Préparé par {v.prepare_par}{v.valide_le ? ` · validé par ${v.valide_par} le ${fmtDate(v.valide_le, { dateStyle: 'short' })} · attestation ${v.numero}` : ''}{v.annule_le ? ` · annulé : ${v.annule_motif}` : ''}</span>
           {!v.valide_le && !v.annule_le && <AnnulerVersement v={v} envoi={envoi} agir={agir} />}
-          {!v.valide_le && !v.annule_le && (v.prepare_moi ? <span className="small">En attente de l’accord de {place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span>
+          {!v.valide_le && !v.annule_le && !v.validable && <span className="small erreur">Préparé sans contrat signé ou sans facture ni devis reçus : à annuler, puis à préparer de nouveau.</span>}
+          {!v.valide_le && !v.annule_le && v.validable && (v.prepare_moi ? <span className="small">En attente de l’accord de {place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span>
             : !place ? <span className="small">En attente de la validation (présidence ou trésorière).</span>
             : v.prepare_place && v.prepare_place === place ? <span className="small">Préparé par {v.prepare_place === 'presidence' ? 'la présidence' : 'la trésorerie'} : en attente de l’accord de {v.prepare_place === 'presidence' ? 'la trésorière' : 'la présidence'}.</span>
-            : <button className="btn sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={() => agir('valider_versement_avenir', { p_versement: v.id }, 'Versement validé : le bénéficiaire est prévenu et reçoit son attestation.')}>Valider ce versement</button>)}
+            : <Valider d={d} v={v} envoi={envoi} agir={agir} />)}
+          {!v.valide_le && !v.annule_le && v.validable && <span className="small">{v.piece ? `Pièce rattachée : ${v.piece}` : 'Aucune facture ni devis rattaché pour l’instant.'}</span>}
         </div>))}
       <div className="puces" role="radiogroup" aria-label="Part">
         {Number(d.montant_aide) > 0 && <button type="button" className="puce-choix" aria-pressed={part === 'aide'} onClick={() => setPart('aide')}>Part donnée ({euros(d.montant_aide)})</button>}
@@ -403,6 +410,51 @@ function Versements({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
       <label className="champ"><span>Référence de la facture ou du devis signé</span><input className="input" value={ref} onChange={(e) => setRef(e.target.value)} /></label>
       {place && <button className="btn" disabled={envoi || nombre(montant) <= 0 || !presta.trim() || ref.trim().length < 3} onClick={() => agir('preparer_versement_avenir', { p_id: d.id, p_part: part, p_montant: nombre(montant), p_prestataire: presta, p_reference: ref }, 'Versement préparé : il attend l’accord de l’autre partie (présidence ou trésorière).')}>Préparer le versement</button>}
     </section>
+  );
+}
+
+/** Le président lève un déport d'office posé sur un lien erroné (motif écrit, journal, PV). */
+/** Valider un versement : la facture ou le devis (pièce du dossier) est rattaché, puis vérifié par la personne qui valide. */
+function Valider({ d, v, envoi, agir }: { d: R; v: R; envoi: boolean; agir: Agir }) {
+  const sb = useMemo(() => createClient(), []);
+  const pieces = ((d.pieces ?? []) as R[]).filter((p) => p.nature === 'facture' || p.nature === 'devis');
+  const [piece, setPiece] = useState<string>(v.piece_id ?? '');
+  const [verifie, setVerifie] = useState(false);
+  const [err, setErr] = useState('');
+  const deposer = async (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024 || !/^(application\/pdf|image\/(jpeg|png|webp|heic))$/.test(f.type)) return setErr('PDF ou photo, 10 Mo au plus.');
+    const chemin = `${d.id}/${crypto.randomUUID()}.${(f.name.split('.').pop() ?? 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'}`;
+    const up = await sb.storage.from('avenir').upload(chemin, f, { contentType: f.type, upsert: false });
+    if (up.error) return setErr('Le fichier n’a pas pu être envoyé.');
+    const r = await sb.rpc('ajouter_piece_avenir', { p_id: d.id, p_nature: 'facture', p_libelle: `Facture ${v.prestataire}`.slice(0, 120), p_chemin: chemin, p_nom_fichier: f.name.slice(0, 200), p_taille: f.size });
+    if (r.error) return setErr(messageErreur(r.error));
+    setPiece(String(r.data)); setErr(''); await agir('rattacher_piece_versement_avenir', { p_versement: v.id, p_piece: r.data }, 'Facture déposée et rattachée au versement.');
+  };
+  return (
+    <div className="ad-pile" style={{ gap: 6 }}>
+      {!v.piece_id && (<>
+        {pieces.length > 0 && <label className="champ"><span>Facture ou devis du dossier</span>
+          <select className="input" value={piece} onChange={(e) => setPiece(e.target.value)}><option value="">Choisir</option>{pieces.map((p) => <option key={p.id} value={p.id}>{libPiece(p.nature)} · {p.nom_fichier}</option>)}</select></label>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {pieces.length > 0 && <button className="btn o sm" disabled={envoi || !piece} onClick={() => agir('rattacher_piece_versement_avenir', { p_versement: v.id, p_piece: piece }, 'Pièce rattachée au versement.')}>Rattacher</button>}
+          <label className="btn o sm">Déposer la facture<input type="file" className="sr" accept="application/pdf,image/*" onChange={(e) => { deposer(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        </div></>)}
+      {v.piece_id && <label className="coche"><input type="checkbox" checked={verifie} onChange={(e) => setVerifie(e.target.checked)} /><span>J’ai vérifié la facture ou le devis : prestataire, montant et référence correspondent.</span></label>}
+      <button className="btn sm" style={{ justifySelf: 'start' }} disabled={envoi || !v.piece_id || !verifie} onClick={() => agir('valider_versement_avenir', { p_versement: v.id, p_piece_verifiee: true }, 'Versement validé : le bénéficiaire est prévenu et reçoit son attestation.')}>Valider ce versement</button>
+      {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </div>
+  );
+}
+
+function LeverDeport({ d, v, envoi, agir }: { d: R; v: R; envoi: boolean; agir: Agir }) {
+  const [motif, setMotif] = useState(''); const [ouvert, setOuvert] = useState(false);
+  if (!ouvert) return <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Lien éloigné erroné ? Proposer la levée</button>;
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+      <label className="champ" style={{ flex: 1, minWidth: 200 }}><span>Pourquoi, précisément (30 caractères au moins ; PV, décision, rapport AG)</span><input className="input" value={motif} maxLength={300} onChange={(e) => setMotif(e.target.value)} /></label>
+      <button className="btn o sm" disabled={envoi || motif.trim().length < 30} onClick={() => agir('lever_deport_avenir', { p_id: d.id, p_profil: v.votant_id, p_motif: motif }, 'Levée proposée : elle attend la contresignature de la trésorière.')}>Lever le déport</button>
+    </div>
   );
 }
 

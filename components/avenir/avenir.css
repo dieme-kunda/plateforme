@@ -56,3 +56,5 @@
 .av-criteres li b { white-space: nowrap; flex: none; }
 .av-critere b { overflow-wrap: normal; word-break: normal; }
 @media (max-width: 420px) { .av-critere { grid-template-columns: 1fr 72px; } }
+
+.av-etapes li::before { align-self: start; aspect-ratio: 1 / 1; min-width: 36px; flex: none; }
