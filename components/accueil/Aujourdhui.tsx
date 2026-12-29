@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { activerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
 import { STATUTS_DEMANDE, carteValable, fmtDate, finCarte } from '@/lib/donnees';
+import { etatCarte } from '@/lib/carte';
 import { construireFil, cleAction, libelleType, quandMots, repartirAujourdhui } from '@/lib/fil/regles';
 import { oublierFil } from '@/lib/fil/lire';
 import type { ActionPerso, ElementFil } from '@/lib/fil/types';
@@ -51,7 +52,13 @@ function useActions(p: R, aller: Aller, installEvt: any) {
   const valide = carteValable(p);
   const cotisant = ['cotisant', 'senior'].includes(p.formule);
   const l: (ActionPerso & { f: () => void })[] = [];
-  if (!valide) l.push({ cle: 'carte', titre: 'Activer ma carte', texte: `Elle s’active dès que vos 30 € sont réglés, et vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}.`, bouton: 'Voir comment', priorite: 3, f: () => aller('paiements') });
+  // P59-1 : un seul état, nommé pareil partout (« Carte expirée le JJ/MM/AAAA » + « Renouveler ma carte · 30 € »)
+  const ec = etatCarte(p);
+  if (!valide) l.push(ec.etat === 'expiree'
+    ? { cle: 'carte', titre: ec.titre, texte: `Renouvelée aujourd’hui, elle vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}. Les demandes, les salons et les prix membres reviennent aussitôt.`, bouton: ec.bouton, priorite: 3, f: () => aller('paiements') }
+    : ec.etat === 'suspendue'
+    ? { cle: 'carte', titre: ec.titre, texte: 'Prenez contact avec la trésorerie : le service « Adhésion & carte » reste ouvert.', bouton: ec.bouton, priorite: 3, f: () => aller('demandes', { service: 'adhesion' }) }
+    : { cle: 'carte', titre: 'Activer ma carte', texte: `Elle s’active dès que vos 30 € sont réglés, et vaut jusqu’au 31 décembre ${finCarte().slice(0, 4)}.`, bouton: ec.bouton, priorite: 3, f: () => aller('paiements') });
   if (valide && rappel) l.push({ cle: 'renouveler', titre: 'Renouveler ma carte', texte: `Elle expire le 31 décembre. Renouvelée maintenant, elle vaut jusqu’au ${fmtDate(rappel.nouvelle_fin, { dateStyle: 'long' })}.`, bouton: 'Renouveler', priorite: 3, f: () => aller('paiements') });
   if (valide && cotisant && !(p.cotisation_a_jour_jusquau && p.cotisation_a_jour_jusquau >= auj())) l.push({ cle: 'cotisation', titre: 'Régler ma cotisation', texte: 'Vos prix réduits sont en pause.', bouton: 'Régler', priorite: 3, f: () => aller('paiements') });
   rapports.forEach((x) => l.push({ cle: `rapport-${x.personne_id ?? x.prenom}`, titre: `Nouveau rapport : ${x.prenom ? x.prenom.charAt(0).toUpperCase() + x.prenom.slice(1) : 'un proche'}`, texte: `${x.nouveaux} rapport${x.nouveaux > 1 ? 's' : ''} de la maison sur votre proche.`, bouton: 'Lire', priorite: 5, f: () => aller('suivi') }));
@@ -60,7 +67,8 @@ function useActions(p: R, aller: Aller, installEvt: any) {
   enCours.slice(0, 2).forEach((d) => l.push({ cle: `demande-${d.id}`, titre: d.pour_prenom ? `Votre demande « ${d.objet} » pour ${d.pour_prenom}` : `Votre demande « ${d.objet} »`, texte: STATUTS_DEMANDE[d.statut] ? `Étape : ${STATUTS_DEMANDE[d.statut]}.` : undefined, bouton: 'Suivre', priorite: 5, icone: 'demandes', f: () => aller('demandes', { voir: d.id }) }));
   if (!p.mot_de_passe_le) l.push({ cle: 'mdp', titre: 'Créer mon mot de passe', texte: 'Pour entrer depuis n’importe quel appareil sans attendre de code.', bouton: 'Créer', priorite: 5, f: () => { location.href = '/mot-de-passe'; } });
   // Ne pas redemander la participation à qui a déjà une carte valable (formule vaut « carte_seule » par défaut ; l'encaissement sur place ne remplit pas formule_souhaitee).
-  if (!p.formule_souhaitee && !valide) l.push({ cle: 'participation', titre: 'Choisir ma participation', texte: 'Carte seule, cotisation ou senior, en deux touchers.', bouton: 'Choisir', priorite: 5, f: () => { location.href = '/bienvenue?etape=participation'; } });
+  // P59-2 : seulement à un nouveau membre qui n'a jamais eu de carte (un ancien membre n'est jamais renvoyé dans l'inscription)
+  if (!p.formule_souhaitee && !valide && ec.etat === 'jamais' && !p.carte_valide_jusquau) l.push({ cle: 'participation', titre: 'Choisir ma participation', texte: 'Carte seule, cotisation ou senior, en deux touchers.', bouton: 'Choisir', priorite: 5, f: () => { location.href = '/bienvenue?etape=participation'; } });
   if (!p.fiche_complete) l.push({ cle: 'fiche', titre: 'Terminer ma fiche', texte: 'Tout ce que vous avez rempli est gardé.', bouton: 'Reprendre', priorite: 6, f: () => { location.href = '/bienvenue'; } });
   l.push({ cle: 'famille', titre: 'Présenter ma famille', texte: 'Votre fromager commence ici.', bouton: 'Commencer', priorite: 7, f: () => aller('famille') });
   if (notif === 'a_activer' || notif === 'installer_iphone') l.push({ cle: 'notifications', titre: 'Être prévenu sur ce téléphone', texte: 'Une réponse, un rendez-vous qui change.', bouton: notif === 'installer_iphone' ? 'Voir comment' : 'Activer', priorite: 7,

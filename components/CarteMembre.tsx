@@ -42,18 +42,21 @@ export default function CarteMembre({ c, onPresenter, sansQr }: { c: CarteInfos;
     el.style.transform = `rotateY(${x * 12}deg) rotateX(${-y * 9}deg)`; el.style.setProperty('--sh', `${x * 120}%`);
   };
   const repos = () => { const el = ref.current; if (el) { el.style.transform = ''; el.style.setProperty('--sh', '-60%'); } };
-  const active = c.statut === 'active' || !!c.exemple;
+  // P59-4 : la date compte aussi (comme /carte et /verif) : au 1er janvier, une carte non renouvelée n'est plus « active »,
+  // même avant que la base ait basculé son statut. Plus de QR sur une carte échue.
+  const echue = !!c.valide_jusquau && String(c.valide_jusquau).slice(0, 10) < new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  const active = (c.statut === 'active' && !echue) || !!c.exemple;
   const nom = [c.prenom, c.nom].filter(Boolean).join(' ') || 'Votre nom';
   const url = c.jeton ? `https://diemekunda.com/verif/${c.jeton}` : c.exemple ? 'https://diemekunda.com' : '';
   const annee = c.valide_jusquau ? String(c.valide_jusquau).slice(0, 4) : '';
   const jusquau = c.valide_jusquau ? new Date(c.valide_jusquau).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
-  const expiree = c.statut === 'expiree';
+  const expiree = !c.exemple && (c.statut === 'expiree' || (c.statut === 'active' && echue));
   const formule = active ? LIB[c.formule || 'carte_seule'] : expiree ? 'Expirée' : 'En attente';
   const lignee = c.lignee ? c.lignee.replace(/^.*·\s*/, '') : 'Carte de membre';
   return (
     <div className="carte-3d" onPointerMove={bouge} onPointerLeave={repos}>
       <article ref={ref} className={`cm${active ? '' : ' inactive'}`}
-        aria-label={`Carte de membre Diémé Kunda de ${nom}${c.numero ? `, numéro ${c.numero}` : ''}${active && jusquau ? `, valable jusqu’au ${jusquau}` : active ? '' : expiree ? ', expirée' : ', en attente de paiement'}`}>
+        aria-label={`Carte de membre Diémé Kunda de ${nom}${c.numero ? `, numéro ${c.numero}` : ''}${active && jusquau ? `, valable jusqu’au ${jusquau}` : active ? '' : expiree ? `, expirée${jusquau ? ` le ${jusquau}` : ''}` : ', en attente de paiement'}`}>
         <span className="cm-lisere" aria-hidden="true" />
         <div className={`cm-haut${formule.length > 10 ? ' long' : ''}`}>
           <img src="/img/monogramme-96.webp" alt="" width={40} height={40} />
@@ -66,7 +69,7 @@ export default function CarteMembre({ c, onPresenter, sansQr }: { c: CarteInfos;
             <b>{nom}</b>
             <span className="cm-num">{c.numero || (c.exemple ? 'DK-2027-0001' : '—')}</span>
             {active && jusquau && <span>valable jusqu’au <span className="cm-date">{jusquau}</span></span>}
-            {!active && <span>{expiree ? 'à renouveler' : 'activée au paiement'}</span>}
+            {!active && <span>{expiree ? (jusquau ? <>expirée le <span className="cm-date">{jusquau}</span></> : 'à renouveler') : 'activée au paiement'}</span>}
           </div>
           {sansQr ? (annee && active ? <span className="cm-annee" aria-hidden="true">{annee}</span> : null)
             : url && active ? (
