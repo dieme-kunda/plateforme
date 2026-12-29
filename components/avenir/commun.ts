@@ -77,7 +77,7 @@ export const CRITERES: [string, string, number, string][] = [
 ];
 
 /** Format monétaire : « 1 200 € », ou deux décimales dès qu'il y a des centimes (« 5 155,50 € »). */
-export const euros = (n: any) => { const x = Math.round(Number(n ?? 0) * 100) / 100; return `${x.toLocaleString('fr-FR', Number.isInteger(x) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`; };
+export const euros = (n: any) => { const x = Math.round(Number(n ?? 0) * 100) / 100; return `${x.toLocaleString('fr-FR', Number.isInteger(x) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€`; };
 export const nombre = (s: string) => { const n = Number(String(s ?? '').replace(/\s/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
 /** Reste à financer : coût − aides obtenues − apport. */

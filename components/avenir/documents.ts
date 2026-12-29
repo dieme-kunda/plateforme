@@ -8,9 +8,11 @@ import { h, pageDoc, MAISON, dateCourte, aujourdhui, htmlDocument, ecrireDocumen
 export type Donnees = Record<string, any>;
 
 // ---------------------------------------------------------------- outils
-const eur = (v: any) => { const x = Math.round(Number(v ?? 0) * 100) / 100; return `${x.toLocaleString('fr-FR', Number.isInteger(x) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`; };
-const jour = (v?: string | null) => (v ? dateCourte(String(v)) : '');
-const horodatage = (v?: string | null) => (v ? new Date(v).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'medium' }) : '');
+const eur = (v: any) => { const x = Math.round(Number(v ?? 0) * 100) / 100; return `${x.toLocaleString('fr-FR', Number.isInteger(x) ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\u00a0€`; };
+/** « 1er mars 2028 » (ordinal pour le premier du mois). */
+const premier = (t: string) => t.replace(/(^|\s)1 (?=[a-zéû])/g, '$11er ');
+const jour = (v?: string | null) => (v ? premier(dateCourte(String(v))) : '');
+const horodatage = (v?: string | null) => (v ? premier(new Date(v).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'long', timeStyle: 'short' })) : '');
 const TYPES: Record<string, string> = { permis: 'permis de conduire', etudes: 'études ou formation', logement: 'logement', outil: 'outil de travail',
   entreprise: 'création d’activité', pret_bancaire: 'préparation d’un prêt bancaire', village: 'projet au village', autre: 'projet' };
 const DECISIONS: Record<string, string> = { accorde: 'Accord', accorde_partiel: 'Accord en partie', reporte: 'Report', refuse: 'Refus' };
@@ -177,13 +179,13 @@ export function pageRapportAG(r: Donnees) {
   const dec = r.decisions ?? {}; const typ = r.par_type ?? {};
   if (r.non_detaille) return pageDoc(`
     <h1>Fonds d’avenir : rapport à l’assemblée générale</h1>
-    <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · édité le ${h(jour(aujourdhui()))}</p>
+    <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · édité le ${h(jour(r.edite_le ?? aujourdhui()))}</p>
     <div class="chiffres"><div><b>${Number(r.deposes ?? 0)}</b>dossiers déposés</div><div><b>${Number(r.decisions_nombre ?? 0)}</b>décisions</div></div>
     <p class="encadre">Moins de 3 dossiers aidés sur la période : les montants ne sont pas détaillés, pour qu’on ne puisse reconnaître personne.</p>
     <p>Déports notés en commission : ${Number(r.deports ?? 0)}. Chaque décision est écrite et motivée ; les membres liés au demandeur se retirent.</p>`);
   return pageDoc(`
     <h1>Fonds d’avenir : rapport à l’assemblée générale</h1>
-    <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · sans nom ni montant par personne · édité le ${h(jour(aujourdhui()))}</p>
+    <p class="ref">Du ${h(jour(r.du))} au ${h(jour(r.au))} · sans nom ni montant par personne · édité le ${h(jour(r.edite_le ?? aujourdhui()))}</p>
     <div class="chiffres">
       <div><b>${Number(r.deposes ?? 0)}</b>dossiers déposés</div>
       <div><b>${Object.values(dec).reduce((s: number, v: any) => s + Number(v), 0)}</b>décisions</div>
