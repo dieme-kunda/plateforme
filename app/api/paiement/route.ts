@@ -37,6 +37,9 @@ export async function POST(req: Request) {
     : await sb.rpc('ouvrir_paiement_en_ligne', { p_objet: corps.objet, p_montant: corps.objet === 'don' ? Number(corps.montant) : null });
   // Seuls les messages écrits pour les familles (levés par la base) sont montrés ; le reste reste interne
   if (error || !p) return NextResponse.json({ erreur: error?.code === 'P0001' ? error.message : 'Le paiement n’a pas pu s’ouvrir. Réessayez dans un moment.' }, { status: 400 });
+  // ouvrir_paiement_pour renvoie { erreur } (au lieu d'une exception) pour que l'essai raté reste compté dans la limite de 10 par heure
+  if (typeof p.erreur === 'string') return NextResponse.json({ erreur: p.erreur }, { status: 400 });
+  if (!p.id) return NextResponse.json({ erreur: 'Le paiement n’a pas pu s’ouvrir. Réessayez dans un moment.' }, { status: 400 });
 
   const origine = new URL(req.url).origin;
   const ref = p.id as string;
