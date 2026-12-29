@@ -398,6 +398,7 @@ export function MesPaiements({ p, aller }: { p: R; aller: Aller }) {
   const [aRegler, setARegler] = useState<R[]>([]);
   const [enAttente, setEnAttente] = useState<R[]>([]);
   const [pdf, setPdf] = useState(false);
+  const [regles, setRegles] = useState<R[]>([]);
   useEffect(() => { definirCarte(p); }, [p]);
   useEffect(() => {
     // Période couverte et « réglé par » (lot carte_renouvellement) ; base pas encore à jour : le relevé simple
@@ -412,6 +413,8 @@ export function MesPaiements({ p, aller }: { p: R; aller: Aller }) {
       .or(`profil_id.eq.${p.id},payeur_id.eq.${p.id}`).eq('statut', 'en_attente').not('checkout_intent_id', 'is', null)
       .gt('created_at', new Date(Date.now() - 3 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(5)
       .then(({ data }) => setEnAttente(data ?? []));
+    // M1 : les reçus que j'ai réglés pour un proche (trésorerie ou en ligne), avec leur PDF ; base pas encore à jour : rien
+    sb.rpc('mes_reglements_proches').then(({ data, error }) => setRegles(error ? [] : ((data as R[]) ?? [])));
     // Activités où je suis inscrit, payantes et pas encore réglées
     sb.from('inscriptions').select('code,nb_personnes,prix_applique,paye_le,annulee_le,pointe_le, evenements(slug,titre,debut,statut,lien_paiement)').eq('profil_id', p.id).is('annulee_le', null).is('paye_le', null).gt('prix_applique', 0)
       .then(({ data }) => setARegler(((data ?? []) as R[]).map((i): R => ({ ...i, ev: Array.isArray(i.evenements) ? i.evenements[0] : i.evenements }))
@@ -538,6 +541,21 @@ export function MesPaiements({ p, aller }: { p: R; aller: Aller }) {
             </ul>
           </div>))}
       </section>
+
+      {regles.length > 0 && (
+        <section aria-labelledby="t-regles">
+          <p className="es-lab" id="t-regles">Ce que j’ai réglé pour mes proches</p>
+          <ul className="es-releve">
+            {regles.map((x) => (
+              <li key={x.numero} className={x.sens === 'remboursement' ? 'remb' : undefined}>
+                <span className="es-releve-jour">{fmtDate(x.le, { day: 'numeric', month: 'short' })}</span>
+                <span className="es-releve-txt"><b>{x.pour} · {periodeRecu(x) ?? OBJETS_PAIEMENT[x.objet] ?? x.objet}</b>
+                  <small>Reçu {x.numero} · <a className="lien" href={`/api/recu?n=${encodeURIComponent(x.numero)}`} download={`recu-${x.numero}.pdf`} aria-label={`Télécharger le reçu ${x.numero} en PDF`}>PDF</a></small></span>
+                <span className="es-releve-mt">{eur(Number(x.montant))}</span>
+              </li>))}
+          </ul>
+        </section>
+      )}
 
       {p.charte_signee_le && <PayerPourUnProche p={p} />}
       <FaireUnDon />

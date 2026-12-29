@@ -31,7 +31,8 @@ export async function GET(req: Request) {
     : null;
   const titre = remb ? `Remboursement · ${OBJETS[x.objet] ?? x.objet}`
     : x.objet === 'carte' && x.periode_au ? `Carte ${String(x.periode_au).slice(0, 4)}`
-    : (x.objet === 'cotisation_mensuelle' || x.objet === 'cotisation_senior') && x.periode_du ? `${OBJETS[x.objet]} · ${jour(x.periode_du, { month: 'long', year: 'numeric' })}`
+    : (x.objet === 'cotisation_mensuelle' || x.objet === 'cotisation_senior') && x.periode_du && x.periode_au
+      ? `${OBJETS[x.objet]} · du ${jour(x.periode_du, { day: 'numeric', month: 'short' })} au ${jour(x.periode_au, { day: 'numeric', month: 'short', year: 'numeric' })}`
     : OBJETS[x.objet] ?? x.objet;
   const lignes: [string, string][] = [];
   if (x.beneficiaire) lignes.push([x.objet === 'don' && !x.numero_membre ? 'Donateur' : 'Membre', String(x.beneficiaire)]);
