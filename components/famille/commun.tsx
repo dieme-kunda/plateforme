@@ -867,7 +867,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       )}
 
       {doublons.length > 0 && memeQue === undefined && (
-        <AvisDoublon doublons={doublons} occupe={envoi} choisir={(id) => { setMemeQue(id); enregistrer(id); }} />)}
+        <AvisDoublon doublons={doublons} occupe={envoi} sexe={role === 'pere' ? 'M' : role === 'mere' ? 'F' : f.sexe} choisir={(id) => { setMemeQue(id); enregistrer(id); }} />)}
       {errG && <p className="erreur" role="alert">{errG}</p>}
       <div className="fa-actions">
         <button type="button" className="btn" disabled={envoi} onClick={() => enregistrer()}>{envoi ? 'Enregistrement…' : libelleBouton ?? (initial ? 'Enregistrer' : 'Ajouter')}</button>

@@ -320,7 +320,7 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
         </ul>
         {doublons === null && <p className="muted" aria-live="polite">Nous regardons s’il est déjà dans le fromager…</p>}
         {doublons && doublons.length > 0
-          ? <AvisDoublon doublons={doublons} occupe={envoi} choisir={(id) => ajouter(id)} />
+          ? <AvisDoublon doublons={doublons} occupe={envoi} sexe={sexeFinal} choisir={(id) => ajouter(id)} />
           : doublons && (
             <div className="pr-actions">
               <button type="button" className="btn" disabled={envoi} onClick={() => ajouter(null)}>{envoi ? 'Un instant…' : 'Ajouter à la famille'}</button>
