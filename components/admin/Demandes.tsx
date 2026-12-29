@@ -1,5 +1,8 @@
 'use client';
 import { pieceInterdite } from '@/lib/piecesInterdites';
+import { texteRefuse } from '@/lib/coffre';
+import Coffre from '@/components/demandes/Coffre';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import ReseauMaison from '@/components/emploi/ReseauMaison';
 import { estRechercheEmploi } from '@/components/emploi/commun';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
@@ -23,7 +26,6 @@ import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, w
 import { paramDossier } from '@/lib/dossier';
 import { confirmer } from '@/components/Confirmer';
 import { toast } from '@/components/Toast';
-import { MESSAGE_PIECE_INTERDITE } from '@/lib/piecesInterdites';
 
 /** Demandes vues depuis le tableau d'un pôle : filtrées sur ce pôle, navigation #<vue>/<pôle>/<demande>. */
 export type DansPole = { vue: Vue; pole: string; nom: string };
@@ -155,8 +157,11 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const peutTraiter = maFonction === 'responsable' || maFonction === 'adjoint' || maFonction === 'charge_mission' || (!!d && d.referent_id === moi.id);
   const peutAttribuer = maFonction === 'responsable' || maFonction === 'adjoint';
   const dirigePole = maFonction === 'responsable' || maFonction === 'adjoint';
-  // Pièces (CV, lettres…) : la base ne les montre qu'au référent et à la direction du pôle (voit_pieces) ; aux autres, une phrase
+  // Pièces : CV, lettre, photo et simples demandes de pièce se lisent par l'équipe qui lit la demande ; les pièces du COFFRE
+  // (identité, RIB, justificatifs, courriers…) seulement par la personne qui suit la demande et le responsable du pôle, après
+  // l'engagement de confidentialité (coffre_pieces). Déposer / demander : le référent et la direction du pôle (voit_pieces).
   const voitPieces = !!d && (d.referent_id === moi.id || dirigePole);
+  const [coffreMaj, setCoffreMaj] = useState(0);
   // Réorienter (reorienter_demande) : direction du pôle actuel et bureau ; jamais une demande de santé
   const peutReorienter = !!d && !d.sante && (gouv || dirigePole) && !['resolue', 'close'].includes(d.statut);
   // Contact de l'auteur : contact_demande() ne répond qu'à ceux qui traitent la demande (bureau, membres du pôle hors
@@ -330,7 +335,9 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const envoyer = async () => {
     if (!d || !texte.trim()) return;
     if (!interne) {
-      if (pieceInterdite(texte)) { setErr(MESSAGE_PIECE_INTERDITE); return; }
+      // coffre_pieces : « carte Vitale », « RIB », « préfecture », « récépissé »… passent ; carte bancaire, dot, question interdite : non
+      const refus = texteRefuse(texte);
+      if (refus) { setErr(refus); return; }
       if (!(await confirmer({ question: `Envoyer ce message à ${prenomAuteur || 'la famille'} ?`, detail: texte.trim().slice(0, 240), oui: 'Envoyer' }))) return;
     }
     setEnvoi(true); setErr('');
@@ -448,12 +455,15 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
           {peutTraiter && (
             <section className="panneau ad-pile ad-o4" aria-labelledby="t-pieces">
               <h2 id="t-pieces" className="ad-h2">Pièces</h2>
-              {voitPieces ? (
-                <Pieces demande={d.id} equipe modifiable={!['resolue', 'close'].includes(d.statut)} natures={NATURES.map(([k]) => k)}
-                  suggestions={piecesDuMotif(guide ?? undefined, d.service_id, d.motif || d.objet).mode === 'aucune' ? [] : (ficheAide?.documents ?? []).filter((x) => !/garder pour soi|pas [àa] nous|ne jamais nous/i.test(x) && !pieceInterdite(x)).slice(0, 8)}
-                  vide="Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue." />
-              ) : <p className="muted" style={{ margin: 0 }}>Les pièces (CV, courriers…) sont visibles par la personne qui suit la demande et par la direction du pôle.</p>}
+              <Pieces demande={d.id} equipe modifiable={voitPieces && !['resolue', 'close'].includes(d.statut)} natures={NATURES.map(([k]) => k)} sante={!!d.sante} recharge={coffreMaj}
+                suggestions={piecesDuMotif(guide ?? undefined, d.service_id, d.motif || d.objet).mode === 'aucune' ? [] : (ficheAide?.documents ?? []).filter((x) => !/garder pour soi|pas [àa] nous|ne jamais nous/i.test(x) && !pieceInterdite(x, { sante: !!d.sante })).slice(0, 8)}
+                vide={voitPieces ? 'Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue.' : 'Aucune pièce ordinaire (CV, lettre, photo). Les pièces confidentielles sont au coffre, ci-dessous.'} />
             </section>
+          )}
+
+          {peutTraiter && (
+            <div className="ad-o4"><Coffre demande={d.id} cote="equipe" apresChangement={() => { setCoffreMaj((n) => n + 1); recharger(); chargerMsgs(); }}
+              messages={msgs.map((m) => ({ id: m.id, libelle: `${m.interne ? 'Note' : 'Message'} de ${m.auteur_nom || 'la famille'}, ${fmtDate(m.created_at, { day: 'numeric', month: 'short' })} : ${String(m.contenu ?? '').slice(0, 50)}…` }))} /></div>
           )}
 
           {deuil && dossierDeuil && (
@@ -499,6 +509,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             </div>
             <label className="champ"><span>{interne ? 'Note interne (invisible de la famille)' : `Message à ${prenomAuteur || 'la personne'}`}</span>
               <textarea ref={zoneMessage} className="input" value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={4000} /></label>
+            <AvisTexte texte={texte} equipe />
             <button className="btn" disabled={envoi || !texte.trim()} onClick={envoyer}>{envoi ? 'Envoi…' : interne ? 'Ajouter la note' : 'Envoyer à la famille'}</button>
             </>}
           </section>

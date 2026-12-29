@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
 import { MESSAGE_PIECE_INTERDITE, pieceInterdite } from '@/lib/piecesInterdites';
+import { texteRefuse } from '@/lib/coffre';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import {
   ATTENDU, GENRES_INTERNES, GROUPES, RESULTATS, dansHeures, echeanceParDefaut, finDeJour, fonctionManquante, libGenre, libResultat, messageBase,
   type ActionParcours, type ProchaineEtape as PE, type ServiceDispo, type TacheInterne,
@@ -144,6 +146,8 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
   const ajouter = (libelle: string, lien = '') => {
     const l = libelle.trim(); if (l.length < 3) return false;
     if (pieceInterdite(l)) { setErr(MESSAGE_PIECE_INTERDITE); return false; }
+    const refusTache = texteRefuse(l);
+    if (refusTache) { setErr(refusTache); return false; }
     setErr(''); setAjouts((x) => [...x, { libelle: l.slice(0, 300), lien }]); return true;
   };
   const ajouterQuestion = () => {
@@ -160,7 +164,9 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
   // G8 : on relit avant d'envoyer
   const ouvrirRecap = () => {
     if (!pret) return;
-    if (pieceInterdite(message)) { setErr(MESSAGE_PIECE_INTERDITE); return; }
+    // coffre_pieces : un message entier n'est plus passé au filtre des pièces (« carte Vitale », « préfecture », « médecin traitant » passent)
+    const refus = texteRefuse(message);
+    if (refus) { setErr(refus); return; }
     setRecap(true);
   };
   const envoyer = async () => {
@@ -325,6 +331,7 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
             </div>)}
           <label className="champ pe-modele"><span>{`Message à ${pe.prenom_famille || 'la famille'} (modifiable)`}</span>
             <textarea className="input pe-texte" value={message} maxLength={4000} onChange={(e) => setMessage(e.target.value)} rows={9} /></label>
+          <AvisTexte texte={message} equipe />
           {message !== auto && auto && <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={async () => { if (await confirmer({ question: 'Recomposer le message à partir des actions cochées ? Vos retouches seront perdues.', oui: 'Recomposer' })) recomposer(base, coches, questions, true); }}>Mettre à jour le message selon les actions cochées</button>}
           {champsRestants.length > 0 && <p className="pe-retard small" style={{ margin: 0 }}>Complétez ou retirez : {champsRestants.join(', ')}</p>}
           {pe.etapes.length > 1 && (

@@ -1,24 +1,15 @@
-// Pièces que la maison ne demande jamais (V5, I6) : RIB / IBAN / relevé bancaire, sécurité sociale / NIR / carte Vitale /
-// CPAM, tout document médical, casier judiciaire, mot de passe / code d'accès ; V6-corrections (I4) : tout ce qui touche
-// au statut administratif d'étranger (titre / carte de séjour, récépissé, préfecture, asile, OQTF, régularisation,
-// naturalisation…), la nationalité et la religion (MÊME règle qu'en base : _statut_etranger(), parcours_reponse_v2.sql).
-// Une pièce d'identité se demande pour toute démarche faite pour la famille (v9_piece_identite_demarches.sql, 27/12) :
-// démarches administratives, mariage, naissance, baptême, fonder un foyer, deuil, hospitalisation, emploi et stage,
-// entreprise et financement, séjour et projet au village. Contrôle fait par la base (_demande_papiers : elle seule connaît le motif).
-// MÊME règle qu'en base : _piece_interdite() (backoffice_fiches.sql, section 11). Le libellé est normalisé avant le test :
+// Pièces que la maison ne demande jamais — coffre_pieces.sql (décision du président, 29/12 : « recevoir, mais contrôlé »).
+// RIB, IBAN, attestation de sécurité sociale / carte Vitale, titre de séjour, récépissé, documents de préfecture, nationalité…
+// SE DEMANDENT désormais : ils vont au coffre de la demande (référent et responsable du pôle seulement, ouvertures journalisées,
+// effacement après la clôture). Restent refusés : casier judiciaire (interdit aux associations, même avec accord), mot de passe
+// ou code, religion, numéro / code de carte bancaire, et hors demande de santé les documents médicaux.
+// MÊME règle qu'en base : _coffre_piece_refusee(libelle, sante). Le libellé est normalisé avant le test :
 // minuscules, sans accents, points retirés (« R.I.B. » -> « rib »), autre ponctuation -> espace, lettres isolées recollées
-// (« r i b »), puis une version sans aucun espace pour les expressions (« relevé d'identité bancaire » -> « identitebancaire »).
+// (« r i b »), puis une version sans aucun espace pour les expressions.
 
-const MOTS = /\b(ribs?|iban|nir|secu|cpam|ameli)\b/;
-const COLLE = new RegExp('(identitebancaire|relevesbancaires?|relevesdecompte|relevedecompte|coordonneesbancaires|ibanfr'
-  + '|securitesociale|numerodesecu|vitale|carnetdesante'
-  + '|medic|medecin|ordonnance|hospitalis|resultatsdanalyse|resultatdanalyse|analysesdesang|analysedesang|bilansanguin'
-  + '|arretdetravail|arretmaladie|avisdarret|casier|motdepasse|codedacces|codeacces|codepin|codesecret|codeconfidentiel)');
-const STATUT_MOTS = /\b(oqtf|ofpra|cnda|ofii|asile|apatrides?|religions?|religieux|religieuses?|confessions?|nationalites?|naturalisations?|regularisations?)\b/;
-const STATUT_COLLE = new RegExp('(cartedesejour|cartesdesejour|titredesejour|titresdesejour|droitdesejour|autorisationdesejour|autorisationprovisoiredesejour'
-  + '|visadelongsejour|cartederesident|cartesderesident|recepisse|prefecture|statutadministratif|situationadministrative'
-  + '|statutdetranger|titredetranger|regularis|sanspapier|naturalis|demandedasile|demandeurdasile|droitdasile'
-  + '|obligationdequitter|nationalit|religio)');
+const REFUS_COLLE = /(casier|motdepasse|codedacces|codeacces|codepin|codesecret|codeconfidentiel|cryptogramme|numerodecarte|cartebancaire|cartedecredit|cartebleue)/;
+const REFUS_MOTS = /\b(religions?|religieux|religieuses?|confessions?|cvv)\b/;
+const MEDICAL = /(medic|medecin|ordonnance|hospitalis|resultatsdanalyse|resultatdanalyse|analysesdesang|analysedesang|bilansanguin|arretdetravail|arretmaladie|avisdarret|carnetdesante)/;
 const DIAG_PERMIS = /(diagnosticsimmobiliers?|diagnosticimmobilier|diagnosticdeperformance|diagnosticsdeperformance|performanceenergetique|diagnostictechnique)/;
 
 export function normaliserLibelle(libelle: string): { mots: string; colle: string } {
@@ -27,15 +18,15 @@ export function normaliserLibelle(libelle: string): { mots: string; colle: strin
   return { mots: t.replace(/\b([a-z]) (?=[a-z]\b)/g, '$1'), colle: t.replace(/ /g, '') };
 }
 
-/** Vrai si la maison ne doit jamais demander ce document. */
 /** Message commun (écrans « Demander une pièce », « Prochaine étape »). */
-export const MESSAGE_PIECE_INTERDITE = 'La maison ne demande jamais ce document ni cette information (RIB, IBAN, numéro de sécurité sociale, casier judiciaire, document médical, mot de passe, titre de séjour, statut administratif, nationalité, religion).';
+export const MESSAGE_PIECE_INTERDITE = 'La maison ne demande jamais ce document : casier judiciaire, mot de passe ou code, religion, numéro de carte bancaire, ni (hors demande de santé) document médical. Un RIB, une carte Vitale ou un titre de séjour peuvent être demandés : ils vont au coffre.';
 
-export function pieceInterdite(libelle?: string | null): boolean {
+/** Vrai si la maison ne doit jamais demander ce document. `sante` : demande du pôle Solidarité (les documents médicaux y sont permis). */
+export function pieceInterdite(libelle?: string | null, opts: { sante?: boolean } = {}): boolean {
   if (!libelle) return false;
   const { mots, colle } = normaliserLibelle(libelle);
-  return MOTS.test(mots) || COLLE.test(colle) || (/diagnostic/.test(colle) && !DIAG_PERMIS.test(colle))
-    || STATUT_MOTS.test(mots) || STATUT_COLLE.test(colle);
+  return REFUS_COLLE.test(colle) || REFUS_MOTS.test(mots)
+    || (!opts.sante && (MEDICAL.test(colle) || (/diagnostic/.test(colle) && !DIAG_PERMIS.test(colle))));
 }
 
 /** Démarches pour lesquelles la base accepte une pièce d'identité (même liste que _demande_papiers). */
