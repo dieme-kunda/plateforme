@@ -2,6 +2,7 @@
 // Notes internes sur la personne (« appelé la maman, rappeler mardi ») : par pôle, ou du bureau (secrétariat).
 // Lecture : notes_personne filtrée par la base. Écriture : ajouter_note_personne(). Une note de santé ne s'écrit qu'au pôle Solidarité.
 import { useState } from 'react';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate } from '@/lib/donnees';
 import { erreurDossier, type NotePersonne } from '@/lib/dossier';
@@ -43,7 +44,8 @@ export default function NotesPersonne({ personneId, notes, peutNoter, recharger 
                 {choix.map(([k, l]) => <option key={k || 'bureau'} value={k}>{l}</option>)}
               </select></label>)}
           <label className="champ"><span>Note</span>
-            <textarea className="input" value={texte} maxLength={2000} onChange={(e) => setTexte(e.target.value)} placeholder="Par exemple : appelé sa fille, rappeler mardi après 18 h." /></label>
+            <textarea className="input" value={texte} maxLength={2000} onChange={(e) => setTexte(e.target.value)} placeholder="Par exemple : appelé sa fille, rappeler mardi après 18 h." />
+            <AvisTexte texte={texte} equipe libre /></label>
           {pole === 'solidarite' && (
             <label className="ad-coche"><input type="checkbox" checked={sensible} onChange={(e) => setSensible(e.target.checked)} /> Note de santé (lue seulement par la direction du pôle Solidarité)</label>)}
           <button className="btn" disabled={envoi || texte.trim().length < 2} onClick={ajouter}>{envoi ? 'Enregistrement…' : 'Ajouter la note'}</button>

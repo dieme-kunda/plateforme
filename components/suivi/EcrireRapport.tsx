@@ -3,6 +3,7 @@
    Il part aussitôt dans l'espace des référents de la personne (« Suivi de mes proches »). */
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import { fmtDate } from '@/lib/donnees';
 import { ETATS_RAPPORT, TYPES_RAPPORT } from './SuiviProches';
 
@@ -62,10 +63,13 @@ export default function EcrireRapport({ personneDepart, demande, fini }: { perso
             <div className="puces">{TYPES_RAPPORT.map(([k, l]) => <button key={k} type="button" className="puce-choix" aria-pressed={f.type === k} onClick={() => setF({ ...f, type: k })}>{l}</button>)}</div></div>
           <div className="champ"><span>Comment va la personne ?</span>
             <div className="puces">{ETATS_RAPPORT.map(([k, l]) => <button key={k} type="button" className="puce-choix" aria-pressed={f.etat === k} onClick={() => setF({ ...f, etat: f.etat === k ? '' : k })}>{l}</button>)}</div></div>
-          <label className="champ"><span>Ce qui a été fait</span><textarea className="input" value={f.fait} onChange={(e) => setF({ ...f, fait: e.target.value })} placeholder="Courses faites, papiers de la CAF remplis, une heure de discussion…" /></label>
-          <label className="champ"><span>Ce qui n’a pas pu être fait (facultatif)</span><textarea className="input" value={f.pas_fait} onChange={(e) => setF({ ...f, pas_fait: e.target.value })} placeholder="Pharmacie fermée, rendez-vous à reprendre…" /></label>
+          <label className="champ"><span>Ce qui a été fait</span><textarea className="input" value={f.fait} onChange={(e) => setF({ ...f, fait: e.target.value })} placeholder="Courses faites, papiers de la CAF remplis, une heure de discussion…" />
+            <AvisTexte texte={f.fait} equipe libre /></label>
+          <label className="champ"><span>Ce qui n’a pas pu être fait (facultatif)</span><textarea className="input" value={f.pas_fait} onChange={(e) => setF({ ...f, pas_fait: e.target.value })} placeholder="Pharmacie fermée, rendez-vous à reprendre…" />
+            <AvisTexte texte={f.pas_fait} equipe libre /></label>
           <label className="champ"><span>Un mot pour la famille (facultatif)</span><textarea className="input" value={f.texte} onChange={(e) => setF({ ...f, texte: e.target.value })} placeholder="Elle était contente de la visite, elle demande des nouvelles des petits…" />
-            <small>Restez factuel et bienveillant : la famille lit ce rapport. Pas de détail médical.</small></label>
+            <small>Restez factuel et bienveillant : la famille lit ce rapport. Pas de détail médical.</small>
+            <AvisTexte texte={f.texte} equipe libre /></label>
           <label className="champ"><span>Prochaine visite prévue (facultatif)</span><input className="input" type="date" value={f.prochaine} onChange={(e) => setF({ ...f, prochaine: e.target.value })} /></label>
           <button className="btn xl" style={{ justifySelf: 'start' }} disabled={envoi || (!f.fait.trim() && !f.texte.trim())} onClick={envoyer}>{envoi ? 'Envoi…' : 'Envoyer le rapport'}</button>
         </>

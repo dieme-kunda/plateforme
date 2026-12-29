@@ -5,6 +5,7 @@
 // l'en-tête x-dk-jeton égal à PUSH_SECRET. Tant que reglages.menage_mode vaut « essai » (D32), elle compte seulement,
 // SAUF les pièces des messages (lot L14, rangements « vocaux » et « pieces_messages ») : leur effacement n'est pas une durée
 // de conservation mais la suite d'un geste (message retiré, compte effacé, envoi abandonné), il se fait toujours.
+// Idem pour les fichiers du coffre des demandes (coffre_pieces, raison « coffre : … »).
 import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
@@ -36,7 +37,9 @@ export async function POST(req: Request) {
   // même règle que la base (_demo_membres) : tout sauf « oui » masque la démo
   if ((demo?.valeur ?? 'oui') !== 'oui') { const { data: n, error: ep } = await sb.rpc('purger_inscriptions_essai'); if (!ep) essais = Number(n ?? 0); }
   const PIECES_MESSAGES = ['vocaux', 'pieces_messages'];
-  const aEffacer = essai ? liste.filter((f) => PIECES_MESSAGES.includes(f.bucket)) : liste;
+  // coffre_pieces : un fichier du coffre (raison « coffre : … ») est retiré par la famille, effacé après la démarche ou arrivé au
+  // bout du délai après la clôture : ce n'est pas une durée à essayer, c'est une promesse faite à la famille. Toujours effacé.
+  const aEffacer = essai ? liste.filter((f) => PIECES_MESSAGES.includes(f.bucket) || f.raison.startsWith('coffre')) : liste;
   if (essai && !aEffacer.length) return NextResponse.json({ essai: true, fichiers: liste.length, inscriptions_essai: essais });
 
   const parBucket = new Map<string, string[]>();

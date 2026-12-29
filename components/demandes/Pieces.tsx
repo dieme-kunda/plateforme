@@ -5,12 +5,15 @@
 //   - aucune / sur_demande : rien, tant que le pôle n'a pas fait « Demander une pièce » ;
 //   - proposee / au_depot  : un lien discret « Joindre un document », replié, avec les seuls types du motif ;
 //   - dans tous les modes  : une pièce demandée par le pôle (ou à refaire) affiche « La maison vous demande : … » avec
-//     le libellé exact et la consigne « masquez les numéros » ; la zone libre disparaît alors.
+//     le libellé exact et la consigne (coffre) ; la zone libre disparaît alors.
 // Jamais de pièce d'identité ni d'acte d'état civil en libre-service : seulement en réponse à une demande du pôle.
 // - L'équipe demande une pièce d'abord (demander_piece, avec les documents de la fiche d'aide en suggestions), puis statue
 //   (statuer_piece : acceptée ou à refaire, avec un motif). « Ajouter une pièce » est replié derrière un lien.
 // - Chacun ne retire que ses propres dépôts : la ligne d'abord, le fichier ensuite.
 // Une pièce demandée ou à refaire est considérée comme « envoyée » dès qu'un fichier de même nature est déposé après elle.
+// coffre_pieces (29/12) : toute pièce autre que CV, lettre ou photo va au COFFRE (marquée « Coffre ») : la famille, la personne
+// qui suit la demande et le responsable du pôle (ou à défaut son adjoint) seulement ; côté équipe, ouvrir passe par coffre_ouvrir (noté au journal, que
+// la famille voit) ; la famille retire sa pièce, l'équipe l'efface une fois la démarche faite (coffre_retirer).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { deposerPiece, ouvrirPiece, tailleFichier } from '@/components/emploi/commun';
@@ -18,11 +21,14 @@ import '@/components/emploi/emploi.css';
 import './demandes.css';
 
 import { MESSAGE_PIECE_INTERDITE, clarifierRefusPiece, pieceInterdite } from '@/lib/piecesInterdites';
+import { FILIGRANE_URL } from '@/lib/coffre';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 type R = Record<string, any>;
 
 export const NATURES: [string, string][] = [
   ['cv', 'CV'], ['lettre', 'Lettre de motivation'], ['identite', 'Pièce d’identité'], ['etat_civil', 'Acte d’état civil'],
-  ['justificatif', 'Justificatif'], ['photo', 'Photo'], ['courrier', 'Courrier'], ['autre', 'Autre pièce'],
+  ['justificatif', 'Justificatif'], ['photo', 'Photo'], ['courrier', 'Courrier'], ['rib', 'RIB'], ['secu', 'Attestation de sécurité sociale'],
+  ['autre', 'Autre pièce'],
 ];
 export const NATURES_EMPLOI = ['cv', 'lettre', 'autre'];
 /** Types possibles en dépôt libre (jamais identite ni etat_civil : ils ne servent qu'en réponse à une demande du pôle). */
@@ -73,9 +79,11 @@ function Depot({ deposer, occupe, accept, libelle = 'Choisir un fichier' }: { de
  * un panneau titré, et rien du tout quand il n'y a ni pièce, ni demande du pôle, ni lien à proposer.
  * `suggestions` : côté équipe, documents de la fiche d'aide proposés en puces dans « Demander une pièce ».
  */
-export default function Pieces({ demande, modifiable = true, equipe = false, mode = 'sur_demande', types, natures, vide, cadre, titre, suggestions = [] }: {
+export default function Pieces({ demande, modifiable = true, equipe = false, mode = 'sur_demande', types, natures, vide, cadre, titre, suggestions = [], sante = false, recharge = 0, coffre }: {
   demande: string; modifiable?: boolean; equipe?: boolean; mode?: ModePiecesFamille; types?: string[]; natures?: string[];
-  vide?: string; cadre?: boolean; titre?: string; suggestions?: string[];
+  vide?: string; cadre?: boolean; titre?: string; suggestions?: string[]; sante?: boolean; recharge?: number;
+  /** Côté équipe : accès au coffre (coffre_contenu.acces) : 'equipe' | 'engagement' | 'aucun'. */
+  coffre?: string;
 }) {
   const sb = createClient();
   const libres = (types ?? natures ?? []).filter((k) => (equipe ? true : NATURES_LIBRES.includes(k)));
@@ -97,10 +105,12 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
     if (error) { setErr('Les pièces ne se chargent pas. Vérifiez la connexion, puis réessayez.'); setPieces((p) => p ?? []); return; }
     setPieces(data ?? []);
   }, [sb, demande]);
-  useEffect(() => { charger(); }, [charger]);
+  useEffect(() => { charger(); }, [charger, recharge]);
 
   const rep = useMemo(() => reponsesAuxAttentes(pieces ?? []), [pieces]);
   const demandees = (pieces ?? []).filter((x) => x.etat === 'demandee');
+  // Côté équipe sans accès au coffre : une pièce demandée puis envoyée (ligne « reçue » sans fichier visible) = « au coffre »
+  const auCoffre = equipe && coffre !== 'equipe' ? (pieces ?? []).filter((x) => !x.chemin && x.etat === 'recue') : [];
   const fichiers = (pieces ?? []).filter((x) => x.chemin && x.etat !== 'demandee');
   // Pièce attendue par le pôle et pas encore envoyée (demandée, ou à refaire sans remplacement) : la zone libre disparaît
   const enAttente = (pieces ?? []).some((x) => (x.etat === 'demandee' || (x.etat === 'a_refaire' && x.chemin)) && !rep.get(x.id));
@@ -113,7 +123,26 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
     if (e) setErr(e); else { setOk(`« ${f.name} » est bien envoyé.`); if (cle === 'libre') setOuvert(false); }
     charger();
   };
+  // Pièce du coffre côté équipe : le SERVEUR contrôle (coffre_ouvrir, noté au journal) et signe un lien de 60 secondes
+  const ouvrir = async (x: R, telecharger = false) => {
+    if (!equipe || !x.confidentiel) { ouvrirPiece(x, telecharger); return; }
+    setErr('');
+    const fenetre = window.open('about:blank', '_blank');            // ouverte tout de suite (sinon le navigateur la bloque)
+    const r = await fetch('/api/coffre/fichier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ piece: x.id, telecharger }) })
+      .then((x) => x.json()).catch(() => ({ erreur: 'La pièce ne s’ouvre pas. Vérifiez la connexion, puis réessayez.' }));
+    if (r?.url && fenetre) { fenetre.opener = null; fenetre.location.href = r.url; return; }
+    fenetre?.close();
+    setErr(r?.erreur || 'La pièce ne s’ouvre pas. Réessayez.');
+  };
+  const retirerCoffre = async (x: R) => {
+    setErr(''); setOk(''); setRetrait(null);
+    const { error } = await sb.rpc('coffre_retirer', { p_piece: x.id, p_numero: null });
+    if (error) { setErr(error.message || 'La pièce n’a pas été retirée. Réessayez.'); return; }
+    setOk(equipe ? 'La pièce est effacée du coffre : plus personne ne peut l’ouvrir.' : 'Votre pièce est retirée : plus personne ne peut l’ouvrir.');
+    charger();
+  };
   const retirer = async (x: R) => {
+    if (x.confidentiel && x.chemin) { await retirerCoffre(x); return; }
     setErr(''); setOk(''); setRetrait(null);
     // 1. La ligne d'abord : la règle d'accès peut n'en supprimer aucune sans erreur, on le vérifie.
     const { data, error } = await sb.from('demande_pieces').delete().eq('id', x.id).select('id');
@@ -139,7 +168,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
     if (!dem) return;
     setErr(''); setOk('');
     const libelle = dem.libelle.trim() || libNature(dem.nature);
-    if (PIECE_INTERDITE.test(libelle)) { setErr(MESSAGE_INTERDITE); return; }
+    if (pieceInterdite(libelle, { sante })) { setErr(MESSAGE_INTERDITE); return; }
     const { error } = await sb.rpc('demander_piece', { p_demande: demande, p_nature: dem.nature, p_libelle: libelle });
     if (error) { setErr(error.code === 'P0001' && error.message ? clarifierRefusPiece(error.message) : 'La demande de pièce n’est pas partie. Réessayez, ou vérifiez que vous traitez bien cette demande.'); return; }
     setDem(null); setOk(`Demande envoyée : la famille est prévenue qu’il faut fournir « ${libelle} ».`);
@@ -148,14 +177,24 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
 
   const confirmeRetrait = (x: R) => retrait === x.id && (
     <div className="pc-confirme" role="group" aria-label="Confirmer le retrait">
-      <p>Retirer {x.chemin ? `« ${x.nom_fichier} » ? Le fichier sera effacé.` : 'cette demande de pièce ?'}</p>
-      <span className="em-actions"><button type="button" className="btn sm danger" onClick={() => retirer(x)}>Oui, retirer</button>
+      <p>{x.confidentiel && x.chemin && equipe ? `Effacer « ${x.nom_fichier} » du coffre ? Faites-le une fois la démarche faite : la famille le voit au journal.`
+        : `Retirer ${x.chemin ? `« ${x.nom_fichier} » ? Le fichier sera effacé.` : 'cette demande de pièce ?'}`}</p>
+      <span className="em-actions"><button type="button" className="btn sm danger" onClick={() => retirer(x)}>{x.confidentiel && x.chemin && equipe ? 'Oui, effacer' : 'Oui, retirer'}</button>
         <button type="button" className="btn sm o" onClick={() => setRetrait(null)}>Non, garder</button></span>
     </div>
   );
-  const boutonRetrait = (x: R) => modifiable && moi !== null && x.ajoute_par === moi && retrait !== x.id
-    && <button type="button" className="lien" onClick={() => setRetrait(x.id)}>Retirer</button>;
-  const consigne = <small className="muted" style={{ gridColumn: '1 / -1' }}>Masquez les numéros (sécurité sociale, allocataire, compte, carte) avant d’envoyer.</small>;
+  // Pièce du coffre : la famille la retire à tout moment (même demande close), l'équipe du coffre l'efface après la démarche
+  const boutonRetrait = (x: R) => retrait !== x.id && moi !== null && (
+    x.confidentiel && x.chemin && (equipe || x.ajoute_par === moi)
+      ? <button type="button" className="lien" onClick={() => setRetrait(x.id)}>{equipe ? 'Effacer (démarche faite)' : 'Retirer'}</button>
+      : modifiable && x.ajoute_par === moi && <button type="button" className="lien" onClick={() => setRetrait(x.id)}>Retirer</button>);
+  const consigne = (x?: R) => (
+    <small className="muted" style={{ gridColumn: '1 / -1' }}>
+      {x && (x.confidentiel || !['cv', 'lettre', 'photo'].includes(x.nature))
+        ? <>Ce document ira dans le coffre : seuls la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint, pourront l’ouvrir, et vous verrez chaque ouverture. Ne masquez qu’un numéro de carte bancaire, s’il y en a un.
+          {x.nature === 'identite' && <> Vous pouvez ajouter un filigrane (« Copie pour Diémé Kunda, démarche du … ») avec le service gratuit de l’État <a href={FILIGRANE_URL} target="_blank" rel="noopener noreferrer">filigrane.beta.gouv.fr</a>.</>}</>
+        : 'Photo, PDF ou Word, 10 Mo au plus.'}
+    </small>);
 
   // Famille : rien du tout tant qu'il n'y a ni pièce, ni demande du pôle, ni lien à proposer
   if (!equipe && (pieces === null || (!pieces.length && !lienLibre && !err))) return null;
@@ -171,9 +210,11 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           {NATURES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <label className="champ"><span>Précisez (la famille le lit)</span>
         <input className="input" value={dem.libelle} maxLength={160} onChange={(e) => setDem({ ...dem, libelle: e.target.value })} placeholder="Exemple : le dernier avis d’imposition"
-          aria-invalid={PIECE_INTERDITE.test(dem.libelle)} /></label>
-      {PIECE_INTERDITE.test(dem.libelle) && <p className="erreur" style={{ margin: 0 }}>{MESSAGE_INTERDITE}</p>}
-      <span className="em-actions"><button className="btn sm" disabled={PIECE_INTERDITE.test(dem.libelle)}>Demander à la famille</button>
+          aria-invalid={pieceInterdite(dem.libelle, { sante })} />
+        <AvisTexte texte={dem.libelle} equipe libre /></label>
+      {pieceInterdite(dem.libelle, { sante }) && <p className="erreur" style={{ margin: 0 }}>{MESSAGE_INTERDITE}</p>}
+      {!['cv', 'lettre', 'photo'].includes(dem.nature) && <small className="muted">Cette pièce ira au coffre : vous et le responsable du pôle, ou à défaut son adjoint, seulement, chaque ouverture notée.</small>}
+      <span className="em-actions"><button className="btn sm" disabled={pieceInterdite(dem.libelle, { sante })}>Demander à la famille</button>
         <button type="button" className="btn sm o" onClick={() => setDem(null)}>Annuler</button></span>
     </form>
   ) : <button type="button" className="btn sm" style={{ justifySelf: 'start' }} onClick={() => setDem({ nature: 'justificatif', libelle: '' })}>Demander une pièce</button>);
@@ -192,7 +233,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
                 <span className="em-badge or">{libNature(x.nature)}</span>
                 <span className="em-piece-nom"><b>{libelle}</b>
                   <small>{r ? `Envoyée le ${fmt(r.created_at)}` : equipe ? `En attente de la famille depuis le ${fmt(x.created_at)}` : `Demandée le ${fmt(x.created_at)}`}</small></span>
-                {!equipe && !r && modifiable && consigne}
+                {!equipe && !r && modifiable && consigne(x)}
                 <span className="em-actions">
                   {r ? <span className="pastille ok pc-etat">Envoyée</span>
                     : !equipe && modifiable && <Depot accept={x.nature === 'cv' || x.nature === 'lettre' ? ACCEPTE_EMPLOI : ACCEPTE} occupe={occupe === x.id} deposer={(f) => deposer(x.nature, f, x.id)} />}
@@ -203,6 +244,12 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           })}</ul>
         </>)}
 
+        {auCoffre.length > 0 && (
+          <ul className="em-liste">{auCoffre.map((x) => (
+            <li key={x.id} className="em-piece">
+              <span className="em-badge">{libNature(x.nature)}</span>
+              <span className="em-piece-nom"><b>{x.libelle || libNature(x.nature)}</b><small>Envoyée par la famille · au coffre</small></span>
+            </li>))}</ul>)}
         {(fichiers.length > 0 || (equipe && demandees.length > 0)) && <p className="pc-sous">{equipe ? 'Pièces reçues' : 'Vos documents'}</p>}
         {fichiers.length ? (
           <ul className="em-liste">{fichiers.map((x) => {
@@ -213,26 +260,27 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
               <li key={x.id} className={`em-piece${aRefaire ? ' pc-refaire' : ''}`}>
                 <span className="em-badge">{libNature(x.nature)}</span>
                 <span className="em-piece-nom"><b>{x.nom_fichier || x.libelle || 'Fichier'}</b>
-                  <small>{[tailleFichier(x.taille), fmt(x.created_at)].filter(Boolean).join(' · ')}</small></span>
+                  <small>{[x.confidentiel ? 'Coffre' : '', tailleFichier(x.taille), fmt(x.created_at)].filter(Boolean).join(' · ')}</small></span>
                 {x.etat === 'a_refaire' && x.motif && <p className="pc-motif" style={{ gridColumn: '1 / -1' }}>À refaire : {x.motif}</p>}
                 {remplacee && <p className="muted" style={{ margin: 0, gridColumn: '1 / -1' }}>Remplacée par « {remplacee.nom_fichier} », envoyée le {fmt(remplacee.created_at)}.</p>}
                 <span className="em-actions">
                   <span className={`pastille ${ton} pc-etat`}>{remplacee ? 'Remplacée' : equipe && (x.etat ?? 'recue') === 'recue' ? 'À vérifier' : lib}</span>
-                  <button type="button" className="btn o sm" onClick={() => ouvrirPiece(x)}>Ouvrir</button>
-                  <button type="button" className="lien" onClick={() => ouvrirPiece(x, true)}>Télécharger</button>
-                  {equipe && !remplacee && x.etat !== 'acceptee' && <button type="button" className="btn sm" onClick={() => statuer(x, 'acceptee')}>Accepter</button>}
-                  {equipe && !remplacee && x.etat !== 'a_refaire' && refaire?.id !== x.id && <button type="button" className="btn sm o" onClick={() => setRefaire({ id: x.id, motif: '' })}>À refaire</button>}
+                  <button type="button" className="btn o sm" onClick={() => ouvrir(x)}>Ouvrir</button>
+                  <button type="button" className="lien" onClick={() => ouvrir(x, true)}>Télécharger</button>
+                  {equipe && modifiable && !remplacee && x.etat !== 'acceptee' && <button type="button" className="btn sm" onClick={() => statuer(x, 'acceptee')}>Accepter</button>}
+                  {equipe && modifiable && !remplacee && x.etat !== 'a_refaire' && refaire?.id !== x.id && <button type="button" className="btn sm o" onClick={() => setRefaire({ id: x.id, motif: '' })}>À refaire</button>}
                   {boutonRetrait(x)}
                 </span>
                 {aRefaire && !equipe && modifiable && (<>
-                  {consigne}
+                  {consigne(x)}
                   <span className="em-actions" style={{ gridColumn: '1 / -1' }}>
                     <Depot accept={x.nature === 'cv' || x.nature === 'lettre' ? ACCEPTE_EMPLOI : ACCEPTE} occupe={occupe === x.id} deposer={(f) => deposer(x.nature, f, x.id)} libelle="Envoyer un nouveau fichier" /></span></>)}
                 {refaire && refaire.id === x.id && (
                   <form className="pc-confirme" onSubmit={(e) => { e.preventDefault(); if (refaire.motif.trim()) statuer(x, 'a_refaire', refaire.motif); }}>
                     <label className="champ"><span>Ce qu’il faut refaire (la famille le lit)</span>
                       <textarea className="input" value={refaire.motif} maxLength={500} required onChange={(e) => setRefaire({ id: x.id, motif: e.target.value })}
-                        placeholder="Exemple : la photo est floue, on ne lit pas la date. Reprenez-la à la lumière du jour." /></label>
+                        placeholder="Exemple : la photo est floue, on ne lit pas la date. Reprenez-la à la lumière du jour." />
+                      <AvisTexte texte={refaire.motif} equipe libre /></label>
                     <span className="em-actions"><button className="btn sm" disabled={!refaire.motif.trim()}>Demander de refaire</button>
                       <button type="button" className="btn sm o" onClick={() => setRefaire(null)}>Annuler</button></span>
                   </form>)}
@@ -250,7 +298,7 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
             <div className="puces" role="radiogroup" aria-label="Type de document">{libres.map((k) => (
               <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>)}
           <Depot accept={nature === 'photo' ? 'image/*' : accept} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
-          <small className="muted">{emploi ? 'Photo, PDF ou Word, 10 Mo au plus.' : 'Photo ou PDF, 10 Mo au plus.'} Masquez les numéros (sécurité sociale, allocataire, compte).</small>
+          <small className="muted">{emploi ? 'Photo, PDF ou Word, 10 Mo au plus.' : 'Photo ou PDF, 10 Mo au plus.'} {['cv', 'lettre', 'photo'].includes(nature) ? '' : 'Ce document ira dans le coffre : seuls la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint, pourront l’ouvrir, et vous verrez chaque ouverture.'}</small>
           <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
         </div>
       ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Joindre un document</button>)}
@@ -262,7 +310,9 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           <div className="puces" role="radiogroup" aria-label="Type de document">{(libres.length ? libres : NATURES.map(([k]) => k)).map((k) => (
             <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>
           <Depot accept={nature === 'photo' ? 'image/*' : ACCEPTE_EMPLOI} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
-          <small className="muted">Photo, PDF ou Word, 10 Mo au plus.</small>
+          <small className="muted">Photo, PDF ou Word, 10 Mo au plus. {['cv', 'lettre', 'photo'].includes(nature) || coffre === 'equipe' ? ''
+            : coffre === 'engagement' ? 'Pièce du coffre : signez d’abord l’engagement de confidentialité (panneau « Coffre »).'
+            : 'Pièce du coffre : seuls la personne qui suit la demande et le responsable du pôle, ou à défaut son adjoint, la déposent.'}</small>
           <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
         </div>
       ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Ajouter une pièce soi-même</button>)}

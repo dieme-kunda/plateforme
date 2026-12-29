@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from '@/components/Toast';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import { confirmer } from '@/components/Confirmer';
 import { Ico } from '@/components/admin/outils';
 import Pieces from '@/components/demandes/Pieces';
@@ -55,7 +56,8 @@ export default function Trace({ dossier, recharger }: { dossier: R; recharger: (
             {(['appel', 'orientation', 'papier', 'note'] as const).map((g) => <button key={g} type="button" className="puce-choix" aria-pressed={genre === g} onClick={() => setGenre(g)}>{GENRES_TRACE[g]}</button>)}
           </div>
           <label className="champ"><span>{genre === 'orientation' ? 'Vers quel service, et pourquoi' : genre === 'papier' ? 'Quel papier (reçu, transmis à qui)' : genre === 'appel' ? 'Qui, et ce qui a été dit' : 'Note'}</span>
-            <input className="input" value={texte} maxLength={500} onChange={(e) => setTexte(e.target.value)} /></label>
+            <input className="input" value={texte} maxLength={500} onChange={(e) => setTexte(e.target.value)} />
+            <AvisTexte texte={texte} equipe libre /></label>
           <button className="btn sm" disabled={texte.trim().length < 3}>Noter</button>
         </form>
         <div className="puces" role="group" aria-label="Filtrer la trace">

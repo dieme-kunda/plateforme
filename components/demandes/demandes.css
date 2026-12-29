@@ -29,3 +29,19 @@
 .dm-actions .es-lab { margin: 0; }
 .dm-confirme { display: grid; gap: 12px; padding: 16px; border-radius: 14px; background: var(--creme2); }
 .dm-confirme p { margin: 0; }
+
+/* Coffre confidentiel (coffre_pieces) */
+.cf-coffre { display: grid; gap: 12px; }
+.cf-journal { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; font-size: 17px; }
+.cf-journal small { color: var(--muted, #6b6258); }
+.cf-engagement { display: grid; gap: 10px; padding: 14px; border: 1.5px solid var(--bronze); border-radius: 14px; background: #fffaf3; }
+.cf-texte { white-space: pre-wrap; max-height: 260px; overflow: auto; padding: 12px; border-radius: 10px; background: var(--card, #fff); border: 1px solid var(--line); font-size: 16px; line-height: 1.45; }
+.cf-masque { display: grid; gap: 10px; padding: 14px; border: 1.5px dashed var(--line); border-radius: 14px; }
+.cf-avis { display: grid; gap: 6px; }
+.cf-info { padding: 10px 12px; border-radius: 10px; background: var(--creme2); font-size: 17px; }
+.cf-valeur { font-family: ui-monospace, monospace; letter-spacing: .04em; overflow-wrap: anywhere; }
+.pc-coffre { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--bronze-t); }
+/* Zones de toucher d'au moins 44 px (vérification M8) */
+.cf-coffre .lien, .pieces-bloc .lien, .cf-coffre .btn.sm, .pieces-bloc .btn.sm { min-height: 44px; display: inline-flex; align-items: center; }
+.cf-coffre .lien, .pieces-bloc .lien { padding: 0 8px; }
+.cf-mark { background: #ffe08a; color: inherit; padding: 0 2px; border-radius: 3px; }

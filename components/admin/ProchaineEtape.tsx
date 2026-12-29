@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
 import { MESSAGE_PIECE_INTERDITE, pieceInterdite } from '@/lib/piecesInterdites';
+import { texteRefuse } from '@/lib/coffre';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import {
   ATTENDU, GENRES_INTERNES, GROUPES, RESULTATS, dansHeures, echeanceParDefaut, finDeJour, fonctionManquante, libGenre, libResultat, messageBase,
   type ActionParcours, type ProchaineEtape as PE, type ServiceDispo, type TacheInterne,
@@ -144,6 +146,8 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
   const ajouter = (libelle: string, lien = '') => {
     const l = libelle.trim(); if (l.length < 3) return false;
     if (pieceInterdite(l)) { setErr(MESSAGE_PIECE_INTERDITE); return false; }
+    const refusTache = texteRefuse(l);
+    if (refusTache) { setErr(refusTache); return false; }
     setErr(''); setAjouts((x) => [...x, { libelle: l.slice(0, 300), lien }]); return true;
   };
   const ajouterQuestion = () => {
@@ -160,7 +164,9 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
   // G8 : on relit avant d'envoyer
   const ouvrirRecap = () => {
     if (!pret) return;
-    if (pieceInterdite(message)) { setErr(MESSAGE_PIECE_INTERDITE); return; }
+    // coffre_pieces : un message entier n'est plus passé au filtre des pièces (« carte Vitale », « préfecture », « médecin traitant » passent)
+    const refus = texteRefuse(message);
+    if (refus) { setErr(refus); return; }
     setRecap(true);
   };
   const envoyer = async () => {
@@ -324,7 +330,8 @@ export default function ProchaineEtape({ demande, onEnvoye, onCharge }: { demand
                   {majuscule(r.titre || r.libelle.replace(/^Envoyer (l’|la |le )?/, ''))}</button>))}
             </div>)}
           <label className="champ pe-modele"><span>{`Message à ${pe.prenom_famille || 'la famille'} (modifiable)`}</span>
-            <textarea className="input pe-texte" value={message} maxLength={4000} onChange={(e) => setMessage(e.target.value)} rows={9} /></label>
+            <textarea className="input pe-texte" value={message} maxLength={4000} onChange={(e) => { setMessage(e.target.value); setErr(''); }} rows={9} /></label>
+          <AvisTexte texte={message} equipe />
           {message !== auto && auto && <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={async () => { if (await confirmer({ question: 'Recomposer le message à partir des actions cochées ? Vos retouches seront perdues.', oui: 'Recomposer' })) recomposer(base, coches, questions, true); }}>Mettre à jour le message selon les actions cochées</button>}
           {champsRestants.length > 0 && <p className="pe-retard small" style={{ margin: 0 }}>Complétez ou retirez : {champsRestants.join(', ')}</p>}
           {pe.etapes.length > 1 && (
@@ -389,7 +396,8 @@ function NouvelleTache({ demande, pe, fait }: { demande: string; pe: PE; fait: (
       <label className="champ"><span>Type</span>
         <select className="input" value={genre} onChange={(e) => setGenre(e.target.value)}>{GENRES_INTERNES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <label className="champ"><span>Ce qu’il faut faire (pour l’équipe)</span><input className="input" value={libelle} maxLength={300} onChange={(e) => setLibelle(e.target.value)} /></label>
-      <label className="champ"><span>Ce que la famille verra (facultatif)</span><input className="input" value={libFam} maxLength={300} placeholder="Nous appelons la mairie pour vous" onChange={(e) => setLibFam(e.target.value)} /></label>
+      <label className="champ"><span>Ce que la famille verra (facultatif)</span><input className="input" value={libFam} maxLength={300} placeholder="Nous appelons la mairie pour vous" onChange={(e) => setLibFam(e.target.value)} />
+        <AvisTexte texte={`${libelle}\n${libFam}`} equipe libre /></label>
       <label className="champ"><span>Responsable</span>
         <select className="input" value={resp} onChange={(e) => setResp(e.target.value)}>{pe.membres.map((m) => <option key={m.id} value={m.id}>{m.id === moi.id ? 'Moi' : m.nom}</option>)}</select></label>
       <label className="champ"><span>Échéance</span><input className="input" type="date" value={ech} min={echeanceParDefaut(2)} onChange={(e) => setEch(e.target.value)} /></label>

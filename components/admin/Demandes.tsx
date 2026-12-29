@@ -1,5 +1,8 @@
 'use client';
 import { pieceInterdite } from '@/lib/piecesInterdites';
+import { texteRefuse } from '@/lib/coffre';
+import Coffre from '@/components/demandes/Coffre';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import ReseauMaison from '@/components/emploi/ReseauMaison';
 import { estRechercheEmploi } from '@/components/emploi/commun';
 import EcrireRapport from '@/components/suivi/EcrireRapport';
@@ -23,7 +26,6 @@ import { Chargement, Ico, Puces, Vide, messageErreur, nomDe, telNet, useAdmin, w
 import { paramDossier } from '@/lib/dossier';
 import { confirmer } from '@/components/Confirmer';
 import { toast } from '@/components/Toast';
-import { MESSAGE_PIECE_INTERDITE } from '@/lib/piecesInterdites';
 
 /** Demandes vues depuis le tableau d'un pôle : filtrées sur ce pôle, navigation #<vue>/<pôle>/<demande>. */
 export type DansPole = { vue: Vue; pole: string; nom: string };
@@ -155,8 +157,20 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const peutTraiter = maFonction === 'responsable' || maFonction === 'adjoint' || maFonction === 'charge_mission' || (!!d && d.referent_id === moi.id);
   const peutAttribuer = maFonction === 'responsable' || maFonction === 'adjoint';
   const dirigePole = maFonction === 'responsable' || maFonction === 'adjoint';
-  // Pièces (CV, lettres…) : la base ne les montre qu'au référent et à la direction du pôle (voit_pieces) ; aux autres, une phrase
+  // Pièces : CV, lettre, photo et simples demandes de pièce se lisent par l'équipe qui lit la demande ; les pièces du COFFRE
+  // (identité, RIB, justificatifs, courriers…) seulement par la personne qui suit la demande et le responsable du pôle (ou à défaut son adjoint), après
+  // l'engagement de confidentialité (coffre_pieces). Déposer / demander : le référent et la direction du pôle (voit_pieces).
   const voitPieces = !!d && (d.referent_id === moi.id || dirigePole);
+  const [coffreMaj, setCoffreMaj] = useState(0);
+  const [coffreAcces, setCoffreAcces] = useState<string | undefined>(undefined);
+  // Précisions écrites par la famille (coffre_pieces) : réservées au référent et au responsable du pôle, ou à défaut son adjoint (engagement signé) ;
+  // les autres voient dans la description une mention à la place. null = non lisibles ici.
+  const [precisions, setPrecisions] = useState<string | null>(null);
+  useEffect(() => {
+    if (!d?.id) return;
+    sb.from('demande_precisions').select('texte').eq('demande_id', d.id).maybeSingle()
+      .then(({ data, error }) => setPrecisions(error ? null : ((data as R | null)?.texte ?? null)));
+  }, [sb, d?.id, coffreMaj, coffreAcces]);
   // Réorienter (reorienter_demande) : direction du pôle actuel et bureau ; jamais une demande de santé
   const peutReorienter = !!d && !d.sante && (gouv || dirigePole) && !['resolue', 'close'].includes(d.statut);
   // Contact de l'auteur : contact_demande() ne répond qu'à ceux qui traitent la demande (bureau, membres du pôle hors
@@ -330,7 +344,9 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const envoyer = async () => {
     if (!d || !texte.trim()) return;
     if (!interne) {
-      if (pieceInterdite(texte)) { setErr(MESSAGE_PIECE_INTERDITE); return; }
+      // coffre_pieces : « carte Vitale », « RIB », « préfecture », « récépissé »… passent ; carte bancaire, dot, question interdite : non
+      const refus = texteRefuse(texte);
+      if (refus) { setErr(refus); return; }
       if (!(await confirmer({ question: `Envoyer ce message à ${prenomAuteur || 'la famille'} ?`, detail: texte.trim().slice(0, 240), oui: 'Envoyer' }))) return;
     }
     setEnvoi(true); setErr('');
@@ -350,7 +366,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
     ...(ageProche != null ? [{ label: 'Âge', valeur: `${ageProche} ans`, mots: ['age', 'naissance'] }] : []),
     ...(proche?.classe ? [{ label: 'Classe', valeur: String(proche.classe), mots: ['classe', 'niveau scolaire'] }] : []),
     ...(villeConcernee ? [{ label: 'Ville', valeur: String(villeConcernee), mots: ['habite', 'domicile', 'adresse', 'ville'] }] : []),
-    ...(d.description?.trim() ? [{ label: 'Précisions écrites', valeur: String(d.description).replace(/\n*— Pour me recontacter :[\s\S]*$/, '').slice(0, 200), mots: ['precisions', 'explique', 'situation'] }] : []).filter((k) => k.valeur.trim()),
+    ...((precisions ?? (String(d.description ?? '').startsWith('[Précisions réservées') ? '' : d.description))?.trim() ? [{ label: 'Précisions écrites', valeur: String(precisions ?? d.description).replace(/\n*— Pour me recontacter :[\s\S]*$/, '').slice(0, 200), mots: ['precisions', 'explique', 'situation'] }] : []).filter((k) => k.valeur.trim()),
     ...(d.urgente != null ? [{ label: 'Urgent', valeur: d.urgente ? 'oui' : 'non', mots: ['urgence', 'urgent', 'presse'] }] : []),
   ] : [];
   return (
@@ -387,7 +403,12 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
           <section className="panneau ad-pile ad-o1">
             <h2 className="ad-h2">La demande</h2>
             <p className="small">Reçue le {fmtDate(d.created_at, { dateStyle: 'long', timeStyle: 'short' })}{d.motif ? <> · motif : <b>{d.motif}</b></> : null}</p>
-            {d.description ? <p className="ad-texte">{d.description}</p> : <p className="muted">Pas de description.</p>}
+            {!d.description ? <p className="muted">Pas de description.</p>
+              : String(d.description).startsWith('[Précisions réservées') ? (<>
+                {precisions ? <p className="ad-texte">{precisions}</p>
+                  : <p className="muted">Les précisions écrites par la famille sont réservées à la personne qui suit la demande et au responsable du pôle, ou à défaut à son adjoint{coffreAcces === 'engagement' ? ' : signez l’engagement de confidentialité (panneau « Coffre confidentiel »)' : coffreAcces === 'aucun' ? ' : prenez la demande pour les lire' : ''}.</p>}
+                {String(d.description).includes('— Pour me recontacter :') && <p className="ad-texte">{String(d.description).slice(String(d.description).indexOf('— Pour me recontacter :'))}</p>}
+              </>) : <p className="ad-texte">{d.description}</p>}
             {contact && (
               <div className="ad-qui ad-contact">
                 <div><b>{nomAuteur || 'Membre'}</b><span>{[fiche?.numero_membre, contact.ville, telAuteur].filter(Boolean).join(' · ')}</span></div>
@@ -419,7 +440,9 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
             <div className="ad-qui"><div><b>Référent</b><span>{referent ? nomDe(referent) : 'Personne pour le moment'}</span></div></div>
             {peutTraiter ? <>
             <div className="ad-barre">
-              {d.referent_id !== moi.id && <button className="btn" onClick={() => maj({ referent_id: moi.id, ...(statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Vous êtes référent de cette demande.')}>Je m’en occupe</button>}
+              {/* (coffre, vérification 3) quand quelqu'un suit déjà la demande, seule la direction du pôle la reprend (même règle en base) */}
+              {d.referent_id !== moi.id && (!d.referent_id || dirigePole) && !['resolue', 'close'].includes(statut) && <button className="btn" onClick={() => maj({ referent_id: moi.id, ...(statut === 'nouvelle' ? { statut: 'prise_en_charge' } : {}) }, 'Vous êtes référent de cette demande.')}>Je m’en occupe</button>}
+              {d.referent_id && d.referent_id !== moi.id && !dirigePole && <p className="muted" style={{ margin: 0 }}>{nomDe(d.referent_id)} suit cette demande : pour la reprendre, demandez à la direction du pôle de vous la confier.</p>}
               {peutAttribuer && <label className="champ"><span>Attribuer à…</span>
                 <select className="input" value={choixRef ?? d.referent_id ?? ''} onChange={(e) => setChoixRef(e.target.value)}>
                   <option value="">Personne</option>
@@ -448,12 +471,15 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
           {peutTraiter && (
             <section className="panneau ad-pile ad-o4" aria-labelledby="t-pieces">
               <h2 id="t-pieces" className="ad-h2">Pièces</h2>
-              {voitPieces ? (
-                <Pieces demande={d.id} equipe modifiable={!['resolue', 'close'].includes(d.statut)} natures={NATURES.map(([k]) => k)}
-                  suggestions={piecesDuMotif(guide ?? undefined, d.service_id, d.motif || d.objet).mode === 'aucune' ? [] : (ficheAide?.documents ?? []).filter((x) => !/garder pour soi|pas [àa] nous|ne jamais nous/i.test(x) && !pieceInterdite(x)).slice(0, 8)}
-                  vide="Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue." />
-              ) : <p className="muted" style={{ margin: 0 }}>Les pièces (CV, courriers…) sont visibles par la personne qui suit la demande et par la direction du pôle.</p>}
+              <Pieces demande={d.id} equipe modifiable={voitPieces && !['resolue', 'close'].includes(d.statut)} natures={NATURES.map(([k]) => k)} sante={!!d.sante} recharge={coffreMaj} coffre={coffreAcces}
+                suggestions={piecesDuMotif(guide ?? undefined, d.service_id, d.motif || d.objet).mode === 'aucune' ? [] : (ficheAide?.documents ?? []).filter((x) => !/garder pour soi|pas [àa] nous|ne jamais nous/i.test(x) && !pieceInterdite(x, { sante: !!d.sante })).slice(0, 8)}
+                vide={voitPieces ? 'Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue.' : 'Aucune pièce ordinaire (CV, lettre, photo). Les pièces confidentielles sont au coffre, ci-dessous.'} />
             </section>
+          )}
+
+          {peutTraiter && (
+            <div className="ad-o4"><Coffre demande={d.id} cote="equipe" surAcces={setCoffreAcces} apresChangement={() => { setCoffreMaj((n) => n + 1); recharger(); chargerMsgs(); }}
+              messages={msgs.map((m) => ({ id: m.id, libelle: `${m.interne ? 'Note' : 'Message'} de ${m.auteur_nom || 'la famille'}, ${fmtDate(m.created_at, { day: 'numeric', month: 'short' })} : ${String(m.contenu ?? '').slice(0, 50)}…` }))} /></div>
           )}
 
           {deuil && dossierDeuil && (
@@ -498,7 +524,8 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
               <button type="button" className="puce-choix" aria-pressed={!interne} onClick={() => setInterne(false)}>Message à la famille{panneau ? ' (hors panneau)' : ''}</button>
             </div>
             <label className="champ"><span>{interne ? 'Note interne (invisible de la famille)' : `Message à ${prenomAuteur || 'la personne'}`}</span>
-              <textarea ref={zoneMessage} className="input" value={texte} onChange={(e) => setTexte(e.target.value)} maxLength={4000} /></label>
+              <textarea ref={zoneMessage} className="input" value={texte} onChange={(e) => { setTexte(e.target.value); setErr(''); }} maxLength={4000} /></label>
+            <AvisTexte texte={texte} equipe />
             <button className="btn" disabled={envoi || !texte.trim()} onClick={envoyer}>{envoi ? 'Envoi…' : interne ? 'Ajouter la note' : 'Envoyer à la famille'}</button>
             </>}
           </section>
