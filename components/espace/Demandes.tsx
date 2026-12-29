@@ -683,7 +683,7 @@ function BandeauSuivi({ s, statut, qa }: { s: Suivi; statut: string; qa?: QuiAgi
       <div className={`dm-suivi${fam ? ' main-famille' : qa.cote === 'personne' || qa.en_retard ? ' retard' : ' main-maison'}`} role="status">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
         <div style={{ display: 'grid', gap: 4 }}>
-          <b className="dm-main">{qa.famille}{qa.cote === 'personne' && qa.depuis ? ` (${qa.depuis})` : ''}</b>
+          <b className="dm-main">{qa.famille}</b>
           {qa.accompagnant && <p><b>{qa.accompagnant}</b> ({qa.role ?? 'la maison'}) suit votre demande.</p>}
           {qa.detail && <p>{qa.detail}</p>}
         </div>

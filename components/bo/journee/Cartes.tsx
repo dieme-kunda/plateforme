@@ -30,7 +30,8 @@ export function CarteLigne({ l, n, moi, principale, agir, enCours, aPrendre }: {
   const quand = l.urgent && type === 'urgence' ? `signalée ${quandMots(l.cree_le)}` : aPrendre ? `pôle ${l.pole_nom}, reçue ${quandMots(l.cree_le)}` : quandMots(p.echeance);
   // qui_fait_quoi : depuis quand elle attend (en rouge au-delà de 24 h), et la famille qui a écrit
   const attente = aPrendre ? attenteMots(l.attente_h) : null;
-  const precision = <>{retard && <PastilleAlerte mot={retard} />}{attente && (attente.rouge ? <PastilleAlerte mot={attente.mot} forte /> : <span>{attente.mot}</span>)}{quand && <span>{quand}</span>}</>;
+  const precision = <>{retard && <PastilleAlerte mot={retard} />}{retard && (attente || quand) ? ' ' : null}
+    {attente && (attente.rouge ? <PastilleAlerte mot={attente.mot} forte /> : <span>{attente.mot}</span>)}{attente && quand ? ' ' : null}{quand && <span>{quand}</span>}</>;
   const ecrit = ecritMots(l.famille_a_ecrit_le);
   const suivi = l.suivie_par && l.suivie_par.id !== moi
     ? <QuiFait cle={l.suivie_par.id} prenom={l.suivie_par.prenom}>{l.suivie_par.prenom ?? 'Quelqu’un'} suit la demande</QuiFait> : undefined;
