@@ -4,11 +4,13 @@
  * de l'appel et un état (à appeler, appelé, joint). Contacts visibles de l'accompagnant et de la direction du pôle ;
  * seuls les contacts utiles (pompes funèbres, rapatriement, assurance, salle, référent au pays) se transmettent à la famille.
  */
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { telErreur } from '@/lib/telephone';
 import { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from '@/components/Toast';
 import { confirmer } from '@/components/Confirmer';
-import { Feuille, Ico, telNet, whatsapp } from '@/components/admin/outils';
+import { Feuille, Ico, telNet, whatsapp, telVu } from '@/components/admin/outils';
 import { ETATS_APPEL, libRole, ROLES_ANNUAIRE, ROLES_APPEL, TRANSMISSIBLES } from '@/lib/deuil';
 import { msg, useLecture, type R } from './commun';
 
@@ -44,7 +46,7 @@ export default function Appels({ dossier, recharger }: { dossier: R; recharger: 
                 {a.transmis_famille && <span className="etq ok"><Ico n="ok" taille={16} /> Transmis à la famille</span>}
               </div>
               <div className="dl-appel-actions">
-                {a.telephone && <a className="btn o sm" href={`tel:${telNet(a.telephone)}`} aria-label={`Appeler ${a.nom} (${a.telephone})`}><Ico n="tel" taille={20} /> {a.telephone}</a>}
+                {a.telephone && <a className="btn o sm" href={`tel:${telNet(a.telephone)}`} aria-label={`Appeler ${a.nom} (${telVu(a.telephone)})`}><Ico n="tel" taille={20} /> {telVu(a.telephone)}</a>}
                 {a.telephone && whatsapp(a.telephone) && <a className="btn o sm" href={whatsapp(a.telephone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp avec ${a.nom}`}><Ico n="whatsapp" taille={20} /></a>}
                 <div className="puces" role="group" aria-label={`État de l’appel à ${a.nom}`}>
                   {ETATS_APPEL.map(([k, l]) => <button key={k} type="button" className="puce-choix" aria-pressed={a.etat === k} onClick={() => a.etat !== k && maj(a, { etat: k }, `${a.nom} : ${l.toLowerCase()}.`)}>{l}</button>)}
@@ -127,6 +129,7 @@ function AjoutMain({ dossier, fait }: { dossier: string; fait: () => void }) {
   const [err, setErr] = useState('');
   const envoyer = async () => {
     setErr('');
+    { const et = telErreur(f.telephone); if (et) { setErr(et); return; } }
     const { error } = await sb.rpc('deuil_appel_ajouter', { p_dossier: dossier, p_annuaire: null, p: f });
     if (error) { setErr(msg(error)); return; }
     toast('Ajouté à la liste.'); fait();
@@ -137,7 +140,7 @@ function AjoutMain({ dossier, fait }: { dossier: string; fait: () => void }) {
       <label className="champ"><span>Qui est-ce ?</span>
         <select className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{ROLES_APPEL.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <label className="champ"><span>Village ou zone</span><input className="input" value={f.village_zone} maxLength={160} onChange={(e) => setF({ ...f, village_zone: e.target.value })} /></label>
-      <label className="champ"><span>Téléphone</span><input className="input" type="tel" inputMode="tel" value={f.telephone} maxLength={30} onChange={(e) => setF({ ...f, telephone: e.target.value })} /></label>
+      <ChampTelephone label="Téléphone" valeur={f.telephone} autoComplete="off" onChange={(v) => setF((x) => ({ ...x, telephone: v }))} />
       <label className="champ"><span>Note</span><input className="input" value={f.note} maxLength={300} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
       {err && <p className="erreur" role="alert">{err}</p>}
       <button className="btn" disabled={f.nom.trim().length < 2}>Ajouter à la liste</button>

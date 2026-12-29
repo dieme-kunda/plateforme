@@ -1,0 +1,21 @@
+/* Champ de téléphone avec indicatif (ChampTelephone) : indicatif au début, numéro ensuite ; tient sur 360 px. */
+.tel-champ > span label { font: inherit; color: inherit; }
+.tel-facultatif { font-style: normal; font-weight: 400; color: var(--encre-2); }
+.tel-nu { display: grid; gap: 6px; }
+.tel-ligne { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: stretch; width: 100%; }
+.tel-pays { position: relative; min-width: 96px; min-height: 52px; border: 1.5px solid var(--trait-fort); border-radius: var(--r-champ, 12px);
+  background: var(--blanc, #fff); color: var(--encre); display: flex; align-items: center; transition: border-color var(--m-court, .15s), box-shadow var(--m-court, .15s); }
+.tel-pays:focus-within { border-color: var(--bronze); box-shadow: 0 0 0 4px rgba(148,115,82,.2); outline: 3px solid var(--bronze); outline-offset: 2px; }
+.tel-pays-vu { display: inline-flex; align-items: center; gap: 6px; padding: 0 10px 0 12px; font: 600 var(--t-texte, 17px)/1 var(--f-texte, inherit);
+  white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+.tel-drapeau { font-size: 1.25em; line-height: 1; }
+.tel-chevron { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
+/* Le vrai <select> couvre toute la case (clavier, lecteurs d'écran, roue native du téléphone) mais reste invisible */
+.tel-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; border: 0; margin: 0; appearance: none; -webkit-appearance: none; }
+.tel-select:disabled { cursor: not-allowed; }
+.tel-off .tel-pays { opacity: .6; }
+.tel-input { min-width: 0; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.tel-note { margin: 0; font-size: var(--t-meta, 15px); line-height: 1.4; color: var(--encre-2); }
+.tel-note-err { color: var(--laterite); font-weight: 600; }
+@media (forced-colors: active) { .tel-pays:focus-within { outline: 3px solid Highlight; } }
+@media (max-width: 380px) { .tel-pays { min-width: 88px; } .tel-pays-vu { padding: 0 6px 0 8px; gap: 4px; } }

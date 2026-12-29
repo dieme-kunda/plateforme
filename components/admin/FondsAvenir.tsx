@@ -3,6 +3,7 @@
 // décision écrite et motivée (part donnée + part prêtée à 0 %), versement au prestataire en double validation, remboursements.
 // RPC : avenir_tableau, dossiers_avenir_commission, dossier_avenir_detail, changer_statut_avenir, voter_avenir, decider_avenir,
 //       preparer_versement_avenir, valider_versement_avenir, rembourser_avenir.
+import { telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
@@ -96,7 +97,7 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
             <p style={{ margin: 0 }}>Coût : <b>{euros(d.cout_total)}</b>{Number(d.apport) > 0 ? ` · apport du membre : ${euros(d.apport)}` : ' · pas d’apport'} · reste à financer : <b>{euros(resteACharge(Number(d.cout_total), aides, Number(d.apport)))}</b></p>
             {aides.length > 0 && <ul style={{ margin: 0 }}>{aides.map((a, i) => <li key={i}>{a.nom} : {STATUTS_AIDE.find(([k]) => k === a.statut)?.[1] ?? a.statut}{a.statut === 'obtenue' && a.montant ? ` (${euros(nombre(a.montant))})` : ''}</li>)}</ul>}
             {d.prestataire && <p style={{ margin: 0 }}>Prestataire : {d.prestataire}</p>}
-            <p className="small" style={{ margin: 0 }}>Audition souhaitée : {d.audition_mode === 'famille' ? `en famille${d.famille_invitee ? ` (avec ${d.famille_invitee})` : ''}` : d.audition_mode === 'huis_clos' ? 'à huis clos' : 'en visio'}{d.telephone ? ` · tél. ${d.telephone}` : ''}</p>
+            <p className="small" style={{ margin: 0 }}>Audition souhaitée : {d.audition_mode === 'famille' ? `en famille${d.famille_invitee ? ` (avec ${d.famille_invitee})` : ''}` : d.audition_mode === 'huis_clos' ? 'à huis clos' : 'en visio'}{d.telephone ? ` · tél. ${telLisible(d.telephone)}` : ''}</p>
           </section>
 
           {['depose', 'incomplet', 'instruction'].includes(d.statut) && <Etude d={d} envoi={envoi} agir={agir} />}

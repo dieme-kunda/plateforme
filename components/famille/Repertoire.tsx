@@ -1,4 +1,5 @@
 'use client';
+import { paysProbable, telHref, telLisible, telWhatsapp } from '@/lib/telephone';
 import Arbre from './Arbre';
 import MiniFromager from './MiniFromager';
 import { AvatarV9 } from '@/components/espace/ui';
@@ -17,10 +18,8 @@ const PAGE = 30;
 
 /** `ouvrirPersonne` : ouvrir directement la fiche d'un membre touché dans un fromager (id de sa fiche personne). */
 /** L4 : WhatsApp avec l'indicatif (+221, +33, 00…) ; un numéro français 0X XX XX XX XX passe en 33. */
-function lienWhatsapp(t: string) {
-  let n = t.replace(/[^\d+]/g, '');
-  if (n.startsWith('+')) n = n.slice(1); else if (n.startsWith('00')) n = n.slice(2); else if (/^0\d{9}$/.test(n)) n = `33${n.slice(1)}`;
-  return `https://wa.me/${n.replace(/\D/g, '')}`;
+function lienWhatsapp(t: string, pays?: string | null) {
+  return telWhatsapp(t, pays);   // jamais un wa.me sans indicatif : un ancien numéro est lu dans le pays du membre, sinon en France
 }
 
 export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte: boolean; ouvrirPersonne?: { id: string; nom: string } | null }) {
@@ -275,7 +274,7 @@ function FicheMembre({ m, refs, moi, ecrire, fermer, autreMembre }: { m: Membre;
           {(m.langues?.length ?? 0) > 0 && <div><dt>Parle</dt><dd>{(m.langues ?? []).map((l) => refs.langues.find((x) => x.code === l)?.libelle ?? l).join(', ')}</dd></div>}
           {m.precisions && <div><dt>En plus</dt><dd>{m.precisions}</dd></div>}
         </dl>
-        {m.telephone && <p className="fa-tel">{m.prenom ?? 'Ce membre'} a choisi de montrer son numéro : <a className="lien" href={`tel:${m.telephone.replace(/[^0-9+]/g, '')}`}>Appeler</a> · <a className="lien" target="_blank" rel="noopener noreferrer" href={lienWhatsapp(m.telephone)}>WhatsApp<span className="sr"> (nouvel onglet)</span></a></p>}
+        {m.telephone && <p className="fa-tel">{m.prenom ?? 'Ce membre'} a choisi de montrer son numéro : <a className="lien" href={telHref(m.telephone, paysProbable(m))}>Appeler le {telLisible(m.telephone, paysProbable(m))}</a>{lienWhatsapp(m.telephone, paysProbable(m)) && <> · <a className="lien" target="_blank" rel="noopener noreferrer" href={lienWhatsapp(m.telephone, paysProbable(m))}>WhatsApp<span className="sr"> (nouvel onglet)</span></a></>}</p>}
         {email && <p className="fa-tel">{m.prenom ?? 'Ce membre'} a choisi de montrer son e-mail : <a className="lien" href={`mailto:${email}`}>{email}</a></p>}
       </section>
       {voitFromager && m.personne_id && <MiniFromager personne={m.personne_id} nom={nom} ouvrirTout={() => setFromager(true)} />}

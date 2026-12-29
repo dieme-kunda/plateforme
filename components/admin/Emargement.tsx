@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { datesDe, dateLongue, type R } from '@/components/activites/commun';
-import { aujourdhui, exporterCsv, messageErreur, telNet, whatsapp, Chargement } from './outils';
+import { aujourdhui, exporterCsv, messageErreur, telNet, whatsapp, Chargement, telVu } from './outils';
 
 export default function Emargement({ e }: { e: R }) {
   const sb = createClient();
@@ -55,7 +55,7 @@ export default function Emargement({ e }: { e: R }) {
             <li key={`${x.inscription_id}-${x.personne_id ?? 'i'}`} className={x.present === true ? 'present' : x.present === false ? 'absent' : ''}>
               <div className="em-qui">
                 <b>{x.nom}{x.age != null ? ` · ${x.age} ans` : ''}</b>
-                <span>{x.responsable ? `Parent : ${x.responsable}` : ''}{x.telephone ? <>{x.responsable ? ' · ' : ''}<a href={`tel:${telNet(x.telephone)}`}>{x.telephone}</a>{wa && <> · <a href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}</> : ''}</span>
+                <span>{x.responsable ? `Parent : ${x.responsable}` : ''}{x.telephone ? <>{x.responsable ? ' · ' : ''}<a href={`tel:${telNet(x.telephone)}`}>{telVu(x.telephone)}</a>{wa && <> · <a href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}</> : ''}</span>
                 {x.signalement && <span className={`fin-pastille ${x.signalement === 'retard' ? 'att' : 'err'}`}>{x.signalement === 'retard' ? 'A prévenu : en retard' : 'A prévenu : absent'}{x.message ? ` · « ${x.message} »` : ''}</span>}
                 {Number(x.prix ?? 0) > 0 && !x.paye && <span className="small muted">Pas encore payé</span>}
               </div>

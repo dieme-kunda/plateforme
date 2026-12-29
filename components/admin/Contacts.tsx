@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { LIENS_MAISON, nomLien } from '@/lib/rubriques';
 import { fmtDate } from '@/lib/donnees';
-import { Chargement, copier, correspond, exporterCsv, aujourdhui, messageErreur, telNet, type R } from './outils';
+import { Chargement, copier, correspond, exporterCsv, aujourdhui, messageErreur, telNet, type R, telVu } from './outils';
 
 export default function Contacts() {
   const sb = createClient();
@@ -53,7 +53,7 @@ export default function Contacts() {
           <thead><tr><th>Nom</th><th>Téléphone</th><th>Lien</th><th>Venu à</th></tr></thead>
           <tbody>{vus.map((c, k) => (
             <tr key={k}><td><b>{c.prenom} {c.nom ?? ''}</b>{c.email ? <><br /><small className="muted">{c.email}</small></> : null}{c.membre ? <><br /><small className="muted">membre</small></> : null}</td>
-              <td>{c.telephone ? <a href={`tel:${telNet(c.telephone)}`}>{c.telephone}</a> : '—'}</td>
+              <td>{c.telephone ? <a href={`tel:${telNet(c.telephone)}`}>{telVu(c.telephone)}</a> : '—'}</td>
               <td>{nomLien(c.lien_maison) || '—'}</td><td>{c.activites.join(', ')}</td></tr>))}</tbody>
         </table></div>
       )}

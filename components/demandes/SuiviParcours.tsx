@@ -3,6 +3,7 @@
 // « Nous nous en occupons : … », la liste cochable « Ce que vous devez faire », les fiches démarches lisibles avec le lien
 // officiel, les coordonnées du service vers lequel la maison oriente. La famille ne voit jamais les notes internes.
 // Repli : si la base n'a pas encore le parcours, ou si la maison n'a encore rien proposé, rien ne s'affiche.
+import { telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
@@ -135,7 +136,7 @@ export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: 
                   {sv && vue && (
                     <div className="sp-fiche">
                       <p><b>{sv.nom}</b>{sv.pour_qui ? <><br /><small>{sv.pour_qui}</small></> : null}</p>
-                      {sv.telephone && <p><a className="btn o sm" href={lienTel(sv.telephone)}>Appeler le {sv.telephone}</a>{sv.telephone_note ? <small> {sv.telephone_note}</small> : null}</p>}
+                      {sv.telephone && <p><a className="btn o sm" href={lienTel(sv.telephone)}>Appeler le {telLisible(sv.telephone)}</a>{sv.telephone_note ? <small> {sv.telephone_note}</small> : null}</p>}
                       {sv.adresse && <p><b>Adresse :</b> {sv.adresse}</p>}
                       {sv.horaires && <p><b>Horaires :</b> {sv.horaires}</p>}
                       {!!sv.a_apporter?.length && <div><b>À apporter :</b><ul>{sv.a_apporter.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}

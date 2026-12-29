@@ -1,6 +1,7 @@
 'use client';
 // Guides d'accompagnement : pour chaque service et motif, les questions posées à la famille au moment de sa demande
 // et la fiche d'aide de l'équipe. Écriture : bureau, responsable et adjoint du pôle du service (RLS) ; lecture : membres des pôles.
+import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, SERVICES } from '@/lib/donnees';
@@ -448,11 +449,13 @@ function ListeObjets<T extends Record<string, string>>({ valeurs, changer, champ
             </div>
           </div>
           <div className="gd-objet-champs">
-            {champs.map(([k, l, t, ph]) => (
+            {champs.map(([k, l, t, ph]) => t === 'tel' ? (
+              <ChampTelephone key={k} label={l} valeur={v[k] ?? ''} court autoComplete="off" onChange={(x) => maj(i, k, x)} />
+            ) : (
               <label key={k} className={`champ${t === 'textarea' ? ' gd-large' : ''}`}><span>{l}</span>
                 {t === 'textarea'
                   ? <textarea className="input" value={v[k] ?? ''} maxLength={2000} placeholder={ph} onChange={(e) => maj(i, k, e.target.value)} />
-                  : <input className="input" type={t} inputMode={t === 'tel' ? 'tel' : t === 'url' ? 'url' : undefined} value={v[k] ?? ''} maxLength={300} placeholder={ph} onChange={(e) => maj(i, k, e.target.value)} />}
+                  : <input className="input" type={t} inputMode={t === 'url' ? 'url' : undefined} value={v[k] ?? ''} maxLength={300} placeholder={ph} onChange={(e) => maj(i, k, e.target.value)} />}
               </label>
             ))}
           </div>

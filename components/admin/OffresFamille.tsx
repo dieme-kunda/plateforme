@@ -1,6 +1,7 @@
 'use client';
 // Back-office : toutes les offres de stage et d'emploi déposées par les membres (pôle Entrepreneuriat et bureau).
 // On voit qui propose, on fait le lien avec les familles, on ferme une offre pourvue.
+import { telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { libType } from '@/components/emploi/commun';
@@ -61,7 +62,7 @@ export default function OffresFamille() {
               <span className="em-offre-txt"><b>{o.titre}</b>
                 <small>{[o.structure, o.secteur, o.ville, o.debut ? `dès le ${fmt(o.debut)}` : '', `déposée le ${fmt(o.created_at)}`].filter(Boolean).join(' · ')}</small>
                 {o.description && <span className="em-offre-desc">{o.description}</span>}
-                {a && <small>Proposée par <b>{a.nom}</b>{a.telephone ? ` · ${a.telephone}` : ''}{a.email ? ` · ${a.email}` : ''}</small>}
+                {a && <small>Proposée par <b>{a.nom}</b>{a.telephone ? ` · ${telLisible(a.telephone)}` : ''}{a.email ? ` · ${a.email}` : ''}</small>}
                 {interet[o.id] ? <small className="em-reseau">{interet[o.id]} demande{interet[o.id] > 1 ? 's' : ''} de famille pour cette offre (voir Demandes)</small> : null}</span>
               <span className="em-actions">
                 {o.statut === 'ouverte' ? <><button className="btn o sm" onClick={() => changer(o, 'pourvue')}>Pourvue</button><button className="lien" onClick={() => changer(o, 'fermee')}>Fermer</button></>

@@ -1,5 +1,6 @@
 // Parcours de réponse (parcours_reponse_v2.sql) : types et libellés partagés par le back-office et l'espace des familles.
 // Aucune IA : les réponses types sont des modèles préremplis par la base ; rien ne part sans « Confirmer et envoyer ».
+import { telHref } from './telephone';
 
 /** La base n'a pas encore la fonction ou la table (migration non appliquée) : l'écran se retire sans bruit. */
 export const fonctionManquante = (e: any) =>
@@ -118,4 +119,4 @@ export const echeanceLisible = (iso?: string | null) => {
 };
 
 /** Téléphone affichable et lien tel: */
-export const lienTel = (t?: string | null) => (t ? `tel:${t.replace(/[^\d+]/g, '')}` : undefined);
+export const lienTel = (t?: string | null) => (t ? telHref(t) || undefined : undefined);

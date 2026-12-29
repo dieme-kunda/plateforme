@@ -5,9 +5,10 @@
  * data:, file: ni un lien qui cache un nom d'utilisateur (« https://banque.fr@autre.site »). Un site extérieur s'ouvre
  * dans un nouvel onglet avec rel="noopener noreferrer", et le domaine réel (punycode compris) est montré en clair :
  * « ↗ helloasso.com ». Aucune vignette d'aperçu (on n'appelle aucun site tiers). Numéros : formats français et
- * internationaux (06 12 34 56 78, +33 6…, +221 77…), lien tel: fait uniquement de chiffres.
+ * internationaux (06 12 34 56 78, +33 6…, +221 77…, 00221 77…), lien tel: fait uniquement de chiffres.
  */
 import { Fragment } from 'react';
+import { analyser } from '@/lib/telephone';
 
 type Morceau = { t: 'texte'; v: string } | { t: 'lien'; v: string; href: string; domaine: string; interne: boolean } | { t: 'tel'; v: string; href: string };
 
@@ -31,9 +32,11 @@ export function lienSur(brut: string): { href: string; domaine: string; interne:
 export function telSur(brut: string): string | null {
   const chiffres = brut.replace(/\D/g, '');
   if (chiffres.length < 9 || chiffres.length > 15) return null;
-  if (brut.trim().startsWith('+')) return `+${chiffres.replace(/^(\d{1,3})0(?=\d{9}$)/, '$1')}`;
-  if (!brut.trim().startsWith('0') || chiffres.length !== 10) return null;   // 06 12 34 56 78 (France)
-  return chiffres;
+  const t = brut.trim();
+  // avec indicatif (+221 77…, 00221 77…) : lu pays par pays (le 0 de la Côte d'Ivoire est gardé, celui de « +33 (0)6 » retiré)
+  if (t.startsWith('+') || /^00[1-9]/.test(t)) { const a = analyser(t); return a.e164 && a.etat !== 'invalide' ? a.e164 : null; }
+  if (!t.startsWith('0') || chiffres.length !== 10) return null;   // 06 12 34 56 78 (France) → +33…, joignable aussi de l'étranger
+  return analyser(chiffres, 'FR').e164;
 }
 
 export function decouper(texte: string): Morceau[] {

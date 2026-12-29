@@ -1,5 +1,6 @@
 'use client';
 // Outils partagés du back-office : types, formats, export tableur, pictogrammes, feuille modale, contexte.
+import { telComposer, telCorrespond, telLisible, telWhatsapp } from '@/lib/telephone';
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
 import { STATUTS_CARTE } from '@/lib/donnees';
 
@@ -58,6 +59,8 @@ export const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, 
 export const correspond = (q: string, ...champs: any[]) => {
   const t = sansAccent(q.trim());
   if (!t) return true;
+  // recherche par téléphone : « 06 12 34 » retrouve « +33612345678 » et inversement (et +221…, 00221…)
+  if (/^[\d\s+().\-/]+$/.test(t) && t.replace(/\D/g, '').length >= 4 && champs.some((c) => typeof c === 'string' && telCorrespond(t, c))) return true;
   const h = sansAccent(champs.filter(Boolean).join(' '));
   return t.split(/\s+/).every((mot) => h.includes(mot));
 };
@@ -109,15 +112,13 @@ export async function copier(texte: string) {
   }
 }
 
-/** Numéro sans espaces pour tel: ; lien WhatsApp (numéro français 06… → 336…). */
-export const telNet = (t?: string | null) => (t ?? '').replace(/[^\d+]/g, '');
-export function whatsapp(t?: string | null) {
-  let n = telNet(t);
-  if (n.startsWith('+')) n = n.slice(1);
-  else if (n.startsWith('00')) n = n.slice(2);
-  else if (n.startsWith('0') && n.length === 10) n = `33${n.slice(1)}`;
-  return n ? `https://wa.me/${n}` : '';
-}
+/** Numéro pour tel: / sms: : international (+33612345678) ; un ancien « 06 12… » est lu +33, un ancien numéro sans
+ *  indicatif d'un autre pays reste en chiffres (lib/telephone). Lien WhatsApp avec l'indicatif. */
+/** `pays` (facultatif) : pays du membre (code ou nom, voir paysProbable) pour lire un ancien numéro sans indicatif. */
+export const telNet = (t?: string | null, pays?: string | null) => telComposer(t, pays);
+export function whatsapp(t?: string | null, pays?: string | null) { return telWhatsapp(t, pays); }
+/** Affichage lisible d'un numéro enregistré (« +33 6 12 34 56 78 », « +221 77 123 45 67 »). */
+export const telVu = (t?: string | null, pays?: string | null) => telLisible(t, pays);
 export function vibrer(motif: number | number[]) { try { navigator.vibrate?.(motif); } catch { /* sans vibreur */ } }
 
 // ---------- Pictogrammes V9 (jeu unique de l'application, trait 1,75 sur grille 24 ; jamais de personnage) ----------

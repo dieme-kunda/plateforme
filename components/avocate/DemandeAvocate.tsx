@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from '@/components/Toast';
 import { messageErreur } from '@/components/famille/commun';
+import ChampTelephone from '@/components/saisie/ChampTelephone';
+import { paysProbable, telErreur } from '@/lib/telephone';
 import { type Avocate, CONTACTS, CONTRATS, type DemandeAvocat, DOMAINES, GARDE_FOUS, JOURS, MOMENTS, NE_PAS_RACONTER, nomCourt } from './commun';
 import './avocate.css';
 
@@ -53,7 +55,8 @@ export default function DemandeAvocate({ p, a, type: typeDepart, proposition, fe
     if (type === 'contrat' && !contrat) return erreur('Quel contrat faut-il relire ? Touchez une réponse.');
     if (!jours.length && !moments.length) return erreur('Dites quand vous êtes disponible (un jour ou un moment suffit).');
     const contact = mode === 'email' ? email.trim() : tel.trim();
-    if (mode === 'email' ? !/^\S+@\S+\.\S+$/.test(contact) : contact.replace(/\D/g, '').length < 9) return erreur(mode === 'email' ? 'Indiquez une adresse e-mail valide.' : 'Indiquez votre numéro de téléphone.');
+    if (mode === 'email' ? !/^\S+@\S+\.\S+$/.test(contact) : !contact) return erreur(mode === 'email' ? 'Indiquez une adresse e-mail valide.' : 'Indiquez votre numéro de téléphone.');
+    if (mode !== 'email') { const et = telErreur(contact, { pays: paysProbable(p) }); if (et) return erreur(et); }
     setErr(''); setEnvoi(true);
     const { data, error } = await sb.rpc('demander_avocate', {
       p_type: type, p_domaine: type === 'rdv' ? domaine : null, p_type_contrat: type === 'contrat' ? contrat : null,
@@ -109,7 +112,7 @@ export default function DemandeAvocate({ p, a, type: typeDepart, proposition, fe
           <button key={k} type="button" role="radio" className="tuile" aria-checked={mode === k} onClick={() => setMode(k)}><b>{l}</b></button>))}</div></div>
       {mode === 'email'
         ? <label className="champ"><span>Mon adresse e-mail</span><input className="input" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-        : <label className="champ"><span>Mon numéro de téléphone</span><input className="input" type="tel" inputMode="tel" autoComplete="tel" value={tel} onChange={(e) => setTel(e.target.value)} /></label>}
+        : <ChampTelephone label="Mon numéro de téléphone" valeur={tel} paysDefaut={paysProbable(p)} onChange={setTel} />}
 
       <div className="panneau" style={{ display: 'grid', gap: 10 }}>
         <p className="es-lab" style={{ margin: 0 }}>À savoir avant de demander</p>

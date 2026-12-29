@@ -7,13 +7,14 @@
 //     l'accueil). Valider n'est pas diffuser. Les autres propositions (mots joola, villages, contenus) en lignes courtes.
 //  3. Nouveaux inscrits : regroupés, « Accueilli·e » en un geste (marquer_accueilli, lot L4).
 // Le compteur de la navigation ne compte que les parties 1 et 3. Repli propre si la base n'a pas encore les fonctions.
+import { paysProbable } from '@/lib/telephone';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate } from '@/lib/donnees';
 import { EVT_NOTIF, ouvrirLien } from '@/components/Notifications';
 import '@/components/notifications.css';
 import './parcours.css';
-import { Feuille, Ico, nomDe, telNet, useAdmin, whatsapp, type R } from './outils';
+import { Feuille, Ico, nomDe, telNet, useAdmin, whatsapp, type R, telVu } from './outils';
 import Avatar from './Avatar';
 import { paramDossier } from '@/lib/dossier';
 import { CarteDeces, CarteSuppression, useDecesAConfirmer } from './DecesSignales';
@@ -262,8 +263,8 @@ function Permanence({ demande }: { demande: string }) {
   return (
     <div className="at-perm">
       <p style={{ margin: 0 }}><b>{c.nom || c.prenom || 'La famille'}</b>{c.numero ? ` · ${c.numero}` : ''}</p>
-      {tel ? <a className="btn at-principal" href={`tel:${telNet(tel)}`}><Ico n="tel" taille={22} /> Appeler le {tel}</a> : <p className="muted" style={{ margin: 0 }}>Pas de numéro dans la fiche : voyez avec la direction Solidarité.</p>}
-      {tel && whatsapp(tel) && <a className="btn o sm" href={whatsapp(tel)!} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" taille={20} /> WhatsApp</a>}
+      {tel ? <a className="btn at-principal" href={`tel:${telNet(tel, paysProbable(c))}`}><Ico n="tel" taille={22} /> Appeler le {telVu(tel, paysProbable(c))}</a> : <p className="muted" style={{ margin: 0 }}>Pas de numéro dans la fiche : voyez avec la direction Solidarité.</p>}
+      {tel && whatsapp(tel, paysProbable(c)) && <a className="btn o sm" href={whatsapp(tel, paysProbable(c))!} target="_blank" rel="noopener noreferrer"><Ico n="whatsapp" taille={20} /> WhatsApp</a>}
       <span className="em-actions"><button type="button" className="btn sm" onClick={() => noter(true)}>Famille jointe</button><button type="button" className="btn o sm" onClick={() => noter(false)}>Pas de réponse</button></span>
       <p className="small" style={{ margin: 0 }}>Vous ne lisez pas la demande : la direction Solidarité la suit. Votre appel lui est signalé.</p>
     </div>

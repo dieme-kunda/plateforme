@@ -1,6 +1,7 @@
 'use client';
 /** Espace de l'avocate de l'organisation (dans son espace membre) : les demandes de rendez-vous et de relecture de contrats.
  *  Elle accepte, propose un créneau, oriente vers un confrère ou clôt. Aucune pièce, aucun récit d'affaire ici. */
+import { telComposer, telWhatsapp } from '@/lib/telephone';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { AvisTexte } from '@/components/demandes/AvisTexte';
@@ -11,8 +12,8 @@ import { fmtDate, fmtHeure } from '@/lib/donnees';
 import { CONTACTS, type DemandeAvocat, JOURS, libListe, MOMENTS, STATUTS_AVOCAT } from './commun';
 import './avocate.css';
 
-const telNet = (t?: string | null) => (t ?? '').replace(/[^\d+]/g, '');
-const wa = (t?: string | null) => { let n = telNet(t); if (n.startsWith('0')) n = `33${n.slice(1)}`; n = n.replace(/^\+/, ''); return n.length >= 9 ? `https://wa.me/${n}` : null; };
+const telNet = (t?: string | null) => telComposer(t);
+const wa = (t?: string | null) => telWhatsapp(t) || null;
 
 function CarteDemande({ d, recharger }: { d: DemandeAvocat; recharger: () => void }) {
   const sb = createClient();

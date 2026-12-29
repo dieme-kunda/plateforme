@@ -1,6 +1,7 @@
 'use client';
 // Exercice comptable : fonds de solidarité, cartes à renouveler, clôture d'un exercice.
 // RPC : etat_fonds, cartes_a_renouveler, liste_exercices, clore_exercice.
+import { telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
@@ -57,7 +58,7 @@ export function CartesARenouveler() {
         </div>)}
       {ouvert && (
         <ul className="fin-liste" style={{ margin: 0, paddingLeft: 18 }}>
-          {liste.map((x) => <li key={x.id}>{x.nom}{x.numero ? ` (${x.numero})` : ''}{x.telephone ? ` · ${x.telephone}` : ''} · rappels vus : {[x.rappel_octobre && `1er octobre le ${dateFr(x.rappel_octobre)}`, x.rappel_decembre && `1er décembre le ${dateFr(x.rappel_decembre)}`].filter(Boolean).join(', ') || 'aucun'}</li>)}
+          {liste.map((x) => <li key={x.id}>{x.nom}{x.numero ? ` (${x.numero})` : ''}{x.telephone ? ` · ${telLisible(x.telephone)}` : ''} · rappels vus : {[x.rappel_octobre && `1er octobre le ${dateFr(x.rappel_octobre)}`, x.rappel_decembre && `1er décembre le ${dateFr(x.rappel_decembre)}`].filter(Boolean).join(', ') || 'aucun'}</li>)}
         </ul>)}
     </section>
   );

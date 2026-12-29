@@ -3,6 +3,7 @@
 // Lot L1 (forum) : tarifs lus dans les réglages, restauration (repas, boissons) avec reçu rattaché au forum,
 // carnet hors ligne (sans réseau, la ligne est gardée avec la référence du carnet papier), « Caisse du jour »,
 // confirmation avant un 2e encaissement identique (indice dk_doublon renvoyé par la base, lot L4).
+import { telComposer } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { FORMULES, OBJETS_PAIEMENT, fmtDate } from '@/lib/donnees';
@@ -306,7 +307,7 @@ export function EcranRecu({ recu, avertissement, parQui, fermer, encore }: { rec
   const total = recu.lignes.reduce((s, l) => s + l.montant, 0);
   const numeros = recu.lignes.map((l) => l.numero).filter(Boolean) as string[];
   const texte = `Diémé Kunda — ${recu.carnet ? `carnet ${recu.carnet} (reçu établi au retour du réseau)` : `reçu ${numeros.join(', ')}`}\n${recu.nom}\n${groupe(recu.lignes).map(([o, n, m]) => `${o}${n > 1 ? ` × ${n}` : ''} : ${eur(m)}`).join('\n')}\nTotal : ${eur(total)} (${libMoyen(recu.moyen)})\nLe ${fmtDate(recu.le, { dateStyle: 'long', timeStyle: 'short' })}. Merci !`;
-  const sms = recu.telephone ? `sms:${recu.telephone.replace(/\s/g, '')}?&body=${encodeURIComponent(texte)}` : null;
+  const sms = recu.telephone && telComposer(recu.telephone) ? `sms:${telComposer(recu.telephone)}?&body=${encodeURIComponent(texte)}` : null;
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
     document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k);
