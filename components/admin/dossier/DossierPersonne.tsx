@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { erreurDossier, lireParamDossier, nomPersonne, prenomDe, type Dossier } from '@/lib/dossier';
 import { Chargement, Ico, Vide, useAdmin } from '../outils';
+import FeuilleNaissance, { BUREAU_NAISSANCE } from '../FeuilleNaissance';
 import EnteteDossier from './EnteteDossier';
 import ListeDossiers, { useOuvrirDemande } from './ListeDossiers';
 import FamilleDossier from './FamilleDossier';
@@ -18,7 +19,8 @@ type Onglet = 'dossiers' | 'famille' | 'fiche' | 'chrono' | 'activites' | 'suivi
 
 export default function DossierPersonne({ param }: { param?: string }) {
   const sb = createClient();
-  const { aller } = useAdmin();
+  const { aller, moi } = useAdmin();
+  const [naissance, setNaissance] = useState(false);
   const cible = useMemo(() => lireParamDossier(param), [param]);
   const [d, setD] = useState<Dossier | null>(null);
   const [err, setErr] = useState('');
@@ -68,6 +70,11 @@ export default function DossierPersonne({ param }: { param?: string }) {
         ? <button className="lien ad-retour" onClick={versOrigine}><Ico n="retour" /> Retour à la demande {demandeOrigine?.numero ?? ''}</button>
         : <button className="lien ad-retour" onClick={retour}><Ico n="retour" /> Retour</button>}
       <EnteteDossier d={d} versNotes={onglets.some(([k]) => k === 'notes') && d.droits.peut_noter ? () => setOnglet('notes') : undefined} />
+      {/* carte_renouvellement : correction de la date de naissance d'un membre (secrétariat, trésorerie, présidence) */}
+      {d.identite.profil_id && d.identite.profil_id !== moi?.id && BUREAU_NAISSANCE.includes(moi?.fonction_bureau) && (<>
+        <div className="es-actions" style={{ marginTop: 0 }}><button type="button" className="btn o sm" onClick={() => setNaissance(true)}>Corriger la date de naissance</button></div>
+        <FeuilleNaissance ouverte={naissance} m={{ id: d.identite.profil_id, prenom: d.identite.prenom, nom: d.identite.nom }} fermer={() => setNaissance(false)} recharger={charger} />
+      </>)}
 
       <nav className="ad-do-onglets" aria-label={`Dossier de ${prenom}`}>
         {onglets.map(([k, l, n]) => (
