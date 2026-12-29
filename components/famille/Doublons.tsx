@@ -20,7 +20,7 @@ export function useChangementFamille(f: () => void) {
   useEffect(() => { window.addEventListener('dk-famille-change', f); return () => window.removeEventListener('dk-famille-change', f); }, [f]);
 }
 
-type Ressemble = { id: string; nom: string | null; annee: number | null; ajoute_par: string | null; comme: string | null; village?: string | null; meme_village?: boolean; en_attente?: boolean; attend?: string | null };
+type Ressemble = { id: string; nom: string | null; annee: number | null; ajoute_par: string | null; comme: string | null; village?: string | null; meme_village?: boolean; en_attente?: boolean; attend?: string | null; foyer?: string | null };
 
 export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
   const sb = sbClient();
@@ -67,6 +67,7 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
         <div className="fa-demande" key={r.id}>
           <p><b>{joli(r.ajoute_par) || 'Un membre'}</b> a ajouté {r.comme ? <>« <b>{r.nom}</b>{nee(r.annee)} » comme {r.comme}</> : <>« <b>{r.nom}</b>{nee(r.annee)} » à sa famille</>}{r.village ? <>, village de <b>{r.village}</b>{r.meme_village ? ' (le vôtre)' : ''}</> : null}.</p>
           <p className="small">Est-ce bien vous ? Une année de naissance un peu différente n’empêche pas : on se trompe souvent.</p>
+          {r.foyer && <p className="small">Si c’est vous, vous rejoindrez le foyer de <b>{joli(r.foyer)}</b>.</p>}
           <div className="fa-boutons fa-actions">
             <button className="btn sm" disabled={!!occupe} onClick={() => repondre(r, true)}>{occupe === r.id ? 'Un instant…' : 'Oui, c’est moi'}</button>
             <button className="btn o sm" disabled={!!occupe} onClick={() => repondre(r, false)}>Non, ce n’est pas moi</button>
