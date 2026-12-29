@@ -241,7 +241,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
             {envoyees.map((r) => (
               <div className="fa-carte" key={r.id}>
                 <span className="fa-role">Demande envoyée</span>
-                <b className="fa-nom">{r.vers}</b>
+                {/* Le nom n'est donné qu'une fois la demande acceptée (fix_proche_3) */}
+                <b className="fa-nom">{r.vers || 'En attente de sa réponse'}</b>
                 <span className="fa-detail">{RELATIONS_DEMANDE[r.relation] ?? ''}</span>
                 <span className={`pastille ${STATUTS[r.statut]?.[1] ?? ''}`} style={{ justifySelf: 'start' }}>{STATUTS[r.statut]?.[0] ?? r.statut}</span>
                 {r.statut === 'en_attente' && <button className="lien" style={{ justifySelf: 'start' }} disabled={occupe}
