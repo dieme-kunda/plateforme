@@ -147,7 +147,8 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
             {aides.length > 0 && <ul style={{ margin: 0 }}>{aides.map((a, i) => <li key={i}>{a.nom} : {STATUTS_AIDE.find(([k]) => k === a.statut)?.[1] ?? a.statut}{a.statut === 'obtenue' && a.montant ? ` (${euros(nombre(a.montant))})` : ''}</li>)}</ul>}
             {d.aides_explication && <p className="small" style={{ margin: 0 }}>Aides non demandées : « {d.aides_explication} »</p>}
             {(d.prestataire || d.devis_reference || d.date_limite) && <p style={{ margin: 0 }}>{d.prestataire ? `Prestataire : ${d.prestataire}` : ''}{d.devis_reference ? ` · ${d.devis_reference}` : ''}{d.date_limite ? ` · date limite : ${fmtDate(d.date_limite, { dateStyle: 'long' })}` : ''}</p>}
-            {(d.pieces ?? []).length > 0 && <p style={{ margin: 0 }}>Pièces : {(d.pieces as R[]).map((p) => <button key={p.id} type="button" className="lien" style={{ marginRight: 10 }} onClick={() => ouvrirPiece(p)}>{libPiece(p.nature)}</button>)}<span className="small">(chaque ouverture est notée au journal)</span></p>}
+            {(d.pieces ?? []).length > 0 && <p style={{ margin: 0 }}>Pièces : {(d.pieces as R[]).map((p) => <span key={p.id} style={{ marginRight: 10 }}><button type="button" className="lien" onClick={() => ouvrirPiece(p)}>{libPiece(p.nature)}</button>{justifie(p)}</span>)}<span className="small">(chaque ouverture est notée au journal)</span></p>}
+            {d.place && ['accorde', 'accorde_partiel', 'verse_partiel', 'verse', 'en_remboursement'].includes(d.statut) && <DeposerFacture d={d} recharger={charger} />}
             {(d.accompagnant || d.demande_numero) && <p className="small" style={{ margin: 0 }}>{d.demande_numero ? `Suite de la demande ${d.demande_numero}. ` : ''}{d.accompagnant ? `Accompagné par ${d.accompagnant} (déporté d’office, ne vote pas).` : ''}</p>}
             <p className="small" style={{ margin: 0 }}>Audition souhaitée : {d.audition_mode === 'famille' ? `en famille${d.famille_invitee ? ` (avec ${d.famille_invitee})` : ''}` : d.audition_mode === 'huis_clos' ? 'à huis clos' : 'en visio'}{d.telephone ? ` · tél. ${telLisible(d.telephone)}` : ''}</p>
           </section>
@@ -319,7 +320,7 @@ function Vote({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
     <section className="panneau ad-pile">
       <h3 style={{ margin: 0 }}>Vote de la commission ({votes.filter((v) => !v.deport && v.avis).length} sur {d.tableau?.quorum ?? 3} nécessaires)</h3>
       {votes.map((v, i) => <div key={i} className="av-vote"><b>{v.votant}{v.moi ? ' (vous)' : ''}</b><span>{v.deport ? v.commentaire : `${AVIS.find(([k]) => k === v.avis)?.[1] ?? '—'} · ${v.total}/100${v.commentaire ? ` · « ${v.commentaire} »` : ''}`}</span>
-        {v.deport && v.deport_auto && d.place === 'presidence' && !v.moi && /grand-parent|oncle/.test(v.commentaire ?? '') && !(d.deports_leves ?? []).some((l: R) => l.profil_id === v.votant_id) && <LeverDeport d={d} v={v} envoi={envoi} agir={agir} />}</div>)}
+        {v.deport && v.deport_auto && d.place === 'presidence' && !v.moi && /oncle/.test(v.commentaire ?? '') && !(d.deports_leves ?? []).some((l: R) => l.profil_id === v.votant_id) && <LeverDeport d={d} v={v} envoi={envoi} agir={agir} />}</div>)}
       {(d.deports_leves ?? []).map((l: R, i: number) => <div key={`l${i}`} className="small" style={{ display: 'grid', gap: 4 }}>
         <span>Levée du déport de {l.nom} proposée par {l.propose_par} : « {l.motif} » — {l.contresigne_le ? `contresignée par ${l.contresigne_par} (notée au PV, dans la décision et au rapport AG)` : 'en attente de la contresignature de la trésorière'}.</span>
         {!l.contresigne_le && d.peut_contresigner_levee && <button className="btn o sm" style={{ justifySelf: 'start' }} disabled={envoi} onClick={() => agir('contresigner_levee_deport_avenir', { p_id: d.id, p_profil: l.profil_id }, 'Levée contresignée : le membre peut signer sa déclaration et voter.')}>Contresigner la levée</button>}
@@ -421,13 +422,14 @@ function Valider({ d, v, envoi, agir }: { d: R; v: R; envoi: boolean; agir: Agir
   const [piece, setPiece] = useState<string>(v.piece_id ?? '');
   const [verifie, setVerifie] = useState(false);
   const [err, setErr] = useState('');
+  const [mtFacture, setMtFacture] = useState('');
   const deposer = async (f: File | undefined) => {
     if (!f) return;
     if (f.size > 10 * 1024 * 1024 || !/^(application\/pdf|image\/(jpeg|png|webp|heic))$/.test(f.type)) return setErr('PDF ou photo, 10 Mo au plus.');
     const chemin = `${d.id}/${crypto.randomUUID()}.${(f.name.split('.').pop() ?? 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'}`;
     const up = await sb.storage.from('avenir').upload(chemin, f, { contentType: f.type, upsert: false });
     if (up.error) return setErr('Le fichier n’a pas pu être envoyé.');
-    const r = await sb.rpc('ajouter_piece_avenir', { p_id: d.id, p_nature: 'facture', p_libelle: `Facture ${v.prestataire}`.slice(0, 120), p_chemin: chemin, p_nom_fichier: f.name.slice(0, 200), p_taille: f.size });
+    const r = await sb.rpc('ajouter_piece_avenir', { p_id: d.id, p_nature: 'facture', p_libelle: `Facture ${v.prestataire}`.slice(0, 120), p_chemin: chemin, p_nom_fichier: f.name.slice(0, 200), p_taille: f.size, p_montant: nombre(mtFacture) > 0 ? nombre(mtFacture) : null });
     if (r.error) return setErr(messageErreur(r.error));
     setPiece(String(r.data)); setErr(''); await agir('rattacher_piece_versement_avenir', { p_versement: v.id, p_piece: r.data }, 'Facture déposée et rattachée au versement.');
   };
@@ -435,13 +437,46 @@ function Valider({ d, v, envoi, agir }: { d: R; v: R; envoi: boolean; agir: Agir
     <div className="ad-pile" style={{ gap: 6 }}>
       {!v.piece_id && (<>
         {pieces.length > 0 && <label className="champ"><span>Facture ou devis du dossier</span>
-          <select className="input" value={piece} onChange={(e) => setPiece(e.target.value)}><option value="">Choisir</option>{pieces.map((p) => <option key={p.id} value={p.id}>{libPiece(p.nature)} · {p.nom_fichier}</option>)}</select></label>}
+          <select className="input" value={piece} onChange={(e) => setPiece(e.target.value)}><option value="">Choisir</option>{pieces.map((p) => <option key={p.id} value={p.id}>{libPiece(p.nature)} · {p.nom_fichier}{justifie(p)}</option>)}</select></label>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {pieces.length > 0 && <button className="btn o sm" disabled={envoi || !piece} onClick={() => agir('rattacher_piece_versement_avenir', { p_versement: v.id, p_piece: piece }, 'Pièce rattachée au versement.')}>Rattacher</button>}
-          <label className="btn o sm">Déposer la facture<input type="file" className="sr" accept="application/pdf,image/*" onChange={(e) => { deposer(e.target.files?.[0]); e.target.value = ''; }} /></label>
+          <label className="champ" style={{ maxWidth: 190 }}><span>Montant de la facture (€, facultatif)</span><input className="input" inputMode="decimal" value={mtFacture} onChange={(e) => setMtFacture(e.target.value)} /></label>
+          <label className="btn o sm" style={{ alignSelf: 'end' }}>Déposer la facture<input type="file" className="sr" accept="application/pdf,image/*" onChange={(e) => { deposer(e.target.files?.[0]); e.target.value = ''; }} /></label>
         </div></>)}
       {v.piece_id && <label className="coche"><input type="checkbox" checked={verifie} onChange={(e) => setVerifie(e.target.checked)} /><span>J’ai vérifié la facture ou le devis : prestataire, montant et référence correspondent.</span></label>}
       <button className="btn sm" style={{ justifySelf: 'start' }} disabled={envoi || !v.piece_id || !verifie} onClick={() => agir('valider_versement_avenir', { p_versement: v.id, p_piece_verifiee: true }, 'Versement validé : le bénéficiaire est prévenu et reçoit son attestation.')}>Valider ce versement</button>
+      {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </div>
+  );
+}
+
+/** Montant d'une pièce et ce qu'elle a déjà justifié (versements validés). */
+function justifie(p: R) {
+  if (p.nature !== 'facture' && p.nature !== 'devis') return '';
+  return `${p.montant != null ? ` · ${euros(p.montant)}` : ''} · déjà justifié ${euros(p.deja_justifie ?? 0)}`;
+}
+
+/** La trésorière ou le président dépose la facture reçue du prestataire dans les pièces privées du dossier. */
+function DeposerFacture({ d, recharger }: { d: R; recharger: () => void }) {
+  const sb = useMemo(() => createClient(), []);
+  const [mt, setMt] = useState('');
+  const [err, setErr] = useState('');
+  const [ok, setOk] = useState('');
+  const deposer = async (f: File | undefined) => {
+    if (!f) return;
+    if (f.size > 10 * 1024 * 1024 || !/^(application\/pdf|image\/(jpeg|png|webp|heic))$/.test(f.type)) return setErr('PDF ou photo, 10 Mo au plus.');
+    const chemin = `${d.id}/${crypto.randomUUID()}.${(f.name.split('.').pop() ?? 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf'}`;
+    const up = await sb.storage.from('avenir').upload(chemin, f, { contentType: f.type, upsert: false });
+    if (up.error) return setErr('Le fichier n’a pas pu être envoyé.');
+    const r = await sb.rpc('ajouter_piece_avenir', { p_id: d.id, p_nature: 'facture', p_libelle: `Facture ${d.prestataire ?? ''}`.trim().slice(0, 120), p_chemin: chemin, p_nom_fichier: f.name.slice(0, 200), p_taille: f.size, p_montant: nombre(mt) > 0 ? nombre(mt) : null });
+    if (r.error) return setErr(messageErreur(r.error));
+    setErr(''); setMt(''); setOk('Facture ajoutée aux pièces du dossier.'); recharger();
+  };
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'end' }}>
+      <label className="champ" style={{ maxWidth: 190 }}><span>Montant de la facture (€, facultatif)</span><input className="input" inputMode="decimal" value={mt} onChange={(e) => setMt(e.target.value)} /></label>
+      <label className="btn o sm">Déposer une facture reçue<input type="file" className="sr" accept="application/pdf,image/*" onChange={(e) => { deposer(e.target.files?.[0]); e.target.value = ''; }} /></label>
+      {ok && <span className="small" role="status">{ok}</span>}
       {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
     </div>
   );
