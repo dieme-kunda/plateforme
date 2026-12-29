@@ -146,11 +146,16 @@ export function ouvrirDocument(): FenetreDoc {
 }
 
 /** Remplit l'onglet ouvert (ou, s'il a été bloqué, imprime par un cadre caché). `pages` : le HTML d'une ou plusieurs pageDoc(). */
-export function ecrireDocument(f: FenetreDoc, titre: string, pages: string) {
-  const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${h(titre)}</title><style>${STYLE}</style></head><body>
+/** Le document complet (en-tête HTML, style de la maison, barre « Imprimer »), sans l'ouvrir. `style` : règles en plus. */
+export function htmlDocument(titre: string, pages: string, style = '') {
+  return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${h(titre)}</title><style>${STYLE}${style}</style></head><body>
 <div class="outils" role="toolbar" aria-label="Document"><span>${h(titre)}</span><button type="button" onclick="window.print()">Imprimer ou enregistrer en PDF</button></div>
 ${pages}</body></html>`;
+}
+
+export function ecrireDocument(f: FenetreDoc, titre: string, pages: string, style = '') {
+  const html = htmlDocument(titre, pages, style);
   if (f.w && !f.w.closed) {
     f.w.document.open(); f.w.document.write(html); f.w.document.close();
     f.w.focus();

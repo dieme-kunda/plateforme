@@ -188,7 +188,7 @@ function permis(v: VueBo, d: Droits): boolean {
     case 'pole': return !d.gouv && d.poles.length > 0;
     case 'forum': return d.peutPointer;
     case 'finances': return d.finances || d.tresorerie; // encaisser seul : la caisse et les dépôts, pas le registre
-    case 'avenir': return d.gouv || d.commission;
+    case 'avenir': return d.commission;   // avenir_documents : commission restreinte (présidence, trésorerie, membres désignés)
     case 'communication': return bureau;                 // L4 (D30) : annonces pour le secrétariat et la présidence
     case 'ecrire': return bureau;                        // L4 (A4) : envoi groupé (ecrire_aux_membres)
     case 'poles': return d.gouv;
@@ -260,6 +260,9 @@ export default function Admin() {
   const router = useRouter();
   const [moi, setMoi] = useState<R | null>(null);
   const [acces, setAcces] = useState<Acces | null>(null);
+  // avenir_documents : la base dit qui est de la commission du Fonds d'avenir (présidence, trésorerie, membres désignés)
+  const [commissionAvenir, setCommissionAvenir] = useState(false);
+  useEffect(() => { if (acces) sb.rpc('avenir_commission_liste').then(({ error }) => setCommissionAvenir(!error)); }, [acces]); // eslint-disable-line react-hooks/exhaustive-deps
   const [etat, setEtat] = useState<'?' | 'ok' | 'non'>('?');
   const [membres, setMembres] = useState<R[]>([]);
   const [membresCharges, setMembresCharges] = useState(false);
@@ -292,7 +295,9 @@ export default function Admin() {
       };
       setMoi(p); setAcces(ac);
       const entre = ac.gouvernement || ac.direction || ac.secretariat || ac.tresorerie || ac.equipe || ac.benevole || ac.intervenant || !!ac.poles?.length;
-      if (entre) setEtat('ok'); else { setEtat('non'); router.replace('/espace'); }
+      // avenir_documents : un membre désigné à la commission du Fonds d'avenir entre aussi (pour le seul écran Fonds d'avenir)
+      const commission = entre ? false : !(await sb.rpc('avenir_commission_liste')).error;
+      if (entre || commission) setEtat('ok'); else { setEtat('non'); router.replace('/espace'); }
     })();
   }, [sb, router]);
 
@@ -314,7 +319,7 @@ export default function Admin() {
       culture: poles.some((p) => p.id === 'culture' && p.fonction !== 'jeune_releve'),
       entrepreneur: poles.some((p) => p.id === 'entrepreneuriat' && p.fonction !== 'jeune_releve'),
       dirige: acces?.dirige_un_pole ?? poles.some((p) => p.fonction === 'responsable' || p.fonction === 'adjoint'),
-      commission: tresorerie || poles.some((p) => p.id === 'juridique' && (p.fonction === 'responsable' || p.fonction === 'adjoint')),
+      commission: commissionAvenir,
       // Scanner : la base (peut_pointer) tranche ; on l'ouvre au bureau, aux bénévoles et aux membres des pôles
       peutPointer: gouv || direction || secretariat || !!tresorerie || !!acces?.benevole || poles.length > 0,
       suivi: !!acces?.benevole || !!acces?.intervenant,
@@ -324,7 +329,7 @@ export default function Admin() {
       journeeBo: !accroche(ModJournee) && journee.socle === 'oui',
       listeBo: !accroche(ModListe) && journee.socle !== 'non',
     };
-  }, [acces, journee.socle]);
+  }, [acces, journee.socle, commissionAvenir]);
   const ok = useCallback((v: VueBo) => etat === 'ok' && permis(v, droits), [etat, droits]);
   const okRef = useRef(ok); okRef.current = ok;
   // Écrans de chaque groupe ouverts à la personne (sous-onglets) ; une rubrique sans écran ouvert disparaît
