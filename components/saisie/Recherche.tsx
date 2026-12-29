@@ -9,7 +9,7 @@ import { createClient } from '@/lib/supabase/client';
 import { chercherPaysListe } from '@/lib/pays';
 import { chercherClassesListe } from '@/lib/classes';
 import {
-  ChampSuggestions, chercherAdresses, chercherDepartements, chercherEcoles, chercherFormations, chercherMetiers, chercherVilles, type Suggestion,
+  ChampSuggestions, chercherAdresses, chercherDepartements, chercherEcoles, chercherEntreprises, chercherFormations, chercherMetiers, chercherVilles, type Suggestion,
 } from './Suggestions';
 import './saisie.css';
 
@@ -177,6 +177,12 @@ export function sourceDe(type: TypeRecherche, opts: { departement?: string | nul
       const vus = new Set(ref.map((r) => cle(r.valeur)));
       return [...ref.slice(0, 7), ...appris.filter((a) => !vus.has(cle(a.valeur))).slice(0, 2), ...ref.slice(7)].slice(0, 8);
     };
+    case 'structure': return async (q, s) => {
+      // d'abord ce que la famille a déjà noté et que le bureau a validé (liste qui apprend), puis les entreprises de France
+      const [appris, entreprises] = await Promise.all([chercherValeurs('structure')(q, s), chercherEntreprises(q, s).catch(() => [])]);
+      const vus = new Set(appris.map((a) => cle(a.valeur)));
+      return [...appris.slice(0, 4), ...entreprises.filter((e) => !vus.has(cle(e.valeur)))].slice(0, 8);
+    };
     case 'classe': return async (q) => liste(chercherClassesListe(q));
     case 'membre_famille': return sourceMembresFamille;
     case 'parrain': return sourceParrain;
@@ -208,7 +214,7 @@ const PLACEHOLDERS: Partial<Record<TypeRecherche, string>> = {
   ville: 'Tapez la ville ou le code postal', village: 'Tapez les premières lettres du village', pays: 'Tapez le pays',
   langue: 'Par exemple : lingala, soninké, arabe', metier: 'Par exemple : électricien, aide-soignante, commerce', ecole: 'Nom ou ville : collège Lens, lycée Jean Jaurès',
   formation: 'Par exemple : BTS MCO, licence de droit, CAP cuisine', adresse: 'Tapez le début : numéro, rue, ville',
-  bailleur: 'Par exemple : Paris Habitat, 3F', structure: 'Nom de l’entreprise, de l’école, de l’organisme', classe: 'Par exemple : CM2, 3e, BTS',
+  bailleur: 'Par exemple : Paris Habitat, 3F', structure: 'Nom de l’entreprise ou de l’organisme (3 lettres suffisent)', classe: 'Par exemple : CM2, 3e, BTS',
   membre_famille: 'Tapez son prénom', parrain: 'Tapez son prénom et son nom (3 lettres suffisent)', pays_ou_village: 'Village, ville ou région',
   variante_joola: 'Par exemple : fogny, kasa, buluf',
 };

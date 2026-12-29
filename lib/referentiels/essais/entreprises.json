@@ -1,0 +1,8 @@
+{"results":[
+ {"siren":"451321335","nom_complet":"CARREFOUR HYPERMARCHES","nom_raison_sociale":"CARREFOUR HYPERMARCHES","sigle":null,"nature_juridique":"5710","etat_administratif":"A","statut_diffusion":"O","siege":{"libelle_commune":"EVRY-COURCOURONNES","code_postal":"91000","adresse":"1 RUE DE L ESSAI 91000 EVRY-COURCOURONNES"},"matching_etablissements":[{"siret":"45132133501021","libelle_commune":"MONTREUIL","code_postal":"93100","etat_administratif":"A","est_siege":false}],"dirigeants":[{"nom":"DIRIGEANT","prenoms":"ESSAI","qualite":"Président"}]},
+ {"siren":"672050085","nom_complet":"CARREFOUR FRANCE","nature_juridique":"5710","etat_administratif":"A","statut_diffusion":"O","siege":{"libelle_commune":"MONDEVILLE","code_postal":"14120"},"matching_etablissements":[{"siret":"67205008500667","libelle_commune":"MONTREUIL","code_postal":"93100","etat_administratif":"F","est_siege":false}]},
+ {"siren":"900000001","nom_complet":"JEAN ESSAI","nature_juridique":"1000","etat_administratif":"A","statut_diffusion":"O","siege":{"libelle_commune":"MONTREUIL","code_postal":"93100"},"matching_etablissements":[]},
+ {"siren":"900000002","nom_complet":"ANCIENNE SOCIETE ESSAI","nature_juridique":"5499","etat_administratif":"C","statut_diffusion":"O","siege":{"libelle_commune":"LENS","code_postal":"62300"}},
+ {"siren":"900000003","nom_complet":"[NON-DIFFUSIBLE]","nature_juridique":"5499","etat_administratif":"A","statut_diffusion":"P","siege":{"libelle_commune":"[NON-DIFFUSIBLE]"}},
+ {"siren":"900000004","nom_complet":"MAIRIE ESSAI","nature_juridique":"7210","etat_administratif":"A","statut_diffusion":"O","siege":{"libelle_commune":"VILLENEUVE-LA-GARENNE","code_postal":"92390"}}
+],"total_results":6,"page":1,"per_page":10,"total_pages":1}

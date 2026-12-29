@@ -81,9 +81,9 @@ export function ChampSuggestions({ valeur, onChange, onChoisir, chercher, min = 
 // recherches courantes et ne leur transmet que le texte tapé. Voir app/api/referentiels/route.ts.
 
 type Source = (q: string, signal?: AbortSignal) => Promise<Suggestion[]>;
-/** Adresse, établissement scolaire, formation : peuvent concerner un enfant ou un domicile, donc envoyés dans le corps
- *  d'un POST, jamais dans une URL (journaux d'accès, caches, historique). Villes et métiers : GET, mis en cache. */
-const EN_POST = new Set(['adresse', 'etablissement', 'formation']);
+/** Adresse, établissement scolaire, formation, entreprise : peuvent concerner un enfant, un domicile ou un employeur, donc
+ *  envoyés dans le corps d'un POST, jamais dans une URL (journaux d'accès, caches, historique). Villes et métiers : GET, mis en cache. */
+const EN_POST = new Set(['adresse', 'etablissement', 'formation', 'entreprise']);
 /** Numéro tiré au hasard à l'ouverture de la page, sans lien avec la personne : il donne à chaque téléphone sa propre
  *  limite de recherches, même quand plusieurs partagent le Wi-Fi d'une salle (forum). Il change à chaque visite. */
 const APPAREIL = Math.random().toString(36).slice(2, 12);
@@ -116,6 +116,10 @@ export function chercherFormations(niveau?: string | null): Source {
   return (q, signal) => referentiel('formation', q, signal, { niveau });
 }
 
+/** Entreprises et organismes de France (API Recherche d'entreprises) : nom et commune seulement, jamais les dirigeants.
+ *  3 lettres au moins ; saisie libre toujours possible (association, employeur à l'étranger…). */
+export const chercherEntreprises: Source = (q, signal) => (q.trim().length < 3 ? Promise.resolve([]) : referentiel('entreprise', q, signal));
+
 /** Métiers (ROME 4.0, plus de 14 000 appellations) et domaines larges (« Commerce, vente… » avant les métiers précis). */
 export const chercherMetiers: Source = (q, signal) => referentiel('metier', q, signal);
 /** Même recherche pour trouver des offres : sans les situations (étudiant, retraité…), qui ne sont pas des métiers. */
@@ -135,9 +139,10 @@ export function sourcePourLibelle(label: string): Source | null {
 }
 
 /* ---------- Adresse comme un GPS ---------- */
-export type AdresseChoisie = { adresse: string; code_postal: string; ville: string; departement: string; insee: string; lat: string; lon: string };
+export type AdresseChoisie = { adresse: string; rue: string; code_postal: string; ville: string; departement: string; insee: string; lat: string; lon: string };
 
 /** Adresse : on tape le début (« 12 rue de la Ré… »), on choisit, et le code postal et la ville se remplissent.
+ *  Avec les champs « Code postal » et « Ville » (onCodePostal, onVille), le premier champ ne garde que le numéro et la rue.
  *  Tout reste modifiable à la main ; une adresse hors de France s'écrit librement. */
 export function ChampAdresse({ valeur, onChange, onChoisir, label = 'Adresse', placeholder = 'Tapez le début : numéro, rue, ville', maxLength = 200, id, invalide, codePostal, ville, onCodePostal, onVille }: {
   valeur: string; onChange: (v: string) => void; onChoisir?: (a: AdresseChoisie) => void; label?: string; placeholder?: string; maxLength?: number;
@@ -154,8 +159,9 @@ export function ChampAdresse({ valeur, onChange, onChoisir, label = 'Adresse', p
         placeholder={placeholder} maxLength={maxLength} autoComplete="street-address" invalide={invalide} decrit={`${uid}-i`}
         onChoisir={(s) => {
           const d = s.donnees ?? {};
-          const a: AdresseChoisie = { adresse: s.valeur, code_postal: d.code_postal ?? '', ville: d.ville ?? '', departement: d.departement ?? '', insee: d.insee ?? '', lat: d.lat ?? '', lon: d.lon ?? '' };
-          if (avecDetail) { onCodePostal!(a.code_postal); onVille!(a.ville); }
+          const a: AdresseChoisie = { adresse: s.valeur, rue: d.rue ?? '', code_postal: d.code_postal ?? '', ville: d.ville ?? '', departement: d.departement ?? '', insee: d.insee ?? '', lat: d.lat ?? '', lon: d.lon ?? '' };
+          // champs séparés : numéro et rue seuls dans le premier champ (le code postal et la ville ont le leur)
+          if (avecDetail) { if (a.rue) onChange(a.rue); onCodePostal!(a.code_postal); onVille!(a.ville); }
           onChoisir?.(a);
           setAnnonce(a.code_postal || a.ville ? `Code postal ${a.code_postal} et ville ${a.ville} remplis.` : '');
         }} />

@@ -13,7 +13,7 @@ import { chercherFormationsLocales, niveauDeClasse } from './formations.ts';
 // @ts-ignore
 import { chercherLieuxAfrique, REGIONS_SENEGAL } from './senegal.ts';
 // @ts-ignore
-import { lireAdresses, lireCommunes, lireEcoles, lireFormations, lireSuperieur, prefixeCP, sessionsParcoursup, urlAdresses, urlCommunes, urlEcoles, urlFormations, urlSuperieur } from './distants.ts';
+import { lireAdresses, lireCommunes, lireEcoles, lireEntreprises, lireFormations, lireSuperieur, prefixeCP, sessionsParcoursup, urlAdresses, urlCommunes, urlEcoles, urlEntreprises, urlFormations, urlSuperieur } from './distants.ts';
 // @ts-ignore
 import { composerClasse, classeDe, specialiteDe, cycleDe, CYCLES, TOUTES_CLASSES, chercherClassesListe } from '../classes.ts';
 
@@ -196,4 +196,24 @@ test('classes : nouvelles classes, anciennes valeurs toujours reconnues, 60 cara
   assert.equal(niveauDeClasse('Formation professionnelle'), 'Titre pro');
   assert.equal(niveauDeClasse('2nde professionnelle'), 'Bac pro');
   assert.equal(niveauDeClasse('Terminale (Sénégal, année du bac)'), null);
+});
+
+test('entreprises (réponse enregistrée, forme réelle de l\'API) : nom et commune seulement, jamais les dirigeants', () => {
+  const u = new URL(urlEntreprises('  carrefour   montreuil ')!);
+  assert.equal(u.host, 'recherche-entreprises.api.gouv.fr');
+  assert.equal(u.searchParams.get('q'), 'carrefour montreuil');
+  assert.equal(u.searchParams.get('minimal'), 'true');
+  assert.ok(!/dirigeant/.test(u.searchParams.get('include') ?? ''), 'les dirigeants ne sont jamais demandés');
+  assert.equal(u.searchParams.get('etat_administratif'), 'A');
+  assert.equal(urlEntreprises('ca'), null, '3 lettres au moins');
+  const r = lireEntreprises(lire('./essais/entreprises.json'));
+  assert.deepEqual(r.map((s: any) => s.titre), ['CARREFOUR HYPERMARCHES', 'CARREFOUR FRANCE', 'MAIRIE ESSAI']);
+  assert.equal(r[0].detail, 'Montreuil · Entreprise ou organisme', 'établissement ouvert qui correspond : sa commune');
+  assert.equal(r[1].detail, 'Mondeville · Entreprise ou organisme', 'établissement fermé : commune du siège');
+  assert.equal(r[2].donnees?.ville, 'Villeneuve-la-Garenne');
+  const tout = JSON.stringify(r);
+  assert.ok(!/JEAN ESSAI|DIRIGEANT|ANCIENNE|NON-DIFFUSIBLE|RUE DE L ESSAI|451321335 01021/.test(tout), 'ni entrepreneur individuel, ni dirigeant, ni fermée, ni adresse');
+  for (const s of r) assert.deepEqual(Object.keys(s.donnees ?? {}).sort(), ['source', 'ville']);
+  assert.deepEqual(lireEntreprises(null), []);
+  assert.deepEqual(lireEntreprises({ results: 'x' }), []);
 });

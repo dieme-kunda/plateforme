@@ -3,7 +3,9 @@
 //  - adresses : Géoplateforme IGN, géocodage de la Base Adresse Nationale (data.geopf.fr/geocodage), Licence Ouverte ;
 //  - écoles, collèges, lycées : Annuaire de l'Éducation nationale (data.education.gouv.fr, fr-en-annuaire-education), Licence Ouverte 2.0 ;
 //  - enseignement supérieur et formations : Cartographie des formations Parcoursup (data.enseignementsup-recherche.gouv.fr,
-//    fr-esr-cartographie_formations_parcoursup, mise à jour quotidienne), Licence Ouverte 2.0.
+//    fr-esr-cartographie_formations_parcoursup, mise à jour quotidienne), Licence Ouverte 2.0 ;
+//  - entreprises et organismes (employeur, structure) : API Recherche d'entreprises (recherche-entreprises.api.gouv.fr, DINUM,
+//    Sirene INSEE et RNE INPI), Licence Ouverte 2.0 : nom et commune seulement, jamais les dirigeants.
 // Seul le texte tapé part (avec un département quand il sert à classer) : ni nom, ni compte, ni adresse IP de la personne.
 // Les fonctions « url… » et « lire… » sont pures (testées avec des réponses enregistrées).
 // @ts-ignore — extension .ts demandée par Node pour les tests (node --test) ; Next la résout aussi
@@ -146,6 +148,44 @@ export function lireFormations(json: any, q: string): Suggestion[] {
     } });
   }
   return [...vus.values()].sort((a, b) => b.note - a.note || b.nb - a.nb).map((x) => x.s);
+}
+
+/* ------------------------------------------------------------------ Entreprises et organismes (API Recherche d'entreprises) */
+// recherche-entreprises.api.gouv.fr (DINUM, données INSEE Sirene et INPI RNE), publique, sans clé, Licence Ouverte 2.0.
+// On ne demande que le siège et les établissements qui correspondent (jamais `dirigeants`) ; on ne garde que le NOM et la COMMUNE.
+// Écartés : les entreprises fermées, les entrepreneurs individuels (nature juridique 1xxx : leur nom est celui d'une personne)
+// et les unités non diffusibles (statut_diffusion ≠ « O »).
+const API_ENTREPRISES = 'https://recherche-entreprises.api.gouv.fr/search';
+export function urlEntreprises(q: string): string | null {
+  const t = q.replace(/\s+/g, ' ').trim().slice(0, 80);
+  if (t.length < 3) return null;
+  const p = new URLSearchParams({ q: t, per_page: '10', page: '1', minimal: 'true', include: 'siege,matching_etablissements', etat_administratif: 'A' });
+  return `${API_ENTREPRISES}?${p}`;
+}
+const titreCommune = (s: string) => s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (_, a: string, b: string) => a + b.toUpperCase())
+  .replace(/\b(Sur|Sous|Les|La|Le|De|Des|Du|En|Et|Aux)\b/g, (m, _x, i: number) => (i === 0 ? m : m.toLowerCase()));
+export function lireEntreprises(json: any): Suggestion[] {
+  const vus = new Set<string>(), out: Suggestion[] = [];
+  for (const e of (json?.results ?? []) as any[]) {
+    const nom = String(e?.nom_complet ?? e?.nom_raison_sociale ?? '').replace(/\s+/g, ' ').trim();
+    if (!nom || /non[- ]diffusible/i.test(nom)) continue;
+    if (String(e?.nature_juridique ?? '').startsWith('1')) continue;              // entrepreneur individuel : nom d'une personne
+    if (e?.statut_diffusion && e.statut_diffusion !== 'O') continue;
+    if (e?.etat_administratif && e.etat_administratif !== 'A') continue;
+    // commune : un établissement ouvert qui correspond à la recherche (« carrefour montreuil »), sinon le siège
+    const etab = ((e?.matching_etablissements ?? []) as any[]).find((m) => m?.etat_administratif === 'A' && m?.libelle_commune);
+    const brut = String(etab?.libelle_commune ?? e?.siege?.libelle_commune ?? '').trim();
+    const commune = brut ? titreCommune(brut) : '';
+    const k = `${sansAccent(nom)}|${sansAccent(commune)}`;
+    if (vus.has(k)) continue;
+    vus.add(k);
+    out.push({
+      cle: `n-${e?.siren ?? k}-${sansAccent(commune)}`, titre: nom, valeur: couper(nom, 120),
+      detail: [commune, 'Entreprise ou organisme'].filter(Boolean).join(' · '),
+      donnees: { ville: commune, source: 'entreprises' },
+    });
+  }
+  return out.slice(0, 8);
 }
 
 /* ------------------------------------------------------------------ Appel avec délai */

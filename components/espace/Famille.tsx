@@ -6,7 +6,9 @@ import Famille from '@/components/famille/Famille';
 import Arbre from '@/components/famille/Arbre';
 import Repertoire from '@/components/famille/Repertoire';
 import ChoixVillage from '@/components/ChoixVillage';
-import RechercheSaisie, { noterSiHorsListe, proposerVillage, type Lieu } from '@/components/saisie/Recherche';
+import RechercheSaisie, { fonctionAbsente, noterSiHorsListe, proposerVillage, type Lieu } from '@/components/saisie/Recherche';
+import { ChampAdresse } from '@/components/saisie/Suggestions';
+import ChoixPays from '@/components/saisie/ChoixPays';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { lienAffiche, fmtDate } from '@/lib/donnees';
 import type { Aller, Lignee, R } from './base';
@@ -163,14 +165,17 @@ export function OngletOncles({ valide, aller }: { valide: boolean; aller: Aller 
 }
 
 /* ================================================================ Ma fiche : compléter ce qui ne se demande pas à l’inscription */
-function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | null; recharger: () => Promise<void>; ouvert: boolean }) {
+function CompleterMoi({ p, sexe, recharger, ouvert, adresse, setAdresse }: { p: R; sexe?: string | null; recharger: () => Promise<void>; ouvert: boolean;
+  adresse: Adresse | null | 'absente' | undefined; setAdresse: (a: Adresse | null) => void }) {
   const sb = createClient();
   const femme = sexe === 'F';
   const voirNomUsage = sexe !== 'M';
   const [f, setF] = useState({
     activite: (p.activite ?? '') as string, metier: p.metier ?? '', logement: (p.logement ?? '') as string,
     nom_usage: p.nom_usage ?? '', village2: p.village2 ?? '', village2_type: (p.village2_type ?? '') as string,
+    formation: (p.formation ?? '') as string,
   });
+  const majeur = !estMineurDate(p.date_naissance);
   const [etat, setEtat] = useState<'' | 'envoi' | 'ok'>('');
   const [err, setErr] = useState('');
   const [village2Lieu, setVillage2Lieu] = useState<{ id: number | null; lieu?: Lieu | null }>({ id: null });
@@ -186,6 +191,8 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
     };
     if (['en_activite', 'retraite', 'recherche_emploi', 'autre'].includes(f.activite)) champs.metier = f.metier.trim() || null;
     if (voirNomUsage) champs.nom_usage = f.nom_usage.trim() || null;
+    // diplôme ou formation : envoyé seulement s'il change (une base sans la colonne n'est pas gênée) ; jamais dans « Listes à enrichir »
+    if (majeur && f.formation.trim() !== (p.formation ?? '')) champs.formation = f.formation.trim() || null;
     // Village nouveau avec son lieu : proposé d'abord (la fiche le retrouve ensuite, avec son pays)
     if (v2 && !village2Lieu.id && village2Lieu.lieu && v2 !== (p.village2 ?? '')) await proposerVillage(v2, village2Lieu.lieu);
     const { error } = await sb.from('profils').update(champs).eq('id', p.id);
@@ -196,7 +203,7 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
   const voirMetier = ['en_activite', 'retraite', 'recherche_emploi', 'autre'].includes(f.activite);
   return (
     <details className="panneau es-completer-moi" open={ouvert || undefined} ref={ref} id="completer">
-      <summary><b>Compléter ma fiche</b><span>Situation, logement, village complémentaire{voirNomUsage ? ', nom d’épouse' : ''}. Tout est facultatif.</span></summary>
+      <summary><b>Compléter ma fiche</b><span>Situation, diplôme, logement, adresse postale, village complémentaire{voirNomUsage ? ', nom d’épouse' : ''}. Tout est facultatif.</span></summary>
       <div style={{ display: 'grid', gap: 20, marginTop: 14 }}>
         {voirNomUsage && (
           <Champ label={femme ? 'Mon nom d’épouse' : 'Mon nom d’épouse (pour une femme mariée)'} facultatif aide="Votre nom de naissance reste votre nom dans la maison.">
@@ -210,10 +217,16 @@ function CompleterMoi({ p, sexe, recharger, ouvert }: { p: R; sexe?: string | nu
           <Champ label={f.activite === 'retraite' ? (femme ? 'Retraitée de quel métier ?' : 'Retraité de quel métier ?') : 'Mon métier'} facultatif>
             <RechercheSaisie type="metier" label="Mon métier" valeur={f.metier} maxLength={80} onChange={(v) => maj('metier', v)} />
           </Champ>)}
+        {majeur && (
+          <Champ label="Mon diplôme ou ma formation" facultatif aide="Vu seulement par vous et par les pôles Éducation & Jeunesse et Entrepreneuriat, pour vous proposer formations, stages et offres. Jamais dans le répertoire.">
+            <RechercheSaisie type="formation" label="Mon diplôme ou ma formation" valeur={f.formation} maxLength={160} onChange={(v) => maj('formation', v)}
+              placeholder="Par exemple : CAP cuisine, BTS MCO, licence de droit" />
+          </Champ>)}
         <Champ label="Mon logement" facultatif aide="Sert au pôle Juridique & Protection des familles (assurances, succession, logement). Jamais montré aux autres membres.">
           <Tuiles petites label="Mon logement" valeur={f.logement} onChange={(v) => maj('logement', f.logement === v ? '' : v)}
             options={LOGEMENTS.map(([v, t]) => ({ v, t }))} />
         </Champ>
+        {majeur && adresse !== undefined && adresse !== 'absente' && <BlocAdressePostale adresse={adresse} onChange={setAdresse} />}
         <ChoixVillage valeur={f.village2} label="Mon village complémentaire (facultatif)" aide="Par exemple le village de votre mère. Il sert au pôle Culture & Patrimoine et au pôle Village & Développement."
           onChange={(nom, id, lieu) => { maj('village2', nom); setVillage2Lieu({ id, lieu }); }} />
         {f.village2.trim() && (
@@ -254,6 +267,11 @@ export function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lign
     if (error) { setMontrerTel(!v); return setErrTel(messageErreur(error)); }
     await recharger();
   };
+  // Adresse postale (adresse_postale.sql) : lue par sa fonction, jamais par la table ; 'absente' : base sans la fonction
+  const [adresse, setAdresse] = useState<Adresse | null | 'absente' | undefined>(undefined);
+  useEffect(() => {
+    sb.rpc('mon_adresse_postale').then(({ data, error }) => setAdresse(error ? (fonctionAbsente(error) ? 'absente' : null) : ((data as Adresse | null) ?? null)));
+  }, [sb]);
   const [langues, setLangues] = useState<Record<string, string>>({});
   const [comp, setComp] = useState<Record<string, string>>({});
   const [village, setVillage] = useState<string | null>(null);
@@ -271,8 +289,9 @@ export function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lign
     ['Mes racines', [['Lien avec la maison', lienAffiche(p.lien)], ['Village d’origine', village || p.village],
       ['Village complémentaire', p.village2 && `${p.village2}${p.village2_type ? ` (${{ maternel: 'celui de ma mère', origine: 'mon village d’origine', alliance: 'autre', autre: 'autre' }[p.village2_type as string] ?? ''})` : ''}`],
       ['Présenté par', p.parrain]]],
-    ['Ma situation', [['Aujourd’hui', ACTIVITES.find(([k]) => k === p.activite)?.[1]], ['Logement', LOGEMENTS.find(([k]) => k === p.logement)?.[1]]]],
-    ['Ce que j’apporte', [['Langues', liste(p.langues_codes, langues, p.langues)], ['Métier', p.metier], ['Compétences', liste(p.competences_codes, comp, p.competences)],
+    ['Ma situation', [['Aujourd’hui', ACTIVITES.find(([k]) => k === p.activite)?.[1]], ['Logement', LOGEMENTS.find(([k]) => k === p.logement)?.[1]],
+      ['Adresse postale', adresse && adresse !== 'absente' ? texteAdresse(adresse) : null]]],
+    ['Ce que j’apporte', [['Langues', liste(p.langues_codes, langues, p.langues)], ['Métier', p.metier], ['Diplôme ou formation', p.formation], ['Compétences', liste(p.competences_codes, comp, p.competences)],
       ['Disponibilités', liste(p.disponibilites_codes, DISPOS, p.disponibilites)], ['Je peux apporter', liste(p.apport_codes, APPORTS, p.apport)]]],
     ['Mes choix', [['Dans le répertoire des membres', estMineurDate(p.date_naissance) ? 'Non (mineur : visible de ma famille seulement)' : 'Oui, comme chaque membre adulte'], ['Photos et vidéos', oui(p.consentement_image)], ['Nouvelles par e-mail', oui(p.consentement_nouvelles)],
       ['Partage avec les pôles', p.consentement_poles_le ? `Oui, depuis le ${fmtDate(p.consentement_poles_le, { dateStyle: 'long' })}` : 'Non'],
@@ -306,7 +325,7 @@ export function Fiche({ p, lignee, recharger, completer, partage }: { p: R; lign
       </div>
       <PartagePoles p={p} recharger={recharger} miseEnAvant={!!partage} />
       <a className="btn xl" style={{ justifySelf: 'start' }} href="/bienvenue?modifier=1">Modifier ma fiche</a>
-      <CompleterMoi key={sexe ?? "?"} p={p} sexe={sexe} recharger={recharger} ouvert={completer} />
+      <CompleterMoi key={sexe ?? "?"} p={p} sexe={sexe} recharger={recharger} ouvert={completer} adresse={adresse} setAdresse={setAdresse} />
       <div className="es-fiche">
         {blocs.map(([t, lignes]) => (
           <div className="panneau" key={t}><h3>{t}</h3>
@@ -346,5 +365,84 @@ function PartagePoles({ p, recharger, miseEnAvant }: { p: R; recharger: () => Pr
       {ok && <p className="succes" role="status" style={{ margin: 0 }}>{ok}</p>}
       {err && <p className="erreur" role="alert">{err}</p>}
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Adresse postale (décision du président, 29/12) */
+// Adulte seulement. Accord explicite : case jamais pré-cochée, à recocher pour chaque modification. Retirer l'accord EFFACE l'adresse.
+// Lue et écrite par des fonctions (mon_adresse_postale, enregistrer_mon_adresse, retirer_mon_adresse) : la table est fermée à l'API.
+type Adresse = { adresse: string; complement?: string | null; code_postal?: string | null; ville: string; pays: string; accord_le?: string; modifiee_le?: string };
+const TEXTE_ACCORD_ADRESSE = 'J’accepte que Diémé Kunda garde mon adresse postale pour m’écrire par courrier. Elle n’est jamais dans le répertoire ni montrée aux autres membres. Je peux retirer mon accord à tout moment : l’adresse est alors effacée.';
+const texteAdresse = (a: Adresse) => [a.adresse, a.complement, [a.code_postal, a.ville].filter(Boolean).join(' '), a.pays && a.pays !== 'France' ? a.pays : ''].filter(Boolean).join(', ');
+const vide = (a?: Adresse | null) => ({ adresse: a?.adresse ?? '', complement: a?.complement ?? '', code_postal: a?.code_postal ?? '', ville: a?.ville ?? '', pays: a?.pays ?? 'France' });
+
+function BlocAdressePostale({ adresse, onChange }: { adresse: Adresse | null; onChange: (a: Adresse | null) => void }) {
+  const sb = createClient();
+  const [modifier, setModifier] = useState(false);
+  const [accord, setAccord] = useState(false);
+  const [f, setF] = useState(() => vide(adresse));
+  const [envoi, setEnvoi] = useState(false);
+  const [confirmer, setConfirmer] = useState(false);
+  const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  const maj = (k: keyof typeof f, v: string) => { setF((x) => ({ ...x, [k]: v })); setOk(''); setErr(''); };
+  const formulaire = !adresse || modifier;
+  const enregistrer = async () => {
+    setErr(''); setOk('');
+    if (!accord) return setErr('Cochez d’abord la case d’accord.');
+    if (!f.adresse.trim() || !f.ville.trim()) return setErr('Écrivez au moins le numéro, la rue et la ville.');
+    setEnvoi(true);
+    const { data, error } = await sb.rpc('enregistrer_mon_adresse', {
+      p_adresse: f.adresse.trim(), p_complement: f.complement.trim() || null, p_code_postal: f.code_postal.trim() || null,
+      p_ville: f.ville.trim(), p_pays: f.pays.trim() || 'France', p_accord: accord,
+    });
+    setEnvoi(false);
+    if (error) return setErr(messageErreur(error));
+    onChange(data as Adresse); setModifier(false); setAccord(false); setOk('✓ Adresse enregistrée.');
+  };
+  const retirer = async () => {
+    setErr(''); setOk(''); setEnvoi(true);
+    const { error } = await sb.rpc('retirer_mon_adresse');
+    setEnvoi(false); setConfirmer(false);
+    if (error) return setErr(messageErreur(error));
+    onChange(null); setF(vide(null)); setModifier(false); setAccord(false); setOk('C’est fait : votre adresse postale est effacée.');
+  };
+  return (
+    <fieldset className="es-adresse" style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 14, margin: 0, display: 'grid', gap: 12, minWidth: 0 }}>
+      <legend style={{ padding: '0 6px' }}><b>Mon adresse postale</b><em className="fa-facultatif"> · facultatif</em></legend>
+      <p className="small" style={{ margin: 0 }}>Seulement pour vous écrire par courrier : convocation à l’assemblée générale, reçu de don, faire-part. Seuls le gouvernement
+        de la maison (bureau et responsables de pôle), le secrétariat, la trésorerie et la personne qui traite votre demande peuvent la lire, et chaque lecture est notée. Jamais dans le répertoire ni montrée aux autres membres.</p>
+      {!formulaire && adresse && (<>
+        <p style={{ margin: 0 }}><b>{texteAdresse(adresse)}</b>{adresse.accord_le && <><br /><span className="small muted">Accord donné le {fmtDate(adresse.accord_le, { dateStyle: 'long' })}</span></>}</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn o sm" onClick={() => { setF(vide(adresse)); setModifier(true); setAccord(false); setOk(''); }}>Modifier</button>
+          {!confirmer && <button type="button" className="lien" onClick={() => setConfirmer(true)}>Retirer mon accord</button>}
+        </div>
+        {confirmer && (
+          <div role="group" aria-label="Retirer mon accord" style={{ display: 'grid', gap: 8 }}>
+            <p style={{ margin: 0 }}>Votre adresse sera effacée tout de suite. La maison ne pourra plus vous écrire par courrier.</p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="btn danger sm" disabled={envoi} onClick={retirer}>{envoi ? 'Effacement…' : 'Oui, effacer mon adresse'}</button>
+              <button type="button" className="lien" onClick={() => setConfirmer(false)}>Garder mon adresse</button>
+            </div>
+          </div>)}
+      </>)}
+      {formulaire && (<>
+        <label className="coche"><input type="checkbox" checked={accord} onChange={(e) => { setAccord(e.target.checked); setErr(''); }} />
+          <span>{TEXTE_ACCORD_ADRESSE}</span></label>
+        {accord && (<>
+          <ChampAdresse valeur={f.adresse} onChange={(v) => maj('adresse', v)} label="Numéro et rue" codePostal={f.code_postal} ville={f.ville}
+            onCodePostal={(v) => maj('code_postal', v)} onVille={(v) => maj('ville', v)} />
+          <label className="champ"><span>Complément (bâtiment, étage, chez…)</span>
+            <input className="input" maxLength={120} value={f.complement} autoComplete="address-line2" onChange={(e) => maj('complement', e.target.value)} /></label>
+          <div className="champ"><span>Pays</span><ChoixPays label="Pays de l’adresse" valeur={f.pays} onChange={(v) => maj('pays', v)} /></div>
+        </>)}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          <button type="button" className="btn sm" disabled={envoi || !accord} onClick={enregistrer}>{envoi ? 'Enregistrement…' : 'Enregistrer mon adresse'}</button>
+          {adresse && <button type="button" className="lien" onClick={() => { setModifier(false); setAccord(false); setErr(''); }}>Annuler</button>}
+        </div>
+      </>)}
+      {err && <p className="erreur" role="alert" style={{ margin: 0 }}>{err}</p>}
+      {ok && <p className="succes" role="status" style={{ margin: 0 }}>{ok}</p>}
+    </fieldset>
   );
 }

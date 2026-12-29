@@ -43,12 +43,12 @@ const besoins = besoinsDe(false);
 const age = (l: R) => (l.age != null ? `${l.age} ans` : '');
 const COLONNES_BASE: Record<string, Col[]> = {
   education: [['age', 'Âge', age], ['classe', 'Classe', (l) => l.classe ?? ''], ['etablissement', 'Établissement', (l) => l.etablissement ?? ''],
-    ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? '']],
+    ['formation', 'Diplôme ou formation', (l) => l.formation ?? ''], ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? '']],
   solidarite: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? ''], ['pays', 'Pays', (l) => l.pays ?? '']],
   juridique: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['metier', 'Métier', (l) => l.metier ?? ''],
     ['logement', 'Logement', (l) => lib(LOGEMENTS, l.logement)], ['ville', 'Ville', (l) => l.ville ?? '']],
   entrepreneuriat: [['age', 'Âge', age], ['activite', 'Situation', (l) => lib(ACTIVITES, l.activite)], ['metier', 'Métier', (l) => l.metier ?? ''],
-    ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? '']],
+    ['formation', 'Diplôme ou formation', (l) => l.formation ?? ''], ['besoins', 'Besoins', besoins], ['ville', 'Ville', (l) => l.ville ?? '']],
 };
 
 /** Colonnes d'un pôle ; le besoin de santé n'apparaît que si `voirSante` (direction Solidarité ou gouvernement). */

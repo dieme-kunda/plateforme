@@ -1,7 +1,7 @@
-// Suggestions pendant la saisie (comme un GPS) : villes, adresses, écoles et établissements, formations, métiers.
+// Suggestions pendant la saisie (comme un GPS) : villes, adresses, écoles et établissements, formations, métiers, entreprises.
 // GET  /api/referentiels?t=commune|metier&q=…   (villes et métiers : données publiques, cache partagé)
-// POST /api/referentiels  { "t": "adresse"|"etablissement"|"formation", "q": "…", "dep"?: "62", "niveau"?: "BTS" }
-//      ce qui peut concerner un enfant ou un domicile ne passe jamais dans une URL (ni journaux d'accès, ni cache partagé)
+// POST /api/referentiels  { "t": "adresse"|"etablissement"|"formation"|"entreprise", "q": "…", "dep"?: "62", "niveau"?: "BTS" }
+//      ce qui peut concerner un enfant, un domicile ou un employeur ne passe jamais dans une URL (ni journaux d'accès, ni cache partagé)
 // - Seul le texte tapé est transmis aux services publics, depuis ce serveur : jamais le nom, le compte ni l'adresse IP de la personne.
 // - Rien n'est enregistré ni journalisé. Les adresses ne vont dans aucun cache partagé ni dans la mémoire du serveur.
 // - Débit : 30 recherches par 10 secondes et par appareil (adresse réseau + numéro d'appareil tiré par la page ; au-delà : liste vide, le champ reste
@@ -14,14 +14,14 @@ import { creerChercheurMetiers, type RefMetiers } from '@/lib/referentiels/metie
 import { chercherFormationsLocales, type Niveau, FORMATIONS } from '@/lib/referentiels/formations';
 import { chercherLieuxAfrique } from '@/lib/referentiels/senegal';
 import {
-  lireAdresses, lireCommunes, lireEcoles, lireFormations, lireJson, lireSuperieur, urlAdresses, urlCommunes, urlEcoles, urlFormations, urlSuperieur,
+  lireAdresses, lireCommunes, lireEcoles, lireEntreprises, lireFormations, lireJson, lireSuperieur, urlAdresses, urlCommunes, urlEcoles, urlEntreprises, urlFormations, urlSuperieur,
 } from '@/lib/referentiels/distants';
 import { sansAccent, type Suggestion } from '@/lib/referentiels/texte';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const TYPES = ['commune', 'adresse', 'etablissement', 'formation', 'metier'] as const;
+const TYPES = ['commune', 'adresse', 'etablissement', 'formation', 'metier', 'entreprise'] as const;
 type Type = (typeof TYPES)[number];
 const chercherMetiers = creerChercheurMetiers(donneesMetiers as unknown as RefMetiers);
 const NIVEAUX = new Set(FORMATIONS.map(([, n]) => n));
@@ -99,12 +99,17 @@ async function chercher(t: Type, q: string, dep: string, niveau: Niveau | null):
       const psup = u ? await sur(lireJson(u).then((j) => lireFormations(j, q)), []) : [];
       return fusion(locales.slice(0, 4), psup.slice(0, 4), locales.slice(4)).slice(0, 8);
     }
+    case 'entreprise': {
+      // nom et commune seulement (jamais les dirigeants) ; entrepreneurs individuels écartés (nom d'une personne)
+      const u = urlEntreprises(q);
+      return u ? sur(lireJson(u).then(lireEntreprises), []) : [];
+    }
   }
 }
 
-/** Types qui peuvent concerner un enfant ou un domicile : seulement en POST (corps de requête), jamais dans une URL,
- *  donc jamais dans les journaux d'accès de l'hébergeur ni dans un cache partagé. */
-const EN_POST = new Set<Type>(['adresse', 'etablissement', 'formation']);
+/** Types qui peuvent concerner un enfant, un domicile ou un employeur : seulement en POST (corps de requête), jamais dans
+ *  une URL, donc jamais dans les journaux d'accès de l'hébergeur ni dans un cache partagé. */
+const EN_POST = new Set<Type>(['adresse', 'etablissement', 'formation', 'entreprise']);
 /** Une adresse tapée n'est gardée nulle part, même en mémoire courte (les écoles et formations, publiques, peuvent l'être). */
 const JAMAIS_GARDE = new Set<Type>(['adresse']);
 
@@ -120,7 +125,7 @@ async function repondre(req: NextRequest, p: { t?: unknown; q?: unknown; dep?: u
   const entetes = enPost ? { 'Cache-Control': 'private, no-store' } : { 'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400' };
   // un autre site ne peut pas se servir de cette route depuis le navigateur de ses visiteurs
   if (req.headers.get('sec-fetch-site') === 'cross-site') return NextResponse.json({ items: [] }, { status: 403, headers: sansCache });
-  // adresse, établissement, formation : POST seulement ; ville et métier : GET seulement
+  // adresse, établissement, formation, entreprise : POST seulement ; ville et métier : GET seulement
   if (!TYPES.includes(t) || EN_POST.has(t) !== enPost) return NextResponse.json({ items: [] }, { status: 400, headers: sansCache });
   if (q.length < 2) return NextResponse.json({ items: [] }, { headers: entetes });
 
