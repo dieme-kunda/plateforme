@@ -469,7 +469,7 @@ export function MesPaiements({ p, aller }: { p: R; aller: Aller }) {
         <section className="panneau es-action" aria-labelledby="t-activer">
           <h3 id="t-activer">{ec.bouton}</h3>
           {ec.etat === 'expiree' && <p style={{ margin: 0 }}><b>{ec.titre}.</b> Les demandes, les salons et les prix membres sont en pause. Les annonces, l’agenda, l’avocate et le numéro d’urgence restent ouverts.</p>}
-          <p style={{ margin: 0 }}>{ec.etat === 'expiree' ? 'Renouvelée aujourd’hui' : 'Elle ouvre les services et'}, elle vaut jusqu’au 31 décembre {finCarte().slice(0, 4)}. En ligne par carte bancaire, au forum du {FORUM_DATE.court} en espèces, ou auprès de la trésorerie toute l’année (espèces, chèque, virement) : un reçu numéroté à chaque fois.</p>
+          <p style={{ margin: 0 }}>{ec.etat === 'expiree' ? 'Renouvelée aujourd’hui, elle vaut' : 'Elle ouvre les services et vaut'} jusqu’au 31 décembre {finCarte().slice(0, 4)}. En ligne par carte bancaire, au forum du {FORUM_DATE.court} en espèces, ou auprès de la trésorerie toute l’année (espèces, chèque, virement) : un reçu numéroté à chaque fois.</p>
           {carteEnAttente
             ? <><p className="small" style={{ margin: 0 }}>Votre paiement en ligne est en cours de vérification (voir plus haut). Vous avez quitté la page de paiement sans payer ? Vous pouvez recommencer.</p>
               <PayerEnLigne objet="carte" libelle="Recommencer le paiement en ligne" /></>
