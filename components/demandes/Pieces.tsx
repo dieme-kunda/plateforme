@@ -22,6 +22,7 @@ import './demandes.css';
 
 import { MESSAGE_PIECE_INTERDITE, clarifierRefusPiece, pieceInterdite } from '@/lib/piecesInterdites';
 import { FILIGRANE_URL } from '@/lib/coffre';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 type R = Record<string, any>;
 
 export const NATURES: [string, string][] = [
@@ -209,7 +210,8 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           {NATURES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <label className="champ"><span>Précisez (la famille le lit)</span>
         <input className="input" value={dem.libelle} maxLength={160} onChange={(e) => setDem({ ...dem, libelle: e.target.value })} placeholder="Exemple : le dernier avis d’imposition"
-          aria-invalid={pieceInterdite(dem.libelle, { sante })} /></label>
+          aria-invalid={pieceInterdite(dem.libelle, { sante })} />
+        <AvisTexte texte={dem.libelle} equipe libre /></label>
       {pieceInterdite(dem.libelle, { sante }) && <p className="erreur" style={{ margin: 0 }}>{MESSAGE_INTERDITE}</p>}
       {!['cv', 'lettre', 'photo'].includes(dem.nature) && <small className="muted">Cette pièce ira au coffre : vous et le responsable du pôle, ou à défaut son adjoint, seulement, chaque ouverture notée.</small>}
       <span className="em-actions"><button className="btn sm" disabled={pieceInterdite(dem.libelle, { sante })}>Demander à la famille</button>
@@ -277,7 +279,8 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
                   <form className="pc-confirme" onSubmit={(e) => { e.preventDefault(); if (refaire.motif.trim()) statuer(x, 'a_refaire', refaire.motif); }}>
                     <label className="champ"><span>Ce qu’il faut refaire (la famille le lit)</span>
                       <textarea className="input" value={refaire.motif} maxLength={500} required onChange={(e) => setRefaire({ id: x.id, motif: e.target.value })}
-                        placeholder="Exemple : la photo est floue, on ne lit pas la date. Reprenez-la à la lumière du jour." /></label>
+                        placeholder="Exemple : la photo est floue, on ne lit pas la date. Reprenez-la à la lumière du jour." />
+                      <AvisTexte texte={refaire.motif} equipe libre /></label>
                     <span className="em-actions"><button className="btn sm" disabled={!refaire.motif.trim()}>Demander de refaire</button>
                       <button type="button" className="btn sm o" onClick={() => setRefaire(null)}>Annuler</button></span>
                   </form>)}

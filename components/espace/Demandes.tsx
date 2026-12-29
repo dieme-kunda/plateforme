@@ -745,7 +745,7 @@ function CeQueVousAvezEcrit({ d, modifiable, fait, messages = [] }: { d: R; modi
     <div className="panneau" style={{ display: 'grid', gap: 10 }}>
       <p className="es-lab" style={{ margin: 0 }}>Ce que vous avez écrit</p>
       {affiche ? <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{affiche}</p> : <p className="muted" style={{ margin: 0 }}>Pas de précisions.</p>}
-      {reservee && <small className="muted">Vos précisions ne sont lues que par la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint.</small>}
+      {reservee && <small className="muted">Vos précisions ne sont lues que par la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint. Elles sont effacées 30 jours après la fin de la demande.</small>}
       {!modifiable && d.statut !== 'close' && <MasquerPassage demande={d.id} messages={messages} famille fait={() => { setMaj((n) => n + 1); fait(); }} />}
       {modifiable && <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => { setObjet(String(d.objet ?? '')); setPrecisions(texteSeul); setEdition(true); }}>Modifier ma demande</button>}
       {modifiable && <small className="muted">Vous pouvez la modifier tant que personne ne l’a prise en charge.</small>}

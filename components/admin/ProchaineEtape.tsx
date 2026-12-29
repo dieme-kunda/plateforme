@@ -396,7 +396,8 @@ function NouvelleTache({ demande, pe, fait }: { demande: string; pe: PE; fait: (
       <label className="champ"><span>Type</span>
         <select className="input" value={genre} onChange={(e) => setGenre(e.target.value)}>{GENRES_INTERNES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <label className="champ"><span>Ce qu’il faut faire (pour l’équipe)</span><input className="input" value={libelle} maxLength={300} onChange={(e) => setLibelle(e.target.value)} /></label>
-      <label className="champ"><span>Ce que la famille verra (facultatif)</span><input className="input" value={libFam} maxLength={300} placeholder="Nous appelons la mairie pour vous" onChange={(e) => setLibFam(e.target.value)} /></label>
+      <label className="champ"><span>Ce que la famille verra (facultatif)</span><input className="input" value={libFam} maxLength={300} placeholder="Nous appelons la mairie pour vous" onChange={(e) => setLibFam(e.target.value)} />
+        <AvisTexte texte={`${libelle}\n${libFam}`} equipe libre /></label>
       <label className="champ"><span>Responsable</span>
         <select className="input" value={resp} onChange={(e) => setResp(e.target.value)}>{pe.membres.map((m) => <option key={m.id} value={m.id}>{m.id === moi.id ? 'Moi' : m.nom}</option>)}</select></label>
       <label className="champ"><span>Échéance</span><input className="input" type="date" value={ech} min={echeanceParDefaut(2)} onChange={(e) => setEch(e.target.value)} /></label>

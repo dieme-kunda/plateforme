@@ -135,7 +135,7 @@ export default function Coffre({ demande, cote, messages = [], apresChangement, 
   const numeros: R[] = c.numeros ?? [];
   const journal: R[] = c.journal ?? [];
   const delai = Number(c.delai_jours ?? 30);
-  const effacement = c.efface_le ? `Effacement prévu ${quand(c.efface_le)}.` : `Tout est effacé de l’application ${delai} jours après la fin de la demande.`;
+  const effacement = c.efface_le ? `Effacement prévu ${quand(c.efface_le)}.` : `Les documents, les numéros et les précisions écrites par la famille sont effacés de l’application ${delai} jours après la fin de la demande.`;
   const qui = c.referent ? `${String(c.referent).split(' ')[0]}, qui suit votre demande,` : 'la personne qui suivra votre demande';
 
   // ------------------------------------------------------------------ Famille

@@ -2,7 +2,8 @@
 // de la personne qui l'a confirmé (courrier_a_envoyer, contrôlée par la base), joint les pièces du dossier qu'elle a le
 // droit de lire, puis l'envoie par Brevo. Sans clé Brevo : le message reste en brouillon, avec un message clair.
 // coffre_pieces : une pièce du COFFRE (« coffre » : true) a déjà été contrôlée par courrier_a_envoyer (référent ou responsable, ou à défaut adjoint,
-// du pôle, engagement signé) ; elle est lue ici avec la clé de service, puis l'envoi est noté au journal (coffre_noter_envoi).
+// du pôle, engagement signé) ; elle est lue ici avec la clé de service, puis l'envoi RÉEL est noté au journal par ce serveur
+// (coffre_noter_envoi, appelable seulement avec la clé de service, et seulement pour un courrier « envoyé »).
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createClient as clientService } from '@supabase/supabase-js';
@@ -36,7 +37,8 @@ export async function POST(req: Request) {
   const pieces: { name: string; content: string }[] = [];
   let total = 0;
   const service = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const admin = service ? clientService(process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://hvgssknvcbuqqjclbzfm.supabase.co', service, { auth: { persistSession: false } }) : null;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;   // pas d'adresse de secours codée en dur
+  const admin = service && url ? clientService(url, service, { auth: { persistSession: false } }) : null;
   for (const p of (m.pieces ?? []) as (AEnvoyer['pieces'][number] & { coffre?: boolean })[]) {
     if (p.coffre && !admin) {
       await resultat({ p_ok: false, p_erreur: `La pièce « ${p.nom} » est au coffre : son envoi n’est pas encore branché sur ce serveur.` });
@@ -59,7 +61,7 @@ export async function POST(req: Request) {
   const r = await envoyerBrevo(m, pieces);
   if (r.ok) {
     await resultat({ p_ok: true, p_id_fournisseur: r.id });
-    if ((m.pieces ?? []).some((p) => (p as { coffre?: boolean }).coffre)) await sb.rpc('coffre_noter_envoi', { p_message: message });
+    if (admin && (m.pieces ?? []).some((p) => (p as { coffre?: boolean }).coffre)) await admin.rpc('coffre_noter_envoi', { p_message: message });
     return reponse({ statut: 'envoye' });
   }
   await resultat({ p_ok: false, p_erreur: r.erreur });

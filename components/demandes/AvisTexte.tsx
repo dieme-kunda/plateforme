@@ -12,8 +12,8 @@ function Extrait({ texte, passage }: { texte: string; passage: string }) {
   return <> En cause : « {i > 30 ? '…' : ''}{avant}<mark className="cf-mark">{passage}</mark>{apres}{i + passage.length + 30 < texte.length ? '…' : ''} »</>;
 }
 
-export function AvisTexte({ texte, sante, equipe }: { texte: string; sante?: boolean; equipe?: boolean }) {
-  const a = avisTexte(texte, { sante, equipe });
+export function AvisTexte({ texte, sante, equipe, libre }: { texte: string; sante?: boolean; equipe?: boolean; libre?: boolean }) {
+  const a = avisTexte(texte, { sante, equipe, libre });
   if (!a.length) return null;
   return (
     <div className="cf-avis" aria-live="polite">

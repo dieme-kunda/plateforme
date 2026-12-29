@@ -71,38 +71,75 @@ export function reperer(texte: string, ibanMaison = ''): Repere[] {
       if (ok) { out.push({ genre: 'rib', valeur: brut, brut: m[2] }); continue; }
     }
     if ((brut.length === 13 || brut.length === 15) && nirOk(brut)) { out.push({ genre: 'nir', valeur: brut, brut: m[2] }); continue; }
-    if (carteOk(brut)) out.push({ genre: 'carte', valeur: brut, brut: m[2] });
+    if (carteOk(brut)) { out.push({ genre: 'carte', valeur: brut, brut: m[2] }); continue; }
+    // (vérification 2, E1) la suite entière n'est rien : essayer les débuts qui finissent à une frontière de groupe (carte suivie
+    // de la date d'expiration ou du cryptogramme, n° de sécurité sociale suivi d'un téléphone). Même ordre que la base.
+    const bornes = new Map<number, number>();   // nombre de chiffres -> fin du groupe dans m[2]
+    let n = 0;
+    for (let i = 0; i < m[2].length; i++) {
+      if (/[0-9AB]/i.test(m[2][i])) { n++; if (i + 1 < m[2].length && new RegExp(SEP).test(m[2][i + 1])) bornes.set(n, i + 1); }
+    }
+    const essai = (l: number) => (l < brut.length && bornes.has(l) ? brut.slice(0, l) : null);
+    let trouve: Repere | null = null;
+    for (const l of [15, 13]) { const v = essai(l); if (!trouve && v && nirOk(v)) trouve = { genre: 'nir', valeur: v, brut: m[2].slice(0, bornes.get(l)) }; }
+    for (let l = 19; l >= 13 && !trouve; l--) { const v = essai(l); if (v && carteOk(v)) trouve = { genre: 'carte', valeur: v, brut: m[2].slice(0, bornes.get(l)) }; }
+    if (trouve) out.push(trouve);
   }
   return out;
 }
 
-/** Le MONTANT de la dot : un montant à côté du mot « dot » (8 mots au plus) — nombre d'au moins 3 chiffres, monnaie, ou montant
- *  en lettres. Ne comptent pas : téléphone, code postal + ville, n° de rue, n° de dossier, année, heure, date. Même règle que la
- *  base (_coffre_dot_montant). Rend le passage en cause (pour le surligner), ou null. */
+/** Le MONTANT de la dot (même règle que la base, _coffre_dot_montant) : monnaie, multiplicateur ou montant en lettres à 8 mots
+ *  au plus du mot « dot » (€, $, euros, FCFA, F, mille, million, « 50k », « 1500 balles », « cinq briques ») ; nombre nu d'au
+ *  moins 3 chiffres juste après « dot » ou annoncé par « sera / est / vaut… ». Ne comptent pas : téléphone, code postal, n° de
+ *  rue, n° de dossier, année, heure, date, numéros repérés, nombre suivi d'une unité (150 personnes, 120 km) ou précédé de
+ *  salle / appartement / porte / bus / code / n°… Rend le passage en cause (pour le surligner), ou null. */
 export function dotMontantPassage(texte: string): string | null {
   if (!/dot/i.test(texte ?? '')) return null;
-  let s = sansAccents(texte);
-  if (!/\bdot\b/.test(s)) return null;
-  s = s.replace(/\bdos-\d{4}-\d{4}\b/g, ' ').replace(/(\+|00)\d{2,3}([ .-]?\d{2,3}){3,5}/g, ' ').replace(/\b0[1-9]([ .-]?\d{2}){4}\b/g, ' ')
-    .replace(/\b\d{5}\s+(?=[a-z])/g, ' ')
+  let brut = texte;
+  for (const r of reperer(texte)) brut = brut.split(r.brut).join(' '.repeat(r.brut.length));   // IBAN, RIB… : pas des montants
+  let s = sansAccents(brut);
+  if (!/\bdots?\b/.test(s)) return null;
+  s = s.replace(/\bdos-\d{4}-\d{4}\b/g, ' ').replace(/(\+|00)\d{2,3}([ .-]?\d{1,3}){3,6}/g, ' ').replace(/\b0[1-9]([ .-]?\d{2}){4}\b/g, ' ')
+    .replace(/\b\d{5}\s+(?=[a-z])/g, ' ').replace(/\(\s*\d{5}\s*\)/g, ' ')
     .replace(/\b\d{1,4}\s*(bis|ter)?\s*,?\s*(rue|avenue|av|bd|boulevard|place|chemin|allee|impasse|route|quai|cours|square|residence|bat|batiment)\b/g, ' ')
-    .replace(/\b(19|20)\d{2}\b/g, ' ').replace(/\b\d{1,2}\s*h\s*\d{0,2}\b/g, ' ').replace(/\b\d{1,2}[/.-]\d{1,2}([/.-]\d{2,4})?\b/g, ' ')
-    .replace(/(\d)[ .](?=\d{3}\b)/g, '$1').replace(/€/g, ' € ');
-  const m = s.replace(/[^a-z0-9€]+/g, ' ').trim().split(' ');
+    .replace(/\b(19|20)\d{2}\b/g, ' ').replace(/\b\d{1,2}\s*(h|:)\s*\d{0,2}\b/g, ' ').replace(/\b\d{1,2}[/.-]\d{1,2}([/.-]\d{2,4})?\b/g, ' ')
+    .replace(/(\d) (?=\d{3}\b)/g, '$1').replace(/(\d)\.(?=\d{3}\b)/g, '$1').replace(/(\d)([a-z])/g, '$1 $2')
+    .replace(/€/g, ' € ').replace(/\$/g, ' $ ');
+  const m = s.replace(/[^a-z0-9€$]+/g, ' ').trim().split(' ');
   const NOMBRES = /^(un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingt|vingts|trente|quarante|cinquante|soixante|cent|cents)$/;
-  const dots: number[] = []; const mts: number[] = [];
-  m.forEach((w, i) => {
-    const prev = i > 0 ? m[i - 1] : '';
-    if (w === 'dot') dots.push(i);
-    if (/^\d{3,}$/.test(w) || ['€', 'euro', 'euros', 'eur', 'fcfa', 'cfa', 'xof', 'franc', 'francs', 'mille', 'milles', 'million', 'millions', 'milliard', 'milliards'].includes(w)
-      || (w === 'f' && (/^\d+$/.test(prev) || NOMBRES.test(prev) || ['mille', 'million', 'millions'].includes(prev)))
-      || ((w === 'cent' || w === 'cents') && (NOMBRES.test(prev) || /^\d+$/.test(prev)))) mts.push(i);
-  });
-  // le montant le plus proche APRÈS le mot « dot » d'abord (« une dot de 1 500 euros »), sinon avant
-  const proches = dots.flatMap((i) => mts.filter((j) => Math.abs(i - j) <= 8).map((j) => ({ j, cle: (j < i ? 100 : 0) + Math.abs(i - j) })));
-  if (!proches.length) return null;
-  const { j } = proches.sort((x, y) => x.cle - y.cle)[0];
-  return m[j] === '€' ? m.slice(Math.max(0, j - 1), j + 1).join(' ') : m[j];
+  const MONNAIES = ['€', '$', 'euro', 'euros', 'eur', 'fcfa', 'cfa', 'xof', 'franc', 'francs', 'dollar', 'dollars', 'usd', 'mille', 'milles', 'million', 'millions', 'milliard', 'milliards'];
+  const ARGOT = ['k', 'balles', 'balle', 'briques', 'brique', 'patates', 'batons'];
+  const LIENS = ['de', 'd', 'du', 'est', 'sera', 'serait', 'a', 's', 'eleve', 'elevera', 'fixee', 'fixe', 'fait', 'vaut', 'montant', 'la', 'le', 'ce', 'c', 'environ', 'egale', 'egal'];
+  const ANNONCES = ['sera', 'est', 'serait', 'vaut', 'fait', 'fera', 'montant', 'somme', 'etait'];
+  const UNITES = ['personnes', 'personne', 'invites', 'invitees', 'convives', 'gens', 'km', 'kilometres', 'metres', 'm', 'm2', 'ans', 'an', 'places', 'minutes', 'min', 'jours', 'mois', 'familles', 'enfants', 'chaises', 'tables', 'kg', 'grammes', 'litres', 'pages', 'heures', 'h', 'eme', 'e', 'er', 'ere'];
+  const PREFIXES = ['salle', 'appartement', 'appart', 'appt', 'apt', 'porte', 'bus', 'code', 'n', 'no', 'num', 'numero', 'ligne', 'chambre', 'bureau', 'etage', 'batiment', 'bat', 'lot', 'escalier', 'tram', 'metro', 'rn', 'rd', 'route', 'boite', 'bp', 'cs', 'vol', 'train', 'quai', 'voie', 'digicode', 'interphone', 'poste', 'tel', 'telephone', 'dossier', 'reference', 'ref', 'km'];
+  const dots = m.flatMap((w, i) => (w === 'dot' ? [i] : []));   // « dots » (polka dots) ne compte pas
+  if (!dots.length) return null;
+  const estNombre = (w: string) => /^\d+$/.test(w);
+  for (let i = 0; i < m.length; i++) {
+    const w = m[i], prev = i > 0 ? m[i - 1] : '', prev2 = i > 1 ? m[i - 2] : '', suiv = i + 1 < m.length ? m[i + 1] : '';
+    const fort = MONNAIES.includes(w) || (ARGOT.includes(w) && (estNombre(prev) || NOMBRES.test(prev)))
+      || (w === 'f' && (estNombre(prev) || NOMBRES.test(prev) || ['mille', 'million', 'millions'].includes(prev)))
+      || ((w === 'cent' || w === 'cents') && (NOMBRES.test(prev) || estNombre(prev)));
+    if (fort && dots.some((j) => Math.abs(i - j) <= 8)) return estNombre(prev) ? prev : (w === '€' || w === '$' ? prev || w : w);
+    if (/^\d{3,}$/.test(w) && !UNITES.includes(suiv) && !PREFIXES.includes(prev) && !(PREFIXES.includes(prev2) && ANNONCES.includes(prev))) {
+      if (dots.some((j) => j < i && i - j <= 4 && m.slice(j + 1, i).every((x) => LIENS.includes(x)))) return w;
+      if (ANNONCES.includes(prev)) return w;
+    }
+  }
+  return null;
+}
+/** Retrouve dans le texte d'origine un passage lu par les règles (« 1500 » pour « 1 500 », « 300000 » pour « 300.000 »). */
+export function retrouver(texte: string, passage: string): string {
+  if (!passage) return passage;
+  const i = (texte ?? '').indexOf(passage);
+  if (i >= 0) return passage;
+  if (/^\d+$/.test(passage)) {
+    const m = (texte ?? '').match(new RegExp(passage.split('').join('[  .\\u202f]?')));
+    if (m) return m[0];
+  }
+  const j = sansAccents(texte).indexOf(passage);
+  return j >= 0 ? texte.slice(j, j + passage.length) : passage;
 }
 export const dotMontant = (texte: string): boolean => dotMontantPassage(texte) !== null;
 
@@ -134,9 +171,7 @@ export function passageEnCause(texte: string): string | null {
   const c = reperer(texte).find((r) => r.genre === 'carte');
   if (c) return c.brut;
   const d = dotMontantPassage(texte);
-  if (!d) return null;
-  const i = sansAccents(texte).indexOf(d);   // retrouvé tel quel dans le texte d'origine, sinon le montant lu (« 1500 »)
-  return i >= 0 ? texte.slice(i, i + d.length) : d;
+  return d ? retrouver(texte, d) : null;   // retrouvé dans le texte d'origine (« 1 500 » pour « 1500 »)
 }
 /** Un numéro qui semble coupé (début d'IBAN ou longue suite de chiffres non reconnue) : on conseille de l'écrire en entier. */
 export function numeroIncomplet(texte: string): boolean {
@@ -153,18 +188,23 @@ export function texteRefuse(texte: string): string | null {
 
 export type Avis = { ton: 'info' | 'err'; texte: string; passage?: string | null };
 
-/** Avertissements doux sous une zone de saisie. `sante` : la demande est déjà au pôle Solidarité (confidentielle). */
-export function avisTexte(texte: string, opts: { sante?: boolean; equipe?: boolean } = {}): Avis[] {
+export const MESSAGE_NUMERO_LIBRE = 'Un numéro de compte ou de sécurité sociale ne s’écrit pas ici : il sera refusé. Joignez plutôt la pièce (RIB, attestation) au coffre de la demande.';
+
+/** Avertissements doux sous une zone de saisie. `sante` : la demande est déjà au pôle Solidarité (confidentielle).
+ *  `libre` : texte libre de l'équipe ou d'un partenaire (mot de l'avocate, compte rendu, motif « à refaire », courrier
+ *  extérieur, tâche…) où la base REFUSE aussi les numéros de compte et de sécurité sociale (_coffre_garde_libre). */
+export function avisTexte(texte: string, opts: { sante?: boolean; equipe?: boolean; libre?: boolean } = {}): Avis[] {
   if (!texte || texte.trim().length < 6) return [];
   const r = reperer(texte);
   const a: Avis[] = [];
   const carte = r.find((x) => x.genre === 'carte');
   if (carte) a.push({ ton: 'err', texte: MESSAGE_CARTE, passage: carte.brut });
   const dot = dotMontantPassage(texte);
-  if (dot) { const i = sansAccents(texte).indexOf(dot); a.push({ ton: 'err', texte: MESSAGE_DOT, passage: i >= 0 ? texte.slice(i, i + dot.length) : dot }); }
+  if (dot) a.push({ ton: 'err', texte: MESSAGE_DOT, passage: retrouver(texte, dot) });
   if (!opts.equipe && numeroIncomplet(texte)) a.push({ ton: 'info', texte: 'Si c’est un numéro de compte ou de sécurité sociale, écrivez-le en entier dans un seul message : il sera alors protégé dans le coffre.' });
   const protege = r.filter((x) => x.genre !== 'carte');
-  if (protege.length) {
+  if (protege.length && opts.libre) a.push({ ton: 'err', texte: MESSAGE_NUMERO_LIBRE, passage: protege[0].brut });
+  else if (protege.length) {
     const quoi = protege.some((x) => x.genre === 'nir') ? (protege.some((x) => x.genre !== 'nir') ? 'Ces numéros seront protégés' : 'Ce numéro de sécurité sociale sera protégé')
       : 'Ce numéro de compte sera protégé';
     a.push({ ton: 'info', texte: opts.equipe
@@ -174,7 +214,7 @@ export function avisTexte(texte: string, opts: { sante?: boolean; equipe?: boole
   if (!opts.sante && !opts.equipe && detailSante(texte)) {
     a.push({ ton: 'info', texte: 'Pas besoin de détail de santé ici : dites seulement ce dont vous avez besoin. Pour parler santé, faites une demande « Santé, présence » : seul le pôle Solidarité la lit.' });
   }
-  if (opts.equipe && questionInterdite(texte)) {
+  if ((opts.equipe || opts.libre) && questionInterdite(texte)) {
     const q = sansAccents(texte).match(/religions?|nationalites?|mots? de passe|code pin|code secret|code confidentiel|code d.acces|cryptogramme/);
     a.push({ ton: 'err', texte: MESSAGE_QUESTION, passage: q ? texte.slice(q.index!, q.index! + q[0].length) : null });
   }

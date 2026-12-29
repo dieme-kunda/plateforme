@@ -3,6 +3,7 @@
  *  Elle accepte, propose un créneau, oriente vers un confrère ou clôt. Aucune pièce, aucun récit d'affaire ici. */
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import { confirmer } from '@/components/Confirmer';
 import { toast } from '@/components/Toast';
 import { messageErreur } from '@/components/famille/commun';
@@ -57,7 +58,8 @@ function CarteDemande({ d, recharger }: { d: DemandeAvocat; recharger: () => voi
           <label className="champ"><span>{ouvert === 'orienter' ? 'Vers qui orientez-vous la famille ?' : 'Un mot pour la famille (facultatif)'}</span>
             <textarea className="input" maxLength={600} value={message} onChange={(e) => setMessage(e.target.value)}
               placeholder={ouvert === 'orienter' ? 'Exemple : l’autre partie est aussi de la famille, je vous oriente vers un confrère.' : d.type === 'contrat' ? 'Exemple : envoyez-moi le contrat par e-mail à mon cabinet.' : 'Exemple : je vous appelle mardi.'} />
-            <small>Ce mot est lu par la famille dans son espace. N’y écrivez rien de l’affaire.</small></label>
+            <small>Ce mot est lu par la famille dans son espace. N’y écrivez rien de l’affaire.</small>
+            <AvisTexte texte={message} equipe libre /></label>
           <button className="btn" disabled={envoi} onClick={valider}>{envoi ? 'Envoi…' : 'Envoyer'}</button>
         </div>)}
       </>)}

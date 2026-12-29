@@ -4,6 +4,7 @@
 // La base contrôle tout (accord de la famille, RIB, n° de sécu, mot de passe, santé hors Solidarité, pièces du dossier).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { AvisTexte } from '@/components/demandes/AvisTexte';
 import { Feuille, Ico, sansAccent } from '@/components/admin/outils';
 import { toast } from '@/components/Toast';
 import { TYPES_CONTACT, TYPES_SANTE, erreurCourrier, libType, taille, type Contact, type FilCourrier } from './commun';
@@ -142,7 +143,8 @@ export default function EcrireService({ fil, ouverte, fermer, fait, prenom, depa
               <input type="text" value={objet} onChange={(e) => setObjet(e.target.value)} placeholder="Dossier de prime d’activité" maxLength={200} aria-describedby="cr-objet-aide" /></div>
             <small id="cr-objet-aide">Le numéro {fil.numero} reste en tête de l’objet. La réponse revient à l’adresse propre du dossier : {fil.sante ? 'la direction de Solidarité la confirme dans « Courrier à trier » (dossier de santé).' : 'elle se range toute seule dans ce dossier.'}</small></label>
           <label className="cr-champ"><span>Message</span><textarea value={corps} onChange={(e) => setCorps(e.target.value)} maxLength={8000} />
-            <small>Jamais de RIB, de numéro de sécurité sociale ni de mot de passe : la maison refuse l’envoi.</small></label>
+            <small>Jamais de RIB, de numéro de sécurité sociale, de numéro de carte, de montant de dot ni de mot de passe : la maison refuse l’envoi. Joignez plutôt la pièce du coffre.</small>
+            <AvisTexte texte={`${objet}\n${corps}`} equipe libre /></label>
           <fieldset className="cr-champ" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="cr-lab" style={{ marginBottom: 6 }}>Pièces du dossier à joindre</legend>
             {fil.pieces_dossier.length ? <div className="cr-choix">{fil.pieces_dossier.map((p) => (
