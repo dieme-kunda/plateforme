@@ -550,7 +550,7 @@ export function MesPaiements({ p, aller }: { p: R; aller: Aller }) {
               <li key={x.numero} className={x.sens === 'remboursement' ? 'remb' : undefined}>
                 <span className="es-releve-jour">{fmtDate(x.le, { day: 'numeric', month: 'short' })}</span>
                 <span className="es-releve-txt"><b>{x.pour} · {periodeRecu(x) ?? OBJETS_PAIEMENT[x.objet] ?? x.objet}</b>
-                  <small>Reçu {x.numero} · <a className="lien" href={`/api/recu?n=${encodeURIComponent(x.numero)}`} download={`recu-${x.numero}.pdf`} aria-label={`Télécharger le reçu ${x.numero} en PDF`}>PDF</a></small></span>
+                  <small>Reçu {x.numero}{x.rembourse ? ' · remboursé' : ''} · <a className="lien" href={`/api/recu?n=${encodeURIComponent(x.numero)}`} download={`recu-${x.numero}.pdf`} aria-label={`Télécharger le reçu ${x.numero} en PDF`}>PDF</a></small></span>
                 <span className="es-releve-mt">{eur(Number(x.montant))}</span>
               </li>))}
           </ul>

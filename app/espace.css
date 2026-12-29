@@ -611,8 +611,8 @@ main.pc { min-height: 100dvh; background: radial-gradient(90% 60% at 50% 0%, #2f
 .es-statut-tete b { font: 700 clamp(28px, 6vw, 36px)/1.1 var(--f-titre); color: #FFF9EC; }
 .es-statut-lignes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 .es-statut-lignes li { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid rgba(226, 199, 166, .25); font-size: var(--t-texte); }
-.es-statut-lignes span { color: #d9d3c9; }
-.es-statut-lignes b { font: 600 var(--t-texte) var(--f-texte); text-align: right; }
+.es-statut-lignes span { color: #d9d3c9; flex: 0 0 auto; white-space: nowrap; word-break: normal; overflow-wrap: normal; hyphens: none; }
+.es-statut-lignes b { font: 600 var(--t-texte) var(--f-texte); text-align: right; min-width: 0; overflow-wrap: break-word; }
 .es-action { display: grid; gap: 10px; border-left: 6px solid var(--bronze); }
 
 .es-pourquoi { background: linear-gradient(135deg, #FFF3DC, #F7E6C8); border: 1px solid #E8D2AE; border-radius: var(--r-carte); padding: 22px; }
