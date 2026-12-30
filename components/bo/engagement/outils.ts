@@ -2,6 +2,7 @@
 // export CSV, documents imprimables (attestation, convention, lettre de mission, relevé, rapport). Aucun calcul de droit
 // ni de chiffre : les nombres viennent tous de la base (bo1_socle.sql), l'écran ne fait que les mettre en page.
 import type { Jour } from '@/lib/bo/types';
+import { celluleSure } from '@/lib/csvSur';
 
 const FUSEAU = 'Europe/Paris';
 
@@ -59,7 +60,8 @@ export const lireMontant = (s: string): number | null => {
 
 // ---------------------------------------------------------------- CSV (tableur français : « ; », BOM, virgule décimale)
 const champCsv = (v: unknown) => {
-  const s = v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+  // tresorerie (E8) : formules neutralisées (=, +, -, @, tabulation, retour chariot en tête de cellule)
+  const s = v == null ? '' : typeof v === 'number' ? String(v).replace('.', ',') : celluleSure(v);
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 export const csv = (lignes: unknown[][]) => '\uFEFF' + lignes.map((l) => l.map(champCsv).join(';')).join('\r\n');

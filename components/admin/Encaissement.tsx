@@ -4,7 +4,7 @@
 // carnet hors ligne (sans réseau, la ligne est gardée avec la référence du carnet papier), « Caisse du jour »,
 // confirmation avant un 2e encaissement identique (indice dk_doublon renvoyé par la base, lot L4).
 import { telComposer } from '@/lib/telephone';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { FORMULES, OBJETS_PAIEMENT, fmtDate } from '@/lib/donnees';
 import { toast } from '@/components/Toast';
@@ -14,9 +14,10 @@ import { ageDe, peutEtreSenior, useAgeSenior } from '@/lib/remise';
 import { Feuille, Ico, correspond, erreurReseau, etatCarte, eur, exporterCsv, initiales, messageErreur, nomDe, copier, vibrer, useAdmin, type R } from './outils';
 import { CLE_REFUS, envoyerCarnet, lireCarnet, lireLS, ecrireLS, noterAuCarnet, useCarnet, useReglagesCaisse, type Article } from './forumOutils';
 import { evenementParDefaut, useEvenements } from './Forum';
+import { encaisserEnUnGeste } from './finances/encaissementLot';
 
 type Ligne = { objet: 'carte' | 'cotisation_mensuelle' | 'cotisation_senior' | 'don' | 'service'; montant: number; numero?: string; libelle?: string };
-type Recu = { nom: string; lignes: Ligne[]; moyen: string; le: string; telephone?: string; parSansCompte?: boolean; carnet?: string };
+type Recu = { nom: string; lignes: Ligne[]; moyen: string; le: string; telephone?: string; parSansCompte?: boolean; carnet?: string; aJour?: string | null };
 type Moyen = 'especes' | 'cheque' | 'virement' | 'carte_bancaire';
 
 // Recherche d'un membre (nom, téléphone, numéro, ville, village). Sans la liste des membres (chargé de mission
@@ -155,9 +156,33 @@ export function FeuilleEncaissement({ ouverte, membreDepart, fermer }: { ouverte
     return { p_profil: sansCompte ? null : membre!.id, p_objet: l.objet, p_montant: l.montant, p_moyen: moyen, p_note: sansCompte ? payeur.trim() : null, p_reference: ref || null,
       ...(!sansCompte && parAutre && payePar && l.objet !== 'don' && l.objet !== 'service' ? { p_paye_par: payePar.id } : {}) };
   };
+  const cleGeste = useRef<string | undefined>(undefined);
+  // N1 : un autre geste (autre membre, autres lignes, autre moyen, nouvelle ouverture) = une nouvelle clé
+  useEffect(() => { cleGeste.current = undefined; }, [ouverte, membre?.id, lignes.length, total, moyen, reference, payePar?.id]);
   const valider = async () => {
     if (!pret) return;
     setEnvoi(true); setErr('');
+    // tresorerie (P20-4) : tout le geste en une fois (tout ou rien) ; sans encaisser_lot en base, ligne par ligne comme avant.
+    // La clé du geste reste la même tant que le geste n'a pas abouti (nouvel essai après une coupure : aucun reçu en double).
+    if (!cleGeste.current) cleGeste.current = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : undefined;
+    try {
+      const ref1 = moyen !== 'especes' ? reference.trim() : '';
+      const g = await encaisserEnUnGeste(sb, { profil: sansCompte ? null : membre!.id, lignes, moyen, note: sansCompte ? payeur.trim() : null,
+        reference: ref1 || null, payePar: !sansCompte && parAutre && payePar ? payePar.id : null, cle: cleGeste.current });
+      if (g.fait) {
+        cleGeste.current = undefined;
+        vibrer(60);
+        setRecu({ nom: sansCompte ? payeur.trim() : `${nomDe(membre)}${parAutre && payePar ? ` (réglé par ${nomDe(payePar)})` : ''}`, lignes: lignes.map((l, i) => ({ ...l, numero: g.numeros[i] })),
+          moyen, le: new Date().toISOString(), telephone: membre?.telephone, parSansCompte: sansCompte, aJour: cotis ? g.aJour : null });
+        setEnvoi(false); rechargerMembres(); return;
+      }
+      if (g.annule) { cleGeste.current = undefined; setEnvoi(false); setErr('Rien n’a été encaissé.'); return; }
+      if (!g.absente) { if ((g.erreur as { hint?: string } | undefined)?.hint === 'dk_geste_autre') cleGeste.current = undefined; throw g.erreur; }
+    } catch (e) {
+      setEnvoi(false);
+      if (erreurReseau(e)) { setHorsLigne(true); return; }
+      setErr(messageErreur(e)); return;
+    }
     const faits: Ligne[] = [];
     try {
       for (const l of lignes) {
@@ -356,6 +381,7 @@ export function EcranRecu({ recu, avertissement, parQui, fermer, encore }: { rec
           <li><span>Moyen</span><b>{libMoyen(recu.moyen)}</b></li>
           <li><span>Encaissé par</span><b>{parQui}</b></li>
           <li><span>Le</span><b>{fmtDate(recu.le, { dateStyle: 'medium', timeStyle: 'short' })}</b></li>
+          {recu.aJour && <li><span>Cotisation à jour jusqu’au</span><b>{fmtDate(recu.aJour, { dateStyle: 'long' })}</b></li>}
         </ul>
         {numeros.length > 1 && <p className="small">Reçus : {numeros.join(', ')}</p>}
         {avertissement && <p className="erreur" role="alert">{avertissement}</p>}

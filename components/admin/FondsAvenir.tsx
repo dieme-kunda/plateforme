@@ -705,8 +705,43 @@ function Tresorerie() {
         <button className="btn o sm" onClick={rapport}>Rapport à l’AG (sans nom)</button>
       </div>
       <p className="small" style={{ margin: 0 }}>{t.note}</p>
+      <DonsAuFonds />
       {e.length > 0 && <table className="av-table"><thead><tr><th>Date</th><th>Pièce</th><th>Débit</th><th>Crédit</th><th>Montant</th></tr></thead>
         <tbody>{e.slice(-12).map((x, i) => <tr key={i}><td>{x.date}</td><td>{x.piece}</td><td>{x.debit}</td><td>{x.credit}</td><td>{euros(x.montant)}</td></tr>)}</tbody></table>}
+    </section>
+  );
+}
+
+/** tresorerie : affecter un don manuel (espèces, chèque, virement) au Fonds d'avenir (affecter_don_avenir). Trésorerie et présidence
+ *  seulement (voit_finances) ; les dons en ligne hors cagnotte vont d'office au fonds. */
+function DonsAuFonds() {
+  const sb = useMemo(() => createClient(), []);
+  const { finances } = useAdmin();
+  const [l, setL] = useState<R[] | null>(null);
+  const [err, setErr] = useState('');
+  const [envoi, setEnvoi] = useState('');
+  const charger = useCallback(() => { sb.rpc('dons_affectables_avenir').then(({ data, error }) => { if (error) setErr(error.code === 'PGRST202' ? '' : messageErreur(error)); else setL((data as R[]) ?? []); }); }, [sb]);
+  useEffect(() => { if (finances) charger(); }, [finances, charger]);
+  if (!finances || (!l && !err)) return null;
+  const basculer = async (x: R) => {
+    setEnvoi(x.id);
+    const { error } = await sb.rpc('affecter_don_avenir', { p_paiement: x.id, p_oui: !x.affecte });
+    setEnvoi('');
+    if (error) { setErr(messageErreur(error)); return; }
+    charger();
+  };
+  const manuels = (l ?? []).filter((x) => !x.automatique && Number(x.rembourse) < Number(x.montant));
+  return (
+    <section className="ad-pile" aria-labelledby="t-dons-fonds">
+      <h3 id="t-dons-fonds" style={{ margin: 0 }}>Dons manuels affectés au fonds</h3>
+      <p className="small" style={{ margin: 0 }}>Un don reçu en espèces, par chèque ou par virement pour le Fonds d’avenir compte à 100 % au fonds (hors réserve) une fois affecté ici. Les dons en ligne hors cagnotte y vont d’office.</p>
+      {err && <p className="erreur" role="alert">{err}</p>}
+      {!manuels.length ? <p className="muted" style={{ margin: 0 }}>Aucun don manuel sur les douze derniers mois.</p> : (
+        <table className="av-table"><thead><tr><th>Reçu</th><th>Date</th><th>Donateur</th><th>Montant</th><th>Au fonds</th></tr></thead>
+          <tbody>{manuels.map((x) => (
+            <tr key={x.id}><td>{x.numero_recu}</td><td>{fmtDate(x.le, { dateStyle: 'short' })}</td><td>{x.donateur}</td><td>{euros(x.montant)}</td>
+              <td><label className="coche"><input type="checkbox" checked={!!x.affecte} disabled={envoi === x.id} onChange={() => basculer(x)} /><span>{x.affecte ? 'Affecté' : 'Affecter'}</span></label></td></tr>))}
+          </tbody></table>)}
     </section>
   );
 }

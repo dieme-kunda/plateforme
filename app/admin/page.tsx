@@ -414,7 +414,9 @@ export default function Admin() {
   const active = barre.some((r) => r.cle === rub.k) ? (rub.k as CleRubrique) : undefined;
   // Pastilles : ce qui attend dans chaque écran (lu dans « À traiter »)
   const nbType = (...t: string[]) => (lignesAT ?? []).filter((l) => t.includes(l.type)).length;
-  const PASTILLE: Partial<Record<VueBo, number>> = { villages: nbType('village'), 'a-revoir': nbType('a_revoir'), mots: nbType('mot_joola'), avenir: nbType('avenir_depose', 'avenir_vote') };
+  const PASTILLE: Partial<Record<VueBo, number>> = { villages: nbType('village'), 'a-revoir': nbType('a_revoir'), mots: nbType('mot_joola'), avenir: nbType('avenir_depose', 'avenir_vote'),
+    // tresorerie : argent à valider, payé deux fois, dépôts en retard, paiements en ligne à suivre
+    finances: nbType('argent_a_valider', 'paiement_double', 'especes_a_deposer', 'paiements_en_ligne') };
   const recherche = ok('dossier') && vue !== 'forum';
   const raccourcis: [Vue, string, string][] = rubriques.filter((r) => barre.some((b) => b.cle === r.k) && r.k !== 'journee').map((r) => [r.sous[0] as Vue, r.l, r.i]);
   // Téléphone : Journée · Demandes · Personnes · Scanner (accueil et scan) · Plus (maquette 04b)
@@ -444,7 +446,7 @@ export default function Admin() {
       <div className={`ad${vue === 'forum' ? ' ad-mode-forum' : ''}`}>
         <aside className="ad-cote" aria-label="Navigation du back-office">
           <Link className="ad-marque" href="/"><img src="/img/monogramme-96.webp" alt="" /><span><b>Diémé Kunda</b><em>{titreRole}</em></span></Link>
-          <BarreRubriques rubriques={barre} active={active} ouvrir={ouvrirRubrique} comptes={{ journee: nbAT }} />
+          <BarreRubriques rubriques={barre} active={active} ouvrir={ouvrirRubrique} comptes={{ journee: nbAT, finances: PASTILLE.finances }} />
           <div className="ad-cote-bas">
             <MenuPersonne id={moi!.id} prenom={moi!.prenom} nom={moi!.nom} role={titreRole} entrees={entreesMenu} />
           </div>
@@ -531,7 +533,7 @@ export default function Admin() {
         {vue === 'forum' && ok('forum') && <Forum evDepart={param} fermer={() => aller('journee')} />}
 
         {vue !== 'forum' && (
-          <BarreBasse rubriques={barre} active={activeBas} ouvrir={ouvrirBas} comptes={{ journee: nbAT }} scanner={scanner}
+          <BarreBasse rubriques={barre} active={activeBas} ouvrir={ouvrirBas} comptes={{ journee: nbAT, finances: PASTILLE.finances }} scanner={scanner}
             plusOuvert={plus} ouvrirPlus={() => setPlus(true)} plusActif={!activeBas || !BAS_TELEPHONE.includes(activeBas)} />
         )}
 
