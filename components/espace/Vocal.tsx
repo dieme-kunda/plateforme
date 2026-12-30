@@ -3,13 +3,16 @@
  * Messages vocaux (lot L14), « comme WhatsApp » :
  * - bouton micro à droite de la saisie : maintenir appuyé (relâcher = aperçu, glisser à gauche = annuler) ou toucher
  *   pour commencer puis toucher pour arrêter ; corbeille ; 3 minutes au plus ; réécoute avant d'envoyer ;
- * - MediaRecorder : webm/opus (Chrome, Android, Firefox, ordinateur), mp4/aac (iPhone et Mac Safari) ; si le navigateur
- *   ne sait pas enregistrer, le micro n'apparaît pas ; la permission n'est demandée qu'au premier appui ;
+ * - MediaRecorder : MP4/AAC quand le navigateur sait (iPhone, Mac, Chrome récent), sinon WebM/Opus (Chrome, Firefox)
+ *   converti en MP3 dans le téléphone avant l'envoi (30/12 : l'iPhone ne lit pas le WebM) ; voir lib/vocal.ts ;
+ *   si le navigateur ne sait pas enregistrer, le micro n'apparaît pas ; la permission n'est demandée qu'au premier appui ;
  * - bulle de lecture : lecture/pause, barre de progression (déplaçable au doigt ou au clavier), durée ;
  *   la lecture reprend où on s'était arrêté, un seul vocal joue à la fois.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { duree, dureeLue, lienSigne } from './messagerie';
+import { choisirFormat, doitConvertir, formatReel, messageLecture, type FormatAudio } from '@/lib/vocal';
+import { ErreurVocal, sourceVocal, urlSilence, versMp3, webkitIci, type SourceVocal } from './vocalNavigateur';
 
 export const VOCAL_MAX_MS = 180_000;
 export const VOCAL_MAX_OCTETS = 5 * 1024 * 1024;
@@ -27,22 +30,19 @@ export const Ic = ({ n, className }: { n: string; className?: string }) =>
   <svg viewBox="0 0 24 24" aria-hidden="true" className={className ? `ic ${className}` : 'ic'} dangerouslySetInnerHTML={{ __html: ICI[n] ?? '' }} />;
 
 /* ---------------------------------------------------------------- Format d'enregistrement de ce navigateur */
-export type FormatAudio = { mime: string; type: string; ext: string };
+export type { FormatAudio };
 export function formatEnregistrement(): FormatAudio | null {
   if (typeof window === 'undefined' || typeof (window as any).MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) return null;
   const MR = (window as any).MediaRecorder;
-  const essais: [string, string, string][] = [
-    ['audio/webm;codecs=opus', 'audio/webm', 'webm'], ['audio/webm', 'audio/webm', 'webm'],
-    ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'm4a'], ['audio/mp4', 'audio/mp4', 'm4a'], ['audio/aac', 'audio/aac', 'aac'],
-    ['audio/ogg;codecs=opus', 'audio/ogg', 'ogg'],
-  ];
-  for (const [mime, type, ext] of essais) { try { if (MR.isTypeSupported?.(mime)) return { mime, type, ext }; } catch { /* suivant */ } }
-  return null;
+  return choisirFormat((m) => !!MR.isTypeSupported?.(m), webkitIci());
 }
 
 /* ---------------------------------------------------------------- Enregistreur */
 export type EtatEnreg = 'repos' | 'demande' | 'enreg' | 'apercu';
-export type Enregistrement = { blob: Blob; ms: number; format: FormatAudio; url: string };
+/** Ce qui part vraiment : MP3 si l'enregistrement a été converti, sinon l'original ; `secours` = l'original, envoyé si la
+ *  base refuse encore le MP3 (SQL 20261230_vocaux_mp3 pas passé). */
+export type VocalPret = { blob: Blob; type: string; ext: string; ms: number; secours?: { blob: Blob; type: string; ext: string } };
+export type Enregistrement = { blob: Blob; ms: number; format: FormatAudio; url: string; final: Promise<VocalPret> };
 export function useEnregistreur() {
   const [etat, setEtat] = useState<EtatEnreg>('repos');
   const [ms, setMs] = useState(0);
@@ -89,8 +89,16 @@ export function useEnregistreur() {
       const duree = Date.now() - debut.current;
       couper(); rec.current = null;
       if (annule.current || !morceaux.current.length) { setEtat('repos'); setMs(0); return; }
-      const blob = new Blob(morceaux.current, { type: format.type });
-      setResultat({ blob, ms: Math.min(duree, VOCAL_MAX_MS), format, url: URL.createObjectURL(blob) });
+      const reel = String(r.mimeType || format.mime);
+      const fr = formatReel(reel, format);
+      const blob = new Blob(morceaux.current, { type: fr.type });
+      const ms = Math.min(duree, VOCAL_MAX_MS);
+      const original = { blob, type: fr.type, ext: fr.ext, ms };
+      // Conversion pendant la réécoute : d'ordinaire finie avant que l'on touche « Envoyer »
+      const final: Promise<VocalPret> = doitConvertir(reel, webkitIci())
+        ? versMp3(blob).then((m) => (m ? { blob: m.blob, type: 'audio/mpeg', ext: 'mp3', ms: Math.min(m.ms || ms, VOCAL_MAX_MS), secours: original } : original), () => original)
+        : Promise.resolve(original);
+      setResultat({ blob, ms, format, url: URL.createObjectURL(blob), final });
       setEtat('apercu');
     };
     rec.current = r; debut.current = Date.now(); setMs(0);
@@ -138,14 +146,19 @@ function barres(cle: string, n = 30) {
 export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }: {
   id: string; chemin?: string | null; urlLocale?: string | null; ms?: number | null; auteur?: string; moi?: boolean; compact?: boolean;
 }) {
+  // L'élément audio est toujours là, sans source tant qu'on n'a pas touché ▶ (rien n'est chargé pour rien) ; sa source est
+  // posée à la main : 1) silence joué DANS le geste (l'iPhone refuse une lecture lancée après une attente réseau),
+  // 2) fichier téléchargé une fois (format reconnu, converti en WAV si l'appareil ne sait pas le lire), 3) lecture.
   const audio = useRef<HTMLAudioElement>(null);
-  const [url, setUrl] = useState<string | null>(urlLocale ?? null);
+  const source = useRef<SourceVocal | null>(urlLocale ? { url: urlLocale, type: '', conteneur: 'inconnu', converti: false, ext: '' } : null);
+  const posee = useRef<string | null>(null);         // URL posée sur l'élément (hors silence)
+  const silence = useRef(false);
   const [joue, setJoue] = useState(false);
   const [pos, setPos] = useState(positions.get(id) ?? 0);       // secondes
   const [dur, setDur] = useState((ms ?? 0) / 1000);
   const [err, setErr] = useState('');
+  const [telecharger, setTelecharger] = useState(false);
   const [charge, setCharge] = useState(false);
-  const voulu = useRef(false);
   const hauteurs = useMemo(() => barres(id), [id]);
 
   useEffect(() => {   // un seul vocal à la fois
@@ -153,34 +166,63 @@ export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }
     addEventListener('dk:vocal-lecture', autre);
     return () => removeEventListener('dk:vocal-lecture', autre);
   }, [id]);
-  useEffect(() => () => { const a = audio.current; if (a && !urlLocale) positions.set(id, a.currentTime); }, [id, urlLocale]);
+  useEffect(() => () => { const a = audio.current; if (a && !urlLocale && posee.current) positions.set(id, a.currentTime); }, [id, urlLocale]);
+
+  const echec = (raison: 'geste' | 'format' | 'reseau' | 'absent') => {
+    setCharge(false); setErr(messageLecture(raison)); setTelecharger(raison === 'format' && !!(chemin || source.current));
+  };
+  const lancer = async (a: HTMLAudioElement, s: SourceVocal) => {
+    silence.current = false;
+    if (posee.current !== s.url) { posee.current = s.url; a.src = s.url; a.load(); }
+    dispatchEvent(new CustomEvent('dk:vocal-lecture', { detail: id }));
+    try { await a.play(); setCharge(false); }
+    catch (e: any) {
+      const n = String(e?.name || '');
+      if (n === 'AbortError') return;                                   // remplacé par une autre lecture
+      if (n === 'NotAllowedError') { echec('geste'); return; }           // l'appareil veut un nouvel appui : la source est prête
+      await secours(a);
+    }
+  };
+  // Format refusé par l'appareil : on décode et on rejoue en WAV (une fois) ; sinon message + « Télécharger »
+  const secours = async (a: HTMLAudioElement) => {
+    const s = source.current;
+    if (!s || s.converti || !chemin) { echec('format'); return; }
+    try {
+      setCharge(true);
+      const w = await sourceVocal(`vocaux/${chemin}`, () => lienSigne('vocaux', chemin), true);
+      source.current = w; await lancer(a, w);
+    } catch (e) { echec(e instanceof ErreurVocal ? e.raison : 'format'); }
+  };
 
   const basculer = async () => {
-    const a = audio.current;
-    if (joue && a) { a.pause(); return; }
-    setErr('');
-    if (!url) {
-      if (!chemin) return;
-      setCharge(true);
-      const u = await lienSigne('vocaux', chemin);
-      setCharge(false);
-      if (!u) { setErr('Ce message vocal n’est plus disponible.'); return; }
-      voulu.current = true; setUrl(u); return;      // la lecture part quand l'élément audio a la source
-    }
-    dispatchEvent(new CustomEvent('dk:vocal-lecture', { detail: id }));
-    a?.play().catch(() => setErr('Ce téléphone ne sait pas lire ce message vocal. Mettez à jour le navigateur, ou écoutez-le sur un autre appareil.'));
-  };
-  useEffect(() => {
-    if (!url || !voulu.current) return;
-    voulu.current = false;
     const a = audio.current; if (!a) return;
-    dispatchEvent(new CustomEvent('dk:vocal-lecture', { detail: id }));
-    a.play().catch(() => setErr('Ce téléphone ne sait pas lire ce message vocal. Mettez à jour le navigateur, ou écoutez-le sur un autre appareil.'));
-  }, [url, id]);
+    if (joue) { a.pause(); return; }
+    setErr(''); setTelecharger(false);
+    if (source.current) { await lancer(a, source.current); return; }
+    if (!chemin) return;
+    // 1) dans le geste : l'élément est « autorisé » à jouer (iPhone, iPad, Safari du Mac)
+    silence.current = true; posee.current = null;
+    try { a.src = urlSilence(); const p = a.play(); if (p) p.catch(() => {}); } catch { /* rien */ }
+    setCharge(true);
+    try {
+      const s = await sourceVocal(`vocaux/${chemin}`, () => lienSigne('vocaux', chemin));
+      source.current = s;
+      await lancer(a, s);
+    } catch (e) { silence.current = false; echec(e instanceof ErreurVocal ? e.raison : 'reseau'); }
+  };
+  const recuperer = async () => {   // « Télécharger » : le fichier tel qu'envoyé (blob déjà là, sinon lien de téléchargement)
+    const s = source.current;
+    if (s && !s.converti && s.url.startsWith('blob:')) {
+      const l = document.createElement('a'); l.href = s.url; l.download = `message-vocal.${s.ext || 'audio'}`; l.click(); return;
+    }
+    if (!chemin) return;
+    const u = await lienSigne('vocaux', chemin, `message-vocal.${chemin.split('.').pop()}`);
+    if (u) location.assign(u); else echec('absent');
+  };
 
   const total = dur || (ms ?? 0) / 1000 || 1;
   const part = Math.min(1, pos / total);
-  const deplacer = (v: number) => { setPos(v); positions.set(id, v); if (audio.current && url) audio.current.currentTime = v; };
+  const deplacer = (v: number) => { setPos(v); positions.set(id, v); if (audio.current && posee.current && !silence.current) audio.current.currentTime = v; };
   const lib = `${moi ? 'Votre message vocal' : `Message vocal${auteur ? ` de ${auteur}` : ''}`}, ${dureeLue(ms ?? total * 1000)}`;
   return (
     <div className={`voc-lecteur${compact ? ' compact' : ''}${joue ? ' joue' : ''}`}>
@@ -196,26 +238,30 @@ export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }
           aria-valuetext={`${duree(pos * 1000)} sur ${duree(total * 1000)}`} />
       </span>
       <span className="voc-duree" aria-hidden="true">{duree((joue || pos > 0 ? (pos > 0 ? pos : 0) : total) * 1000)}</span>
-      {url && <audio ref={audio} src={url} preload="metadata"
-        onLoadedMetadata={(e) => { const a = e.currentTarget; if (Number.isFinite(a.duration) && a.duration > 0) setDur(a.duration); const p = positions.get(id); if (p && p < (a.duration || Infinity) - 0.3) a.currentTime = p; }}
-        onTimeUpdate={(e) => { const t = e.currentTarget.currentTime; setPos(t); if (!urlLocale) positions.set(id, t); }}
-        onPlay={() => setJoue(true)} onPause={() => setJoue(false)}
-        onEnded={() => { setJoue(false); setPos(0); positions.delete(id); }}
-        onError={() => { if (url) setErr('Ce téléphone ne sait pas lire ce message vocal. Mettez à jour le navigateur, ou écoutez-le sur un autre appareil.'); }} />}
-      {err && <span className="voc-err" role="alert">{err}</span>}
+      <audio ref={audio} preload="none"
+        onLoadedMetadata={(e) => { if (silence.current) return; const a = e.currentTarget; if (Number.isFinite(a.duration) && a.duration > 0) setDur(a.duration); const p = positions.get(id); if (p && p < (Number.isFinite(a.duration) ? a.duration : total) - 0.3) a.currentTime = p; }}
+        onTimeUpdate={(e) => { if (silence.current) return; const t = e.currentTarget.currentTime; setPos(t); if (!urlLocale) positions.set(id, t); }}
+        onPlay={() => { if (!silence.current) setJoue(true); }} onPause={() => setJoue(false)}
+        onEnded={() => { if (silence.current) return; setJoue(false); setPos(0); positions.delete(id); }}
+        onError={(e) => { if (silence.current || !posee.current) return; const a = e.currentTarget; setJoue(false); secours(a); }} />
+      {err && <span className="voc-err" role="alert">{err}
+        {telecharger && <> <button type="button" className="lien voc-telecharger" onClick={recuperer}>Télécharger le vocal</button></>}</span>}
     </div>
   );
 }
 
 /* ---------------------------------------------------------------- Aperçu avant envoi */
-export function ApercuVocal({ enr, annuler, envoyer }: { enr: Enregistrement; annuler: () => void; envoyer: () => void }) {
+export function ApercuVocal({ enr, annuler, envoyer }: { enr: Enregistrement; annuler: () => void; envoyer: (v: VocalPret) => void }) {
+  const [attente, setAttente] = useState(false);
   const trop = enr.blob.size > VOCAL_MAX_OCTETS;
+  const partir = async () => { if (attente) return; setAttente(true); envoyer(await enr.final); };
   return (
     <div className="voc-apercu" role="group" aria-label="Réécouter avant d’envoyer">
       <button type="button" className="voc-corbeille" onClick={annuler} aria-label="Supprimer ce message vocal"><Ic n="corbeille" /></button>
       <LecteurVocal id={`apercu-${enr.url}`} urlLocale={enr.url} ms={enr.ms} moi compact />
       {trop ? <span className="voc-err" role="alert">Trop long pour être envoyé (5 Mo au plus) : enregistrez un message plus court.</span>
-        : <button type="button" className="msg-envoyer" onClick={envoyer} aria-label={`Envoyer le message vocal de ${dureeLue(enr.ms)}`}><Ic n="envoyer" /></button>}
+        : <button type="button" className="msg-envoyer" onClick={partir} aria-busy={attente || undefined}
+            aria-label={attente ? 'Préparation du message vocal…' : `Envoyer le message vocal de ${dureeLue(enr.ms)}`}><Ic n="envoyer" /></button>}
     </div>
   );
 }
