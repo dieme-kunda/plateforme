@@ -25,7 +25,8 @@ import { type Aller, initialesDe, Picto, type R, teinteDe } from './base';
 import { BandeauCarte } from './Paiements';
 import BoutonCarte from '@/components/carte/BoutonCarte';
 import { bucketDe, presenceLisible, type Presence, useAccuses, useEcrit, usePresences, useReglagesMessagerie, uuid, type EtatCoche } from './messagerie';
-import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur } from './Vocal';
+import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur, type VocalPret } from './Vocal';
+import { marquerMp3Refuse } from './vocalNavigateur';
 import { ApercuPiece, type Brouillon, MediasConversation, MenuPieces, PieceBulle, preparer, VuePiece } from './Pieces';
 import { TexteLie } from './TexteLie';
 import { recompterNotifications } from '@/components/Notifications';
@@ -47,7 +48,11 @@ type Msg = R & { etat?: 'envoi' | 'erreur'; erreur?: string; _spec?: Envoi; _loc
 type Envoi = { genre: 'vocal' | 'photo' | 'video' | 'document'; blob: Blob; type: string; ext: string; ms?: number; largeur?: number; hauteur?: number;
   nom?: string; mini?: Blob | null; legende?: string; local: string; localMini?: string | null;
   /** Lot M : chemin du fichier choisi au premier essai et gardé pour « Réessayer » (le même fichier, jamais un second) */
-  base?: string };
+  base?: string;
+  /** Vocal converti en MP3 : l'enregistrement d'origine, déposé à la place si la base refuse encore le MP3 */
+  secours?: { blob: Blob; type: string; ext: string };
+  /** Le MP3 a été refusé et l'original est essayé : s'il passe, c'est la base qui refuse le MP3 (et pas une limite) */
+  mp3Refuse?: boolean };
 
 const MOTIFS: [string, string][] = [
   ['blessant', 'Blessant ou insultant'], ['faux', 'Faux ou trompeur'], ['prive', 'Dévoile la vie privée de quelqu’un'],
@@ -469,7 +474,15 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
     const bucket = bucketDe(x.genre);
     const base = x.base;
     const chemin = `${base}.${x.ext}`;
-    const { error: e1 } = await sb.storage.from(bucket).upload(chemin, x.blob, { contentType: x.type, upsert: false });
+    let { error: e1 } = await sb.storage.from(bucket).upload(chemin, x.blob, { contentType: x.type, upsert: false });
+    if (e1 && !dejaDepose(e1) && x.secours && !/Failed to fetch|NetworkError|network|fetch failed/i.test(String(e1.message ?? ''))) {
+      // MP3 refusé : l'enregistrement d'origine est essayé à la place. S'il passe, la base n'accepte pas encore le MP3
+      // (SQL pas passé) : les suivants partent directement en original. S'il est refusé aussi (limite de 40 fichiers,
+      // session expirée…), la conversion reste active.
+      Object.assign(x, x.secours); x.secours = undefined; x.mp3Refuse = true;
+      return envoyerPiece(x, id);
+    }
+    if (!e1 && x.mp3Refuse) marquerMp3Refuse();
     if (e1 && !dejaDepose(e1)) { echec(/exceeded|too large|413/i.test(e1.message) ? 'Fichier trop lourd pour être envoyé.' : 'Le fichier n’est pas parti : la connexion a dû couper. Touchez « Réessayer ».'); return; }
     let mini: string | null = null;
     if (x.genre === 'video' && x.mini) {
@@ -509,9 +522,10 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
       legende, local: b.url, localMini: b.mini ? URL.createObjectURL(b.mini) : null });
     champ.current?.focus();
   };
-  const envoyerVocal = () => {
+  const envoyerVocal = (v: VocalPret) => {
     const r = vocal.resultat; vocal.vider(); if (!r) return;
-    envoyerPiece({ genre: 'vocal', blob: r.blob, type: r.format.type, ext: r.format.ext, ms: Math.max(1000, r.ms), local: r.url });
+    // v : MP3 si l'enregistrement WebM a été converti (lisible sur iPhone), sinon l'original (AAC de l'iPhone, du Mac…)
+    envoyerPiece({ genre: 'vocal', blob: v.blob, type: v.type, ext: v.ext, ms: Math.max(1000, v.ms), local: r.url, secours: v.secours });
   };
 
   /* -------- Micro : maintenir (relâcher = aperçu, glisser à gauche = annuler) ou toucher pour commencer et pour finir */

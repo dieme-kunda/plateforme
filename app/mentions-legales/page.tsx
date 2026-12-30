@@ -82,6 +82,7 @@ export default function MentionsLegales() {
       <h2>Sur votre téléphone</h2>
       <p>Le site n’utilise ni publicité ni pistage. Il garde seulement ce qui est nécessaire pour que vous restiez connecté, la taille du texte choisie,
         et une copie de votre carte pour qu’elle s’ouvre même sans réseau.</p>
+      <p>Les messages vocaux sont convertis en MP3 sur votre téléphone par lamejs, portage de l’encodeur LAME (<a href="https://lame.sourceforge.net" target="_blank" rel="noopener noreferrer">lame.sourceforge.net</a>), sous licence LGPL-3.0 : <a href="/vocal/LICENCE-LAME.txt">licence</a>, <a href="/vocal/LGPL-3.0.txt">LGPL-3.0</a>, <a href="/vocal/GPL-3.0.txt">GPL-3.0</a>.</p>
     </div></CadreSite>
   );
 }
