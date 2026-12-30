@@ -11,6 +11,7 @@ import Coffre, { MasquerPassage } from '@/components/demandes/Coffre';
 import { AvisTexte } from '@/components/demandes/AvisTexte';
 import SuiviParcours from '@/components/demandes/SuiviParcours';
 import SuiviCourrierFamille from '@/components/courrier/SuiviCourrierFamille';
+import AppelsFamille from '@/components/deuil/AppelsFamille';
 import CoinEmploi from '@/components/emploi/CoinEmploi';
 import { deposerPiece, estRechercheEmploi, libType, typeSelonAge } from '@/components/emploi/commun';
 import { ACCORD_SANTE, COLONNES_GUIDE, demandeUrgence, guidePour, lireGuide, memeMotif, motifsDuService, pairesReponses, piecesDuMotif, questionDuBlocRecherche, questionEnDouble, questionVisible, reponsesLisibles, type Guide, type Valeurs } from '@/components/guides/guides';
@@ -951,6 +952,7 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
       </div>
       {d.sante && <div className="es-conf"><Picto n="cadenas" />{deuil ? 'Seul le pôle Solidarité lit votre demande. Rien n’est annoncé aux membres sans votre accord.' : 'Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.'}</div>}
       {deuil && OUVERTE(d.statut) && <p style={{ margin: 0 }}>Si personne ne vous a encore rappelé, appelez le <a href={URGENCE_TEL}>{URGENCE}</a>, même la nuit.</p>}
+      {deuil && <AppelsFamille demande={d.id} />}
       {suivi && OUVERTE(d.statut) && !socle.bandeau && <BandeauSuivi s={suivi} statut={d.statut} qa={qa} />}
       {/* Refonte (D) : l'espace de la famille (rien si la base n'a pas le socle ou si la demande n'a pas de démarches) */}
       <EspaceDemande demande={d.id} ouverte={OUVERTE(d.statut)} sante={!!d.sante} mineur={estMineurDate(p.date_naissance)} ecrire={ecrire} surSocle={setSocle} repli={null} />

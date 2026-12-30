@@ -63,6 +63,28 @@ export const jourFr = (iso?: string | null) => {
 };
 export const quandFr = (x: R) => x.quand || [x.jour ? (x.jour_fin && x.jour_fin > x.jour ? `du ${jourFr(x.jour)} au ${jourFr(x.jour_fin)}` : `le ${jourFr(x.jour)}`) : '', x.heure ? `à ${String(x.heure).replace(':00', ' h').replace(':', ' h ')}` : '', x.horaires].filter(Boolean).join(', ');
 
+/* ------------------------------------------------------------------ Heures (lot « deuil ») */
+/** Fuseaux proposés pour une date de deuil saisie à l'heure du lieu (la base refuse un fuseau inconnu). */
+export const FUSEAUX: [string, string][] = [
+  ['Europe/Paris', 'Heure de Paris'], ['Africa/Dakar', 'Heure du Sénégal (Dakar, Ziguinchor)'], ['Africa/Banjul', 'Heure de Gambie'],
+  ['Africa/Bissau', 'Heure de Guinée-Bissau'], ['Africa/Bamako', 'Heure du Mali'], ['Africa/Conakry', 'Heure de Guinée'],
+];
+const tzSur = (tz?: string | null) => { try { Intl.DateTimeFormat('fr-FR', { timeZone: tz || 'Europe/Paris' }); return tz || 'Europe/Paris'; } catch { return 'Europe/Paris'; } };
+/** « 21 h » ou « 21 h 05 » à l'heure du fuseau donné. */
+export const heureFr = (iso: string | Date, tz?: string | null) => {
+  const [h, m] = new Date(iso).toLocaleTimeString('fr-FR', { timeZone: tzSur(tz), hour: '2-digit', minute: '2-digit', hour12: false }).split(':');
+  return `${Number(h)} h${m === '00' ? '' : ` ${m}`}`;
+};
+/** « jeudi 31 décembre à 21 h (20 h chez la famille) » : toujours la date en toutes lettres, l'heure de Paris, et l'heure du lieu de la famille si elle est ailleurs. */
+export const momentFr = (iso?: string | null, tzAutre?: string | null, chez = 'chez la famille') => {
+  if (!iso) return '';
+  const jour = new Date(iso).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }).replace(/^(\S+) 1 /, '$1 1er ');
+  const p = heureFr(iso, 'Europe/Paris');
+  const z = tzSur(tzAutre);
+  const a = z !== 'Europe/Paris' ? heureFr(iso, z) : p;
+  return `${jour} à ${p}${a !== p ? ` (heure de Paris, ${a} ${chez})` : ''}`;
+};
+
 /* ------------------------------------------------------------------ Textes du récit */
 export type Bloc = { p?: string; liste?: [string, string][]; numerote?: boolean };
 export type Section = { k: string; titre: string; blocs: Bloc[] };

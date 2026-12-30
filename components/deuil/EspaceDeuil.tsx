@@ -74,7 +74,7 @@ function AvisDeuil({ id, retour }: { id: string; retour: () => void }) {
           <ul className="dl-e-dates">
             {dates.map((x) => (
               <li key={x.id}>
-                <div><b>{x.libelle}</b><span>{quandFr(x)}</span>{(x.lieu || x.adresse) && <span>{[x.lieu, x.adresse].filter(Boolean).join(', ')}</span>}
+                <div><b>{x.libelle}</b><span>{quandFr(x)}</span>{x.heures && /\(/.test(x.heures) && <small>Soit {x.heures}</small>}{(x.lieu || x.adresse) && <span>{[x.lieu, x.adresse].filter(Boolean).join(', ')}</span>}
                   <small>{x.presents ? `${x.presents} personne${x.presents > 1 ? 's' : ''} ${x.presents > 1 ? 'ont' : 'a'} dit venir` : 'Personne n’a encore répondu'}</small>
                   {Array.isArray(x.noms) && x.noms.length > 0 && <small>Seront présents : {x.noms.join(', ')}</small>}</div>
                 {data.peut_repondre && (x.moi_present

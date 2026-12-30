@@ -209,7 +209,7 @@ function permis(v: VueBo, d: Droits): boolean {
     case 'courrier': return d.dirige;
     case 'courrier-service': return d.direction || d.gouv;
     // L5 : dossiers de deuil (accompagnant et direction Solidarité ; trésorerie pour les caisses) ; la base tranche
-    case 'deuil': return d.poles.some((p) => p.id === 'solidarite' && p.fonction !== 'jeune_releve') || d.finances;
+    case 'deuil': return d.poles.some((p) => p.id === 'solidarite' && p.fonction !== 'jeune_releve') || d.finances || !!d.direction; // (deuil) la présidence, titulaire de la permanence décès : le suivi (deuil_suivi), jamais le dossier
     default: return false;
   }
 }
