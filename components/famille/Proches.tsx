@@ -20,6 +20,7 @@ import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, initiales, message
 import { AvisDoublon, chercherDoublons, joli, signalerChangementFamille, useChangementFamille, type Doublon } from './Doublons';
 import { Avatar, ChoixPhoto } from './Photo';
 import MiniFromager from './MiniFromager';
+import { de } from '@/lib/elision';
 
 /* ---------- Types renvoyés par fiche_proche() ---------- */
 export type Desaccord = {
@@ -225,7 +226,7 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
 
       {/* ---------- 1. Qui ? ---------- */}
       {etape === 1 && (<>
-        <h3 className="pr-q">Qui ajoutez-vous{moiMeme ? '' : ` à la famille de ${qui}`} ?</h3>
+        <h3 className="pr-q">Qui ajoutez-vous{moiMeme ? '' : ` à la famille ${de(qui)}`} ?</h3>
         <div className={errs.lien ? 'fa-en-erreur' : undefined}>
           <Tuiles petites label="Qui ajoutez-vous ?" valeur={choix.lien} options={options}
             onChange={(v) => { setChoix({ lien: v, depuis: v === 'neveu' || v === 'petit' ? null : depuis, avec: null }); setErrs({}); }} />
@@ -347,7 +348,7 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
     </div>
   );
   if (!dansFeuille) return corps;
-  return <Feuille titre={moiMeme ? 'Ajouter un proche' : `Ajouter à la famille de ${qui}`} fermer={onFermer}>{corps}</Feuille>;
+  return <Feuille titre={moiMeme ? 'Ajouter un proche' : `Ajouter à la famille ${de(qui)}`} fermer={onFermer}>{corps}</Feuille>;
 }
 
 /* =====================================================================

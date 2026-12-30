@@ -12,6 +12,7 @@ import { useEtatCarte } from '@/lib/carte';
 import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
 import { DEPARTEMENTS_IDF, PICTOS, Puces, estMineurDate, messageErreur, nomDepartement, sbClient, useRefs } from './commun';
 import { emailsVisibles } from '@/lib/bo/api';
+import { de, que } from '@/lib/elision';
 
 type Membre = { id: string; prenom: string | null; nom: string | null; ville: string | null; departement: string | null; village: string | null; metier: string | null; competences: string[] | null; langues: string[] | null; precisions: string | null;
   cote_mere?: string | null; village2?: string | null; telephone?: string | null; personne_id?: string | null; photo?: string | null; fromager?: boolean };
@@ -23,11 +24,16 @@ function lienWhatsapp(t: string, pays?: string | null) {
   return telWhatsapp(t, pays);   // jamais un wa.me sans indicatif : un ancien numéro est lu dans le pays du membre, sinon en France
 }
 
+/** Vague 6 : le répertoire garde la recherche, les filtres, la liste et la position au retour d'une fiche
+ *  (et quand on revient d'une conversation ouverte par « Écrire »), le temps de la visite. */
+const memo = { pays: '', q: '', dept: '', langue: '', competence: '', ville: '', village: { nom: '', id: null as number | null }, liste: [] as Membre[], fin: false, defil: 0 };
+
 export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte: boolean; ouvrirPersonne?: { id: string; nom: string } | null }) {
   const carte = useEtatCarte();
   const [ouverte, setOuverteBrut] = useState<Membre | null>(null);
   const fichePoussee = useRef(false);
   const setOuverte = useCallback((m: Membre | null) => {
+    if (m) memo.defil = window.scrollY;
     setOuverteBrut(m);
     if (m && !fichePoussee.current && !location.hash.startsWith('#repertoire/fiche')) { history.pushState(null, '', '#repertoire/fiche'); fichePoussee.current = true; }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -36,16 +42,27 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
   const sb = sbClient();
   const refs = useRefs();
   const [moi, setMoi] = useState<{ id: string; visible_annuaire: boolean; date_naissance: string | null; village?: string | null; village2?: string | null } | null>(null);
-  const [q, setQ] = useState('');
-  const [dept, setDept] = useState('');
-  const [langue, setLangue] = useState('');
-  const [competence, setCompetence] = useState('');
-  const [ville, setVille] = useState('');
-  const [village, setVillage] = useState<{ nom: string; id: number | null }>({ nom: '', id: null });
+  const [q, setQ] = useState(memo.q);
+  const [dept, setDept] = useState(memo.dept);
+  const [pays, setPays] = useState(memo.pays);   // vague 5 : « France », « hors_france » ou un pays
+  const [langue, setLangue] = useState(memo.langue);
+  const [competence, setCompetence] = useState(memo.competence);
+  const [ville, setVille] = useState(memo.ville);
+  const [village, setVillage] = useState<{ nom: string; id: number | null }>(memo.village);
   const [ouvert, setOuvert] = useState('');
-  const [villeSaisie, setVilleSaisie] = useState('');
-  const [liste, setListe] = useState<Membre[]>([]);
-  const [fin, setFin] = useState(false);
+  const [villeSaisie, setVilleSaisie] = useState(memo.ville);
+  const [liste, setListe] = useState<Membre[]>(memo.liste);
+  const [fin, setFin] = useState(memo.fin);
+  useEffect(() => { Object.assign(memo, { pays, q, dept, langue, competence, ville, village, liste, fin }); }, [pays, q, dept, langue, competence, ville, village, liste, fin]);
+  // Retour de la fiche (ou dans l'onglet) : la liste reprend là où on l'avait laissée
+  const premierRendu = useRef(true);
+  useEffect(() => {
+    if (ouverte) return;
+    if (premierRendu.current && !memo.defil) { premierRendu.current = false; return; }
+    premierRendu.current = false;
+    const y = memo.defil;
+    if (y) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })));
+  }, [ouverte]);
   const [chargement, setChargement] = useState(false);
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
@@ -64,13 +81,14 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
     const { data, error } = await sb.rpc('repertoire', {
       p_recherche: q.trim() || null, p_ville: ville.trim() || null, p_departement: dept || null, p_village_id: village.id,
       p_competence: competence || null, p_langue: langue || null, p_limite: PAGE, p_decalage: decalage,
+      ...(pays ? { p_pays: pays } : {}),
     });
     if (n !== tour.current) return;
     setChargement(false);
     if (error) return setErr(messageErreur(error));
     const r = (data ?? []) as Membre[];
     setListe((l) => decalage ? [...l, ...r] : r); setFin(r.length < PAGE);
-  }, [sb, q, ville, dept, village.id, competence, langue]);
+  }, [sb, q, ville, dept, village.id, competence, langue, pays]);
   useEffect(() => { if (!actif) return; const t = setTimeout(() => chercher(0), 300); return () => clearTimeout(t); }, [actif, chercher]);
 
   const apparaitre = async () => {
@@ -102,7 +120,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
     dejaOuvert.current = ouvrirPersonne.id;
     trouver(ouvrirPersonne.id, ouvrirPersonne.nom);
   }, [actif, ouvrirPersonne, trouver]);
-  const effacer = () => { setQ(''); setDept(''); setLangue(''); setCompetence(''); setVille(''); setVillage({ nom: '', id: null }); };
+  const effacer = () => { setPays(''); setQ(''); setDept(''); setLangue(''); setCompetence(''); setVille(''); setVillage({ nom: '', id: null }); };
 
   if (!porteCarte) return (
     <div className="panneau fa-vide">{PICTOS.carte}
@@ -114,7 +132,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
     <div className="panneau fa-vide">{PICTOS.maison}<p style={{ margin: 0 }}>Le répertoire est réservé aux membres majeurs. Vos parents peuvent vous aider à retrouver un membre de la famille.</p></div>);
   if (!moi) return <p className="muted">Chargement du répertoire…</p>;
 
-  const filtres = [dept, langue, competence, ville, village.id].filter(Boolean).length;
+  const filtres = [dept, langue, competence, ville, village.id, pays].filter(Boolean).length;
   const categories = [...new Set(refs.competences.map((c) => c.categorie))];
 
   // La fiche s'ouvre comme une page (le bouton Retour du téléphone ramène à la liste)
@@ -131,7 +149,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
     <button key={k} type="button" className="filtre" aria-expanded={ouvert === k} onClick={() => setOuvert(ouvert === k ? '' : k)}>{l}<Picto n="bas" /></button>);
   // Compte en phrase : « 12 membres dans le Val-de-Marne »
   const n = liste.length;
-  const ou = [ville && `à ${ville}`, dept && `dans le département ${nomDept}`, village.id && `liés à ${village.nom}`, competence && `(${libComp})`, langue && `qui parlent ${libLangue}`].filter(Boolean).join(' ');
+  const ou = [pays && (pays === 'hors_france' ? 'hors de France' : pays === 'Sénégal' ? 'au Sénégal' : `en ${pays}`), ville && `à ${ville}`, dept && `dans le département ${nomDept}`, village.id && `liés à ${village.nom}`, competence && `(${libComp})`, langue && `qui parlent ${libLangue}`].filter(Boolean).join(' ');
   const compte = chargement && !n ? 'Recherche…' : `${n}${fin ? '' : ' ou plus'} membre${n > 1 ? 's' : ''}${ou ? ` ${ou}` : ''}${q ? ` pour « ${q} »` : ''}`;
   // Groupes par initiale du nom de famille (lettres collantes, comme les contacts du téléphone)
   const groupes: [string, Membre[]][] = [];
@@ -153,12 +171,17 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
         <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Nom, prénom, métier…" /></label>
 
       <div className="filtres" role="group" aria-label="Filtres">
+        {filtre('pays', 'Pays', pays === 'hors_france' ? 'Hors de France' : pays, () => setPays(''))}
         {filtre('dept', 'Département', nomDept, () => setDept(''))}
         {filtre('village', 'Village', village.id ? village.nom : '', () => setVillage({ nom: '', id: null }))}
         {filtre('ville', 'Ville', ville, () => setVille(''))}
         {filtre('competence', 'Métier', libComp, () => setCompetence(''))}
         {filtre('langue', 'Langue', libLangue ? `Parle ${libLangue}` : '', () => setLangue(''))}
       </div>
+      {ouvert === 'pays' && (
+        <div className="fa-filtre panneau"><span>Pays</span>
+          <Puces multiple={false} label="Pays" valeur={pays} onChange={(v: string) => { setPays(v); if (v) setOuvert(''); }}
+            options={[['France', 'France'], ['hors_france', 'Hors de France'], ['Sénégal', 'Sénégal'], ['Gambie', 'Gambie'], ['Espagne', 'Espagne']]} /></div>)}
       {ouvert === 'dept' && (
         <div className="fa-filtre panneau"><span>Département</span>
           <Puces multiple={false} label="Département" valeur={DEPARTEMENTS_IDF.some(([c]) => c === dept) ? dept : ''} onChange={(v: string) => { setDept(v); if (v) setOuvert(''); }}
@@ -212,7 +235,7 @@ export default function Repertoire({ porteCarte, ouvrirPersonne }: { porteCarte:
                   const nom = [m.prenom, m.nom].filter(Boolean).join(' ');
                   return (
                     <li className="membre" key={m.id}>
-                      <button type="button" className="membre-ouvrir" onClick={() => setOuverte(m)} aria-label={`Fiche de ${nom}`}>
+                      <button type="button" className="membre-ouvrir" onClick={() => setOuverte(m)} aria-label={`Fiche ${de(nom)}`}>
                         <AvatarV9 id={m.personne_id ?? m.id} prenom={m.prenom} nom={m.nom} photo={m.photo} />
                         <span className="membre-txt"><span className="nom">{nom}</span>
                           <span className="ligne2" title={[m.ville, m.metier].filter(Boolean).join(', ') || undefined}>{[m.ville, m.metier].filter(Boolean).join(', ') || (m.cote_mere ? `Côté mère : Assempoul ${m.cote_mere}` : '')}</span>
@@ -246,7 +269,7 @@ function FicheMembre({ m, refs, moi, ecrire, fermer, autreMembre }: { m: Membre;
   const commun = [m.village, m.village2].find((v) => v && mesVillages.includes(v.toLowerCase()));
   if (fromager && m.personne_id) return (
     <div className="fa-fiche-page">
-      <button type="button" className="es-retour" onClick={() => setFromager(false)}><Picto n="retour" />Fiche de {m.prenom ?? nom}</button>
+      <button type="button" className="es-retour" onClick={() => setFromager(false)}><Picto n="retour" />Fiche {de(m.prenom ?? nom)}</button>
       <h1 className="es-titre-ecran" tabIndex={-1} ref={titre}>Le fromager de {nom}</h1>
       <Arbre depart={{ id: m.personne_id, nom }} ancre onMembre={(p, n) => autreMembre(p.id, n)} />
     </div>
@@ -263,11 +286,11 @@ function FicheMembre({ m, refs, moi, ecrire, fermer, autreMembre }: { m: Membre;
         {commun && <p className="lien-commun"><Picto n="case" />Comme vous, de {commun}</p>}
       </div>
       <div className={`actions-fiche${voitFromager ? '' : ' seul'}`}>
-        <button type="button" className="btn" onClick={() => ecrire(m)}><Picto n="bulle" />Écrire</button>
+        <button type="button" className="btn" onClick={() => ecrire(m)}><Picto n="bulle" />Écrire dans Diémé Kunda</button>
         {voitFromager && <button type="button" className="btn o" onClick={() => setFromager(true)}><Picto n="fromager" />Son fromager</button>}
       </div>
       <section aria-labelledby="fm-partage">
-        <h2 className="es-lab" id="fm-partage">Ce que {m.prenom ?? 'ce membre'} partage</h2>
+        <h2 className="es-lab" id="fm-partage">{m.prenom ? `Ce ${que(m.prenom)} partage` : 'Ce que ce membre partage'}</h2>
         <dl className="infos carte-blanche">
           {(m.ville || m.departement) && <div><dt>Habite</dt><dd>{[m.ville, m.departement && m.departement !== '99' ? nomDepartement(m.departement) : null].filter(Boolean).join(', ')}</dd></div>}
           {(m.village || m.village2) && <div><dt>Village</dt><dd>{m.village && m.village2 && m.village2 !== m.village ? `${m.village} et ${m.village2}` : (m.village || m.village2)}</dd></div>}
@@ -276,7 +299,7 @@ function FicheMembre({ m, refs, moi, ecrire, fermer, autreMembre }: { m: Membre;
           {(m.langues?.length ?? 0) > 0 && <div><dt>Parle</dt><dd>{(m.langues ?? []).map((l) => refs.langues.find((x) => x.code === l)?.libelle ?? l).join(', ')}</dd></div>}
           {m.precisions && <div><dt>En plus</dt><dd>{m.precisions}</dd></div>}
         </dl>
-        {m.telephone && <p className="fa-tel">{m.prenom ?? 'Ce membre'} a choisi de montrer son numéro : <a className="lien" href={telHref(m.telephone, paysProbable(m))}>Appeler le {telLisible(m.telephone, paysProbable(m))}</a>{lienWhatsapp(m.telephone, paysProbable(m)) && <> · <a className="lien" target="_blank" rel="noopener noreferrer" href={lienWhatsapp(m.telephone, paysProbable(m))}>WhatsApp<span className="sr"> (nouvel onglet)</span></a></>}</p>}
+        {m.telephone && <p className="fa-tel">Écrivez-lui d’abord ici (« Écrire dans Diémé Kunda ») : la conversation reste dans la famille. {m.prenom ?? 'Ce membre'} a aussi choisi de montrer son numéro : <a className="lien" href={telHref(m.telephone, paysProbable(m))}>Appeler le {telLisible(m.telephone, paysProbable(m))}</a>{lienWhatsapp(m.telephone, paysProbable(m)) && <> · <a className="lien" target="_blank" rel="noopener noreferrer" href={lienWhatsapp(m.telephone, paysProbable(m))}>WhatsApp<span className="sr"> (nouvel onglet)</span></a></>}</p>}
         {email && <p className="fa-tel">{m.prenom ?? 'Ce membre'} a choisi de montrer son e-mail : <a className="lien" href={`mailto:${email}`}>{email}</a></p>}
       </section>
       {voitFromager && m.personne_id && <MiniFromager personne={m.personne_id} nom={nom} ouvrirTout={() => setFromager(true)} />}

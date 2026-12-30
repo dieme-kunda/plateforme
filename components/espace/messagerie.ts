@@ -33,6 +33,25 @@ export const dureeLue = (ms?: number | null) => { const s = Math.max(0, Math.rou
   return m ? `${m} minute${m > 1 ? 's' : ''}${r ? ` ${r} seconde${r > 1 ? 's' : ''}` : ''}` : `${r} seconde${r > 1 ? 's' : ''}`; };
 export const taille = (o?: number | null) => (!o ? '' : o < 1024 * 1024 ? `${Math.max(1, Math.round(o / 1024))} Ko` : `${(o / 1024 / 1024).toFixed(1).replace('.', ',')} Mo`);
 
+/* ---------------------------------------------------------------- État de la messagerie en UN appel (vague 6, lenteur)
+   À l'ouverture de l'espace, la pastille Messages, la cloche et les réglages demandaient chacun la base (3 appels) :
+   etat_messagerie() les rend ensemble. Les appels lancés pendant qu'un autre est en route partagent sa réponse. */
+export type EtatMessagerie = { messages_non_lus: number; notifications_non_lues: number; reglages: ReglagesMsg | null };
+let etatEnVol: Promise<EtatMessagerie | null> | null = null;
+let etatAbsent = false;
+export function etatMessagerie(): Promise<EtatMessagerie | null> {
+  if (etatAbsent) return Promise.resolve(null);
+  if (etatEnVol) return etatEnVol;          // un appel déjà parti : on partage sa réponse (jamais une réponse ancienne)
+  etatEnVol = Promise.resolve(createClient().rpc('etat_messagerie')).finally(() => { etatEnVol = null; }).then(({ data, error }) => {
+    if (error) { if (absente(error)) etatAbsent = true; return null; }
+    const e = data as EtatMessagerie | null;
+    if (e?.reglages) cacheReglages = e.reglages;
+    if (e) dispatchEvent(new CustomEvent('dk:etat-messagerie', { detail: e }));
+    return e;
+  }, () => null);
+  return etatEnVol;
+}
+
 /* ---------------------------------------------------------------- Réglages « Montrer quand j'ai lu », « … en ligne » */
 export type ReglagesMsg = { montrer_lu: boolean; montrer_en_ligne: boolean };
 let cacheReglages: ReglagesMsg | null = null;
@@ -47,7 +66,8 @@ export function useReglagesMessagerie() {
       if (error) { if (absente(error)) setDispo(false); return; }
       if (data) { cacheReglages = data as ReglagesMsg; setR(cacheReglages); }
     });
-    lire();
+    // Vague 6 : la première lecture passe par etat_messagerie (appel partagé) ; repli sur l'ancienne fonction
+    if (!cacheReglages) etatMessagerie().then((e) => { if (!vivant) return; if (e?.reglages) setR(e.reglages); else if (!e) lire(); });
     addEventListener('dk:reglages-messagerie', lire);
     return () => { vivant = false; removeEventListener('dk:reglages-messagerie', lire); };
   }, [sb]);
@@ -76,14 +96,15 @@ export function usePresenceMoi(uid?: string | null) {
       const { error } = await sb.rpc('je_suis_la');
       if (error && absente(error)) absenteFn = true;
     };
-    passer();
+    // Vague 6 : le premier passage attend 4 s (l'ouverture de l'espace lance déjà beaucoup d'appels)
+    const t0 = window.setTimeout(passer, 4000);
     // Toutes les minutes (et non 4) : un destinataire qui a l'appli ouverte ailleurs que dans le fil doit faire passer
     // les messages à « reçu » (une coche) vite, sinon l'expéditeur voit « En ligne » sans aucune coche pendant des minutes.
     // « Vu à » reste écrit au plus toutes les 2 minutes par la base.
     const t = window.setInterval(passer, 60_000);
     const vis = () => { if (document.visibilityState === 'visible') passer(); };
     document.addEventListener('visibilitychange', vis);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', vis); };
+    return () => { clearTimeout(t0); clearInterval(t); document.removeEventListener('visibilitychange', vis); };
   }, [sb, uid]);
   useEffect(() => {
     if (!uid || !montrer) return;

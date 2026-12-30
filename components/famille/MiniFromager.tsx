@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { messageErreur, sbClient, type Personne } from './commun';
+import { de } from '@/lib/elision';
 
 type Lien = { de: string; vers: string; type: 'parent' | 'conjoint'; qualite?: string | null };
 type Donnees = { racine: string; noeuds: Personne[] | null; liens: Lien[] };
@@ -193,7 +194,7 @@ export default function MiniFromager({ personne, nom, ouvrirTout }: { personne: 
         </ul>
       </div>
       {ouvrirTout && <button type="button" className="btn o plein" onClick={ouvrirTout}><svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2C3.5 6.6 7.3 4.5 12 4.5s8.5 2.1 8.5 4.7c0 1-.9 1.6-2.4 1.6H5.9c-1.5 0-2.4-.6-2.4-1.6z" /><path d="M12 10.8v7" /><path d="M8.8 10.8 12 13.6l3.2-2.8" /><path d="M12 17.8c-1.6 1.6-3.6 2.6-6.5 3.2M12 17.8c1.6 1.6 3.6 2.6 6.5 3.2M12 17.8V21" /></svg>Ouvrir tout son fromager</button>}
-      <button type="button" className="lien mf-liste-b" aria-expanded={liste} onClick={() => setListe(!liste)}>{liste ? 'Masquer la liste' : `Lire la famille de ${premier} en liste`}</button>
+      <button type="button" className="lien mf-liste-b" aria-expanded={liste} onClick={() => setListe(!liste)}>{liste ? 'Masquer la liste' : `Lire la famille ${de(premier)} en liste`}</button>
       {liste && <ul className="mf-texte">{texte.map((t) => <li key={t}>{t}</li>)}</ul>}
     </section>
   );
