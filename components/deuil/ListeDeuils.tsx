@@ -7,6 +7,7 @@ import { confirmer } from '@/components/Confirmer';
 import { Chargement, Feuille, Ico, Puces, telNet, useAdmin, Vide, whatsapp, telVu } from '@/components/admin/outils';
 import { ETATS_APPEL, libRole, ROLES_ANNUAIRE, STATUTS_AVIS } from '@/lib/deuil';
 import { msg, useLecture, type R } from './commun';
+import ASuivre from './ASuivre';
 import { ChampAdresse } from '@/components/saisie/Suggestions';
 import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { telErreur } from '@/lib/telephone';
@@ -22,6 +23,7 @@ export default function ListeDeuils({ annuaire }: { annuaire?: boolean }) {
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Pôle Solidarité</p><h1>Deuils</h1><p>Un dossier par deuil signalé : le parcours, les personnes à appeler, le calendrier, l’argent, l’avis et sa trace.</p></div>
         <button type="button" className="btn o" onClick={() => aller('deuil' as never, 'annuaire')}><Ico n="carnet" /> Annuaire des référents</button></header>
+      <ASuivre ouvrir={(id) => aller('deuil' as never, id)} />
       <MesAppels />
       <Puces label="Dossiers" valeur={vue} changer={setVue} options={[['cours', 'En cours'], ['clos', 'Clos et archivés']]} />
       {indispo ? <Vide titre="Les dossiers de deuil arrivent avec la mise à jour de la base." /> : data === undefined ? <Chargement /> : err ? <p className="erreur" role="alert">{err}</p>

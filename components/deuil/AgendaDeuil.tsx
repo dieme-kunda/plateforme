@@ -17,7 +17,7 @@ export default function AgendaDeuil() {
             <a className="dl-ag-lien" href={`#deuil/${x.dossier_id}`}>
               <span className="dl-ag-jour"><b>{jourFr(x.jour).split(' ').slice(1, 2)}</b><small>{jourFr(x.jour).split(' ').slice(2).join(' ')}</small></span>
               <span><b>{x.libelle}{x.defunt_nom ? ` · ${x.defunt_nom}` : ''}</b>
-                <span>{[x.jour_fin && x.jour_fin > x.jour ? `jusqu’au ${jourFr(x.jour_fin)}` : '', x.heure ? `à ${String(x.heure).replace(':00', ' h').replace(':', ' h ')}` : '', x.horaires].filter(Boolean).join(', ')}</span>
+                <span>{[x.jour_fin && x.jour_fin > x.jour ? `jusqu’au ${jourFr(x.jour_fin)}` : '', x.heures ? `à ${x.heures}` : x.heure ? `à ${String(x.heure).replace(':00', ' h').replace(':', ' h ')}` : '', x.horaires].filter(Boolean).join(', ')}</span>
                 <span>{[x.lieu, x.adresse || x.ville].filter(Boolean).join(', ')}</span>
                 <small>{x.pourquoi === 'present' ? 'Vous avez dit que vous serez présent' : x.pourquoi === 'famille' ? 'Votre famille' : 'Vous accompagnez ce deuil'}</small></span>
             </a>
