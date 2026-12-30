@@ -494,3 +494,10 @@
 .fd-date-vue { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 10px 0 0; padding: 10px 12px; border-radius: 10px;
   background: var(--banco); color: var(--encre); font-size: var(--t-meta); }
 .fd-acc-cr { margin-top: 4px; padding: 8px 10px; border-left: 3px solid var(--riziere); background: var(--blanc); color: var(--encre); font-size: var(--t-meta); white-space: pre-line; }
+
+/* hotfix-pieces : pièces et coffre dans « Avec la famille » (colonne étroite) : le nom sur une ligne, les gestes en dessous
+   (admin.css met les lignes .em-liste en flex sur une seule ligne) */
+.fd-pieces { display: grid; gap: 14px; }
+.fd-pieces .em-liste li.em-piece { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 8px 12px; }
+.fd-pieces .em-liste li.em-piece > .em-actions { grid-column: 1 / -1; }
+.fd-pieces .em-badge { margin-top: 3px; }
