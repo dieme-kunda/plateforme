@@ -156,7 +156,7 @@ test('le fil de conversion (public/vocal/mp3.js) répond comme encoderMp3', asyn
 test('messages : jamais le silence', () => {
   assert.equal(messageLecture('format'), 'Ce vocal n’a pas pu être lu ici. Réessayez, ou téléchargez-le pour l’écouter.');
   for (const r of ['format', 'geste', 'reseau', 'absent'] as const) assert.doesNotMatch(messageLecture(r), /téléphone ne sait|mettez à jour/i);
-  assert.match(messageLecture('geste'), /Touchez encore/);
+  assert.equal(messageLecture('geste'), 'Touchez encore une fois ▶ pour écouter.');
   assert.match(messageLecture('reseau'), /connexion/);
   assert.match(messageLecture('absent'), /plus disponible/);
 });

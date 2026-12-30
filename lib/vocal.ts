@@ -188,7 +188,7 @@ export const MESSAGE_INCOMPLET = 'Ce vocal s’arrête avant la fin : une partie
 /** Message d'erreur de lecture à montrer (jamais le silence, et jamais « votre téléphone est en cause »). */
 export function messageLecture(raison: 'geste' | 'format' | 'reseau' | 'absent'): string {
   switch (raison) {
-    case 'geste': return 'Touchez encore ▶ pour écouter.';
+    case 'geste': return 'Touchez encore une fois ▶ pour écouter.';
     case 'reseau': return 'Le vocal n’a pas pu se charger : vérifiez la connexion, puis touchez ▶.';
     case 'absent': return 'Ce message vocal n’est plus disponible.';
     default: return 'Ce vocal n’a pas pu être lu ici. Réessayez, ou téléchargez-le pour l’écouter.';

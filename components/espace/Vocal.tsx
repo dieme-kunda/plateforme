@@ -191,7 +191,7 @@ export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }
   useEffect(() => () => { const a = audio.current; if (a && !urlLocale && posee.current) positions.set(id, a.currentTime); }, [id, urlLocale]);
 
   const echec = (raison: 'geste' | 'format' | 'reseau' | 'absent') => {
-    setCharge(false); setErr(messageLecture(raison)); setTelecharger(raison === 'format' && !!(chemin || source.current));
+    setCharge(false); setErr(messageLecture(raison)); setTelecharger((raison === 'format' || raison === 'geste') && !!(chemin || source.current));
     setReessayer(raison === 'format' || raison === 'reseau');
   };
   const [reessayer, setReessayer] = useState(false);
@@ -233,7 +233,11 @@ export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }
       const s = await sourceVocal(`vocaux/${chemin}`, () => lienSigne('vocaux', chemin));
       source.current = s;
       await lancer(a, s);
-    } catch (e) { silence.current = false; echec(e instanceof ErreurVocal ? e.raison : 'reseau'); }
+    } catch (e) {
+      // le silence de déblocage s'arrête et ne compte pas comme une lecture (sinon « vocal incomplet » à tort)
+      try { a.pause(); a.removeAttribute('src'); a.load(); } catch { /* rien */ }
+      silence.current = false; posee.current = null; echec(e instanceof ErreurVocal ? e.raison : 'reseau');
+    }
   };
   const recuperer = async () => {   // « Télécharger » : le fichier tel qu'envoyé (blob déjà là, sinon lien de téléchargement)
     const s = source.current;
@@ -278,7 +282,7 @@ export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }
         onTimeUpdate={(e) => { if (silence.current) return; const t = e.currentTarget.currentTime; setPos(t); if (!urlLocale) positions.set(id, t); }}
         onPlay={() => { if (!silence.current) setJoue(true); }} onPause={() => setJoue(false)}
         onEnded={(e) => {
-          if (silence.current) return;
+          if (silence.current || !posee.current) return;
           const a = e.currentTarget; const joueS = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : a.currentTime;
           setJoue(false); setPos(0); positions.delete(id);
           if (!urlLocale && lectureIncomplete(joueS, ms)) setErr(MESSAGE_INCOMPLET);
