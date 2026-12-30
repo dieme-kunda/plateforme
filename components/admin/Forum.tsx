@@ -71,6 +71,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
   // (bureau_releve, P76-3) hors de la fenêtre J-1/J+1 : le nombre d'inscrits et la date d'ouverture de la liste (aucun nom)
   const [apercu, setApercu] = useState<R | null>(null);
   const [billet, setBillet] = useState(false);
+  const apercuDe = useRef('');
   const [file, setFile] = useState<EnAttente[]>([]);
   const [fileEntrees, setFileEntrees] = useState<EntreeAttente[]>([]);
   const [essaiEntrees, setEssaiEntrees] = useState(0);
@@ -119,8 +120,9 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       setCompteur(data as R); setApercu(null);
     } catch (e) {
       if (fonctionAbsente(e)) setCompteur(null); /* hors ligne : on garde le dernier chiffre */
+      if (apercuDe.current === ev) return; // l'aperçu ne change guère : une fois par activité choisie
       const { data: a, error: ea } = await sb.rpc('apercu_accueil', { p_ev: ev });
-      if (!ea && a) setApercu(a as R);
+      if (!ea && a) { setApercu(a as R); apercuDe.current = ev; }
     }
   }, [sb, ev]);
 
@@ -136,7 +138,7 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     } catch { /* hors ligne ou hors de la fenêtre d'accueil : on garde la copie locale */ }
     chargerCompteur();
   }, [sb, ev, chargerCompteur]);
-  useEffect(() => { setInscrits([]); setCompteur(null); setApercu(null); chargerInscrits(); const t = setInterval(chargerInscrits, 20000); return () => clearInterval(t); }, [chargerInscrits]);
+  useEffect(() => { setInscrits([]); setCompteur(null); setApercu(null); apercuDe.current = ''; chargerInscrits(); const t = setInterval(chargerInscrits, 20000); return () => clearInterval(t); }, [chargerInscrits]);
 
   const fileDeCetEv = file.filter((f) => f.ev === ev);
   const entreesEnAttente = fileEntrees.filter((f) => f.ev === ev).reduce((s, f) => s + f.n, 0);
