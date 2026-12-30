@@ -19,7 +19,7 @@ type Onglet = 'dossiers' | 'famille' | 'fiche' | 'chrono' | 'activites' | 'suivi
 
 export default function DossierPersonne({ param }: { param?: string }) {
   const sb = createClient();
-  const { aller, moi } = useAdmin();
+  const { aller, moi, membres, rechargerMembres } = useAdmin();
   const [naissance, setNaissance] = useState(false);
   const cible = useMemo(() => lireParamDossier(param), [param]);
   const [d, setD] = useState<Dossier | null>(null);
@@ -73,7 +73,7 @@ export default function DossierPersonne({ param }: { param?: string }) {
       {/* carte_renouvellement : correction de la date de naissance d'un membre (secrétariat, trésorerie, présidence) */}
       {d.identite.profil_id && d.identite.profil_id !== moi?.id && BUREAU_NAISSANCE.includes(moi?.fonction_bureau) && (<>
         <div className="es-actions" style={{ marginTop: 0 }}><button type="button" className="btn o sm" onClick={() => setNaissance(true)}>Corriger la date de naissance</button></div>
-        <FeuilleNaissance ouverte={naissance} m={{ id: d.identite.profil_id, prenom: d.identite.prenom, nom: d.identite.nom }} fermer={() => setNaissance(false)} recharger={charger} />
+        <FeuilleNaissance ouverte={naissance} m={{ id: d.identite.profil_id, prenom: d.identite.prenom, nom: d.identite.nom, date_naissance: membres.find((x) => x.id === d.identite.profil_id)?.date_naissance }} fermer={() => setNaissance(false)} recharger={async () => { await Promise.all([charger(), rechargerMembres()]); }} />
       </>)}
 
       <nav className="ad-do-onglets" aria-label={`Dossier de ${prenom}`}>
