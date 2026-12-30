@@ -91,6 +91,14 @@ export default function Espace() {
   }, [sb, router, chargerLignee]);
 
   useEffect(() => { charger(); enregistrerSW(); }, [charger]);
+  // activites (B1) : désigné pour animer, ou accompagnateur retenu/proposé, sans être « bénévole » : l'Espace bénévole
+  // (Mes missions : l'appel du jour, la feuille de route) lui est ouvert. Une lecture légère, une fois.
+  const [aDesMissions, setADesMissions] = useState<boolean | null>(null);
+  useEffect(() => {
+    sb.rpc('mes_roles_activites').then(({ data, error }) => {
+      setADesMissions(!error && ((data as { role: string; statut: string | null }[]) ?? []).some((r) => r.role === 'intervenant' || r.statut === 'retenu' || r.statut === 'volontaire'));
+    }, () => setADesMissions(false));
+  }, [sb]);
   useEffect(() => {
     // #rubrique, ou #demandes/<id> (lien d'une notification) : la demande s'ouvre directement
     const lireHash = (): R | null => {
@@ -203,7 +211,8 @@ export default function Espace() {
   // activites (P38-3, P39-4) : l'intervenant a aussi l'espace bénévole (ses séances, les sorties à accompagner)
   const benevole = !!(acces?.benevole ?? p.benevole) || !!(acces?.intervenant ?? p.intervenant) || aDesPoles;
   const backOffice = gouv || benevole;
-  const rubs = RUB.filter((r) => (r.k !== 'benevole' || benevole) && (!['accompagner', 'projet'].includes(r.k) || !estMineurDate(p.date_naissance)));
+  const espaceBenevole = benevole || aDesMissions === true;
+  const rubs = RUB.filter((r) => (r.k !== 'benevole' || espaceBenevole) && (!['accompagner', 'projet'].includes(r.k) || !estMineurDate(p.date_naissance)));
   const visibles = new Set(rubs.map((r) => r.k));
   const groupe = groupeDe(onglet);
   const sousVisibles = groupe.sous.filter((k) => visibles.has(k));
@@ -238,7 +247,7 @@ export default function Espace() {
               </nav>)}
             {groupe.k === 'moi' && onglet !== 'moi' && <button type="button" className="es-retour" onClick={() => aller('moi')}><Picto n="retour" />Moi</button>}
             {onglet === 'joola' && <ApprendreJoola membre={p.id} />}
-            {onglet === 'moi' && <Moi p={p} lignee={lignee} aller={aller} benevole={benevole} installEvt={installEvt} sortir={sortir} recharger={async () => { await charger(); }} />}
+            {onglet === 'moi' && <Moi p={p} lignee={lignee} aller={aller} benevole={espaceBenevole} installEvt={installEvt} sortir={sortir} recharger={async () => { await charger(); }} />}
             {onglet === 'accueil' && <Accueil p={p} aller={aller} installEvt={installEvt} ouvrirActivite={ouvrirActivite} arrivees={!!extra.arrivees} />}
             {onglet === 'actualites' && <Actualites aller={aller} acces={acces} gouv={gouv} ouvrirActivite={ouvrirActivite} filtre={extra.filtre} />}
             {onglet === 'famille' && <OngletFamille p={p} ouvrir={extra.ouvrir} aller={aller} />}
@@ -256,7 +265,7 @@ export default function Espace() {
             {onglet === 'organigramme' && <Organigramme aller={aller} personne={extra.personne} />}
             {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} personne={extra.personne} />}
             {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
-            {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles, aux intervenants et aux membres des pôles.</p>)}
+            {onglet === 'benevole' && (espaceBenevole ? <EspaceBenevole p={p} acces={acces} backOffice={backOffice} recharger={async () => { await charger(); }} /> : aDesMissions === null ? null : <p className="muted">Cette rubrique est réservée aux bénévoles, aux intervenants et aux membres des pôles.</p>)}
             {onglet === 'accompagne' && <Accompagne aller={aller} valide={valide} />}
             {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
             {onglet === 'deuil' && <EspaceDeuil id={extra.deuil} aller={aller} />}

@@ -65,7 +65,7 @@ function BilletEssai() {
 
 /* ================================================================ Espace bénévole */
 const DISPOS_CHOIX: [string, string][] = [['soir_semaine', 'Les soirs de semaine'], ['weekend', 'Le week-end'], ['vacances', 'Pendant les vacances'], ['ponctuel', 'De temps en temps'], ['a_distance', 'À distance']];
-export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | null; recharger: () => Promise<void> }) {
+export function EspaceBenevole({ p, acces, backOffice = true, recharger }: { p: R; acces: Acces | null; backOffice?: boolean; recharger: () => Promise<void> }) {
   const sb = createClient();
   const [dispos, setDispos] = useState<string[]>(p.disponibilites_codes ?? []);
   const [envoi, setEnvoi] = useState(false);
@@ -104,7 +104,7 @@ export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | n
 
       {!mineur && <MesCreneaux changement={changement} />}
 
-      {peutScanner && evtJour && evtJour.length > 0 && (
+      {peutScanner && backOffice && evtJour && evtJour.length > 0 && (
         <div className="panneau es-lignee" style={{ borderColor: 'var(--bronze)' }}>
           <span className="es-lab" style={{ margin: 0 }}>Aujourd’hui</span>
           {evtJour.map((e) => <p key={e.id} style={{ margin: 0 }}><b>{e.titre}</b> · {fmtHeure(e.debut)}{e.lieu ? ` · ${e.lieu}` : ''}</p>)}
@@ -114,7 +114,7 @@ export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | n
 
       {peutScanner && <ForumEquipe />}
 
-      {!mineur && <PostesAPourvoir fait={() => setChangement((n) => n + 1)} />}
+      {!mineur && backOffice && <PostesAPourvoir fait={() => setChangement((n) => n + 1)} />}
 
       <div className="panneau es-lignee">
         <span className="es-lab" style={{ margin: 0 }}>Mon rôle</span>
@@ -122,14 +122,16 @@ export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | n
         {!mineur && estBenevole && <p style={{ margin: 0 }}><b>Bénévole de L’équipe des événements.</b> Les jours d’événement, vous tenez un poste (accueil, scan, restauration…) choisi dans « Postes à pourvoir ».</p>}
         {acces?.intervenant && <p style={{ margin: 0 }}><b>Intervenant·e.</b> Vous animez un cours, un atelier ou une permanence.</p>}
         {!mineur && !estBenevole && !acces?.intervenant && poles.length > 0 && <p style={{ margin: 0 }}>Vous faites partie {poles.length > 1 ? 'des pôles ci-dessous' : 'du pôle ci-dessous'}.</p>}
-        {peutScanner && (!evtJour || !evtJour.length) && <p className="muted" style={{ margin: 0 }}>Les jours d’événement, le scanner d’accueil s’ouvre depuis le back-office.</p>}
-        {peutScanner && (!evtJour || !evtJour.length) && <a className="btn o" style={{ justifySelf: 'start' }} href="/admin#forum">Scanner d’accueil</a>}
+        {/* activites (B1) : désigné pour animer ou accompagnateur, sans rôle au back-office : tout se fait ici */}
+        {!backOffice && <p style={{ margin: 0 }}>Vous animez ou accompagnez une activité de la maison : vos missions, l’appel du jour et vos heures sont ci-dessous.</p>}
+        {peutScanner && backOffice && (!evtJour || !evtJour.length) && <p className="muted" style={{ margin: 0 }}>Les jours d’événement, le scanner d’accueil s’ouvre depuis le back-office.</p>}
+        {peutScanner && backOffice && (!evtJour || !evtJour.length) && <a className="btn o" style={{ justifySelf: 'start' }} href="/admin#forum">Scanner d’accueil</a>}
       </div>
 
-      {peutScanner && <BilletEssai />}
+      {peutScanner && backOffice && <BilletEssai />}
 
       {/* activites (P40, P41-1, P38) : sorties, séances, heures et frais en un seul bloc (les postes du jour J sont dans « Mes postes ») */}
-      {!mineur && <MesMissions acces={acces} />}
+      {!mineur && <MesMissions acces={acces} backOffice={backOffice} />}
 
       {accompagne && <RapportBenevole />}
 

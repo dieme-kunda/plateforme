@@ -274,7 +274,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
                   <input className="input" maxLength={160} value={reprise} onChange={(x) => setReprise(x.target.value)} placeholder="Prénom, nom et téléphone" /></label>
                 {e.type === 'sortie' && <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={accordTransport} onChange={(x) => setAccordTransport(x.target.checked)} />
                   <span>J’accepte que mon enfant voyage dans la voiture d’un accompagnateur de la maison (assurance déclarée). Sans cette case, il ne monte dans aucune voiture de bénévole.</span></label>}
-                <small className="aide" style={{ gridColumn: '1 / -1' }}>Seuls l’organisatrice et la personne qui encadre le voient, le jour de l’activité.</small>
+                <small className="aide" style={{ gridColumn: '1 / -1' }}>L’équipe qui organise l’activité (organisatrice, pôle) le voit ; la personne qui anime ou accompagne le voit seulement le jour même.</small>
               </>)}
               <p style={{ margin: 0, gridColumn: '1 / -1' }}><b>{nb || 0} personne{nb > 1 ? 's' : ''}</b>{prix && nb && !e.demo ? ` · ${euros((moi ? prix.mien : prix.plein) * nb)} au total` : ''}</p>
               {payant && <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.nonRembourse} onChange={(x) => setV({ ...v, nonRembourse: x.target.checked })} /><span><b>J’ai compris :</b> {REGLE}</span></label>}

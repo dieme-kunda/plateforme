@@ -18,6 +18,7 @@ import { type Aller, auj, lireMesDemandes, Picto, type R, URGENCE, URGENCE_TEL }
 import { usePolesCouleurs, nomCourt } from '@/components/activites/commun';
 import Arrivees from '@/components/espace/Arrivees';
 import { toast } from '@/components/Toast';
+import { estMineurDate } from '@/components/famille/commun';
 import { BoutonFeliciter, PileAvatars, Vignette, geste, heure, jourCourt, jourMois, jourSemaine, listeMots, ouvrirLien, useFil, useLarge } from './commun';
 
 type Props = { p: R; aller: Aller; installEvt: any; ouvrirActivite: (slug: string) => void; arrivees?: boolean };
@@ -25,7 +26,7 @@ type Props = { p: R; aller: Aller; installEvt: any; ouvrirActivite: (slug: strin
 const ICONE_ACTION: Record<string, [string, string]> = {
   carte: ['carte', 'mil'], cotisation: ['paiements', 'mil'], renouveler: ['carte', 'mil'], mdp: ['cadenas', ''], participation: ['carte', ''],
   fiche: ['fiche', ''], accompagner: ['accompagner', 'mil'], profil_accompagnant: ['accompagner', ''], famille: ['fromager', 'mil'],
-  notifications: ['cloche', ''], installer: ['plus', ''],
+  notifications: ['cloche', ''], installer: ['plus', ''], aider: ['benevole', ''],
 };
 
 /** Ce qui reste à faire à la personne (les lignes de l'ancien « À vous de jouer »), avec leur priorité (§ 3.2) et leur geste. */
@@ -87,6 +88,9 @@ function useActions(p: R, aller: Aller, installEvt: any) {
     f: notif === 'installer_iphone' ? () => aller('aide') : async () => {
       try { await activerNotifications(sb); setNotif('actives'); toast('Notifications activées sur ce téléphone.'); } catch (e: any) { toast(e?.message || 'Activation impossible pour l’instant.', { type: 'err' }); }
     } });
+  // activites (30/12) : « Je veux aider » (Moi › Je veux aider), pour les majeurs, après les choses à faire (carte, demandes, fiche)
+  if (p.date_naissance && !estMineurDate(p.date_naissance)) l.push({ cle: 'aider', titre: 'Je veux aider', texte: 'Un coup de main, une sortie, proposer d’intervenir, rejoindre un pôle.', bouton: 'Voir', priorite: 6.5,
+    f: () => { location.hash = '#moi/aider'; } });
   if (install === 'oui' && installEvt) l.push({ cle: 'installer', titre: 'Ajouter l’application à l’écran d’accueil', texte: 'Votre carte en un geste, même sans réseau.', bouton: 'Installer', priorite: 8,
     f: async () => { try { installEvt.prompt(); const r = await installEvt.userChoice; if (r?.outcome === 'accepted') setInstall('non'); } catch { /* rien */ } } });
   return l;

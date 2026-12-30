@@ -85,7 +85,7 @@ export default function Emargement({ e }: { e: R }) {
                 <span>{x.responsable ? `Parent : ${x.responsable}` : ''}{x.telephone ? <>{x.responsable ? ' · ' : ''}<a href={`tel:${telNet(x.telephone)}`}>{telVu(x.telephone)}</a>{wa && <> · <a href={wa} target="_blank" rel="noopener noreferrer">WhatsApp</a></>}</> : ''}</span>
                 {x.signalement && <span className={`fin-pastille ${x.signalement === 'retard' ? 'att' : 'err'}`}>{x.signalement === 'retard' ? 'A prévenu : en retard' : 'A prévenu : absent'}{x.message ? ` · « ${x.message} »` : ''}</span>}
                 {x.reprise && <span>Peut reprendre l’enfant : {x.reprise}</span>}
-                {x.urgence && <span>Urgence : {x.urgence}</span>}
+                {(x.urgence || x.urgence_tel) && <span>Urgence : {x.urgence ?? ''}{x.urgence_tel ? <> · <a href={`tel:${telNet(x.urgence_tel)}`}>{telVu(x.urgence_tel)}</a></> : ''}</span>}
                 {e.type === 'sortie' && x.enfant && <span>{x.transport_ok ? 'Voiture d’un accompagnateur : accord du parent' : 'Pas d’accord du parent pour la voiture'}</span>}
                 {Number(x.prix ?? 0) > 0 && !x.paye && <span className="small muted">Pas encore payé</span>}
               </div>

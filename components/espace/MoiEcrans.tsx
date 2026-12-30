@@ -17,8 +17,9 @@ import { Notifications as EtatTelephone } from './Accueil';
 import { envoyerNotificationTest } from '@/lib/push';
 import './moi.css';
 
-export type EcranMoi = 'notifications' | 'donnees' | 'supprimer' | 'securite' | 'aidant' | 'activites' | 'sonnerie';
-export const ECRANS_MOI: EcranMoi[] = ['notifications', 'donnees', 'supprimer', 'securite', 'aidant', 'activites', 'sonnerie'];
+// activites (30/12) : 'aider' = « Je veux aider » (JeVeuxAider.tsx)
+export type EcranMoi = 'notifications' | 'donnees' | 'supprimer' | 'securite' | 'aidant' | 'activites' | 'sonnerie' | 'aider';
+export const ECRANS_MOI: EcranMoi[] = ['notifications', 'donnees', 'supprimer', 'securite', 'aidant', 'activites', 'sonnerie', 'aider'];
 const CONTACT = 'contactdiemekunda@gmail.com';
 
 /** La fonction n'existe pas (encore) en base : on montre le repli, pas une erreur. */
