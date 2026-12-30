@@ -1,6 +1,7 @@
 'use client';
 // Agenda de l'espace membre : activités des pôles et événements, filtres par pôle et par type,
 // inscription en un écran (inscrire_activite), billet QR, paiement, infos pratiques, messages de l'organisateur, désinscription.
+import { mesurer } from '@/lib/mesure';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import QR from '@/components/QR';
@@ -146,7 +147,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
   const vus = (evs ?? []).filter((e) => (vue === 'toutes' || mesIds.has(e.id))
     && (filtrePole === 'tous' || e.pole_id === filtrePole) && (filtreType === 'tous' || (e.type || 'evenement') === filtreType));
 
-  const ouvrir = (e: R) => { setOuvert(e.id); setErr(null); setFait(null); setForm({ nb: 1, nom: urgence.nom, tel: urgence.tel, remarque: '' }); };
+  const ouvrir = (e: R) => { mesurer('evenement', e.id, 'inscription'); setOuvert(e.id); setErr(null); setFait(null); setForm({ nb: 1, nom: urgence.nom, tel: urgence.tel, remarque: '' }); };
   const inscrire = async (e: R) => {
     { const et = telErreur(form.tel); if (et) { setErr({ id: e.id, m: et }); return; } }
     setEnvoi(true); setErr(null);

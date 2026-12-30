@@ -52,7 +52,7 @@ function Annonces({ nouvelle, ouvrir }: { nouvelle: boolean; ouvrir?: string }) 
     const { data, error } = await sb.from('publications').update({ publie: !p.publie, publie_le: !p.publie ? new Date().toISOString() : p.publie_le }).eq('id', p.id).select('id');
     setMsg(error ? messageErreur(error) : !data?.length ? RIEN_ENREGISTRE : !p.publie ? 'Annonce publiée.' : 'Annonce retirée.'); charger();
   };
-  const whatsapp = (p: R) => `*${p.titre}*\n${p.resume ? `${p.resume}\n` : ''}${p.contenu ? `\n${p.contenu}\n` : ''}${p.slug ? `\nLire : ${SITE.url}/actualites/${p.slug}` : p.action_url ? `\n${p.action_libelle || 'En savoir plus'} : ${p.action_url}` : `\n${SITE.url}`}\n\n— Diémé Kunda`;
+  const whatsapp = (p: R) => `*${p.titre}*\n${p.resume ? `${p.resume}\n` : ''}${p.contenu ? `\n${p.contenu}\n` : ''}${p.slug ? `\nLire : ${SITE.url}/actualites/${p.slug}` : p.action_url ? `\n${p.action_libelle || 'En savoir plus'} : ${p.action_url.startsWith('/') ? SITE.url + p.action_url : p.action_url}` : `\n${SITE.url}`}\n\n— Diémé Kunda`;
   return (
     <section className="ad-pile">
       <div className="ad-barre"><button className="btn xl" onClick={() => setEdit({ ...VIDE_ANNONCE })}><Ico n="annonce" /> Nouvelle annonce</button></div>
@@ -103,7 +103,7 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
   const [evs, setEvs] = useState<R[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
-  useEffect(() => { sb.from('evenements').select('id,titre,debut,slug').order('debut', { ascending: false }).then(({ data }) => setEvs(data ?? [])); }, [sb]);
+  useEffect(() => { sb.from('evenements').select('id,titre,debut,slug,public').order('debut', { ascending: false }).then(({ data }) => setEvs(data ?? [])); }, [sb]);
   const ch = (k: string, v: any) => setA((x) => ({ ...x, [k]: v }));
   const besoinUrl = ['lien', 'paiement', 'formulaire'].includes(a.action);
   const valide = a.titre.trim().length > 2 && (!besoinUrl || /^https?:\/\//.test(a.action_url.trim())) && (a.action !== 'inscription' || a.evenement_id);
@@ -114,7 +114,8 @@ function FormAnnonce({ depart, fermer, fini }: { depart: R; fermer: () => void; 
       titre: a.titre.trim(), resume: a.resume.trim() || null, contenu: a.contenu.trim() || null, public: !!a.public, publie: !!a.publie,
       publie_le: a.publie ? (a.publie_le ?? new Date().toISOString()) : null, pole_id: a.pole_id || null, action: a.action,
       action_libelle: a.action === 'aucune' ? null : (a.action_libelle.trim() || ACTIONS.find(([k]) => k === a.action)?.[1]),
-      action_url: besoinUrl ? a.action_url.trim() : a.action === 'inscription' && ev ? `${SITE.url}/#evenements` : null,
+      // communication (30/12, P30-6) : « S'inscrire » ouvre la fiche de l'activité (lien interne, accepté partout), plus la liste du site
+      action_url: besoinUrl ? a.action_url.trim() : a.action === 'inscription' && ev ? (ev.slug ? (ev.public ? `/activites/${ev.slug}` : `/espace?activite=${ev.slug}#agenda`) : '/espace#agenda') : null,
       evenement_id: a.action === 'inscription' || a.evenement_id ? (a.evenement_id || null) : null,
       image_url: a.image_url || null, rubrique: a.rubrique || 'information',
     };

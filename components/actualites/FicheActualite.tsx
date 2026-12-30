@@ -1,5 +1,6 @@
 'use client';
 // Fiche d'une actualité : rubrique, date, pôle, texte complet, bouton d'action, partage, et la cagnotte si elle en a une.
+import { mesurer, mesurerOuverture } from '@/lib/mesure';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -25,6 +26,7 @@ export default function FicheActualite({ slug }: { slug: string }) {
       const data = brut && titreEssai(brut.titre) ? (s.session ? { ...brut, titre: sansEssai(brut.titre), demo: true } : null) : brut;
       setA(data ?? null);
       if (!data) return;
+      mesurerOuverture('publication', data.id);   // compteur d'impact, sans personne (lib/mesure.ts)
       const [c, e] = await Promise.all([
         sb.from('cagnottes').select('slug').eq('publication_id', data.id).order('ouverte_le', { ascending: false }).limit(1),
         data.evenement_id ? sb.from('evenements').select('slug,titre,debut').eq('id', data.evenement_id).maybeSingle() : Promise.resolve({ data: null }),
@@ -59,11 +61,11 @@ export default function FicheActualite({ slug }: { slug: string }) {
       {a.resume && <p className="fa-resume">{a.resume}</p>}
       {a.image_url && <img className="fa-image" src={a.image_url} alt="" />}
       {a.contenu && <div className="fa-texte">{String(a.contenu).split(/\n{2,}/).map((p: string, k: number) => <p key={k}>{p}</p>)}</div>}
-      {a.action !== 'aucune' && actionHref && <a className="btn xl" href={actionHref}>{a.action_libelle || 'En savoir plus'}</a>}
+      {a.action !== 'aucune' && actionHref && <a className="btn xl" href={actionHref} onClick={() => { if (a.action === 'inscription') mesurer('publication', a.id, 'inscription'); }}>{a.action_libelle || 'En savoir plus'}</a>}
       {cagnotte && <CagnotteBloc slug={cagnotte} />}
       <div className="cg-partage">
-        <a className="btn o sm" href={`https://wa.me/?text=${encodeURIComponent(`${a.titre} — ${lien}`)}`} target="_blank" rel="noopener">Partager sur WhatsApp</a>
-        <button type="button" className="btn o sm" onClick={async () => { try { await navigator.clipboard.writeText(lien); setCopie(true); setTimeout(() => setCopie(false), 2500); } catch { /* copie impossible */ } }}>{copie ? 'Lien copié' : 'Copier le lien'}</button>
+        <a className="btn o sm" href={`https://wa.me/?text=${encodeURIComponent(`${a.titre} — ${lien}`)}`} target="_blank" rel="noopener" onClick={() => mesurer('publication', a.id, 'partage')}>Partager sur WhatsApp</a>
+        <button type="button" className="btn o sm" onClick={async () => { try { await navigator.clipboard.writeText(lien); mesurer('publication', a.id, 'partage'); setCopie(true); setTimeout(() => setCopie(false), 2500); } catch { /* copie impossible */ } }}>{copie ? 'Lien copié' : 'Copier le lien'}</button>
         <Link className="btn o sm" href="/actualites">Toutes les actualités</Link>
       </div>
     </article>

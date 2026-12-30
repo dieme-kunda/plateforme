@@ -38,6 +38,8 @@ import '@/components/bo/diffusion/diffusion.css';
 // activites : l'appel du jour et les bilans du mois de l'intervenant (ou de l'accompagnateur retenu)
 import { CartesSeances, EncartSeances, useMesSeances } from '@/components/bo/appel/MesSeances';
 import { CartesPropositions, usePropositions } from '@/components/bo/appel/Propositions';
+// communication (30/12, P31-2) : les mots à vérifier, les langues et villages à trier du pôle Culture
+import { GroupeCulture, useCartesCulture } from '@/components/bo/culture/CartesCulture';
 import './journee.css';
 
 export const ACCROCHE = false;
@@ -93,7 +95,9 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
   const { propositions, recharger: rechargerPropositions } = usePropositions();   // activites (30/12) : direction du pôle
   const blocs = useMemo(() => construire(j, anciennes ?? [], deces ?? [], suppr), [j, anciennes, deces, suppr]);
   const totalBlocs = blocs.reduce((n, b) => n + b.cartes.length, 0);
-  const total = totalBlocs + cartesDiff.length + nSeancesJour + propositions.length;
+  const culture = poles.some((p) => p.id === 'culture' && p.fonction !== 'jeune_releve');
+  const cartesCulture = useCartesCulture(socle === 'oui' && culture);
+  const total = totalBlocs + cartesDiff.length + nSeancesJour + propositions.length + cartesCulture.length;
   const inscrits = (anciennes ?? []).filter((l) => l.type === 'nouvel_inscrit');
 
   if (socle === 'non' || socle === 'hors') return <>{repli}</>;
@@ -195,9 +199,10 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
             <section className="bo-j-groupe bo-j-diffusion" aria-labelledby="bo-j-diffusion">
               <h2 id="bo-j-diffusion" className="bo-j-groupe-t">Diffusion <span className="bo-j-compte neutre">{cartesDiff.length}<span className="bo-sr"> {cartesDiff.length > 1 ? 'choses' : 'chose'}</span></span>
                 <small>{communication ? 'pôle Communication' : 'messages proposés par la Communication'}</small></h2>
-              <div className="bo-j-cartes"><CartesDiffusion cartes={cartesDiff} peutEnvoyer={!!diff?.peut_envoyer} depart={totalBlocs} /></div>
+              <div className="bo-j-cartes"><CartesDiffusion cartes={cartesDiff} peutEnvoyer={!!diff?.peut_envoyer} depart={totalBlocs + nSeancesJour + propositions.length} /></div>
               {communication && <a className="bo-lien bo-j-semaine-lien" href="#diffusion">La semaine de diffusion</a>}
             </section>)}
+          <GroupeCulture cartes={cartesCulture} depart={totalBlocs + cartesDiff.length + nSeancesJour + propositions.length} />
           {ordreArrivees.length > 0 && <Arrivees liste={ordreArrivees} coucou={coucou} ecrire={ecrire} />}
         </div>
 

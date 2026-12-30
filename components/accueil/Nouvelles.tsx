@@ -3,6 +3,7 @@
 // validée, sinon la vraie photo, sinon le visuel de marque), puis tout le reste, du plus récent au plus ancien. 5 filtres simples.
 // Plus de carrousel, plus de bloc « Pour vous » au milieu (c'est un filtre), 2 étiquettes au plus par carte. « Organiser la une » est
 // dans le back-office (Activités et annonces) : un lien discret reste pour les pôles.
+import { mesurer } from '@/lib/mesure';
 import { useMemo, useState } from 'react';
 import { construireFil, etiquettes, filtrer, FILTRES, libelleType, quandMots, trierNouvelles } from '@/lib/fil/regles';
 import type { ElementFil, Filtre } from '@/lib/fil/types';
@@ -79,7 +80,7 @@ function Grande({ x, now, couleur, nomPole, aller, ouvrirActivite }: { x: Elemen
         <h3 id={`ac-g-${x.cle}`}>{x.titre}</h3>
         {x.texte && <p>{x.texte}</p>}
         {x.type === 'ressource' && x.lien && /^https:/i.test(x.lien) && <p className="ac-meta">Ouvre : {domaineDe(x.lien)}</p>}
-        {g && <div className="actions"><button type="button" className="btn" onClick={g}>{libGeste}<span className="sr"> : {x.titre}</span></button></div>}
+        {g && <div className="actions"><button type="button" className="btn" onClick={() => { if (src.id && (x.type === 'activite' || x.type === 'annonce')) mesurer(x.type === 'activite' ? 'evenement' : 'publication', String(src.id), 'une'); g(); }}>{libGeste}<span className="sr"> : {x.titre}</span></button></div>}
       </div>
     </article>
   );

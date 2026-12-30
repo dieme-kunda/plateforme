@@ -8,6 +8,7 @@
 import Icone from '@/components/site/Icone';
 import type { PoleInfo } from '@/components/activites/commun';
 import { lienActu, type Actu, type RubriqueFil } from './actualites';
+import { mesurer } from '@/lib/mesure';
 
 const TYPE: Record<RubriqueFil, string> = {
   evenement: 'Événement', cours: 'Cours', information: 'Information', carnet: 'Nouvelle de la famille',
@@ -27,10 +28,10 @@ function action(x: Actu, g: Gestes): { onClick?: () => void; href?: string; exte
   return l ? { href: l.href, externe: l.externe, libelle: l.libelle } : null;
 }
 
-function Declencheur({ a, className, children }: { a: NonNullable<ReturnType<typeof action>>; className?: string; children: React.ReactNode }) {
-  if (a.onClick) return <button type="button" className={className} onClick={a.onClick}>{children}</button>;
+function Declencheur({ a, className, children, suivi }: { a: NonNullable<ReturnType<typeof action>>; className?: string; children: React.ReactNode; suivi?: () => void }) {
+  if (a.onClick) return <button type="button" className={className} onClick={() => { suivi?.(); a.onClick!(); }}>{children}</button>;
   return (
-    <a className={className} href={a.href} {...(a.externe ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+    <a className={className} href={a.href} onClick={suivi} {...(a.externe ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
       {children}{a.externe && <span className="sr"> (s’ouvre dans un nouvel onglet)</span>}
     </a>
   );
@@ -40,7 +41,7 @@ function Type({ x, pole, membres }: { x: Actu; pole?: PoleInfo; membres: boolean
   return (
     <p className="type">
       <span className="etq">{typeActu(x.rubrique)}</span>
-      {pole && <span>{x.une ? `Mis en avant par le pôle ${poleCourt(pole.nom)}` : `Pôle ${poleCourt(pole.nom)}`}</span>}
+      {pole && <span>{`Pôle ${poleCourt(pole.nom)}`}</span>}
       {membres && <span className="etq att">Réservé aux membres</span>}
     </p>
   );
@@ -62,7 +63,7 @@ export function CarteActu({ x, pole, une = false, membres, gestes, titre: Titre 
         <Titre className="titre">{a && !une ? <Declencheur a={a} className="lien-carte">{x.titre}</Declencheur> : x.titre}</Titre>
         {x.texte && <p className="resume">{x.texte}</p>}
         <Quand x={x} />
-        {a && une && <Declencheur a={a} className="btn clair">{a.libelle}</Declencheur>}
+        {a && une && <Declencheur a={a} className="btn clair" suivi={() => mesurer(x.genre === 'evenement' ? 'evenement' : 'publication', x.id, 'une')}>{a.libelle}</Declencheur>}
       </div>
     </article>
   );

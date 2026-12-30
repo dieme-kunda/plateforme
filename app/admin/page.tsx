@@ -186,7 +186,8 @@ function permis(v: VueBo, d: Droits): boolean {
     // Lot M : messages signalés (signalements_a_traiter) : même cercle ; pas tout le gouvernement (il ne lit pas les échanges privés)
     case 'signalements': return d.direction || d.secretariat || d.commDirige;
     case 'membres': return bureau;                       // L4 (A7) : liste_membres_bo l'autorise déjà au secrétariat et à la présidence
-    case 'villages': case 'listes': return bureau;
+    // communication (30/12, P31-1) : le pôle Culture trie les langues et les villages (la base tranche : _culture_listes)
+    case 'villages': case 'listes': return bureau || d.culture;
     case 'deces': return bureau || d.solidarite;         // L4 : décès signalés (deces_signales)
     // La nouvelle liste (liste_demandes) est pour toute l'équipe : bureau, membres des pôles, bénévoles qui suivent ; la base tranche
     case 'demandes': return d.gouv || d.registre || (d.listeBo && (d.actifPole || d.suivi));
@@ -229,7 +230,7 @@ function permis(v: VueBo, d: Droits): boolean {
 const RESERVE: Partial<Record<VueBo, string>> = {
   diffusion: 'au pôle Communication et au bureau', bilan: 'au bureau et aux directions de pôle', registre: 'au bureau et aux directions de pôle', trier: 'aux pôles et au bureau', benevolat: 'au trésorier, à son adjoint et à la présidence', annonces: 'aux directions de pôle et à la Communication',
   demande: 'au pôle qui suit la demande et au bureau',
-  membres: 'au bureau (présidence, secrétariat) et au gouvernement', villages: 'au bureau et au gouvernement', listes: 'au bureau et au gouvernement',
+  membres: 'au bureau (présidence, secrétariat) et au gouvernement', villages: 'au bureau, au gouvernement et au pôle Culture', listes: 'au bureau, au gouvernement et au pôle Culture',
   deces: 'au bureau et à la direction du pôle Solidarité', demandes: 'au bureau et au gouvernement', finances: 'au trésorier, à son adjoint et à la présidence',
   avenir: 'à la commission du Fonds d’avenir', communication: 'au bureau et au gouvernement', ecrire: 'au bureau (présidence, secrétariat) et au gouvernement',
   poles: 'au gouvernement', equipe: 'au bureau et aux responsables de pôle', guides: 'aux membres des pôles', documents: 'aux pôles et au secrétariat',
@@ -535,7 +536,7 @@ export default function Admin() {
           {vue === 'pole' && ok('pole') && <MonPole param={param} />}
           {vue === 'guides' && ok('guides') && <Guides param={param} />}
           {vue === 'equipe' && ok('equipe') && <Equipe />}
-          {vue === 'mots' && ok('mots') && <MotsJoola />}
+          {vue === 'mots' && ok('mots') && <MotsJoola param={param} />}
           {vue === 'avenir' && ok('avenir') && <FondsAvenir decide={droits.gouv || droits.tresorerie} ouvrirId={param || undefined} />}
           {vue === 'administratif' && ok('administratif') && <DocumentsAdministratifs />}
           {vue === 'documents' && ok('documents') && <Documents />}

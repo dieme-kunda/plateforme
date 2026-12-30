@@ -1,0 +1,35 @@
+/* Parcours d'envoi groupé partagé (Diffusion, Écrire aux membres). Préfixe env-. */
+.env-apercu { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; background: #F3F1EE; border: 1px solid var(--trait, #E4DED6); max-width: 420px; }
+.env-apercu img { flex: none; border-radius: 9px; }
+.env-apercu b { display: block; font-size: 16px; line-height: 1.3; color: var(--encre, #1B283B); }
+.env-apercu p { margin: 2px 0 0; font-size: 15px; line-height: 1.35; color: var(--encre-2, #4A5568); white-space: pre-line; }
+.env-compteur { margin: 0; font-weight: 700; color: var(--nuit, #1B283B); }
+.env-compteur.zero { color: var(--laterite, #A3412A); }
+.env-moment { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.env-moment legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+.env-puces { display: flex; flex-wrap: wrap; gap: 8px; }
+.env-puces button { min-height: 44px; padding: 8px 16px; border-radius: 999px; border: 1.5px solid var(--trait-fort, #C9C1B6); background: var(--blanc, #fff); font: 600 15px/1.2 inherit; color: var(--encre, #1B283B); cursor: pointer; }
+.env-puces button[aria-checked='true'] { background: var(--nuit, #1B283B); border-color: var(--nuit, #1B283B); color: #fff; }
+.env-puces button:focus-visible, .env-lien:focus-visible { outline: 3px solid var(--nuit, #1B283B); outline-offset: 2px; }
+.env-champ { display: grid; gap: 6px; font-weight: 600; }
+.env-champ input { font: 400 16px/1.4 inherit; padding: 10px 12px; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--trait-fort, #C9C1B6); background: var(--blanc, #fff); max-width: 280px; }
+.env-lien { background: none; border: 0; padding: 8px 0; min-height: 44px; font: 600 15px/1.2 inherit; color: var(--nuit, #1B283B); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.env-lien:disabled { opacity: .5; cursor: default; }
+.env-suivi { background: var(--blanc, #fff); border-radius: 20px; box-shadow: var(--ombre-1, 0 1px 3px rgba(0,0,0,.08)); padding: 18px 20px; min-width: 0; }
+.env-suivi h2 { margin: 0 0 10px; font-size: 19px; line-height: 1.25; color: var(--nuit, #1B283B); }
+.env-liste { list-style: none; margin: 0 0 8px; padding: 0; display: grid; }
+.env-liste li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--trait, #E4DED6); }
+.env-liste li:first-child { border-top: 0; }
+.env-liste li > div { min-width: 0; flex: 1 1 auto; display: grid; gap: 2px; }
+.env-liste li > .env-annuler, .env-liste li > .env-pastille { flex: none; white-space: nowrap; }
+.env-liste li > div b { overflow-wrap: anywhere; }
+.env-liste li > div span { font-size: 14px; color: var(--encre-2, #4A5568); }
+.env-pastille { flex: none; padding: 4px 10px; border-radius: 999px; background: #EAF2EC; color: #24553A; font: 700 14px/1.3 inherit; white-space: nowrap; }
+.env-meta { margin: 0; color: var(--encre-2, #4A5568); font-size: 15px; }
+/* Impact des contenus (Diffusion) */
+.env-impact table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.env-impact th, .env-impact td { text-align: right; padding: 8px 6px; border-top: 1px solid var(--trait, #E4DED6); white-space: nowrap; }
+.env-impact th:first-child, .env-impact td:first-child { text-align: left; white-space: normal; }
+.env-impact thead th { border-top: 0; font-size: 13px; color: var(--encre-2, #4A5568); font-weight: 600; }
+.env-impact .une { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #F1E8F5; color: #6B4C7A; font-size: 12px; font-weight: 700; }
+.env-impact-defile { overflow-x: auto; }

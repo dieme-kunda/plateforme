@@ -48,6 +48,8 @@ function Carte({ a, d, publier, retirer, preparer }: { a: Ligne; d?: Dem; publie
         {d?.numero && !publier && <a className="ed-btn contour" href={`#demande/${d.numero}`}><I n="demandes" />Ouvrir la demande</a>}
         {retirer && <button type="button" className="ed-lien" onClick={retirer}>Retirer l’annonce</button>}
       </div>
+      {/* communication (30/12) : la Communication suit les annonces à relire ; l'équipe de la demande prépare le texte avec la famille */}
+      {!preparer && !publier && (a.etat === 'demandee' || a.etat === 'a_relire') && <p className="ed-meta">L’accompagnant de la demande prépare le texte avec la famille ; elle le valide dans son espace. Il arrivera ensuite dans « Prêtes à publier ».</p>}
     </article>
   );
 }
@@ -109,7 +111,7 @@ export default function AnnoncesBo({ repli }: { param?: string; repli: ReactNode
         <section className="ab-groupe" aria-labelledby="ab-relire">
           <h2 id="ab-relire">À relire avec la famille <span className="bo-meta">{aRelire.length}</span></h2>
           <p>La famille a coché « Annoncer aux membres ». Préparez le texte avec elle : c’est elle qui le valide dans son espace.</p>
-          {aRelire.length ? aRelire.map((a) => <Carte key={a.id} a={a} d={dem[a.demande_id]} preparer={() => setPrep(a)} retirer={() => setARetirer(a)} />)
+          {aRelire.length ? aRelire.map((a) => <Carte key={a.id} a={a} d={dem[a.demande_id]} preparer={dem[a.demande_id] ? () => setPrep(a) : undefined} retirer={dem[a.demande_id] ? () => setARetirer(a) : undefined} />)
             : <p className="ed-meta">Rien à relire pour l’instant.</p>}
         </section>
         <section className="ab-groupe" aria-labelledby="ab-annoncees">

@@ -35,3 +35,7 @@
 .dif-fichier { position: relative; cursor: pointer; }
 .dif-fichier input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .dif-fichier:focus-within { outline: 3px solid var(--nuit); outline-offset: 2px; }
+/* Communication (30/12) : semaine + suivi des envois dans la colonne de côté, impact sous la grille */
+.dif-cote { display: grid; gap: 16px; min-width: 0; align-content: start; }
+.dif .env-impact { margin-top: 20px; }
+.dif-jours ul li.g-programme svg { color: #6B4C7A; }
