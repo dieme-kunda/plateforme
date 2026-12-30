@@ -18,6 +18,9 @@ export default function PageJuridique({ a, demander, faireDemande, mesDemandes, 
         <p>Vos droits, vos papiers, votre banque, vos contrats. Voici ce que la maison fait pour vous, et ce qui se fait avec l’avocate.</p></div>
       {/* Conseil produit (30/12) : l'avocate en tête de la page (le président veut la mettre en avant), puis ce qui est inclus. */}
       <CarteAvocate a={a} demander={demander} />
+      {/* L'aide gratuite du pôle reste à portée, juste sous l'avocate (vérification 30/12, M9) */}
+      <p className="es-reprise" style={{ margin: 0 }}><b>Une question, un courrier, un dossier ?</b> Le pôle Juridique vous aide gratuitement.{' '}
+        <button type="button" className="lien" onClick={faireDemande}>Demander l’aide du pôle (inclus)</button></p>
       <InclusPrestation a={a} />
       <div className="es-actions" style={{ marginTop: 0 }}>
         <button type="button" className="btn o" onClick={faireDemande}>Demander l’aide du pôle (inclus)</button>

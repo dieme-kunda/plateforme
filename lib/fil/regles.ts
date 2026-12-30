@@ -298,7 +298,7 @@ export function repartirAujourdhui(fil: ElementFil[], actions: ActionPerso[], no
   for (const a of actions) candidats.push({ r: rangAction(a), t: a.priorite, v: { genre: 'action', a }, cle: cleAction(a) });
   const tries = candidats.sort((a, b) => a.r - b.r || a.t - b.t).filter((c) => !pris.has(c.cle));
   const trois = tries.slice(0, 3);
-  // Décision du président (30/12) : la ligne « Faire sonner ce téléphone » (ou « Ajouter l'application ») reste dans « Aussi pour vous »
+  // Décision du président (30/12) : la ligne « Être prévenu sur ce téléphone » (ou « Ajouter l'application ») reste dans « Aussi pour vous »
   // tant que ce n'est pas fait : elle prend la dernière des trois places si elle n'y est pas déjà.
   const tel = tries.find((c) => c.cle === 'act:notifications') ?? tries.find((c) => c.cle === 'act:installer');
   if (tel && !trois.includes(tel)) trois.splice(Math.min(trois.length, 2), trois.length >= 3 ? 1 : 0, tel);

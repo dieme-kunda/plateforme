@@ -23,6 +23,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const chezVous = useChezVous();
   const [e, setE] = useState<R | null | undefined>(undefined);
   const [moi, setMoi] = useState<R | null>(null);
+  const [connecte, setConnecte] = useState(false);
   const [cotisant, setCotisant] = useState(false);
   const [enfants, setEnfants] = useState<Enfant[]>([]);
   const [restantes, setRestantes] = useState<number | null | undefined>(undefined);
@@ -50,6 +51,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
       if (data && titreEssai(data.titre)) data = null;
       if (!data && uid) data = ((await lireEvenementsDemo(sb)).find((x) => x.slug === slug) as typeof data) ?? null;
       setE(data ?? null);
+      setConnecte(!!uid);
       if (!data) return;
       if (data.age_max != null && data.age_max <= 17) setParticipe(false);   // activité d'enfants : le parent ne participe pas
       if (data.capacite) sb.rpc('places_restantes', { p_evenement: data.id }).then(({ data: n, error }) => setRestantes(error ? undefined : (n as number | null)));
@@ -71,9 +73,9 @@ export default function FicheActivite({ slug }: { slug: string }) {
   if (e === null) return (
     <div className="panneau" style={{ display: 'grid', gap: 12 }}>
       <h1 style={{ fontSize: 34 }}>Activité introuvable</h1>
-      <p style={{ margin: 0 }}>Elle est peut-être réservée aux membres, ou elle n’est plus à l’agenda.</p>
+      <p style={{ margin: 0 }}>{connecte ? 'Elle est peut-être réservée aux personnes concernées, ou elle n’est plus à l’agenda.' : 'Elle est peut-être réservée aux membres, ou elle n’est plus à l’agenda.'}</p>
       <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-        <Link className="btn" href={`/connexion?suite=${encodeURIComponent(`/activites/${slug}`)}`}>Me connecter</Link>
+        {!connecte && <Link className="btn" href={`/connexion?suite=${encodeURIComponent(`/activites/${slug}`)}`}>Me connecter</Link>}
         <Link className="btn o" href="/actualites?rubrique=evenement">Tout l’agenda</Link>
       </div>
     </div>

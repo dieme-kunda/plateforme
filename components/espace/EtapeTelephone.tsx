@@ -10,7 +10,7 @@
  * sur cet appareil. Sur ordinateur, c'est facultatif : proposé une fois par mois au plus.
  * Seule chose gardée sur l'appareil : la date du dernier « Plus tard » (localStorage). Rien de plus en base.
  * Décision du président (30/12, « l'espacer ») : la feuille ne s'ouvre qu'une fois l'accueil chargé (jamais avant le contenu) ;
- * après deux « Plus tard » de suite, pause de 7 jours ; la ligne « Faire sonner ce téléphone » reste dans « Aussi pour vous ».
+ * après deux « Plus tard » de suite, pause de 7 jours ; la ligne « Être prévenu sur ce téléphone » reste dans « Aussi pour vous ».
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -84,7 +84,13 @@ export default function EtapeTelephone({ installEvt, aller }: { installEvt: any;
     };
     // Jamais avant le contenu : on attend que l'accueil soit chargé (sur réseau lent, la feuille ne couvre plus le squelette).
     if ((window as any).__dkAccueilPret) lancer(); else window.addEventListener(EVT_ACCUEIL_PRET, lancer, { once: true });
-    return () => { fini = true; clearTimeout(t); window.removeEventListener(EVT_ACCUEIL_PRET, lancer); };
+    // Arrivée par un lien profond (notification vers #demandes, #messages…) : l'accueil n'est pas monté ; on attend que la page
+    // soit chargée, puis un instant pour lire l'écran, avant de proposer la feuille (vérification 30/12, M7).
+    let secours = 0;
+    const surAccueil = () => { const h = location.hash.replace(/^#/, '').split(/[/?]/)[0]; return h === '' || h === 'accueil'; };
+    const plusTardSiAilleurs = () => { secours = window.setTimeout(() => { if (!fini && !surAccueil() && !(window as any).__dkAccueilPret) lancer(); }, 4000); };
+    if (document.readyState === 'complete') plusTardSiAilleurs(); else window.addEventListener('load', plusTardSiAilleurs, { once: true });
+    return () => { fini = true; clearTimeout(t); clearTimeout(secours); window.removeEventListener(EVT_ACCUEIL_PRET, lancer); window.removeEventListener('load', plusTardSiAilleurs); };
   }, [sb]);
 
   const plusTard = useCallback(() => {

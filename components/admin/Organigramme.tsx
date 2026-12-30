@@ -234,7 +234,7 @@ function EditerFiche({ f, bo, fermer, fini }: { f: R; bo: Bo; fermer: () => void
       {!sansCompte && <p className="org-note">Cette personne a un compte : sa place (bureau, pôle, bénévole) suit « Équipe et rôles ». Ici, seulement sa présentation.</p>}
       {/* Conseil produit / vague 7 (30/12) : aussi pour une personne qui a un compte (sa fiche ne dit pas toujours « une femme ») :
           « Vice-présidente », « Trésorière », « Intervenante »… */}
-      <label className="org-interr"><span><b>Accorder au féminin</b><small>« Vice-présidente », « Trésorière », « Adjointe »…{!sansCompte ? ' (si sa fiche ne le dit pas déjà)' : ''}</small></span><input type="checkbox" checked={!!v.feminin} onChange={(e) => maj('feminin', e.target.checked)} /></label>
+      <label className="org-interr"><span><b>Accorder au féminin</b><small>« Vice-présidente », « Trésorière », « Adjointe »…{!sansCompte ? ' Cochée, elle l’emporte sur ce que dit sa fiche.' : ''}</small></span><input type="checkbox" checked={!!v.feminin} onChange={(e) => maj('feminin', e.target.checked)} /></label>
       {sansCompte && (
         <>
           <div className="org-grille">

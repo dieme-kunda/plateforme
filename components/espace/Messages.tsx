@@ -29,6 +29,7 @@ import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur } f
 import { ApercuPiece, type Brouillon, MediasConversation, MenuPieces, PieceBulle, preparer, VuePiece } from './Pieces';
 import { TexteLie } from './TexteLie';
 import { recompterNotifications } from '@/components/Notifications';
+import EcrireAProche from './EcrireAProche';
 import './messages.css';
 import './messagerie.css';
 
@@ -164,15 +165,7 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
   const filtre: FiltreConv = filtreChoisi ?? 'tout';
   // Aucune conversation avec une personne : on propose d'écrire à son foyer ou de retrouver un cousin (les deux écrans existent).
   const sansPersonne = liste !== null && !q && !tous.some((c) => c.section === 'prive') && (filtre === 'tout' || filtre === 'prive');
-  const inviter = valide && (
-    <div className="msg-inviter" role="note">
-      <span className="rond" aria-hidden="true"><Picto n="bulle" /></span>
-      <div><b>Écrivez à un proche</b><p>Un mot à quelqu’un de votre foyer, ou à un cousin retrouvé dans le répertoire : c’est ici que la famille se parle.</p></div>
-      <div className="msg-inviter-actions">
-        <button type="button" className="btn sm" onClick={() => aller('famille')}>Écrire à quelqu’un de mon foyer</button>
-        <button type="button" className="btn o sm" onClick={() => aller('repertoire')}>Retrouver un cousin</button>
-      </div>
-    </div>);
+  const inviter = valide && <EcrireAProche aller={aller} />;
   // Annonces épinglées en tête de « Pôles » seulement ; ailleurs, l'ordre du dernier message (ordre de la base)
   const ranges = filtre === 'pole' ? [...cherches.filter((c) => c.section === 'annonces'), ...cherches.filter((c) => c.section !== 'annonces')] : cherches;
   const visibles = ranges.filter((c) => dansFiltre(c, filtre));
