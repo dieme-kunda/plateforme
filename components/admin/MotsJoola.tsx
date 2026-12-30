@@ -3,7 +3,7 @@
 // Seuls les mots publiés apparaissent sur le site et dans l'espace des membres.
 // Communication et Culture (30/12, constats P31) : « Valider et publier » à côté de « Ne pas retenir » ; la modification passe par
 // modifier_mot_joola (seuls les champs touchés sont écrits, un champ changé entre-temps par un autre est refusé) ; le texte
-// d'origine du membre reste visible (« Reprendre son texte ») ; l'historique (qui, quand, avant / après) ; « Mot pour la personne »
+// d'origine du membre reste visible (« Reprendre son texte », lu dans l'historique) ; l'historique (qui, quand, avant / après) ; « Mot pour la personne »
 // seulement si un membre a proposé le mot ; supprimer, et publier / retirer / supprimer plusieurs mots, réservés à la direction
 // du pôle, avec confirmation. Base sans communication.sql : l'ancien enregistrement direct.
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -137,7 +137,9 @@ export default function MotsJoola({ param }: { param?: string }) {
   };
   const basculer = (id: string) => setChoix((c) => { const n = new Set(c ?? []); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
-  const prop = (f?.proposition ?? null) as R | null;
+  // Le texte d'origine du membre : l'entrée « création » de l'historique (lisible du pôle Culture seulement)
+  const creation = histo?.find((h) => h.action === 'creation' && h.champs?.proposition);
+  const prop = (creation ? { ...creation.champs, le: creation.le } : null) as R | null;
   const attente = !!f?.id && !f.publie && f.statut !== 'refuse' && (f.statut === 'propose' || f.statut === 'a_verifier');
   const Origine = ({ k }: { k: string }) => prop && prop[k] && String(prop[k]).trim() !== String(f?.[k] ?? '').trim() ? (
     <p className="mj-origine"><span>Texte proposé par le membre : « {String(prop[k])} »</span>

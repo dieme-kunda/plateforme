@@ -108,11 +108,13 @@ export async function confirmerEnvoi({ nb, titre, cible, nomValeur, m }: { nb: n
 }
 
 /** Programmer : un message préparé (p_id) ou un nouveau. Renvoie un message d'erreur, ou null. */
-export async function programmer(a: { id?: string | null; cible: string; valeur?: string | null; titre: string; corps?: string | null; url?: string | null; m: Moment }) {
+/** Convocation à l'AG : `modele: 'convocation'` et `agLe` (AAAA-MM-JJ) : la base vérifie les 15 jours depuis le départ et garde le type ag.convocation. */
+export async function programmer(a: { id?: string | null; cible: string; valeur?: string | null; titre: string; corps?: string | null; url?: string | null; m: Moment; modele?: string | null; agLe?: string | null }) {
   const le = instantParis(a.m.le);
   if (!le) return 'Choisissez la date et l’heure.';
   const { error } = await createClient().rpc('programmer_envoi', { p_id: a.id ?? null, p_cible: a.cible, p_valeur: a.valeur ?? null, p_titre: a.titre.trim(),
-    p_corps: (a.corps ?? '').trim() || null, p_url: a.url ?? '/espace', p_le: le });
+    // texte vidé : '' (la base garde le texte préparé seulement si p_corps est absent)
+    p_corps: (a.corps ?? '').trim(), p_url: a.url ?? '/espace', p_le: le, p_modele: a.modele ?? null, p_ag_le: a.agLe || null });
   if (error) return absente(error) ? 'L’envoi programmé arrive avec la mise à jour de la base.' : msg(error, 'L’envoi n’a pas pu être programmé.');
   return null;
 }
@@ -152,7 +154,7 @@ export function SuiviEnvois({ titre = 'Suivi des envois', limite = 8 }: { titre?
             {s.programmes.map((p) => (
               <li key={p.id}>
                 <div><b>{p.titre}</b><span>Programmé {heureMots(p.le)} · {LIB_CIBLE[p.cible] ?? p.cible} · {p.nb} personne{p.nb > 1 ? 's' : ''}{p.par ? ` · ${p.par}` : ''}</span></div>
-                {s.peut_envoyer ? <button type="button" className="env-lien" onClick={() => annuler(p.id, p.titre)}>Annuler</button> : <span className="env-pastille">Programmé</span>}
+                {s.peut_envoyer ? <button type="button" className="env-lien env-annuler" onClick={() => annuler(p.id, p.titre)}>Annuler</button> : <span className="env-pastille">Programmé</span>}
               </li>))}
           </ul>)}
         {s.envois.length ? (

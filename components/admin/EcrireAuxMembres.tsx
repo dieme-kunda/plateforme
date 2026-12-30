@@ -61,7 +61,10 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
   useEffect(() => { sb.rpc('suivi_envois', { p_limite: 1 }).then(({ error }) => setSuiviOk(!error)); }, [sb]);
 
   // Modèle « Convocation à l'assemblée générale » : titre et texte composés, date à 15 jours au moins (statuts, art. 18)
-  const agTropTot = modele === 'convocation' && (!ag.date || ag.date < dansJours(15));
+  // Statuts, art. 18 : 15 jours au moins entre le DÉPART de la convocation et l'AG (départ programmé compris)
+  const departAg = moment.mode === 'programme' && /^\d{4}-\d{2}-\d{2}/.test(moment.le) ? moment.le.slice(0, 10) : dansJours(0);
+  const agMin = new Date(new Date(`${departAg}T12:00:00Z`).getTime() + 15 * 864e5).toISOString().slice(0, 10);
+  const agTropTot = modele === 'convocation' && (!ag.date || ag.date < agMin);
   const dateAg = ag.date ? fmtDate(`${ag.date}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
   const titreFinal = modele === 'convocation' ? `Convocation à l’assemblée générale du ${dateAg}` : titre;
   const corpsFinal = modele === 'convocation'
@@ -101,7 +104,8 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
     if (!(await confirmerEnvoi({ nb, titre: titreFinal, cible, nomValeur, m: moment }))) return;
     setEnvoi(true); setErr('');
     if (moment.mode === 'programme') {
-      const e = await programmer({ cible, valeur: valeur || null, titre: titreFinal, corps: corpsFinal, url: '/espace', m: moment });
+      const e = await programmer({ cible, valeur: valeur || null, titre: titreFinal, corps: corpsFinal, url: '/espace', m: moment,
+        modele: modele === 'libre' ? null : modele, agLe: modele === 'convocation' ? ag.date : null });
       setEnvoi(false);
       if (e) { setErr(e); toast(e, { type: 'err' }); return; }
       toast('Envoi programmé : il est dans le suivi, annulable jusqu’à l’heure du départ.', { type: 'ok' });
@@ -159,11 +163,11 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
           <div className="ad-pile">
             <div className="grille2">
               <label className="champ"><span>Date de l’assemblée</span>
-                <input className="input" type="date" min={dansJours(15)} value={ag.date} onChange={(e) => setAg({ ...ag, date: e.target.value })} aria-invalid={agTropTot} /></label>
+                <input className="input" type="date" min={agMin} value={ag.date} onChange={(e) => setAg({ ...ag, date: e.target.value })} aria-invalid={agTropTot} /></label>
               <label className="champ"><span>Heure (heure de Paris)</span>
                 <input className="input" type="time" value={ag.heure} onChange={(e) => setAg({ ...ag, heure: e.target.value })} /></label>
             </div>
-            {agTropTot && <p className="erreur" role="alert">La convocation part au moins 15 jours avant l’assemblée (statuts, article 18) : choisissez le {fmtDate(`${dansJours(15)}T12:00:00`, { dateStyle: 'long' })} ou plus tard.</p>}
+            {agTropTot && <p className="erreur" role="alert">La convocation part au moins 15 jours avant l’assemblée (statuts, article 18{moment.mode === 'programme' ? ', comptés depuis le départ programmé' : ''}) : choisissez le {fmtDate(`${agMin}T12:00:00`, { dateStyle: 'long' })} ou plus tard.</p>}
             <label className="champ"><span>Lieu (ou « en visio »)</span>
               <input className="input" value={ag.lieu} maxLength={80} onChange={(e) => setAg({ ...ag, lieu: e.target.value })} /></label>
             <label className="champ"><span>Ordre du jour (un point par ligne)</span>
@@ -196,7 +200,7 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
       </section>
 
       <SuiviEnvois titre="Envois programmés et derniers envois" limite={20} />
-      <section className="ad-pile" aria-labelledby="ecr-hist" hidden={suiviOk}>
+      {!suiviOk && <section className="ad-pile" aria-labelledby="ecr-hist">
         <h2 id="ecr-hist" className="ad-h2">Derniers envois</h2>
         {historique === null ? <Chargement /> : !historique.length ? <Vide titre="Aucun envoi groupé pour le moment." /> : (
           <ul className="ad-liste">
@@ -209,7 +213,7 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
           </ul>
         )}
         <small className="aide">Pour une annonce durable (site et espace), passez par « Annonces et événements ». Aujourd’hui : {fmtDate(`${aujourdhui()}T12:00:00`, { dateStyle: 'long' })}.</small>
-      </section>
+      </section>}
     </div>
   );
 }
