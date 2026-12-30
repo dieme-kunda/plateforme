@@ -177,6 +177,9 @@
   border-radius: 8px; background: rgba(27,40,59,.06); font: inherit; color: inherit; cursor: pointer; }
 .msg-citation b { font-size: 13px; color: var(--riziere); }
 .msg-citation span { font-size: 14px; color: var(--encre-2); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* message cité d'avant mon arrivée : rien à toucher */
+.msg-citation.inerte { cursor: default; }
+.msg-citation.inerte span { font-style: italic; }
 .msg-reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .msg-reactions button { min-height: 32px; min-width: 40px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--trait); background: var(--blanc); font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; }
 .msg-reactions button.moi { border-color: var(--riziere); background: rgba(46,125,50,.08); }

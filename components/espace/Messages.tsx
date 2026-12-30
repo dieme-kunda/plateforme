@@ -318,17 +318,21 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
     fermerNotificationsDe(`/espace#messages/${conv.id}`);
   }, [sb, conv.id]);
   const [journal, setJournal] = useState<LigneJournal[]>([]);
+  // Citation d'un message absent du fil : tout le fil lisible est chargé, ou la base ne le donne pas (d'avant mon arrivée)
+  const [toutCharge, setToutCharge] = useState(false);
+  const [introuvables, setIntrouvables] = useState<Set<string>>(() => new Set());
   const lire = useCallback(async () => {
     const { data } = await sb.from('messages').select('*').eq('canal_id', conv.id).order('created_at', { ascending: false }).limit(200);
     const recus = ((data as Msg[]) ?? []).reverse();
+    setToutCharge(recus.length < 200);
     setMsgs((m) => {
       const enCours = (m ?? []).filter((x) => x.etat);   // garder les bulles en cours d'envoi et « Non envoyé »
       return [...recus, ...enCours];
     });
     // Groupe : entrées, départs, responsables, nom (la base ne donne que ce qui suit mon arrivée ; rien si la table manque)
     if (conv.groupe) {
-      const { data: j, error } = await sb.from('groupe_journal').select('le,action,acteur,acteur_nom,cible,cible_nom')
-        .eq('canal_id', conv.id).order('le', { ascending: false }).limit(100);
+      // noms donnés par la base à l'affichage (le journal n'en garde aucun) ; même heure : la création avant les ajouts
+      const { data: j, error } = await sb.rpc('groupe_journal_lignes', { p_canal: conv.id, p_limite: 100 });
       if (!error) setJournal(((j as LigneJournal[]) ?? []).reverse());
     }
   }, [sb, conv.id, conv.groupe]);
@@ -367,6 +371,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
     setVise(id);
     if (!(msgs ?? []).some((m) => m.id === id)) {
       const { data: x } = await sb.from('messages').select('created_at').eq('id', id).maybeSingle();
+      if (!x) { setIntrouvables((s) => new Set(s).add(id)); return; }
       if (x?.created_at) {
         const { data } = await sb.from('messages').select('*').eq('canal_id', conv.id).gte('created_at', x.created_at).order('created_at').limit(500);
         if (data) setMsgs(data as Msg[]);
@@ -655,7 +660,11 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
                       <li key={m.id} id={`m-${m.id}`} className={`msg-bulle${moi ? ' moi' : ' recu'}${suite ? ' suite' : ''}${m.retire_le ? ' retire' : ''}${m.etat ? ` ${m.etat}` : ''}${piece ? ` avec-${m.piece_genre}` : ''}`} {...gestes(m)}>
                         {!moi && !suite && conv.section !== 'prive' && <b className="msg-auteur">{m.auteur_nom}</b>}
                         {m.transfere_de && !m.retire_le && <span className="msg-transfere"><Picto n="envoyer" />Transféré</span>}
-                        {m.reponse_a && !m.retire_le && (() => { const c = parId.get(m.reponse_a); return (
+                        {m.reponse_a && !m.retire_le && (() => { const c = parId.get(m.reponse_a);
+                          // message cité que l'on ne peut pas lire (d'avant mon arrivée) : rien à toucher
+                          if (!c && (toutCharge || introuvables.has(m.reponse_a))) return (
+                            <div className="msg-citation inerte"><b>Message</b><span>{conv.groupe ? 'Message d’avant votre arrivée' : 'Message indisponible'}</span></div>);
+                          return (
                           <button type="button" className="msg-citation" onClick={() => allerA(m.reponse_a)} aria-label={`Répond à ${c ? (c.auteur_id === p.id ? 'votre message' : `un message ${de(c.auteur_nom)}`) : 'un message'} : voir`}>
                             <b>{c ? (c.auteur_id === p.id ? 'Vous' : c.auteur_nom) : 'Message'}</b><span>{c ? (c.retire_le ? 'Message retiré.' : String(c.contenu).slice(0, 120)) : 'Message plus ancien : touchez pour le voir'}</span></button>); })()}
                         {piece && m.piece_genre === 'vocal' ? <LecteurVocal id={m.id} chemin={m.piece_chemin} urlLocale={m._local} ms={m.piece_duree_ms} auteur={moi ? undefined : nomCourt(m.auteur_nom)} moi={moi} />

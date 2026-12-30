@@ -10,6 +10,9 @@
  * Reprise du 30/12 : comme WhatsApp, un nouveau venu lit à partir de son arrivée ; chaque entrée, départ, responsable et
  * changement de nom est écrit dans le fil (ligne grise) et dans « Ce qui s'est passé » des infos (groupe_journal, sans contenu).
  * Groupe de la maison : un simple membre n'invite que sa famille ; une autre personne, seulement par un responsable.
+ * Re-vérification du 30/12 : le journal ne garde aucun nom (la base les donne à l'affichage, « Ancien membre » après un
+ * effacement ; groupe_journal_lignes) ; « X vous a ajoutée » ; groupe de la maison : retirent un membre la personne qui a créé
+ * le groupe et celle qui l'a ajouté (la base décide : « retirable » dans groupe_infos) ; Échap ferme l'écran du dessus.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -26,20 +29,30 @@ export type Personne = { id: string; nom: string; detail?: string | null; mineur
 const ini = (nom: string) => { const m = nom.trim().split(/\s+/); return initialesDe(m[0], m.length > 1 ? m[m.length - 1] : ''); };
 const MAX = 256;
 
-/** Une ligne du journal d'un groupe (groupe_journal) : « Awa a ajouté Moussa », « Moussa a quitté le groupe »… */
-export type LigneJournal = { le: string; action: string; acteur: string | null; acteur_nom: string | null; cible: string | null; cible_nom: string | null };
+/** Une ligne du journal d'un groupe (groupe_journal_lignes : noms donnés par la base à l'affichage, jamais gardés dans le
+ * journal) : « Awa a ajouté Moussa », « Awa vous a ajoutée », « Un membre a quitté le groupe »… */
+export type LigneJournal = { id?: number; le: string; action: string; acteur: string | null; acteur_nom: string | null; cible: string | null; cible_nom: string | null;
+  cible_feminin?: boolean | null };
 export function phraseJournal(j: LigneJournal, moi: string): string {
-  const qui = j.acteur === moi ? 'Vous' : j.acteur_nom || 'La maison';
-  const cible = j.cible === moi ? 'vous' : j.cible_nom || 'un ancien membre';
-  const Cible = j.cible === moi ? 'Vous' : j.cible_nom || 'Un ancien membre';
+  const parMoi = !!j.acteur && j.acteur === moi;
+  const pourMoi = !!j.cible && j.cible === moi;
+  const qui = parMoi ? 'Vous' : j.acteur_nom || 'La maison';
+  const cible = j.cible_nom || 'un ancien membre';
+  const Cible = j.cible_nom || 'Un ancien membre';
+  const e = j.cible_feminin ? 'e' : '';   // accord seulement si le sexe est connu ; sinon « vous a ajouté »
+  // « X vous a ajouté(e) » (et non « X a ajouté vous »), « Vous avez ajouté Y », « X a ajouté Y »
+  const geste = (pp: string, suite = '') => (pourMoi ? `${qui} vous a ${pp}${e}${suite}` : `${qui} ${parMoi ? 'avez' : 'a'} ${pp} ${cible}${suite}`);
   switch (j.action) {
-    case 'cree': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} créé le groupe`;
-    case 'ajout': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} ajouté ${cible}`;
-    case 'retrait': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} retiré ${cible}`;
-    case 'depart': return `${Cible} ${j.cible === moi ? 'avez' : 'a'} quitté le groupe`;
-    case 'responsable': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} nommé ${cible} responsable`;
-    case 'plus_responsable': return `${Cible} ${j.cible === moi ? 'n’êtes' : 'n’est'} plus responsable`;
-    case 'renomme': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} renommé le groupe « ${j.cible_nom ?? ''} »`;
+    case 'cree': return `${qui} ${parMoi ? 'avez' : 'a'} créé le groupe`;
+    case 'ajout': return geste('ajouté');
+    case 'retrait': return geste('retiré');
+    case 'depart': return pourMoi ? 'Vous avez quitté le groupe' : `${Cible} a quitté le groupe`;
+    case 'sortie': return 'Un membre a quitté le groupe';
+    case 'responsable':
+      if (!j.acteur) return pourMoi ? 'Vous devenez responsable du groupe' : `${Cible} devient responsable du groupe`;
+      return geste('nommé', ' responsable');
+    case 'plus_responsable': return pourMoi ? 'Vous n’êtes plus responsable' : `${Cible} n’est plus responsable`;
+    case 'renomme': return `${qui} ${parMoi ? 'avez' : 'a'} renommé le groupe « ${j.cible_nom ?? ''} »`;
     case 'ferme': return 'Le groupe est fermé';
     default: return 'Le groupe a changé';
   }
@@ -53,14 +66,30 @@ export function AvGroupe({ photo, taille = 'l' }: { photo?: string | null; taill
   return <span className={`av ${taille === 'xl' ? 'l grp-av-xl' : taille} salon`} data-t="3" aria-hidden="true"><Picto n="groupe" /></span>;
 }
 
+/** Écrans ouverts, du plus ancien au plus récent : Échap ne ferme que celui du dessus */
+const pileEcrans: symbol[] = [];
+
 /** Plein écran (sous la coquille) avec un en-tête « ‹ » : même gabarit que le fil */
 function Ecran({ titre, fermer, children, pied }: { titre: string; fermer: () => void; children: React.ReactNode; pied?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const fermerRef = useRef(fermer);
+  fermerRef.current = fermer;
+  // le titre reçoit le focus à l'ouverture et quand l'écran change (Infos → Ajouter au groupe), pas à chaque rendu
+  useEffect(() => { ref.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true }); }, [titre]);
+  // Échap : un seul écouteur par écran, stable ; il ferme l'écran du dessus (« Ajouter au groupe » revient aux infos),
+  // sauf si une confirmation est ouverte (elle se ferme d'abord)
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') fermer(); };
-    addEventListener('keydown', esc); return () => removeEventListener('keydown', esc);
-  }, [fermer]);
+    const moi = Symbol('ecran');
+    pileEcrans.push(moi);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented || pileEcrans[pileEcrans.length - 1] !== moi) return;
+      if (document.querySelector('.dk-confirmer')) return;
+      e.preventDefault();
+      fermerRef.current();
+    };
+    addEventListener('keydown', esc);
+    return () => { removeEventListener('keydown', esc); const i = pileEcrans.indexOf(moi); if (i >= 0) pileEcrans.splice(i, 1); };
+  }, []);
   return createPortal(
     <div className="grp-ecran" role="dialog" aria-modal="true" aria-labelledby="grp-t" ref={ref}>
       <header className="grp-tete">
@@ -173,8 +202,9 @@ export function NouveauGroupe({ fermer, cree }: { fermer: () => void; cree: (can
 
 /* ---------------------------------------------------------------- Infos du groupe */
 type Infos = { id: string; nom: string; description: string | null; photo: string | null; de_membres: boolean; cree_le: string; cree_par: string | null;
-  moi_admin: boolean; peut_ajouter: boolean; sourdine_jusquau: string | null; membres: { id: string; nom: string; admin: boolean; moi: boolean }[];
-  arrive_le?: string | null; journal?: LigneJournal[] };
+  moi_admin: boolean; peut_ajouter: boolean; sourdine_jusquau: string | null;
+  membres: { id: string; nom: string; admin: boolean; moi: boolean; retirable?: boolean }[];
+  arrive_le?: string | null; journal?: LigneJournal[]; moi_createur?: boolean; moi_feminin?: boolean | null };
 
 export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: string; moi: string; fermer: () => void; quitte: () => void; change: () => void }) {
   const sb = useMemo(() => createClient(), []);
@@ -203,7 +233,7 @@ export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: str
   };
   const retirer = async (m: Infos['membres'][number]) => {
     setGeste(null);
-    if (!(await confirmer({ question: `Retirer ${m.nom} du groupe ?`, detail: 'Cette personne ne lira plus les messages du groupe. Vous pourrez l’ajouter de nouveau.', oui: 'Retirer', danger: true }))) return;
+    if (!(await confirmer({ question: `Retirer ${m.nom} du groupe ?`, detail: 'Cette personne ne lira plus les messages du groupe. Son retrait est écrit dans le groupe.', oui: 'Retirer', danger: true }))) return;
     const { error } = await sb.rpc('groupe_retirer', { p_canal: canal, p_profil: m.id });
     if (error) toast(messageErreur(error), { type: 'err' }); else { toast(`${m.nom} ne fait plus partie du groupe.`); apres(); }
   };
@@ -253,7 +283,7 @@ export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: str
     </Ecran>);
   const enSourdine = i.sourdine_jusquau && new Date(i.sourdine_jusquau) > new Date();
   return (
-    <Ecran titre="Infos du groupe" fermer={fermer}>
+    <Ecran titre="Infos du groupe" fermer={() => (geste ? setGeste(null) : fermer())}>
       <div className="grp-entete">
         {i.moi_admin && i.de_membres
           ? <button type="button" className="grp-photo-btn" onClick={() => fichier.current?.click()} aria-label="Changer la photo du groupe"><AvGroupe photo={i.photo} taille="xl" /><span className="grp-photo-crayon"><Picto n="crayon" /></span></button>
@@ -290,14 +320,16 @@ export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: str
         <ul className="grp-liste">
           {i.membres.map((m) => (
             <li key={m.id}>
-              <button type="button" className="grp-personne" disabled={m.moi || !i.moi_admin} onClick={() => setGeste(m)}>
+              <button type="button" className="grp-personne" disabled={m.moi || !((i.de_membres && i.moi_admin) || m.retirable)} onClick={() => setGeste(m)}>
                 <span className="av s" data-t={teinteDe(m.id)} aria-hidden="true">{ini(m.nom)}</span>
                 <span className="grp-p-txt"><b>{m.moi ? 'Vous' : m.nom}</b></span>
                 {m.admin && <span className="grp-resp">Responsable</span>}
               </button>
             </li>))}
         </ul>
-        {!i.de_membres && !i.moi_admin && <p className="grp-aide">Groupe de la maison : chaque membre peut y inviter quelqu’un de sa famille. Pour une autre personne, il faut un responsable.</p>}
+        {!i.de_membres && <p className="grp-aide">Groupe de la maison : chaque membre peut y inviter quelqu’un de sa famille{i.moi_admin ? '' : ' (pour une autre personne, il faut un responsable)'}. {i.moi_createur
+          ? 'Vous avez créé ce groupe : vous pouvez en retirer tout membre.'
+          : 'Un membre est retiré par la personne qui a créé le groupe ou par celle qui l’a ajouté.'} Chacun peut quitter le groupe ; chaque retrait est écrit dans le groupe.</p>}
       </section>
 
       {(i.journal?.length ?? 0) > 0 && (
@@ -321,10 +353,10 @@ export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: str
           <div className="msg-feuille" role="dialog" aria-modal="true" aria-label={geste.nom}>
             <p className="msg-feuille-t">{geste.nom}</p>
             <div className="msg-feuille-actions">
-              {i.de_membres && (geste.admin
+              {i.de_membres && i.moi_admin && (geste.admin
                 ? <button type="button" className="o" onClick={() => responsable(geste, false)}>Ne plus être responsable</button>
                 : <button type="button" className="o" onClick={() => responsable(geste, true)}>Nommer responsable</button>)}
-              <button type="button" className="danger" onClick={() => retirer(geste)}>Retirer du groupe</button>
+              {geste.retirable && <button type="button" className="danger" onClick={() => retirer(geste)}>Retirer du groupe</button>}
               <button type="button" className="o" onClick={() => setGeste(null)}>Fermer</button>
             </div>
           </div>
