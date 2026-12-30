@@ -1,4 +1,0 @@
-{ "extends": "./tsconfig.json", "compilerOptions": { "incremental": false, "noEmit": true },
-  "include": ["next-env.d.ts", "components/espace/Messages.tsx", "components/espace/Groupes.tsx", "components/espace/messagerie.ts", "components/espace/coquille.tsx",
-    "components/Notifications.tsx", "components/espace/Arrivees.tsx", "components/admin/Signalements.tsx", "components/famille/Repertoire.tsx",
-    "components/famille/MiniFromager.tsx", "components/famille/Proches.tsx", "components/espace/MoiEcrans.tsx", "components/espace/Famille.tsx", "lib/elision.ts"] }

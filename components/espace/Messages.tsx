@@ -567,7 +567,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
   const nomCourt = (n?: string | null) => (n || 'Quelqu’un').split(' ')[0];
   const ecritTexte = ecrit.noms.length ? (conv.section === 'prive' ? 'écrit…' : ecrit.noms.length === 1 ? `${ecrit.noms[0]} écrit…` : `${ecrit.noms.length} personnes écrivent…`) : '';
   const sousTitre = ecritTexte || (conv.section === 'prive' ? presenceLisible(presence) || 'Vous deux seulement'
-    : conv.groupe ? `${conv.nb_membres ?? ''} membre${(conv.nb_membres ?? 0) > 1 ? 's' : ''} · touchez pour les infos`
+    : conv.groupe ? `${conv.nb_membres ?? ''} membre${(conv.nb_membres ?? 0) > 1 ? 's' : ''}`
     : conv.description || (conv.section === 'annonces' ? 'Informations officielles' : 'Salon de la maison'));
   const parId = useMemo(() => new Map((msgs ?? []).map((m) => [m.id, m])), [msgs]);
   const reagir = async (m: Msg, emoji: string) => {
