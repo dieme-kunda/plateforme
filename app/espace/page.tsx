@@ -1,14 +1,9 @@
 'use client';
-import MonProjet from '@/components/avenir/MonProjet';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { desactiverNotifications } from '@/lib/push';
 import { createClient } from '@/lib/supabase/client';
 import EnTete from '@/components/EnTete';
-import MesRessources from '@/components/ressources/MesRessources';
-import Accompagner from '@/components/accompagnement/Accompagner';
-import ApprendreJoola from '@/components/joola/Apprendre';
-import SuiviProches from '@/components/suivi/SuiviProches';
 import { estMineurDate } from '@/components/famille/commun';
 import { carteDepuisProfil, ecrireCarte, effacerCarte, enregistrerSW, type BilletCache } from '@/app/carte/cache';
 import { SERVICES, carteValable } from '@/lib/donnees';
@@ -17,22 +12,36 @@ import '@/components/accueil/accueil.css';
 import { type Acces, type Aller, BAS, groupeDe, GROUPES, lib, type Lignee, Picto, type R, RUB, SEGMENTS_ACCUEIL, texteLignee, URGENCE, URGENCE_TEL } from '@/components/espace/base';
 import { Feuille } from '@/components/espace/commun';
 import { Accueil } from '@/components/espace/Accueil';
-import { Moi } from '@/components/espace/Moi';
-import { Demandes } from '@/components/espace/Demandes';
-import { Messages } from '@/components/espace/Messages';
-import { MaCarte, MesPaiements } from '@/components/espace/Paiements';
-import { Fiche, OngletFamille, OngletOncles, OngletRepertoire } from '@/components/espace/Famille';
-import { Accompagne, EspaceBenevole } from '@/components/espace/Benevole';
-import { Aide } from '@/components/espace/Aide';
-import { Agenda } from '@/components/espace/Agenda';
-import { Actualites } from '@/components/espace/Actualites';
 import { SqueletteEspace, useMessagesNonLus } from '@/components/espace/coquille';
 import { usePresenceMoi } from '@/components/espace/messagerie';
-import { Organigramme } from '@/components/organigramme/Organigramme';
-import EspaceDeuil from '@/components/deuil/EspaceDeuil';
-import Coutumes from '@/components/deuil/Coutumes';
 // notifications_activation (28/12) : l'étape « écran d'accueil + notifications + essai », proposée tant que ce téléphone ne sonne pas
 import EtapeTelephone from '@/components/espace/EtapeTelephone';
+import dynamic from 'next/dynamic';
+// (perf) Les onglets autres que l'accueil sont chargés à la première ouverture (et non tous au démarrage) :
+// moins de JavaScript à télécharger et à exécuter sur un téléphone moyen, sur un réseau lent.
+const charge = () => <div className="esp-charge" role="status" aria-live="polite" style={{ padding: 24, textAlign: 'center', opacity: 0.7 }}>Chargement…</div>;
+const MonProjet = dynamic(() => import('@/components/avenir/MonProjet'), { loading: charge });
+const MesRessources = dynamic(() => import('@/components/ressources/MesRessources'), { loading: charge });
+const Accompagner = dynamic(() => import('@/components/accompagnement/Accompagner'), { loading: charge });
+const ApprendreJoola = dynamic(() => import('@/components/joola/Apprendre'), { loading: charge });
+const SuiviProches = dynamic(() => import('@/components/suivi/SuiviProches'), { loading: charge });
+const Moi = dynamic(() => import('@/components/espace/Moi').then((m) => m.Moi), { loading: charge });
+const Demandes = dynamic(() => import('@/components/espace/Demandes').then((m) => m.Demandes), { loading: charge });
+const Messages = dynamic(() => import('@/components/espace/Messages').then((m) => m.Messages), { loading: charge });
+const MaCarte = dynamic(() => import('@/components/espace/Paiements').then((m) => m.MaCarte), { loading: charge });
+const MesPaiements = dynamic(() => import('@/components/espace/Paiements').then((m) => m.MesPaiements), { loading: charge });
+const Fiche = dynamic(() => import('@/components/espace/Famille').then((m) => m.Fiche), { loading: charge });
+const OngletFamille = dynamic(() => import('@/components/espace/Famille').then((m) => m.OngletFamille), { loading: charge });
+const OngletOncles = dynamic(() => import('@/components/espace/Famille').then((m) => m.OngletOncles), { loading: charge });
+const OngletRepertoire = dynamic(() => import('@/components/espace/Famille').then((m) => m.OngletRepertoire), { loading: charge });
+const Accompagne = dynamic(() => import('@/components/espace/Benevole').then((m) => m.Accompagne), { loading: charge });
+const EspaceBenevole = dynamic(() => import('@/components/espace/Benevole').then((m) => m.EspaceBenevole), { loading: charge });
+const Aide = dynamic(() => import('@/components/espace/Aide').then((m) => m.Aide), { loading: charge });
+const Agenda = dynamic(() => import('@/components/espace/Agenda').then((m) => m.Agenda), { loading: charge });
+const Actualites = dynamic(() => import('@/components/espace/Actualites').then((m) => m.Actualites), { loading: charge });
+const Organigramme = dynamic(() => import('@/components/organigramme/Organigramme').then((m) => m.Organigramme), { loading: charge });
+const EspaceDeuil = dynamic(() => import('@/components/deuil/EspaceDeuil'), { loading: charge });
+const Coutumes = dynamic(() => import('@/components/deuil/Coutumes'), { loading: charge });
 
 /* ================================================================ Page */
 export default function Espace() {

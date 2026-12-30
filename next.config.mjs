@@ -21,6 +21,11 @@ const nextConfig = {
       { source: '/:path*', headers: ENTETES },
       // Encodeur MP3 des vocaux : fichiers versionnés par leur nom (lame-1.2.7.min.js, mp3-1.js) → gardés un an par le téléphone
       ...['/vocal/lame-1.2.7.min.js', '/vocal/mp3-1.js'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] })),
+      // (perf) polices et images de /public : gardées par le téléphone au lieu d'être redemandées à chaque ouverture
+      // (par défaut « max-age=0 » : un aller-retour par fichier à chaque visite, coûteux sur un réseau lent).
+      // Une police change de nom de fichier si elle change ; une image garde 7 jours puis se revalide en arrière-plan.
+      { source: '/polices/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
+      { source: '/img/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }] },
     ];
   },
 };
