@@ -52,20 +52,10 @@ export function ChoixPhoto({ personneId, actuelle, mineur, quoi = 'ma photo', on
   const sb = sbClient();
   const entree = useRef<HTMLInputElement>(null);
   const [accord, setAccord] = useState(false);
-  // P43-7 : un seul parent relié à l'enfant : il peut dire qu'il exerce seul l'autorité parentale (au lieu de cocher une phrase fausse)
-  const [seulParent, setSeulParent] = useState(false);
-  const [autorite, setAutorite] = useState<'deux' | 'seul'>('deux');
-  useEffect(() => {
-    if (!mineur) return;
-    let vif = true;
-    sb.rpc('fiche_proche', { p: personneId }).then(({ data }) => { if (vif) setSeulParent(((data as { parents?: unknown[] } | null)?.parents ?? []).length < 2); }, () => {});
-    return () => { vif = false; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mineur, personneId]);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState(''); const [ok, setOk] = useState('');
   if (!PHOTOS_ACTIVES) return null;
-  const choisir = () => { setErr(''); setOk(''); if (mineur && !accord) { setErr(seulParent ? 'Cochez d’abord l’une des deux cases : l’accord de l’autre parent, ou l’autorité parentale exercée seul.' : 'Cochez d’abord la case sur l’accord des deux parents.'); return; } entree.current?.click(); };
+  const choisir = () => { setErr(''); setOk(''); if (mineur && !accord) { setErr('Cochez d’abord la case : en tant que parent, vous autorisez cette photo pour la famille.'); return; } entree.current?.click(); };
   const envoyer = async (f?: File | null) => {
     if (!f) return;
     setEnvoi(true); setErr(''); setOk('');
@@ -92,11 +82,9 @@ export function ChoixPhoto({ personneId, actuelle, mineur, quoi = 'ma photo', on
   return (
     <div className="photo-choix">
       {mineur && (
-        <label className="coche"><input type="checkbox" checked={accord && autorite !== 'seul'} onChange={(e) => { setAccord(e.target.checked); setAutorite('deux'); }} />
-          <span>L’autre parent est d’accord, et l’enfant est associé à ce choix selon son âge (loi du 19 février 2024). La photo d’un enfant n’est visible que de sa famille.</span></label>)}
-      {mineur && seulParent && (
-        <label className="coche"><input type="checkbox" checked={accord && autorite === 'seul'} onChange={(e) => { setAccord(e.target.checked); setAutorite('seul'); }} />
-          <span>J’exerce seul(e) l’autorité parentale, et l’enfant est associé à ce choix selon son âge.</span></label>)}
+        <label className="coche"><input type="checkbox" checked={accord} onChange={(e) => setAccord(e.target.checked)} />
+          {/* Décision du président (30/12, 15 h 59) : l'accord d'un seul parent suffit ; le texte dit la vérité */}
+          <span>En tant que parent, j’autorise la publication de cette photo pour la famille. La photo d’un enfant n’est visible que de sa famille ; vous pouvez la retirer à tout moment.</span></label>)}
       <div className="fa-boutons">
         <button type="button" className="btn o sm" disabled={envoi} onClick={choisir}>{envoi ? 'Envoi…' : actuelle ? `Changer ${quoi.replace(/^une /, 'la ')}` : `Ajouter ${quoi}`}</button>
         {actuelle && <button type="button" className="lien" disabled={envoi} onClick={retirer}>Retirer la photo</button>}

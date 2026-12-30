@@ -6,7 +6,7 @@
    Vérification du 28/12 (« plus de différences ») : aucun signe « a un compte » / « ajouté par la famille » sur les cartes ;
    qui a rempli la fiche reste dans son historique, lu par la famille. */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Personne, PICTOS, datesTexte, decedeTexte, messageErreur, neeTexte, nomComplet, sbClient } from './commun';
+import { Personne, PICTOS, datesTexte, decedeTexte, messageErreur, nomComplet, sbClient } from './commun';
 import { AjouterProche, FicheProche, type LienProche } from './Proches';
 import { useChangementFamille } from './Doublons';
 import { Avatar } from './Photo';
@@ -16,7 +16,10 @@ type Donnees = { racine: string; generations: number; noeuds: Personne[] | null;
 type Case = { k: string; vide?: false; p: Personne } | { k: string; vide: true; role: 'pere' | 'mere' | 'enfant' | 'parent'; pour?: string | null; libelle: string };
 /** « john » → « John », « badji » → « BADJI » (l'affichage seulement). */
 const beauPrenom = (x?: string | null) => (x ?? '').toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
-const beauNom = (p: Partial<Personne>) => [beauPrenom(p.prenom), (p.nom_usage || p.nom || '').toUpperCase().replace(/\s*\/\s*/g, ' / ')].filter(Boolean).join(' ');
+// P17-9 : « votre nom de naissance reste votre nom » : le fromager écrit le nom de naissance, le nom d'usage en second (« épouse Diémé »)
+const beauNom = (p: Partial<Personne>) => [beauPrenom(p.prenom), (p.nom || p.nom_usage || '').toUpperCase().replace(/\s*\/\s*/g, ' / ')].filter(Boolean).join(' ');
+const usageTexte = (p: Partial<Personne>) => p.nom && p.nom_usage && p.nom.trim().toLowerCase() !== p.nom_usage.trim().toLowerCase()
+  ? `${p.sexe === 'M' ? 'époux' : 'épouse'} ${beauPrenom(p.nom_usage)}` : '';
 type Trait = { d: string; conj?: boolean; c?: string; foyer?: boolean };
 /** Retours du 28/12 : l'enfant de mon conjoint (lien « conjoint », virtuel, ou « alliance ») est NOTRE enfant.
  *  Il apparaît toujours, avec un fil pointillé de la couleur du couple ; aucun libellé d'alliance. */
@@ -526,7 +529,7 @@ function Noeud({ p, i, racine, lien, onOuvrir, ouvrable, famille, deplie, onDepl
   const masque = p.niveau === 'masque' || p.masque;
   const cliquable = !!ouvrable;
   const cls = `fa-noeud ${racine ? 'racine' : ''} ${p.decede ? 'defunt' : ''} ${masque ? 'masque' : ''}`;
-  const nee = !masque && p.niveau !== 'mineur' ? neeTexte(p) : '';
+  const nee = !masque && p.niveau !== 'mineur' ? usageTexte(p) : '';
   const contenu = (<>
     {!masque && p.niveau !== 'mineur' && p.photo && <Avatar className="fa-noeud-av" photo={p.photo} initiales="" />}
     <span className="fa-lien">{lien}</span>
