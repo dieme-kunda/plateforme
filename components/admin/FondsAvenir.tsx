@@ -226,6 +226,33 @@ function Reprise({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   );
 }
 
+/** Noter le membre qui a aidé à préparer le dossier : il est déporté d'office (il lit seulement avec l'accord du demandeur). */
+function Accompagnant({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
+  const [m, setM] = useState<R | null>(null);
+  return (
+    <details className="panneau"><summary>{d.accompagnant ? `Accompagnant : ${d.accompagnant}` : 'Noter l’accompagnant du dossier'}</summary>
+      <div className="ad-pile" style={{ marginTop: 8 }}>
+        <ChoixMembre valeur={m} changer={setM} libelle="Le membre qui a aidé à préparer ce dossier" aide="Il est déporté d’office : il ne vote pas et ne signe rien pour ce dossier." />
+        <button className="btn o sm" disabled={envoi || !m} onClick={() => m && agir('noter_accompagnant_avenir', { p_id: d.id, p_profil: m.id }, 'Accompagnant noté (déporté d’office).')}>Noter l’accompagnant</button>
+      </div>
+    </details>
+  );
+}
+
+/** Clore un accord qui ne sera pas utilisé (aucun versement) : libère le montant réservé. */
+function Clore({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
+  const [motif, setMotif] = useState('');
+  return (
+    <details className="panneau"><summary>Clore cet accord (le montant réservé est libéré)</summary>
+      <div className="ad-pile" style={{ marginTop: 8 }}>
+        <label className="champ"><span>Pourquoi</span><input className="input" value={motif} maxLength={1000} onChange={(e) => setMotif(e.target.value)} placeholder="Ex. condition non remplie ; projet abandonné" /></label>
+        <button className="btn o sm" disabled={envoi || motif.trim().length < 10} onClick={async () => (await confirmer({ question: 'Clore cet accord ?', detail: 'Rien ne sera versé ; le contrat est annulé et le montant réservé redevient disponible.', oui: 'Clore l’accord', danger: true })) && agir('changer_statut_avenir', { p_id: d.id, p_statut: 'clos', p_message: motif }, 'Accord clos : le montant est libéré.')}>Clore l’accord</button>
+      </div>
+    </details>
+  );
+}
+
+/** Lever la condition suspensive de la décision, sur justificatif reçu (jamais « supposé »). */
 function Conditions({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   const [j, setJ] = useState('');
   return (
