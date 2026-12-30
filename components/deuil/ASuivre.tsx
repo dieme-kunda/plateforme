@@ -22,6 +22,9 @@ export default function ASuivre({ ouvrir }: { ouvrir: (id: string) => void }) {
               <b>{x.etape_libelle}</b>
               <span className="small">{x.sans_accompagnant ? 'Personne ne le suit encore : le prendre ou le confier' : `Suivi par ${x.moi ? 'vous' : x.accompagnant ?? 'un membre du pôle'}`}
                 {x.dernier_appel ? ` · dernier appel : ${ISS[x.dernier_appel.issue] ?? ''}, ${momentFr(x.dernier_appel.le)}` : ' · aucun appel noté'}</span>
+              {/* (E0) l'accompagnant n'a rien fait depuis qu'on lui a confié le deuil (ou depuis longtemps) */}
+              {x.sans_geste && <span className="small dl-suivi-alerte">{x.moi ? 'Rien de noté par vous' : `Rien de noté par ${x.accompagnant ?? 'l’accompagnant'}`}
+                {x.sans_geste.jamais ? ` depuis qu’on ${x.moi ? 'vous' : 'lui'} a confié ce deuil (${x.sans_geste.duree})` : ` depuis ${x.sans_geste.duree}`}</span>}
             </button>
           </li>
         ))}

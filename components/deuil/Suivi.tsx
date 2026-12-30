@@ -43,7 +43,17 @@ function Panneau({ s, recharger }: { s: R; recharger: () => void }) {
     toast(ok); recharger(); return true;
   };
   const prendre = async () => { if (await rpc('deuil_prendre', { p_demande: s.demande_id }, 'Vous suivez ce deuil. La permanence et la direction le savent.')) setPrisLe(Date.now()); };
-  const annuler = async () => { if (await rpc('deuil_annuler_prise', { p_demande: s.demande_id }, 'Prise annulée : le deuil attend toujours un accompagnant.')) setPrisLe(null); };
+  // (E3) le message dit la vérité : soit plus personne ne suit, soit l'accompagnant d'avant reprend le deuil ; la permanence et la direction sont prévenues
+  const annuler = async () => {
+    setEnvoi(true);
+    const { data, error } = await sb.rpc('deuil_annuler_prise', { p_demande: s.demande_id });
+    setEnvoi(false);
+    if (error) { toast(msg(error), { type: 'err' }); return; }
+    const nom = (data as R | null)?.accompagnant?.nom as string | undefined;
+    toast(nom ? `Prise annulée : ${nom} suit de nouveau ce deuil. Il ou elle est prévenu(e), la permanence aussi.`
+              : 'Prise annulée : le deuil n’a plus d’accompagnant. La permanence et la direction sont prévenues.');
+    setPrisLe(null); recharger();
+  };
   const noter = async (issue: string, rappelerLe?: string) => {
     const ok = await rpc('noter_appel_deuil', { p_demande: s.demande_id, p_issue: issue, p_rappeler_le: rappelerLe ?? null, p_note: note.trim() || null, p_lieu: lieu || null },
       issue === 'joint' ? 'Appel noté : famille jointe. La direction Solidarité est prévenue.' : issue === 'pas_joint' ? 'Appel noté. La famille voit que la maison a essayé de la joindre.' : 'Rappel noté. La famille voit l’heure du rappel.');
@@ -59,7 +69,8 @@ function Panneau({ s, recharger }: { s: R; recharger: () => void }) {
         {' '}{s.numero}{s.famille?.prenom ? ` · famille de ${s.famille.prenom}` : ''}
         {ailleurs && <> · la famille vit {s.famille.heure_locale} : il y est <b>{heureFr(new Date(), tzF)}</b> (à Paris : {heureFr(new Date(), 'Europe/Paris')})</>}
       </p>
-      {s.role !== 'equipe' && <p className="small">Vous voyez l’étape, les appels et qui suit. La demande et les échanges restent entre la famille et son accompagnant.</p>}
+      {s.role !== 'equipe' && <p className="small">Vous voyez l’étape, les appels et qui suit. La demande, les échanges et les phrases notées par l’accompagnant restent entre la famille, son accompagnant et la direction Solidarité.</p>}
+      {s.sans_geste && <SansGeste s={s} />}
 
       {(s.peut_prendre || s.peut_confier || prisLe) && (
         <div className="ad-barre">
@@ -83,7 +94,7 @@ function Panneau({ s, recharger }: { s: R; recharger: () => void }) {
               <fieldset className="dl-lieu"><legend>Où le décès a-t-il eu lieu ?</legend>
                 {LIEUX.map(([k, l]) => <label key={k}><input type="radio" name="dl-lieu" checked={lieu === k} onChange={() => setLieu(k)} /> {l}</label>)}
               </fieldset>
-              <label className="champ"><span>Une phrase pour l’équipe (jamais envoyée à la famille)</span>
+              <label className="champ"><span>Une phrase pour l’accompagnant et la direction Solidarité (jamais envoyée à la famille, pas lue par la permanence). Pas de détail médical.</span>
                 <input className="input" value={note} maxLength={280} onChange={(e) => setNote(e.target.value)} /></label>
             </div>
           </details>
@@ -124,6 +135,29 @@ function Panneau({ s, recharger }: { s: R; recharger: () => void }) {
       </Feuille>
       <FeuilleRappel ouverte={rappel} fermer={() => setRappel(false)} tzF={tzF} envoi={envoi} valider={(iso) => noter('rappeler', iso)} />
     </section>
+  );
+}
+
+/** (E0) « Sans geste de l'accompagnant depuis… » : famille jointe, accompagnant nommé, rien de noté par lui. Ses gestes seulement :
+ *  un appel de la permanence ou du président ne compte pas. Les relances (lui, puis direction, présidence, bureau) partent du serveur. */
+function SansGeste({ s }: { s: R }) {
+  const g = s.sans_geste as R;
+  const moi = !!s.accompagnant?.moi;
+  const qui = (s.accompagnant?.nom as string) || 'L’accompagnant';
+  const prenom = qui.split(' ')[0];
+  return (
+    <p className="dl-suivi-sansgeste" role="status">
+      <Ico n="horloge" taille={20} />
+      <span>
+        {moi
+          ? (g.jamais ? <>Ce deuil vous est confié depuis <b>{g.duree}</b> et rien n’est encore noté : appelez la famille, puis notez l’appel ci-dessous.</>
+                      : <>Rien de noté par vous dans ce deuil depuis <b>{g.duree}</b> : appelez la famille.</>)
+          : (g.jamais ? <><b>{prenom}</b> n’a encore rien noté depuis qu’on lui a confié ce deuil (<b>{g.duree}</b>).</>
+                      : <><b>{prenom}</b> n’a rien noté dans ce deuil depuis <b>{g.duree}</b>.</>)}
+        {!moi && s.peut_confier && <> Relancez {prenom}, ou « Confier à… » quelqu’un d’autre.</>}
+        {!moi && !s.peut_confier && <> La direction Solidarité est prévenue.</>}
+      </span>
+    </p>
   );
 }
 
