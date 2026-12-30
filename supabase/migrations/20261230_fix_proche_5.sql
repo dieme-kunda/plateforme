@@ -4,12 +4,15 @@
 --  1. _rattraper_consentements, plus strict ET correctif (il retire ce qu'il avait produit à tort, lignes propose_par vides) :
 --     - seulement les réunions d'AVANT le 3e correctif (ensuite repondre_fusion enregistre l'accord lui-même) ;
 --     - « c'est moi » ne vaut que pour LA réunion qu'il a déclenchée : notification « c-est-moi:<fiche absorbée>:<membre> », ou
---       journal du membre sur sa fiche suivi de cette réunion-là sans autre réunion entre les deux ;
+--       journal du membre sur sa fiche suivi de cette réunion-là sans autre réunion entre les deux ET relié à la fiche absorbée
+--       (details->>'fiche_ajoutee_par' = nom du créateur de la fiche absorbée) ; par le journal, l'exception « bureau créateur »
+--       ne s'applique JAMAIS (révision R5-1 : un leurre du bureau réuni après un « c'est moi » refusé ne vaut pas accord) ;
 --     - créateur = auteur de la création de la fiche ABSORBÉE seulement (journal) ;
 --     - l'acceptant est connu (auteur unique des liens repris) ; un compte du bureau (gouvernement, admin) qui accepte pour un
 --       autre que lui-même ne donne jamais d'accord ; le membre qui accepte lui-même, oui.
 --  2. _fusionner : une fiche qui a un compte n'est jamais absorbée (refus clair, quel que soit l'appelant) ; repondre_rattachement
---     « frère/sœur » : deux parents avec compte = deux personnes, rien n'est réuni ni croisé.
+--     « frère/sœur » : deux parents avec compte = deux personnes, rien n'est réuni ni croisé ; si la fiche saisie par le demandeur
+--     a entre-temps un compte, la demande est close (« annulee », rend 'a_refaire') et le demandeur prévenu, sans erreur brute.
 --  3. fiches_a_reclamer rend aussi « foyer » (responsable du foyer de la fiche) pour l'écran « Oui, c'est moi ».
 -- =====================================================================================================================
 begin;
@@ -17,16 +20,17 @@ begin;
 do $$
 declare r record; h text;
 begin
+  -- md5 acceptés : avant (fix_proche_4), 1re version du 5 (f93df01a, commit bd45750), version révisée (R5-1)
   for r in select * from (values
-      ('public._rattraper_consentements()', '96b1200308466791bf3ce6acd6cbcdc0', 'de6dcc4394399924ff737145c0fd848f'),
-      ('public._fusionner(uuid,uuid)', 'e0ed6fe6783d7f1a414a6c2ae9f45b97', 'b1c004b36c479f307cd9731580e62a06'),
-      ('public.repondre_rattachement(uuid,boolean)', 'c5298c91279e2a4159eb576e0a83fea1', '53790fb435d3f91ecb8e525c491299ba'),
-      ('public.fiches_a_reclamer()', 'c7c4e2dc9ff35fdb433b608a07047cf8', 'bb117521cb75cfec788dc173458ba893'),
-      ('public.repondre_fusion(uuid,boolean)', '7f7a56a1e9f1b7e3d82ed23a4648ec91', '7f7a56a1e9f1b7e3d82ed23a4648ec91')
-    ) v(sig, avant, apres) loop
+      ('public._rattraper_consentements()', array['96b1200308466791bf3ce6acd6cbcdc0', 'de6dcc4394399924ff737145c0fd848f', '7e3d8d96b7c4903ced5de4997d90dac3']),
+      ('public._fusionner(uuid,uuid)', array['e0ed6fe6783d7f1a414a6c2ae9f45b97', 'b1c004b36c479f307cd9731580e62a06']),
+      ('public.repondre_rattachement(uuid,boolean)', array['c5298c91279e2a4159eb576e0a83fea1', '53790fb435d3f91ecb8e525c491299ba', '8762826cd5222dffc3e28303f783ff83']),
+      ('public.fiches_a_reclamer()', array['c7c4e2dc9ff35fdb433b608a07047cf8', 'bb117521cb75cfec788dc173458ba893']),
+      ('public.repondre_fusion(uuid,boolean)', array['7f7a56a1e9f1b7e3d82ed23a4648ec91'])
+    ) v(sig, acceptes) loop
     if to_regprocedure(r.sig) is null then raise exception 'fix_proche_5 : % introuvable (fix_proche_1 à 4 appliqués ?). Relire.', r.sig; end if;
     h := md5(pg_get_functiondef(r.sig::regprocedure));
-    if h <> r.avant and h <> r.apres then
+    if not (h = any (r.acceptes)) then
       raise exception 'fix_proche_5 : % n''est pas la version attendue (md5 %). Relire avant d''appliquer.', r.sig, h;
     end if;
   end loop;
@@ -50,11 +54,16 @@ begin
   ),
   avec_cest_moi as (
     select u.*,
-           exists (select 1 from notifications nt where nt.cle = 'c-est-moi:' || u.absorbee::text || ':' || u.membre::text)
-        or exists (select 1 from journal j where j.acteur_id = u.membre and j.action = 'c_est_moi_propose' and j.objet_id = u.gardee::text
+           -- voie 1 : la notification « c-est-moi:<fiche absorbée>:<membre> », reliée à la fiche elle-même
+           exists (select 1 from notifications nt where nt.cle = 'c-est-moi:' || u.absorbee::text || ':' || u.membre::text) as cest_moi_notif,
+           -- voie 2 (secours) : le journal du membre sur sa fiche, suivi de CETTE réunion sans autre réunion entre les deux, ET relié
+           -- à la fiche absorbée : « fiche_ajoutee_par » du journal = le créateur de la fiche absorbée (fix_proche_5, R5-1)
+           exists (select 1 from journal j where j.acteur_id = u.membre and j.action = 'c_est_moi_propose' and j.objet_id = u.gardee::text
                      and j.le <= u.le
+                     and u.createur is not null and j.details->>'fiche_ajoutee_par' = nom_affiche(u.createur)
                      and not exists (select 1 from personnes_fusionnees f2 where f2.gardee = u.gardee
-                                       and f2.le >= j.le and f2.le < u.le)) as cest_moi
+                                       and f2.le >= j.le and f2.le < u.le)) as cest_moi_journal,
+           exists (select 1 from profils b where b.id = u.accepte_par and b.role in ('gouvernement', 'admin')) as bureau_accepte
       from reunions u
   )
   select distinct a.membre, a.createur, a.accepte_par
@@ -62,9 +71,10 @@ begin
    where a.createur is not null and a.createur <> a.membre and a.accepte_par is not null
      and exists (select 1 from profils p where p.id = a.membre)
      and (a.accepte_par = a.membre                                                   -- le membre a accepté lui-même
-          or (a.cest_moi                                                             -- il a dit « c'est moi » pour CETTE réunion
-              and not (a.accepte_par <> a.createur                                    -- et ce n'est pas le bureau qui a tranché pour un autre
-                       and exists (select 1 from profils b where b.id = a.accepte_par and b.role in ('gouvernement', 'admin')))));
+          or (a.cest_moi_notif                                                       -- « c'est moi » pour CETTE fiche (notification)
+              and not (a.accepte_par <> a.createur and a.bureau_accepte))             -- et pas le bureau qui tranche pour un autre
+          or (a.cest_moi_journal                                                     -- « c'est moi » par le journal seulement :
+              and not a.bureau_accepte));                                            -- jamais d'exception « bureau créateur »
   -- correctif : ce qu'un rattrapage plus large avait produit à tort disparaît (seulement les lignes de rattrapage : propose_par vide)
   delete from consentements_fiches c
    where c.propose_par is null
@@ -196,6 +206,16 @@ begin
   select id into dp from personnes where profil_id = d.demandeur_id;
   cp := _ma_personne_assuree();
   loc := d.personne_locale_id;
+  -- fix_proche_5 (révision) : la fiche saisie par le demandeur a entre-temps un compte (celui d'un autre membre) : elle ne sera
+  -- jamais réunie. Pas d'erreur brute : la demande est close proprement (annulée) et le demandeur est invité à en refaire une,
+  -- qui reliera les deux fiches sans passer par cette fiche-là.
+  if loc is not null and loc <> cp and exists (select 1 from personnes where id = loc and profil_id is not null) then
+    update demandes_rattachement set statut = 'annulee', repondu_le = now() where id = d.id;
+    perform notifier(array[d.demandeur_id], 'famille.rattachement_reponse', 'Votre demande de lien est à refaire',
+      'La fiche que vous aviez saisie pour cette personne a changé entre-temps. Envoyez-lui une nouvelle demande depuis « Ma famille ».',
+      '/espace#famille', 'ratt-r:' || d.id, 1::smallint);
+    return 'a_refaire';
+  end if;
   if d.relation = 'parent' then
     -- doublon probable : le parent de même sexe saisi à la main par le demandeur
     if loc is null then
