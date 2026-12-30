@@ -36,6 +36,9 @@ export default function AssembleeGenerale() {
   const actPole = trier(r?.activites?.par_pole);
   const demandes = Object.entries((r?.demandes as Record<string, R>) ?? {}).sort((a, b) => Number(b[1].total) - Number(a[1].total));
   const resultat = Number(r?.resultat ?? 0);
+  // (bureau_releve, P01b-9) exercice pas encore clos : chiffres provisoires, trésorerie arrêtée à aujourd'hui (pas au 31/12 à venir)
+  const provisoire = p.fin >= aujourdhui();
+  const auTresorerie = (au?: string) => (au && au > aujourdhui() ? aujourdhui() : au);
 
   const pleinEcran = () => { const z = zone.current; if (!z) return; if (document.fullscreenElement) document.exitFullscreen(); else z.requestFullscreen?.().catch(() => {}); };
   const exporter = () => {
@@ -98,6 +101,7 @@ export default function AssembleeGenerale() {
               <p className="lab">Organisation familiale Diémé Kunda</p>
               <h2>Rapport financier de l’assemblée générale</h2>
               <p>Exercice {libPeriode(p)} · établi le {fmtDate(new Date(), { dateStyle: 'long' })}</p>
+              {provisoire && <p className="fin-ag-provisoire"><b>Provisoire :</b> l’exercice n’est pas clos. Les chiffres seront arrêtés à la clôture{p.fin ? ` du ${dateFr(p.fin)}` : ''}.</p>}
             </div>
           </header>
 
@@ -106,7 +110,7 @@ export default function AssembleeGenerale() {
             <div className="fin-tuiles">
               <Tuile libelle="Recettes nettes" valeur={eur(r.recettes_nettes)} detail={`${r.nb_recus} reçus${Number(r.remboursements) ? ` · ${eur(r.remboursements)} remboursés` : ''}`} />
               <Tuile libelle="Dépenses" valeur={eur(r.depenses)} />
-              <Tuile libelle="Résultat de l’exercice" valeur={eur(resultat)} ton={resultat < 0 ? 'err' : 'ok'} detail={`${resultat < 0 ? 'Déficit' : 'Excédent'}${Number(r.ecarts?.depots ?? 0) ? `, écarts de dépôt inclus (${eur(r.ecarts.depots)})` : ''}`} />
+              <Tuile libelle={provisoire ? 'Résultat provisoire (exercice en cours)' : 'Résultat de l’exercice'} valeur={eur(resultat)} ton={resultat < 0 ? 'err' : 'ok'} detail={`${resultat < 0 ? 'Déficit' : 'Excédent'}${Number(r.ecarts?.depots ?? 0) ? `, écarts de dépôt inclus (${eur(r.ecarts.depots)})` : ''}`} />
               <Tuile libelle="Cartes actives" valeur={String(r.membres?.cartes_actives ?? 0)} detail={`${r.membres?.nouveaux_sur_periode ?? 0} nouveaux membres`} />
               <Tuile libelle="Activités" valeur={String(r.activites?.nombre ?? 0)} detail={`${r.activites?.participants ?? 0} participants · ${r.activites?.presents ?? 0} présents`} />
             </div>
@@ -199,7 +203,7 @@ export default function AssembleeGenerale() {
             </section>)}
           {r.tresorerie && (
             <section className="fin-ag-bloc">
-              <h3>Position de trésorerie au {dateFr(r.tresorerie.au)}</h3>
+              <h3>Position de trésorerie au {dateFr(auTresorerie(r.tresorerie.au))}</h3>
               <table className="table">
                 <tbody>
                   <tr><td>Banque (512)</td><td className="num">{eur2(r.tresorerie.banque)}</td></tr>

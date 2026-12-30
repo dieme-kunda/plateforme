@@ -15,3 +15,5 @@
 .ad-rp-ligne mark { background: transparent; color: inherit; font-weight: 700; text-decoration: underline; text-decoration-color: var(--bronze, #7A5D40); text-underline-offset: 3px; }
 .ad-deces .ad-motif { font-style: italic; }
 @media (max-width: 640px) { .ad-item-actions .btn { flex: 1 1 auto; min-height: 48px; } }
+.eq-recap { display: grid; gap: 8px; border: 2px solid var(--bronze); }
+.eq-ecart td { background: var(--creme, #f7f1e6); }

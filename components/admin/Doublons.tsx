@@ -15,9 +15,14 @@ export default function DoublonsArbre() {
   const [liste, setListe] = useState<D[]>([]);
   const [occupe, setOccupe] = useState('');
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
+  // (bureau_releve, P26-4/P26-6) la recherche est longue : on le dit pendant le chargement, une erreur s'affiche, la paire tranchée
+  // disparaît tout de suite (sans attendre le nouveau calcul)
+  const [etat, setEtat] = useState<'charge' | 'ok' | 'erreur'>('charge');
+  const [tranches, setTranches] = useState<string[]>([]);
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('doublons_a_trancher');
-    if (!error) setListe((data as D[]) ?? []);
+    if (error) { setEtat(error.code === 'PGRST202' || error.code === '42883' || /Réservé/.test(error.message ?? '') ? 'ok' : 'erreur'); return; }
+    setListe((data as D[]) ?? []); setTranches([]); setEtat('ok');
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
 
@@ -30,7 +35,8 @@ export default function DoublonsArbre() {
     if (r.error && !d.proposition && /membre/.test(r.error.message ?? '')) r = await sb.rpc('fusionner_personnes', { p_garder: d.fiche_b, p_absorber: d.fiche_a });
     setOccupe('');
     if (r.error) return setMsg({ t: messageErreur(r.error), ok: false });
-    setMsg({ t: `${d.nom_a ?? 'Les deux fiches'} : une seule fiche, avec les liens des deux.`, ok: true }); await charger();
+    setTranches((t) => [...t, cle(d)]);
+    setMsg({ t: `${d.nom_a ?? 'Les deux fiches'} : une seule fiche, avec les liens des deux.`, ok: true }); charger();
   };
   const ecarter = async (d: D) => {
     setOccupe(cle(d)); setMsg(null);
@@ -38,17 +44,21 @@ export default function DoublonsArbre() {
       : await sb.rpc('ecarter_doublon', { p_a: d.fiche_a, p_b: d.fiche_b });
     setOccupe('');
     if (r.error) return setMsg({ t: messageErreur(r.error), ok: false });
-    setMsg({ t: 'C’est noté : ce sont deux personnes différentes.', ok: true }); await charger();
+    setTranches((t) => [...t, cle(d)]);
+    setMsg({ t: 'C’est noté : ce sont deux personnes différentes.', ok: true }); charger();
   };
 
-  if (!liste.length && !msg) return null;
+  const vus = liste.filter((d) => !tranches.includes(cle(d)));
+  if (etat === 'charge') return <section className="panneau" aria-busy="true"><p className="small muted" style={{ margin: 0 }}>Recherche des fiches en double dans le fromager… (cela peut prendre quelques secondes)</p></section>;
+  if (etat === 'erreur') return <section className="panneau"><p className="erreur" role="alert" style={{ margin: 0 }}>La recherche des fiches en double n’a pas abouti. <button className="lien" onClick={() => { setEtat('charge'); charger(); }}>Réessayer</button></p></section>;
+  if (!vus.length && !msg) return null;
   const nee = (a: number | null) => (a ? ` (${a})` : '');
   return (
     <section className="panneau" style={{ display: 'grid', gap: 12 }} aria-labelledby="ad-doublons-t">
-      <div><h2 id="ad-doublons-t" style={{ margin: 0 }}>Fiches en double dans le fromager <span className="ad-titre-n">{liste.length}</span></h2>
-        <p className="small" style={{ margin: '4px 0 0' }}>Même prénom, même nom, années proches. Réunir garde les liens des deux fiches (parents, enfants, frères et sœurs).</p></div>
+      <div><h2 id="ad-doublons-t" style={{ margin: 0 }}>Fiches en double dans le fromager <span className="ad-titre-n">{vus.length}</span></h2>
+        <p className="small" style={{ margin: '4px 0 0' }}>Noms proches (nom de naissance ou nom d’usage), années proches. Réunir garde les liens des deux fiches (parents, enfants, frères et sœurs).</p></div>
       {msg && <p className={msg.ok ? 'succes' : 'erreur'} role="status">{msg.t}</p>}
-      {liste.map((d) => (
+      {vus.map((d) => (
         <div key={cle(d)} className="fa-demande">
           <p><b>{d.nom_a}</b>{nee(d.annee_a)}, ajouté par {joli(d.ajoute_a) || '?'} · <b>{d.nom_b}</b>{nee(d.annee_b)}, ajouté par {joli(d.ajoute_b) || '?'}</p>
           {d.proposition && <p className="small">Proposé il y a plus de 15 jours, sans réponse.</p>}

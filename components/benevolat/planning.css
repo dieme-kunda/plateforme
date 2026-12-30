@@ -1,0 +1,27 @@
+/* Planning des bénévoles (bureau_releve) */
+.pl-fiche { display: grid; gap: 6px; padding: 12px 14px; border-radius: var(--r, 14px); background: var(--creme, #f7f1e6); }
+.pl-fiche-tete { margin: 0; font-size: 20px; }
+.pl-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.pl-ev { display: grid; gap: 8px; }
+.pl-ev-tete { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px; width: 100%; min-height: 56px; padding: 10px 14px; border-radius: var(--r, 14px);
+  border: 1px solid var(--line); background: var(--card, #fff); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.pl-ev-tete[aria-expanded="true"] { border-color: var(--bronze); }
+.pl-postes { display: grid; gap: 12px; }
+.pl-poste { display: grid; gap: 6px; }
+.pl-creneaux { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pl-creneaux li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card, #fff); min-height: 52px; }
+.pl-creneaux li.moi { border-color: var(--bronze); background: var(--creme, #f7f1e6); }
+.pl-creneaux li.complet { opacity: .7; }
+.pl-confirmer { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--bronze); background: var(--card, #fff); }
+.pl-grille { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); }
+.pl-poste-orga { display: grid; gap: 8px; align-content: start; }
+.pl-poste-orga > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pl-noms { display: flex; flex-wrap: wrap; gap: 6px; }
+.pl-nom { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 999px; background: var(--creme, #f7f1e6); font-size: 16px; }
+.pl-nom .eq-x { min-width: 32px; min-height: 32px; border: 0; background: none; cursor: pointer; font-size: 20px; }
+.pl-feuille { position: fixed; inset: auto 0 0 0; z-index: 60; max-height: 85vh; overflow: auto; display: grid; gap: 10px; padding: 18px; background: var(--card, #fff);
+  border-top: 2px solid var(--bronze); box-shadow: 0 -8px 30px rgba(0,0,0,.18); }
+@media (min-width: 900px) { .pl-feuille { inset: 10vh auto auto 50%; transform: translateX(-50%); width: min(640px, 92vw); border: 2px solid var(--bronze); border-radius: 18px; } }
+.pl-resp select { display: inline-block; width: auto; min-height: 40px; }
+.pl-jour-p { display: block; }
+@media print { .pl-orga > *:not(.pl-jour) { display: none !important; } .pl-jour { box-shadow: none; border: 0; } }

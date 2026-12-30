@@ -18,3 +18,5 @@
 .forum-bilan li { margin: 4px 0; }
 
 @media (prefers-reduced-motion: reduce) { .fc-jauge i { transition: none; } }
+.forum-essai { flex-wrap: wrap; }
+.forum-billet-essai { display: inline-block; margin-top: 8px; padding: 8px; background: #fff; border-radius: 12px; }
