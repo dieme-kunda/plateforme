@@ -176,16 +176,15 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
   }
 
   const q = recherche.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  // Vague 6 (P79-6) : une conversation ouverte par « Écrire » mais restée vide ne reste pas dans la liste
-  const tous = (liste ?? []).filter((c) => !(c.section === 'prive' && c.vide));
+  const tous = liste ?? [];
   const cherches = tous.filter((c) => !q || c.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
   // Premier affichage : « Personnes », ou le premier filtre qui contient quelque chose ; ensuite, le dernier choix (appareil)
-  // Vague 6 (P69-5) : sans choix gardé, d'abord le filtre où quelque chose attend (non lus), puis le premier non vide
-  const filtre: FiltreConv = filtreChoisi ?? (FILTRES_CONV.find(([k]) => k !== 'tout' && k !== 'non_lus' && tous.some((c) => dansFiltre(c, k) && c.non_lus > 0 && !c.bloque && !c.sourdine))?.[0]
-    ?? FILTRES_CONV.find(([k]) => k !== 'tout' && tous.some((c) => dansFiltre(c, k)))?.[0] ?? 'tout');
+  // Premier affichage : « Personnes », ou le premier filtre qui contient quelque chose ; ensuite, le dernier choix (appareil)
+  const filtre: FiltreConv = filtreChoisi ?? (FILTRES_CONV.find(([k]) => k !== 'tout' && tous.some((c) => dansFiltre(c, k)))?.[0] ?? 'tout');
   // Annonces épinglées en tête de « Pôles » seulement ; ailleurs, l'ordre du dernier message (ordre de la base)
   const ranges = filtre === 'pole' ? [...cherches.filter((c) => c.section === 'annonces'), ...cherches.filter((c) => c.section !== 'annonces')] : cherches;
-  const visibles = ranges.filter((c) => dansFiltre(c, filtre));
+  // Vague 6 (P79-6) : une conversation ouverte par « Écrire » mais restée vide n'est pas montrée dans la liste
+  const visibles = ranges.filter((c) => dansFiltre(c, filtre) && !(c.section === 'prive' && c.vide));
   const total = tous.filter((c) => !c.bloque).reduce((n, c) => n + (c.non_lus || 0), 0);
   const nonLusDe = (f: FiltreConv) => tous.filter((c) => dansFiltre(c, f) && c.non_lus > 0 && !c.bloque).length;
   const libFiltre = FILTRES_CONV.find(([k]) => k === filtre)?.[1] ?? '';
@@ -208,6 +207,20 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
             {l}{n > 0 && <span className="compte" aria-hidden="true">{n > 99 ? '99+' : n}</span>}
             {n > 0 && <span className="sr"> ({n} conversation{n > 1 ? 's' : ''} non lue{n > 1 ? 's' : ''})</span>}</button>); })}
       </div>
+      {/* Vague 6 : groupes créés par les membres ; résultats de la recherche dans le texte des messages */}
+      {filtre === 'salon' && !q && valide && liste !== null && (
+        <button type="button" className="grp-ajouter msg-nouveau-groupe" onClick={() => setNouveau(true)}>
+          <span className="av s grp-plus" aria-hidden="true"><Picto n="groupe" /></span>
+          <span><b>Nouveau groupe</b><small>Cousins, covoiturage, jeunes du village : seuls ses membres le lisent</small></span></button>)}
+      {trouves && trouves.length > 0 && (
+        <section aria-labelledby="msg-trouves"><p className="es-lab" id="msg-trouves">Dans les messages</p>
+          <ul className="msg-liste">
+            {trouves.map((t) => { const c = tous.find((x) => x.id === t.canal_id); return (
+              <li key={t.id}><button type="button" className="msg-ligne" onClick={() => { setCible(t.id); ouvrir(t.canal_id); }}>
+                {c ? <AvConv c={c} /> : <span className="av l" aria-hidden="true"><Picto n="bulle" /></span>}
+                <span className="msg-corps"><b className="msg-nom">{c?.nom ?? 'Conversation'}</b><span className="msg-apercu">{t.auteur} : {t.extrait}</span></span>
+                <span className="msg-cote"><time className="msg-heure" dateTime={t.le}>{quandCourt(t.le)}</time></span></button></li>); })}
+          </ul></section>)}
       {liste === null ? (
         <ul className="msg-liste" aria-busy="true" aria-label="Chargement des conversations">{[0, 1, 2, 3].map((k) => <li key={k} className="msg-squel" aria-hidden="true"><span className="squel o" /><span><span className="squel l1" /><span className="squel l2" /></span></li>)}</ul>
       ) : visibles.length ? (
@@ -237,10 +250,6 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
               </li>);
           })}
         </ul>
-      ) : filtre === 'salon' && !q && valide ? (
-        <div className="vide"><span className="rond" aria-hidden="true"><Picto n="groupe" /></span><h3>Aucun groupe pour l’instant</h3>
-          <p>Réunissez les cousins, le covoiturage du forum ou les jeunes du village : créez un groupe et choisissez ses membres dans le répertoire. Seuls ses membres le lisent.</p>
-          <button type="button" className="btn" onClick={() => setNouveau(true)}>Créer un groupe</button></div>
       ) : filtre !== 'tout' || q ? (
         <div className="vide"><h3>{filtre === 'non_lus' && !q ? 'Tout est lu' : 'Aucune conversation ici'}</h3>
           <p>{q ? `Personne ne correspond à « ${recherche.trim()} ».` : filtre === 'non_lus' ? 'Vous avez lu tous vos messages.' : `Aucune conversation dans « ${libFiltre} ».`}</p>
@@ -251,15 +260,6 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
           <p>Retrouvez quelqu’un de la famille dans le répertoire et touchez « Écrire ».</p>
           {valide && <button type="button" className="btn" onClick={() => aller('repertoire')}>Ouvrir le répertoire</button>}</div>
       )}
-      {trouves && trouves.length > 0 && (
-        <section aria-labelledby="msg-trouves"><p className="es-lab" id="msg-trouves">Dans les messages</p>
-          <ul className="msg-liste">
-            {trouves.map((t) => { const c = tous.find((x) => x.id === t.canal_id); return (
-              <li key={t.id}><button type="button" className="msg-ligne" onClick={() => { setCible(t.id); ouvrir(t.canal_id); }}>
-                {c ? <AvConv c={c} /> : <span className="av l" aria-hidden="true"><Picto n="bulle" /></span>}
-                <span className="msg-corps"><b className="msg-nom">{c?.nom ?? 'Conversation'}</b><span className="msg-apercu">{t.auteur} : {t.extrait}</span></span>
-                <span className="msg-cote"><time className="msg-heure" dateTime={t.le}>{quandCourt(t.le)}</time></span></button></li>); })}
-          </ul></section>)}
     </div>
   );
 }

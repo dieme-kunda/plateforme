@@ -231,3 +231,6 @@ button.grp-personne { grid-template-columns: 40px minmax(0, 1fr) auto; }
 .grp-confid { display: flex; gap: 6px; align-items: flex-start; }
 .grp-confid svg { width: 18px; height: 18px; flex: none; }
 .tr-liste { max-height: 46dvh; overflow: auto; margin: 10px 0; }
+.msg-nouveau-groupe { width: 100%; text-align: left; }
+.msg-nouveau-groupe > span:last-child { display: grid; }
+.msg-nouveau-groupe small { color: var(--encre-2); font-size: 13px; }
