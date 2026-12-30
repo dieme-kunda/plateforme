@@ -35,6 +35,8 @@ import { ancienneGardee, rechargerJournee, useMaJournee } from './donnees';
 import { cartesJournee, useDiffusion } from '@/components/bo/diffusion/donnees';
 import { CartesDiffusion } from '@/components/bo/diffusion/Diffusion';
 import '@/components/bo/diffusion/diffusion.css';
+// communication (30/12, P31-2) : les mots à vérifier, les langues et villages à trier du pôle Culture
+import { GroupeCulture, useCartesCulture } from '@/components/bo/culture/CartesCulture';
 import './journee.css';
 
 export const ACCROCHE = false;
@@ -87,7 +89,9 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
   const cartesDiff = cartesJournee(diff, { communication, bureau }, j);
   const blocs = useMemo(() => construire(j, anciennes ?? [], deces ?? [], suppr), [j, anciennes, deces, suppr]);
   const totalBlocs = blocs.reduce((n, b) => n + b.cartes.length, 0);
-  const total = totalBlocs + cartesDiff.length;
+  const culture = poles.some((p) => p.id === 'culture' && p.fonction !== 'jeune_releve');
+  const cartesCulture = useCartesCulture(socle === 'oui' && culture);
+  const total = totalBlocs + cartesDiff.length + cartesCulture.length;
   const inscrits = (anciennes ?? []).filter((l) => l.type === 'nouvel_inscrit');
 
   if (socle === 'non' || socle === 'hors') return <>{repli}</>;
@@ -189,6 +193,7 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
               <div className="bo-j-cartes"><CartesDiffusion cartes={cartesDiff} peutEnvoyer={!!diff?.peut_envoyer} depart={totalBlocs} /></div>
               {communication && <a className="bo-lien bo-j-semaine-lien" href="#diffusion">La semaine de diffusion</a>}
             </section>)}
+          <GroupeCulture cartes={cartesCulture} depart={totalBlocs + cartesDiff.length} />
           {ordreArrivees.length > 0 && <Arrivees liste={ordreArrivees} coucou={coucou} ecrire={ecrire} />}
         </div>
 

@@ -3,12 +3,15 @@
 // à un groupe : tous, cartes actives, un village, un pôle, les inscrits d'une activité… Compteur en direct, aperçu,
 // modèle « Convocation à l'AG » (15 jours au moins, statuts art. 18), historique « lu par N ».
 // Base : ecrire_aux_membres (p_essai = compteur), mes_envois_groupes. Jamais aux mineurs ; 3 envois par jour au plus.
+// Communication (30/12, P30-3) : même parcours que la Diffusion (components/bo/envoi/Envoi.tsx) : envoi d'essai à soi-même,
+// heure programmée (programmer_envoi), confirmation, suivi « Lu par N / total » et envois programmés (suivi_envois).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { POLES, fmtDate } from '@/lib/donnees';
 import { toast } from '@/components/Toast';
 import { confirmer } from '@/components/Confirmer';
 import { Chargement, Ico, Puces, Vide, aujourdhui, messageErreur, type R } from './outils';
+import { BoutonEssai, ChoixMoment, MOMENT_DEPART, SuiviEnvois, confirmerEnvoi, programmer, rechargerSuivi, type Moment } from '@/components/bo/envoi/Envoi';
 
 type Cible = 'tous' | 'carte_active' | 'sans_carte' | 'village' | 'pole' | 'activite' | 'nouveaux' | 'bureau';
 type Modele = 'libre' | 'convocation' | 'rappel';
@@ -39,10 +42,12 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
   const [villages, setVillages] = useState<R[]>([]);
   const [activites, setActivites] = useState<R[]>([]);
   const [historique, setHistorique] = useState<R[] | null>(null);
+  const [moment, setMoment] = useState<Moment>(MOMENT_DEPART);
+  const [suiviOk, setSuiviOk] = useState(true);
 
   useEffect(() => {
     sb.from('villages').select('id,nom').eq('valide', true).order('nom').then(({ data }) => setVillages((data as R[]) ?? []));
-    sb.from('evenements').select('id,titre,debut').gte('debut', new Date(Date.now() - 864e5).toISOString()).order('debut').limit(60)
+    sb.from('evenements').select('id,titre,debut,slug,public').gte('debut', new Date(Date.now() - 864e5).toISOString()).order('debut').limit(60)
       .then(({ data }) => setActivites((data as R[]) ?? []));
   }, [sb]);
 
@@ -52,6 +57,8 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
     setHistorique(error ? [] : ((data as R[]) ?? []));
   }, [sb]);
   useEffect(() => { chargerHistorique(); }, [chargerHistorique]);
+  // Le suivi partagé (envois programmés + « Lu par ») remplace la liste ; base sans suivi_envois : l'ancienne liste
+  useEffect(() => { sb.rpc('suivi_envois', { p_limite: 1 }).then(({ error }) => setSuiviOk(!error)); }, [sb]);
 
   // Modèle « Convocation à l'assemblée générale » : titre et texte composés, date à 15 jours au moins (statuts, art. 18)
   const agTropTot = modele === 'convocation' && (!ag.date || ag.date < dansJours(15));
@@ -91,13 +98,16 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
 
   const envoyer = async () => {
     if (!pret || !nb) return;
-    const ok = await confirmer({
-      question: `Envoyer à ${nb} personne${nb > 1 ? 's' : ''} ?`,
-      detail: `« ${titreFinal} » — ${LIB_CIBLE[cible]}${nomValeur ? ` : ${nomValeur}` : ''}. Trois envois groupés par jour au plus ; l’envoi est inscrit au journal.`,
-      oui: 'Envoyer', non: 'Revenir',
-    });
-    if (!ok) return;
+    if (!(await confirmerEnvoi({ nb, titre: titreFinal, cible, nomValeur, m: moment }))) return;
     setEnvoi(true); setErr('');
+    if (moment.mode === 'programme') {
+      const e = await programmer({ cible, valeur: valeur || null, titre: titreFinal, corps: corpsFinal, url: '/espace', m: moment });
+      setEnvoi(false);
+      if (e) { setErr(e); toast(e, { type: 'err' }); return; }
+      toast('Envoi programmé : il est dans le suivi, annulable jusqu’à l’heure du départ.', { type: 'ok' });
+      setTitre(''); setCorps(''); setAg({ ...ag, ordre: '' }); setMoment(MOMENT_DEPART()); rechargerSuivi();
+      return;
+    }
     const { data, error } = await sb.rpc('ecrire_aux_membres', {
       p_cible: cible, p_valeur: valeur || null, p_titre: titreFinal.trim(), p_corps: corpsFinal.trim() || null,
       p_url: '/espace', p_essai: false, p_modele: modele === 'libre' ? null : modele,
@@ -106,7 +116,7 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
     if (error) { setErr(messageErreur(error)); toast(messageErreur(error), { type: 'err' }); return; }
     toast(`Envoyé à ${(data as R)?.nb ?? nb} personne${Number((data as R)?.nb ?? nb) > 1 ? 's' : ''}.`, { type: 'ok' });
     setTitre(''); setCorps(''); setAg({ ...ag, ordre: '' });
-    chargerHistorique();
+    chargerHistorique(); rechargerSuivi();
   };
 
   return (
@@ -178,12 +188,15 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
           <img src="/img/monogramme-96.webp" alt="" width={36} height={36} />
           <div><b>{titreFinal || 'Titre du message'}</b><p>{corpsFinal || 'Le texte apparaît ici.'}</p></div>
         </div>
-        <small className="aide">Les notifications ne partent pas la nuit (21 h – 8 h) : un message envoyé le soir arrive le matin.</small>
+        <small className="aide">Les notifications ne partent pas la nuit (21 h – 8 h) : un message envoyé le soir arrive le matin.{cible === 'activite' ? ' Un toucher ouvre la fiche de l’activité.' : ''}</small>
+        <BoutonEssai className="btn o" titre={titreFinal} corps={corpsFinal} url="/espace" cible={cible} valeur={valeur || null} />
+        <ChoixMoment m={moment} changer={setMoment} peutProgrammer />
         <p className="erreur" role="alert">{err}</p>
-        <button className="btn xl plein" disabled={!pret} onClick={envoyer}><Ico n="message" /> {envoi ? 'Envoi…' : nb ? `Envoyer à ${nb} personne${nb > 1 ? 's' : ''}` : 'Envoyer'}</button>
+        <button className="btn xl plein" disabled={!pret} onClick={envoyer}><Ico n="message" /> {envoi ? 'Envoi…' : moment.mode === 'programme' ? `Programmer l’envoi${nb ? ` à ${nb} personne${nb > 1 ? 's' : ''}` : ''}` : nb ? `Envoyer à ${nb} personne${nb > 1 ? 's' : ''}` : 'Envoyer'}</button>
       </section>
 
-      <section className="ad-pile" aria-labelledby="ecr-hist">
+      <SuiviEnvois titre="Envois programmés et derniers envois" limite={20} />
+      <section className="ad-pile" aria-labelledby="ecr-hist" hidden={suiviOk}>
         <h2 id="ecr-hist" className="ad-h2">Derniers envois</h2>
         {historique === null ? <Chargement /> : !historique.length ? <Vide titre="Aucun envoi groupé pour le moment." /> : (
           <ul className="ad-liste">

@@ -18,6 +18,8 @@ import { toast } from '@/components/Toast';
 import { deposerPhoto } from '@/components/activites/commun';
 import { oublierFil } from '@/lib/fil/lire';
 import { rechargerDiffusion, useDiffusion, type Brouillon, type CarteDiffusion, type ContenuDiffusion, type Diffusion as TDiffusion } from './donnees';
+import { ApercuNotif, BoutonEssai, ChoixMoment, MOMENT_DEPART, SuiviEnvois, confirmerEnvoi, phraseNb, programmer, rechargerSuivi, useCompteur, type Moment } from '@/components/bo/envoi/Envoi';
+import ImpactContenus from '@/components/bo/envoi/Impact';
 import './diffusion.css';
 
 export const ACCROCHE = false;
@@ -78,18 +80,27 @@ export function CartesDiffusion({ cartes, peutEnvoyer, depart = 0 }: { cartes: C
   );
 }
 
-/** Préparer (ou relire) un message aux membres. La Communication le propose ; le bureau l'envoie. */
+/** Préparer (ou relire) un message aux membres. La Communication le propose ; le bureau l'envoie (maintenant ou à une heure choisie).
+ *  Communication (30/12, P30-3) : même parcours qu'« Écrire aux membres » : nombre de destinataires, aperçu, essai à soi-même,
+ *  heure programmée, confirmation, puis « Lu par N / total » dans le suivi. */
 function FeuilleMessage({ ouvert, peutEnvoyer, fermer, fini }: { ouvert: { carte: CarteDiffusion; b: Brouillon; id?: string } | null; peutEnvoyer: boolean; fermer: () => void; fini: (m: string) => void }) {
   const [titre, setTitre] = useState('');
   const [corps, setCorps] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const [cle, setCle] = useState<string | null>(null);
-  if (ouvert && cle !== ouvert.carte.cle) { setCle(ouvert.carte.cle); setTitre(ouvert.b.titre ?? ''); setCorps(ouvert.b.corps ?? ''); setErr(''); }
+  const [moment, setMoment] = useState<Moment>(MOMENT_DEPART);
+  if (ouvert && cle !== ouvert.carte.cle) { setCle(ouvert.carte.cle); setTitre(ouvert.b.titre ?? ''); setCorps(ouvert.b.corps ?? ''); setErr(''); setMoment(MOMENT_DEPART()); }
   if (!ouvert && cle) setCle(null);
   const b = ouvert?.b;
+  const { nb, calcul } = useCompteur(b?.cible, b?.valeur);
+  const nomValeur = ouvert?.carte.evenement?.titre ?? null;
   const valider = async () => {
     if (!ouvert || !b) return;
+    if (peutEnvoyer) {
+      if (!nb) { setErr('Personne ne correspond à ces destinataires.'); return; }
+      if (!(await confirmerEnvoi({ nb, titre, cible: b.cible, nomValeur: b.cible === 'activite' ? nomValeur : null, m: moment }))) return;
+    }
     setEnvoi(true); setErr('');
     const sb = createClient();
     let id = ouvert.id;
@@ -98,30 +109,44 @@ function FeuilleMessage({ ouvert, peutEnvoyer, fermer, fini }: { ouvert: { carte
       if (r.error) { setEnvoi(false); setErr(messageBase(r.error)); return; }
       id = r.data as string;
     }
+    if (peutEnvoyer && moment.mode === 'programme') {
+      const e = await programmer({ id, cible: b.cible, valeur: b.valeur, titre, corps, url: b.url, m: moment });
+      setEnvoi(false);
+      await rechargerDiffusion(); rechargerSuivi();
+      if (e) { setErr(e); return; }
+      fini('Envoi programmé. Il est dans le suivi des envois ; vous pouvez l’annuler jusqu’à l’heure du départ.');
+      return;
+    }
     if (peutEnvoyer) {
       const r = await sb.rpc('diffusion_envoyer_message', { p_id: id, p_titre: titre, p_corps: corps });
       setEnvoi(false);
       if (r.error) { setErr(messageBase(r.error)); await rechargerDiffusion(); return; }
-      await rechargerDiffusion();
-      const nb = (r.data as { nb?: number } | null)?.nb ?? 0;
-      fini(`Message envoyé à ${nb} ${nb > 1 ? 'personnes' : 'personne'}. La nuit (21 h – 8 h), la notification attend 8 h.`);
+      await rechargerDiffusion(); rechargerSuivi();
+      const n = (r.data as { nb?: number } | null)?.nb ?? 0;
+      fini(`Message envoyé à ${n} ${n > 1 ? 'personnes' : 'personne'}. Suivez « Lu par » dans le suivi des envois. La nuit (21 h – 8 h), la notification attend 8 h.`);
       return;
     }
     setEnvoi(false);
     await rechargerDiffusion();
     fini('Message proposé au bureau : il le relit et l’envoie.');
   };
+  const programme = peutEnvoyer && moment.mode === 'programme';
   return (
-    <Feuille titre={ouvert?.id ? 'Relire et envoyer' : 'Message aux membres'} sousTitre={b ? `À : ${CIBLES[b.cible] ?? b.cible}` : undefined}
+    <Feuille titre={ouvert?.id ? 'Relire et envoyer' : 'Message aux membres'} sousTitre={b ? `À : ${CIBLES[b.cible] ?? b.cible}${b.cible === 'activite' && nomValeur ? ` « ${nomValeur} »` : ''}` : undefined}
       ouverte={!!ouvert} fermer={fermer}
       pied={[<button key="a" type="button" className="bo-btn contour" onClick={fermer}>Annuler</button>,
-        <button key="v" type="button" className="bo-btn" disabled={envoi || titre.trim().length < 3} onClick={valider}>
-          <Icone n="envoyer" />{envoi ? 'Un instant…' : peutEnvoyer ? 'Envoyer' : 'Proposer au bureau'}</button>]}>
+        <button key="v" type="button" className="bo-btn" disabled={envoi || titre.trim().length < 3 || (peutEnvoyer && !nb)} onClick={valider}>
+          <Icone n={programme ? 'horloge' : 'envoyer'} />{envoi ? 'Un instant…' : !peutEnvoyer ? 'Proposer au bureau' : programme ? 'Programmer' : nb ? `Envoyer à ${nb}` : 'Envoyer'}</button>]}>
       <div className="dif-form">
+        <p className={`env-compteur${nb === 0 ? ' zero' : ''}`} role="status" aria-live="polite">{phraseNb(nb, calcul)}</p>
         <label className="dif-champ"><span>Titre de la notification</span>
           <input value={titre} maxLength={120} onChange={(e) => setTitre(e.target.value)} /></label>
-        <label className="dif-champ"><span>Le message <small>(300 caractères au plus)</small></span>
+        <label className="dif-champ"><span>Le message <small>({corps.length} / 300 caractères)</small></span>
           <textarea value={corps} maxLength={300} rows={4} onChange={(e) => setCorps(e.target.value)} /></label>
+        <div className="dif-champ"><span>Aperçu sur le téléphone</span><ApercuNotif titre={titre} corps={corps} />
+          {b?.url && b.url !== '/espace' && <small>Un toucher ouvre {b.url.startsWith('/activites/') ? 'la fiche de l’activité, avec « Je m’inscris »' : 'la page de l’activité dans l’espace'}.</small>}
+          <BoutonEssai titre={titre} corps={corps} url={b?.url} cible={b?.cible} valeur={b?.valeur} /></div>
+        <ChoixMoment m={moment} changer={setMoment} peutProgrammer={peutEnvoyer} />
         <p className="dif-aide"><Icone n="silence" />Jamais de RIB, de numéro de sécurité sociale ni de situation administrative. La nuit (21 h – 8 h), la notification attend 8 h.
           {!peutEnvoyer && ' Le bureau relit et envoie (trois envois groupés par jour au plus).'}</p>
         {err && <p className="dif-erreur" role="alert">{err}</p>}
@@ -184,6 +209,7 @@ function FeuilleContenu({ ouvert, fermer, fini }: { ouvert: { carte: CarteDiffus
 }
 
 const GENRE: Record<string, [string, string]> = {
+  programme: ['Programmé', 'horloge'],
   rdv: ['Rendez-vous', 'calendrier'], deuil: ['Deuil', 'feuille'], une_fin: ['À la une', 'epingle'], message: ['Message conseillé', 'envoyer'],
   propose: ['Message proposé', 'bulle'], envoye: ['Envoyé', 'coche'],
 };
@@ -228,8 +254,12 @@ export default function Diffusion() {
             : <div className="bo-j-vide"><span className="rond" aria-hidden="true"><Icone n="coche" taille={28} /></span><h2>Tout est diffusé.</h2>
               <p>Une bonne nouvelle relue, un avis de décès, un rendez-vous qui approche : la prochaine chose apparaîtra ici.</p></div>}
         </div>
-        <SemaineDiffusion d={d} />
+        <div className="dif-cote">
+          <SemaineDiffusion d={d} />
+          <SuiviEnvois />
+        </div>
       </div>
+      <ImpactContenus />
     </div>
   );
 }

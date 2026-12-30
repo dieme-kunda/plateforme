@@ -21,7 +21,7 @@ const LISTES: Record<string, string> = {
 export default function Listes() {
   const sb = createClient();
   const [onglet, setOnglet] = useState<Onglet>('langues');
-  const [compte, setCompte] = useState<{ langues: number; villages: number; autres: number } | null>(null);
+  const [compte, setCompte] = useState<{ langues: number; villages: number; autres: number | null } | null>(null);
   const [absent, setAbsent] = useState(false);
   const chargerCompte = useCallback(async () => {
     const { data, error } = await sb.rpc('listes_a_traiter');
@@ -41,15 +41,17 @@ export default function Listes() {
     <div className="ad-page">
       <header className="ad-titre"><div><p className="lab">Réglages</p><h1>Listes à enrichir</h1></div></header>
       <p className="muted">Ce que les familles ont écrit hors des listes. Corrigez l’orthographe et validez, fusionnez avec une valeur qui existe déjà, ou écartez. Une valeur validée est proposée à tous tout de suite ; le texte de la personne ne change pas dans sa fiche.</p>
+      {/* communication (30/12) : le pôle Culture trie les langues et les villages ; les autres listes restent au bureau (autres = null) */}
       <Puces label="Liste" valeur={onglet} changer={setOnglet}
-        options={[['langues', 'Langues', compte?.langues], ['villages', 'Villages', compte?.villages], ['autres', 'Bailleurs, métiers, écoles…', compte?.autres]]} />
+        options={([['langues', 'Langues', compte?.langues], ['villages', 'Villages', compte?.villages], ['autres', 'Bailleurs, métiers, écoles…', compte?.autres ?? undefined]] as [Onglet, string, number?][])
+          .filter(([k]) => k !== 'autres' || !(compte && compte.autres === null))} />
       {onglet === 'langues' && <Langues apres={chargerCompte} />}
       {onglet === 'villages' && (
         <div className="panneau ad-pile">
           <p style={{ margin: 0 }}>{compte?.villages ? `${compte.villages} village${compte.villages > 1 ? 's' : ''} à valider.` : 'Aucun village en attente.'} Les villages se vérifient dans leur écran : orthographe, commune, pays et région, fusion des doublons (les familles suivent).</p>
           <a className="btn" style={{ justifySelf: 'start' }} href="#villages">Ouvrir les villages</a>
         </div>)}
-      {onglet === 'autres' && <Valeurs apres={chargerCompte} />}
+      {onglet === 'autres' && compte?.autres !== null && <Valeurs apres={chargerCompte} />}
     </div>
   );
 }

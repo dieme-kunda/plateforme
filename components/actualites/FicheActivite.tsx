@@ -3,6 +3,7 @@
 // Qui participe : moi et/ou les personnes que j'inscris (un parent peut inscrire ses enfants sans venir).
 // Un billet QR par personne, à imprimer ou garder sur un téléphone. Payé = non remboursé en cas d'absence (case obligatoire).
 // Une fois inscrit : prévenir d'un retard ou d'une absence.
+import { mesurer, mesurerOuverture } from '@/lib/mesure';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
@@ -51,6 +52,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
       if (!data && uid) data = ((await lireEvenementsDemo(sb)).find((x) => x.slug === slug) as typeof data) ?? null;
       setE(data ?? null);
       if (!data) return;
+      mesurerOuverture('evenement', data.id);   // compteur d'impact, sans personne (lib/mesure.ts)
       if (data.age_max != null && data.age_max <= 17) setParticipe(false);   // activité d'enfants : le parent ne participe pas
       if (data.capacite) sb.rpc('places_restantes', { p_evenement: data.id }).then(({ data: n, error }) => setRestantes(error ? undefined : (n as number | null)));
       if (q) { setCode(q.toUpperCase()); chargerBillets(q.toUpperCase()); }
@@ -201,7 +203,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
           : !e.inscriptions_ouvertes && !e.demo ? <p style={{ margin: 0 }}>Les inscriptions sont closes.</p>
           : complet ? <p style={{ margin: 0 }}>C’est complet. Écrivez au pôle pour être prévenu si une place se libère.</p>
           : (moi || ouvertATous) ? (
-            <form className="act-inscr-champs" onSubmit={moi ? (x) => { x.preventDefault(); sInscrireMembre(); } : sInscrireVisiteur} noValidate>
+            <form className="act-inscr-champs" onSubmit={moi ? (x) => { x.preventDefault(); mesurer('evenement', e.id, 'inscription'); sInscrireMembre(); } : (x) => { mesurer('evenement', e.id, 'inscription'); sInscrireVisiteur(x); }} noValidate>
               {moi ? <p style={{ margin: 0, gridColumn: '1 / -1' }}>Inscription au nom de <b>{moi.prenom} {moi.nom}</b>.{prix && !e.demo ? ` Votre prix : ${euros(prix.mien)} par personne${cotisant ? ' (prix cotisant)' : ''}.` : ''}</p> : (<>
                 <label className="champ"><span>{participe ? 'Nom et prénom' : 'Votre nom et prénom (parent ou responsable)'}</span><input className="input" autoComplete="name" value={v.nom} onChange={(x) => setV({ ...v, nom: x.target.value })} /></label>
                 <ChampTelephone label="Téléphone" valeur={v.tel} onChange={(x) => setV((w) => ({ ...w, tel: x }))} />
@@ -231,7 +233,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
       </section>
 
       <div className="cg-partage no-print">
-        <a className="btn o sm" href={`https://wa.me/?text=${encodeURIComponent(`${e.titre} — https://diemekunda.com/activites/${e.slug}`)}`} target="_blank" rel="noopener">Partager sur WhatsApp</a>
+        <a className="btn o sm" href={`https://wa.me/?text=${encodeURIComponent(`${e.titre} — https://diemekunda.com/activites/${e.slug}`)}`} target="_blank" rel="noopener" onClick={() => mesurer('evenement', e.id, 'partage')}>Partager sur WhatsApp</a>
         <Link className="btn o sm" href="/actualites?rubrique=evenement">Les autres activités</Link>
       </div>
     </article>

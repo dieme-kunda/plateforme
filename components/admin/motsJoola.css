@@ -1,0 +1,7 @@
+/* Mots en joola (communication 30/12) : texte d'origine du membre, choix de plusieurs mots, historique. Préfixe mj-. */
+.mj-origine { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; margin: -6px 0 0; padding: 8px 12px; border-radius: 12px; background: #F6F1E8; font-size: 15px; color: var(--ink-2, #4A5568); }
+.mj-origine .lien { font-size: 15px; }
+.mj-masse { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 14px; background: #F1E8F5; position: sticky; top: 8px; z-index: 2; }
+.mj-choix { position: relative; }
+.mj-case { position: absolute; top: 14px; right: 14px; width: 24px; height: 24px; z-index: 1; accent-color: var(--navy, #1B283B); }
+.mj-histo ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15px; }
