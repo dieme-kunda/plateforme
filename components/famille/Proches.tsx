@@ -439,9 +439,9 @@ export function LigneDesaccord({ d, onFait, avecNom, trancher }: { d: Desaccord;
 function Faits({ p }: { p: FicheProcheT }) {
   const n = p.date_naissance ? `le ${dateLongue(p.date_naissance)}` : p.annee_naissance ? `en ${p.annee_naissance}` : null;
   const lignes: [string, string | null][] = [
-    ['Naissance', n ? `Né${e_(p)} ${n}` : null],
+    ['Naissance', n ? `${p.sexe === 'F' ? 'Née' : p.sexe === 'M' ? 'Né' : 'Né(e)'} ${n}` : null],
     ['Village', p.village ?? null],
-    ['En vie ?', p.decede ? `Décédé${e_(p)}${p.annee_deces ? ` en ${p.annee_deces}` : ''}` : p.niveau === 'mineur' ? null : 'En vie'],
+    ['En vie ?', p.decede ? `${p.sexe === 'F' ? 'Décédée' : p.sexe === 'M' ? 'Décédé' : 'Décédé(e)'}${p.annee_deces ? ` en ${p.annee_deces}` : ''}` : p.niveau === 'mineur' ? null : 'En vie'],
   ];
   const vus = lignes.filter(([, v]) => v);
   if (!vus.length) return <p className="muted" style={{ margin: 0 }}>Peu de choses encore : complétez ce que vous savez.</p>;
