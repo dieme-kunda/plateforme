@@ -4,7 +4,7 @@
  * Les calculs purs (formats, reconnaissance, WAV, MP3) sont dans lib/vocal.ts, testés.
  */
 import {
-  MP3, WAV_LECTURE_HZ, TYPE_CONTENEUR, dureeMs, en16bits, estWebKit, lectureNative, mono, reconnaitre, reechantillonner, wav,
+  MP3, WAV_LECTURE_HZ, controleEnregistrement, TYPE_CONTENEUR, dureeMs, en16bits, estWebKit, lectureNative, mono, reconnaitre, reechantillonner, wav,
   type Conteneur,
 } from '@/lib/vocal';
 
@@ -30,10 +30,13 @@ export async function decoder(buf: ArrayBuffer): Promise<{ pcm: Float32Array; fr
 /* ---------------------------------------------------------------- Conversion en MP3 (fil à part, /vocal/mp3.js) */
 let mp3Refuse = false;   // la base n'accepte pas encore « .mp3 » (SQL 20261230_vocaux_mp3 pas passé) : on n'insiste plus
 export const marquerMp3Refuse = () => { mp3Refuse = true; };
-export async function versMp3(blob: Blob, delaiMs = 20_000): Promise<{ blob: Blob; ms: number } | null> {
-  if (mp3Refuse || typeof Worker === 'undefined') return null;
+export type Conversion = { blob: Blob | null; ms: number; controle: 'ok' | 'muet' | 'tronque' };
+/** Décode l'enregistrement (contrôle : muet ? incomplet ?), puis le convertit en MP3 (blob null si la conversion n'a pas lieu). */
+export async function versMp3(blob: Blob, msChrono: number, delaiMs = 20_000): Promise<Conversion> {
   const { pcm, frequence } = await decoder(await blob.arrayBuffer());
-  if (!pcm.length) return null;
+  const controle = controleEnregistrement(pcm, frequence, msChrono);
+  const ms = dureeMs(pcm.length, frequence);
+  if (mp3Refuse || typeof Worker === 'undefined' || !pcm.length) return { blob: null, ms, controle };
   const voix = en16bits(reechantillonner(pcm, frequence, MP3.frequence));
   const w = new Worker('/vocal/mp3.js');
   try {
@@ -43,9 +46,8 @@ export async function versMp3(blob: Blob, delaiMs = 20_000): Promise<{ blob: Blo
       w.onerror = (e) => { clearTimeout(t); ko(new Error(e.message || 'conversion')); };
       w.postMessage({ pcm: voix, frequence: MP3.frequence, kbps: MP3.kbps }, [voix.buffer]);
     });
-    if (!mp3.byteLength) return null;
-    return { blob: new Blob([mp3], { type: 'audio/mpeg' }), ms: dureeMs(pcm.length, frequence) };
-  } finally { w.terminate(); }
+    return { blob: mp3.byteLength ? new Blob([mp3], { type: 'audio/mpeg' }) : null, ms, controle };
+  } catch { return { blob: null, ms, controle }; } finally { w.terminate(); }
 }
 
 /* ---------------------------------------------------------------- Source de lecture
@@ -93,6 +95,11 @@ export function sourceVocal(cle: string, lien: () => Promise<string | null>, for
     s?.then((x) => URL.revokeObjectURL(x.url), () => {});
   }
   return p;
+}
+
+/** « Réessayer » : la prochaine demande retélécharge le fichier (et redemande un lien). */
+export function oublierSource(cle: string) {
+  for (const k of [cle, `${cle}#wav`]) { const s = sources.get(k); sources.delete(k); s?.then((x) => URL.revokeObjectURL(x.url), () => {}); }
 }
 
 /** Une seconde de silence (WAV) : jouée dans le geste de l'utilisateur pour « débloquer » le lecteur sur iPhone. */

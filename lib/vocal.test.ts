@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 // @ts-ignore — l'extension .ts est demandée par Node (types effacés) ; le compilateur du projet n'en a pas besoin
-import { choisirFormat, doitConvertir, estWebKit, formatReel, reconnaitre, lectureNative, typeDuChemin, mono, reechantillonner, en16bits, wav, encoderMp3, MP3, dureeMs, messageLecture, ESSAIS_ENREGISTREMENT } from './vocal.ts';
+import { lectureIncomplete, MESSAGE_INCOMPLET, ALERTE_ENREGISTREMENT, controleEnregistrement, VITESSES, vitesseSuivante, vitesseLue, choisirFormat, doitConvertir, estWebKit, formatReel, reconnaitre, lectureNative, typeDuChemin, mono, reechantillonner, en16bits, wav, encoderMp3, MP3, dureeMs, messageLecture, ESSAIS_ENREGISTREMENT } from './vocal.ts';
 
 const UA = {
   iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
@@ -45,16 +45,19 @@ test('format d’enregistrement : AAC d’abord ; « audio/mp4 » sans codec seu
   assert.ok(ESSAIS_ENREGISTREMENT.every((f) => ['webm', 'ogg', 'm4a', 'aac'].includes(f.ext)), 'extensions acceptées par la base');
 });
 
-test('conversion avant envoi : tout sauf l’AAC (et le MP4 de Safari)', () => {
-  assert.equal(doitConvertir('audio/webm;codecs=opus', false), true);
-  assert.equal(doitConvertir('audio/webm', true), true);            // iPhone 18.4+ en WebM : converti aussi
-  assert.equal(doitConvertir('audio/ogg;codecs=opus', false), true);
-  assert.equal(doitConvertir('audio/mp4;codecs=opus', false), true);  // Chrome « audio/mp4 » = Opus
-  assert.equal(doitConvertir('audio/mp4', false), true);
-  assert.equal(doitConvertir('audio/mp4', true), false);              // Safari : AAC
-  assert.equal(doitConvertir('audio/mp4;codecs=mp4a.40.2', false), false);
-  assert.equal(doitConvertir('audio/aac', false), false);
-  assert.equal(doitConvertir('', false), true);
+test('conversion avant envoi : tout sauf le MP3 (fichier final identique partout)', () => {
+  for (const m of ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4;codecs=opus', 'audio/mp4', 'audio/mp4;codecs=mp4a.40.2', 'audio/aac', ''])
+    assert.equal(doitConvertir(m), true, m);
+  assert.equal(doitConvertir('audio/mpeg'), false);
+});
+
+test('contrôle de l’enregistrement : muet, incomplet, normal', () => {
+  const voix = new Float32Array(16000 * 5).map((_, i) => Math.sin(i / 6) * 0.3);
+  assert.equal(controleEnregistrement(voix, 16000, 5000), 'ok');
+  assert.equal(controleEnregistrement(new Float32Array(16000 * 5), 16000, 5000), 'muet');
+  assert.equal(controleEnregistrement(voix.subarray(0, 16000 * 1.4), 16000, 11700), 'tronque');   // le cas de production
+  assert.equal(controleEnregistrement(voix.subarray(0, 16000), 16000, 1200), 'ok');               // court mais complet
+  assert.match(ALERTE_ENREGISTREMENT.muet, /presque rien/); assert.match(ALERTE_ENREGISTREMENT.tronque, /incomplet/);
 });
 
 test('format réellement produit → type et extension déposés', () => {
@@ -151,8 +154,23 @@ test('le fil de conversion (public/vocal/mp3.js) répond comme encoderMp3', asyn
 });
 
 test('messages : jamais le silence', () => {
-  assert.equal(messageLecture('format'), 'Ce vocal ne peut pas être lu sur ce téléphone.');
+  assert.equal(messageLecture('format'), 'Ce vocal n’a pas pu être lu ici. Réessayez, ou téléchargez-le pour l’écouter.');
+  for (const r of ['format', 'geste', 'reseau', 'absent'] as const) assert.doesNotMatch(messageLecture(r), /téléphone ne sait|mettez à jour/i);
   assert.match(messageLecture('geste'), /Touchez encore/);
   assert.match(messageLecture('reseau'), /connexion/);
   assert.match(messageLecture('absent'), /plus disponible/);
+});
+
+test('vitesse de lecture : 1× → 1,5× → 2× → 1×', () => {
+  assert.deepEqual([...VITESSES], [1, 1.5, 2]);
+  assert.equal(vitesseSuivante(1), 1.5); assert.equal(vitesseSuivante(1.5), 2); assert.equal(vitesseSuivante(2), 1); assert.equal(vitesseSuivante(3), 1);
+  assert.equal(vitesseLue(1.5), '1,5×'); assert.equal(vitesseLue(2), '2×');
+});
+
+test('lecture incomplète : fichier bien plus court que la durée annoncée', () => {
+  assert.equal(lectureIncomplete(1.4, 11700), true);
+  assert.equal(lectureIncomplete(11.5, 11700), false);
+  assert.equal(lectureIncomplete(1, 2000), false);
+  assert.equal(lectureIncomplete(1, null), false);
+  assert.match(MESSAGE_INCOMPLET, /renvoyer/);
 });

@@ -44,14 +44,33 @@ export function choisirFormat(sait: (mime: string) => boolean, webkit: boolean):
   return null;
 }
 
-/** Faut-il convertir cet enregistrement (type réellement produit par MediaRecorder) avant l'envoi ? */
-export function doitConvertir(mimeReel: string, webkit: boolean): boolean {
-  const m = String(mimeReel || '').toLowerCase();
-  if (/mp4a|aac|mpeg|mp3/.test(m)) return false;                            // AAC ou MP3 : lisible partout
-  if (/opus|vorbis|webm|ogg/.test(m)) return true;
-  if (/mp4|m4a/.test(m)) return !webkit;                                    // MP4 sans codec : AAC seulement chez Safari
-  return true;                                                              // inconnu : on convertit
+/**
+ * Faut-il convertir cet enregistrement avant l'envoi ? Oui, sauf s'il est déjà en MP3 : le fichier envoyé est ainsi
+ * toujours le même partout (MP3, durée exacte, non fragmenté), qu'il vienne d'un iPhone (MP4 fragmenté de Safari, ou
+ * WebM depuis iOS 18.4), d'un Samsung, d'un ordinateur. Si la conversion échoue, l'original part (AAC, puis WebM).
+ */
+export function doitConvertir(mimeReel: string): boolean {
+  return !/mpeg|mp3/i.test(String(mimeReel || ''));
 }
+
+/**
+ * Contrôle de l'enregistrement (après décodage) : micro muet, ou fichier bien plus court que le temps d'enregistrement
+ * (morceaux perdus). Constat en production : un vocal d'iPhone de 11,7 s ne pesait que 717 octets/s, 8 fois moins que
+ * les autres vocaux du même iPhone (≈ 6 000 octets/s) : presque rien d'enregistré.
+ */
+export function controleEnregistrement(pcm: Float32Array, frequence: number, msChrono: number): 'ok' | 'muet' | 'tronque' {
+  const msFichier = dureeMs(pcm.length, frequence);
+  if (msChrono > 2500 && msFichier < msChrono * 0.6) return 'tronque';
+  let crete = 0, somme = 0;
+  for (let i = 0; i < pcm.length; i++) { const v = Math.abs(pcm[i]); if (v > crete) crete = v; somme += v * v; }
+  const rms = pcm.length ? Math.sqrt(somme / pcm.length) : 0;
+  if (crete < 0.01 || rms < 0.0015) return 'muet';
+  return 'ok';
+}
+export const ALERTE_ENREGISTREMENT = {
+  muet: 'On n’entend presque rien dans ce vocal : le micro est peut-être couvert ou coupé. Réécoutez-le avant de l’envoyer.',
+  tronque: 'Ce vocal semble incomplet (le téléphone a perdu une partie de l’enregistrement). Réécoutez-le, et réenregistrez-le au besoin.',
+} as const;
 
 /** Le conteneur réellement produit (MediaRecorder peut ignorer le type demandé) : type et extension à déposer. */
 export function formatReel(mimeReel: string, demande: FormatAudio): { type: string; ext: string } {
@@ -99,6 +118,7 @@ export function lectureNative(c: Conteneur, peut: (t: string) => string, webkit:
 }
 
 /* ---------------------------------------------------------------- Calcul du son (mono, rééchantillonnage, 16 bits) */
+export const dureeMs = (echantillons: number, frequence: number) => Math.round((echantillons / frequence) * 1000);
 /** Moyenne des canaux. */
 export function mono(canaux: Float32Array[]): Float32Array {
   if (canaux.length === 1) return canaux[0];
@@ -140,10 +160,14 @@ export function wav(pcm: Int16Array, frequence: number): Uint8Array {
   return out;
 }
 
+/** Vitesses de lecture proposées (toucher le bouton passe à la suivante). */
+export const VITESSES = [1, 1.5, 2] as const;
+export const vitesseSuivante = (v: number) => VITESSES[(VITESSES.indexOf(v as 1) + 1) % VITESSES.length];
+export const vitesseLue = (v: number) => `${String(v).replace('.', ',')}×`;
+
 /** Réglages de la conversion MP3 (voix, comme un vocal WhatsApp) : mono, 16 kHz, 32 kbit/s → 3 minutes ≈ 720 Ko (5 Mo au plus). */
 export const MP3 = { frequence: 16000, kbps: 32 } as const;
 export const WAV_LECTURE_HZ = 16000;
-export const dureeMs = (echantillons: number, frequence: number) => Math.round((echantillons / frequence) * 1000);
 
 /** Encodeur MP3 (lamejs, servi à part dans /vocal/lame.min.js, LGPL) : interface minimale pour les tests. */
 export type EncodeurMp3 = { encodeBuffer(g: Int16Array): Uint8Array | Int8Array; flush(): Uint8Array | Int8Array };
@@ -156,12 +180,17 @@ export function encoderMp3(pcm: Int16Array, fabrique: () => EncodeurMp3, bloc = 
   return out;
 }
 
-/** Message d'erreur de lecture à montrer (jamais le silence). */
+/** Le fichier joué s'arrête bien avant la durée annoncée (enregistrement incomplet chez l'expéditeur) ? */
+export const lectureIncomplete = (secondesJouees: number, msAnnonce?: number | null) =>
+  !!msAnnonce && msAnnonce > 2500 && secondesJouees * 1000 < msAnnonce * 0.6;
+export const MESSAGE_INCOMPLET = 'Ce vocal s’arrête avant la fin : une partie n’a pas été enregistrée sur le téléphone de l’expéditeur. Demandez-lui de le renvoyer.';
+
+/** Message d'erreur de lecture à montrer (jamais le silence, et jamais « votre téléphone est en cause »). */
 export function messageLecture(raison: 'geste' | 'format' | 'reseau' | 'absent'): string {
   switch (raison) {
     case 'geste': return 'Touchez encore ▶ pour écouter.';
     case 'reseau': return 'Le vocal n’a pas pu se charger : vérifiez la connexion, puis touchez ▶.';
     case 'absent': return 'Ce message vocal n’est plus disponible.';
-    default: return 'Ce vocal ne peut pas être lu sur ce téléphone.';
+    default: return 'Ce vocal n’a pas pu être lu ici. Réessayez, ou téléchargez-le pour l’écouter.';
   }
 }

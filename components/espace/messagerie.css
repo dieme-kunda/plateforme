@@ -159,3 +159,8 @@
 @media (min-width: 960px) {
   .pj-galerie { left: auto; width: 480px; box-shadow: var(--ombre-2); }
 }
+/* Vocaux (30/12) : vitesse de lecture, « Réessayer » / « Télécharger le vocal » après un échec */
+.voc-lecteur:has(.voc-vitesse) { grid-template-columns: 44px minmax(0, 1fr) auto auto; }
+.voc-vitesse { min-width: 44px; min-height: 32px; padding: 2px 8px; border-radius: 16px; border: 0; background: var(--trait, rgba(0,0,0,.08)); color: inherit; font: 600 var(--t-meta)/1 var(--f-texte); font-variant-numeric: tabular-nums; cursor: pointer; }
+.msg-bulle.moi .voc-vitesse { background: rgba(255,255,255,.18); }
+.voc-err .lien { margin-left: 6px; font-weight: 600; color: inherit; text-decoration: underline; min-height: 32px; }
