@@ -121,7 +121,10 @@ export function EcranNotifications({ p, recharger }: { p: R; recharger: () => Pr
             <ul className="moi-cats">
               {r.categories.map((c) => (
                 <li key={c.categorie} className="moi-cat">
-                  <div><b>{c.titre}</b><small>{c.aide}</small></div>
+                  <div><b>{c.titre}</b><small>{c.aide}</small>
+                    {/* Vague 6 (P80-1) : la convocation à l'AG (statuts, art. 18) arrive toujours, comme un deuil */}
+                    {c.categorie === 'annonces' && <small>La convocation à l’assemblée générale arrive toujours, sur le téléphone et par e-mail, même si vous coupez les annonces.</small>}
+                    {c.categorie === 'messages' && <small>Pour couper une seule conversation ou un groupe bavard : « ⋮ » dans la conversation, puis « Sourdine ».</small>}</div>
                   <div className="puces" role="group" aria-label={`${c.titre} : sur le téléphone`}>
                     {MODES.map(([m, l]) => <button key={m} type="button" className="puce-choix" aria-pressed={c.mode_push === m} onClick={() => regler(c, m, c.email)}>{l}</button>)}
                   </div>

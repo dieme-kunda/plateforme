@@ -13,7 +13,7 @@ import { Chargement, Puces, Vide, messageErreur, type R } from './outils';
 
 const MOTIF: Record<string, string> = {
   blessant: 'Blessant ou insultant', faux: 'Faux ou trompeur', prive: 'Dévoile la vie privée de quelqu’un',
-  mineur: 'Un enfant est concerné', arnaque: 'Arnaque ou vente', division: 'Propos qui divisent la famille', autre: 'Autre raison',
+  mineur: 'Un enfant est concerné', harcelement: 'Harcèlement ou messages insistants', arnaque: 'Arnaque ou vente', division: 'Propos qui divisent la famille', autre: 'Autre raison',
 };
 const absente = (e: any) => e && (e.code === 'PGRST202' || e.code === '42883');
 
@@ -25,6 +25,26 @@ export function useSignalementsEnAttente(actif = true) {
     createClient().rpc('signalements_en_attente').then(({ data, error }) => setN(error ? 0 : Number(data ?? 0) || 0));
   }, [actif]);
   return n;
+}
+
+/** Vague 6 (messagerie_v6) : la pièce jointe d'un message signalé (photo, vocal, vidéo, document), même retirée par son auteur,
+ *  gardée 30 jours pour le seul cercle de modération (moderation_piece + lien signé de 5 minutes). Jamais la conversation. */
+function PieceSignalee({ id }: { id: string }) {
+  const [p, setP] = useState<{ url: string; genre: string } | null | undefined>(undefined);
+  const ouvrir = async () => {
+    const sb = createClient();
+    const { data, error } = await sb.rpc('moderation_piece', { p_message: id });
+    const d = data as { bucket: string; chemin: string; genre: string } | null;
+    if (error || !d) { setP(null); return; }
+    const { data: u } = await sb.storage.from(d.bucket).createSignedUrl(d.chemin, 300);
+    setP(u?.signedUrl ? { url: u.signedUrl, genre: d.genre } : null);
+  };
+  if (p === undefined) return <button type="button" className="btn o sm" onClick={ouvrir}>Voir le fichier joint</button>;
+  if (p === null) return <span>Aucun fichier joint, ou il a déjà été effacé (30 jours).</span>;
+  return p.genre === 'photo' ? <img src={p.url} alt="Photo du message signalé" style={{ maxWidth: '100%', maxHeight: 360, borderRadius: 12 }} />
+    : p.genre === 'vocal' ? <audio controls src={p.url} />
+    : p.genre === 'video' ? <video controls src={p.url} style={{ maxWidth: '100%', maxHeight: 360 }} />
+    : <a href={p.url} target="_blank" rel="noopener noreferrer">Ouvrir le document</a>;
 }
 
 function CarteSignalement({ s, apres }: { s: R; apres: () => void }) {
@@ -50,6 +70,7 @@ function CarteSignalement({ s, apres }: { s: R; apres: () => void }) {
         <b>{s.prioritaire ? 'En priorité : un enfant est concerné' : (s.motifs as string[]).map((m) => MOTIF[m] ?? m).join(', ')}</b>
         <span>{[`Écrit par ${s.auteur}`, s.lieu, `${s.nb} signalement${s.nb > 1 ? 's' : ''}`, `depuis le ${fmtDate(s.premier, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}`].filter(Boolean).join(' · ')}</span>
         <blockquote className="ad-motif ad-extrait" aria-label="Le message signalé">{s.extrait || '(message sans texte : fichier joint)'}</blockquote>
+        {/^(Message vocal|Photo|Vidéo|Document)/.test(String(s.extrait ?? '')) && <PieceSignalee id={s.contenu_id} />}
         {s.retire_par_auteur && <span>L’auteur a déjà retiré ce message : il n’est plus visible dans la conversation.</span>}
         {s.masque && <span>Masqué en attendant votre décision (3 personnes l’ont signalé).</span>}
         {(s.precisions as string[] | null)?.length ? <span>Ce qu’en disent les personnes qui signalent : {(s.precisions as string[]).map((p) => `« ${p} »`).join(' ')}</span> : null}

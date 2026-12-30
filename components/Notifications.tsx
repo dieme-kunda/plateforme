@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { createClient } from '@/lib/supabase/client';
+import { etatMessagerie } from '@/components/espace/messagerie';
 import { poserFuseau } from '@/lib/push';
 import '@/app/espace.css';
 import './notifications.css';
@@ -38,9 +39,15 @@ const ecouteurs = new Set<() => void>();
 const publier = () => ecouteurs.forEach((f) => f());
 
 export async function recompterNotifications() {
-  const { data, error } = await createClient().rpc('notifications_non_lues');
-  if (error) return;
-  const n = Math.max(0, Number(data ?? 0) || 0);
+  // Vague 6 : le même appel que la pastille Messages (etat_messagerie, partagé) ; repli sur notifications_non_lues
+  const e = await etatMessagerie();
+  let n: number;
+  if (e) n = Math.max(0, Number(e.notifications_non_lues) || 0);
+  else {
+    const { data, error } = await createClient().rpc('notifications_non_lues');
+    if (error) return;
+    n = Math.max(0, Number(data ?? 0) || 0);
+  }
   if (n !== nonLues) { nonLues = n; publier(); }
 }
 

@@ -36,6 +36,8 @@ export default function Arrivees({ prenom, limite = 3, titre = 'Ils ont rejoint 
   const [moi, setMoi] = useState<MonArrivee | null>(null);
   const [coucous, setCoucous] = useState<Coucou[]>([]);
   const [tout, setTout] = useState(false);
+  const [pages, setPages] = useState(1);        // vague 6 : 10 cartes à la fois, pas 100 d'un seul tenant
+  const [avant, setAvant] = useState(false);    // les 7 jours d'avant (l'accueil compte la semaine)
   const [err, setErr] = useState('');
   const charger = useCallback(async () => {
     const [a, m, c] = await Promise.all([arriveesRecentes(sb), monArrivee(sb), mesCoucous(sb)]);
@@ -57,10 +59,15 @@ export default function Arrivees({ prenom, limite = 3, titre = 'Ils ont rejoint 
   const recent = !!moi?.arrive_le && Date.now() - +new Date(moi.arrive_le) < RECENT;
   const coucousRecents = coucous.filter((c) => Date.now() - +new Date(c.le) < 30 * 86400e3);
   if (liste === null || (!liste.length && !recent && !coucousRecents.length)) return null;
-  const vus = tout ? liste : liste.slice(0, limite);
+  // Vague 6 (P72-7) : un seul chiffre, celui de l'accueil (« 82 nouveaux membres » = 7 derniers jours) ; la semaine d'avant à part
+  const semaine = liste.filter((a) => Date.now() - +new Date(a.arrive_le) <= 7 * 86400e3);
+  const plusTot = liste.filter((a) => Date.now() - +new Date(a.arrive_le) > 7 * 86400e3);
+  const base = avant ? [...semaine, ...plusTot] : semaine.length ? semaine : plusTot;
+  const vus = tout ? base.slice(0, pages * 10) : base.slice(0, limite > 10 ? 10 : limite);
   return (
     <section className="ed-arrivees" id="arrivees" aria-labelledby="t-arrivees">
       <p className="es-lab" id="t-arrivees" style={{ margin: 0 }}>{titre}</p>
+      {semaine.length > 0 && <p className="ed-meta">{semaine.length > 1 ? `${semaine.length} nouveaux membres cette semaine` : '1 nouveau membre cette semaine'}{plusTot.length ? `, ${plusTot.length} la semaine d’avant` : ''}.</p>}
       {recent && (
         <div className="ed-bienvenue">
           <b>Bienvenue à la maison{prenom ? `, ${prenom}` : ''} !</b>
@@ -86,11 +93,21 @@ export default function Arrivees({ prenom, limite = 3, titre = 'Ils ont rejoint 
         <p className="ed-meta">{coucousRecents.length > 1 ? `${coucousRecents.length} membres vous ont fait coucou.` : `${coucousRecents[0].prenom ?? 'Un membre'} vous a fait coucou.`}</p>)}
       {vus.map((a) => (
         <CarteArrivee key={a.profil_id} arrivee={a}
-          coucou={async (x) => { const { error } = await faireCoucou(sb, x.profil_id); if (error) return messageBase(error, 'Le coucou n’est pas parti. Réessayez.'); }}
+          coucou={async (x) => {
+            const { data, error } = await faireCoucou(sb, x.profil_id);
+            if (error) return messageBase(error, 'Le coucou n’est pas parti. Réessayez.');
+            // Vague 6 : saluer, c'est écrire (comme WhatsApp) : la conversation s'ouvre tout de suite
+            if (data?.canal_id) window.dispatchEvent(new CustomEvent('dk:conversation', { detail: { canal: data.canal_id, avec: [x.prenom, x.nom].filter(Boolean).join(' ') } }));
+          }}
           message={async (x) => { setErr(''); const e = await ouvrirConversation(sb, x.profil_id, [x.prenom, x.nom].filter(Boolean).join(' ')); if (e) setErr(e); }} />))}
-      {liste.length > limite && (
-        <button type="button" className="ed-lien" aria-expanded={tout} onClick={() => setTout(!tout)}>
-          {tout ? 'Réduire' : `Voir les ${liste.length} nouvelles arrivées`}</button>)}
+      {!tout && base.length > vus.length && (
+        <button type="button" className="ed-lien" aria-expanded={false} onClick={() => { setTout(true); setPages(1); }}>
+          {`Voir les ${base.length} nouveaux membres ${avant || !semaine.length ? 'de ces 14 jours' : 'de la semaine'}`}</button>)}
+      {tout && base.length > vus.length && (
+        <button type="button" className="ed-lien" onClick={() => setPages(pages + 1)}>{`Voir ${Math.min(10, base.length - vus.length)} de plus (${vus.length} sur ${base.length})`}</button>)}
+      {tout && !avant && semaine.length > 0 && plusTot.length > 0 && base.length <= vus.length && (
+        <button type="button" className="ed-lien" onClick={() => { setAvant(true); }}>{`Voir aussi la semaine d’avant (${plusTot.length})`}</button>)}
+      {tout && <button type="button" className="ed-lien" onClick={() => { setTout(false); setPages(1); setAvant(false); }}>Réduire</button>}
       {err && <p className="ed-erreur" role="alert">{err}</p>}
     </section>
   );

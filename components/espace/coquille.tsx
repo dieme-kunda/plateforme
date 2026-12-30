@@ -2,6 +2,7 @@
 /** Coquille de l'espace (lot L6) : squelette d'ouverture et compteur des messages non lus (pastille de la barre du bas). */
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+import { etatMessagerie } from './messagerie';
 import './coquille.css';
 
 /** Pendant l'ouverture : la forme de l'accueil, sans bouton actif (jamais « Se déconnecter » seul à l'écran). */
@@ -32,17 +33,23 @@ export function useMessagesNonLus(actif: boolean) {
     let absente = false; let vivant = true;
     const lire = async () => {
       if (absente || document.visibilityState !== 'visible') return;
+      // Vague 6 : un seul appel partagé avec la cloche (etat_messagerie) ; repli sur messages_non_lus
+      const e = await etatMessagerie();
+      if (!vivant) return;
+      if (e) { setN(Number(e.messages_non_lus) || 0); return; }
       const { data, error } = await sb.rpc('messages_non_lus');
       if (!vivant) return;
       if (error) { if (/does not exist|PGRST202|Could not find the function/i.test(error.message)) absente = true; return; }
       setN(typeof data === 'number' ? data : 0);
     };
     lire();
+    const etat = (ev: Event) => { const e = (ev as CustomEvent).detail; if (vivant && e) setN(Number(e.messages_non_lus) || 0); };
+    addEventListener('dk:etat-messagerie', etat);
     const t = window.setInterval(lire, 60_000);
     const vis = () => { if (document.visibilityState === 'visible') lire(); };
     document.addEventListener('visibilitychange', vis);
     addEventListener('dk:messages-lus', lire);
-    return () => { vivant = false; clearInterval(t); document.removeEventListener('visibilitychange', vis); removeEventListener('dk:messages-lus', lire); };
+    return () => { vivant = false; clearInterval(t); document.removeEventListener('visibilitychange', vis); removeEventListener('dk:messages-lus', lire); removeEventListener('dk:etat-messagerie', etat); };
   }, [sb, actif]);
   return n;
 }

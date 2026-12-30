@@ -37,7 +37,7 @@ export function OngletRepertoire({ valide, aller, personne }: { valide: boolean;
   return (
     <div className="es-pile">
       <div className="es-titre"><h2>Répertoire de la famille</h2>
-        <p>Les membres qui ont accepté d’être retrouvés. Touchez un nom pour voir sa fiche, son fromager et lui écrire.</p></div>
+        <p>Les membres majeurs qui ont accepté d’apparaître au répertoire. Touchez un nom pour voir sa fiche, son fromager et lui écrire.</p></div>
       <Repertoire porteCarte={valide} ouvrirPersonne={personne ?? null} />
       {!valide && <div className="es-actions"><BoutonCarte aller={aller} /></div>}
     </div>
