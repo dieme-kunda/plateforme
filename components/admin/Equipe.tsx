@@ -23,6 +23,7 @@ const ORDRE_FONCTIONS = ['responsable', 'adjoint', 'charge_mission', 'jeune_rele
 
 // (bureau_releve, P10-1, P01b-12) chaque choix passe par un récapitulatif à confirmer ; `pole` : l'aperçu vient de la base (apercu_nomination)
 type Choix = { titre: string; aide?: string; fonction?: boolean; fonctionDefaut?: string; option?: string; pole?: string; action?: string; valider: (m: R, fonction?: string, option?: boolean) => Promise<void> } | null;
+const posteBureau = (k?: string | null) => (k ? POSTES_BUREAU.find(([c]) => c === k)?.[1] ?? k.replace(/_/g, ' ') : null);
 const FONCTION_F: Record<string, string> = { responsable: 'responsable', adjoint: 'adjoint·e', charge_mission: 'chargé·e de mission', jeune_releve: 'jeune de la relève' };
 const indices = (m: R) => [m.mineur ? null : m.age ? `${m.age} ans` : null, m.numero_membre, m.ville,
   ...((m.poles as R[] | undefined) ?? []).map((p) => `${p.pole} (${FONCTION_F[p.fonction] ?? p.fonction})`)].filter(Boolean).join(' · ');
@@ -312,7 +313,7 @@ function ChoisirMembre({ choix, membres, fermer, erreur, note, fonctions }: { ch
             <p className="lab" id="eq-recap-t" style={{ margin: 0 }}>À confirmer</p>
             <p style={{ margin: 0, fontSize: 20 }}><b>{nomDe(retenu)}</b>{retenu.mineur && <span className="pastille att" style={{ marginLeft: 8 }}>Mineur</span>}</p>
             <p className="small" style={{ margin: 0 }}>{[retenu.mineur ? 'mineur' : retenu.age ? `${retenu.age} ans` : null, retenu.numero_membre, retenu.ville].filter(Boolean).join(' · ')}</p>
-            <p className="small" style={{ margin: 0 }}>Pôles actuels : {((retenu.poles as R[] | undefined) ?? []).length ? (retenu.poles as R[]).map((p) => `${p.pole} (${FONCTION_F[p.fonction] ?? p.fonction})`).join(', ') : 'aucun'}{retenu.bureau ? ` · bureau : ${retenu.bureau.replace('_', ' ')}` : ''}</p>
+            <p className="small" style={{ margin: 0 }}>Pôles actuels : {((retenu.poles as R[] | undefined) ?? []).length ? (retenu.poles as R[]).map((p) => `${p.pole} (${FONCTION_F[p.fonction] ?? p.fonction})`).join(', ') : 'aucun'}{retenu.bureau ? ` · bureau : ${posteBureau(retenu.bureau)}` : ''}</p>
             {choix?.pole
               ? (!apercu ? <p className="small muted" style={{ margin: 0 }}>Vérification…</p> : apercu.refus
                 ? <p className="erreur" role="alert" style={{ margin: 0 }}>{apercu.refus}</p>
@@ -374,7 +375,7 @@ function AccesDeLaMaison({ admin, recharger }: { admin: boolean; recharger: () =
             <tbody>{l.map((x) => (
               <tr key={x.id} className={x.ecart ? 'eq-ecart' : undefined}>
                 <td>{x.nom}{x.mineur ? ' · mineur' : ''}</td>
-                <td>{[x.fonction_bureau?.replace('_', ' '), ...((x.poles as R[]) ?? []).map((p) => `${p.pole} (${FONCTION_F[p.fonction] ?? p.fonction})`), x.benevole ? 'bénévole' : null, x.intervenant ? 'intervenant·e' : null].filter(Boolean).join(', ')}</td>
+                <td>{[posteBureau(x.fonction_bureau), ...((x.poles as R[]) ?? []).map((p) => `${p.pole} (${FONCTION_F[p.fonction] ?? p.fonction})`), x.benevole ? 'bénévole' : null, x.intervenant ? 'intervenant·e' : null].filter(Boolean).join(', ')}</td>
                 <td>{ROLE_L[x.role] ?? x.role}</td>
                 <td>{x.ecart ? <b>{ROLE_L[x.prevu]} · à vérifier</b> : ROLE_L[x.prevu]}</td>
               </tr>))}</tbody>
