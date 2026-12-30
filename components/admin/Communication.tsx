@@ -218,7 +218,7 @@ function Evenements({ nouveau }: { nouveau: boolean }) {
                     {c.e > 0 && <em className="ok">{c.e} entré{c.e > 1 ? 's' : ''}</em>}
                     <em>{e.prix_carte == null ? (e.tarif || 'Sans tarif') : `${eur(e.prix_carte)} · cotisant ${eur(e.prix_cotisant ?? e.prix_carte)}`}</em>
                     <em className={e.inscriptions_ouvertes ? 'ok' : ''}>{e.inscriptions_ouvertes ? 'Inscriptions ouvertes' : 'Inscriptions closes'}</em>
-                    {!e.public && <em>Membres seulement</em>}
+                    {!e.public && <em>{e.type === 'reunion' ? 'Réunion non publique' : 'Membres seulement'}</em>}
                   </span>
                 </div>
                 <div className="ad-item-actions">
@@ -281,7 +281,9 @@ function FormEvenement({ depart, fermer, fini }: { depart: R; fermer: () => void
           <div className="tuiles petites">
             <button type="button" className="tuile" aria-pressed={!!e.public && !e.reserve_porteurs} onClick={() => setE((x) => ({ ...x, public: true, reserve_porteurs: false }))}><b>Tout le monde</b><span>Visible sur le site, visiteurs compris.</span></button>
             <button type="button" className="tuile" aria-pressed={!!e.public && !!e.reserve_porteurs} onClick={() => setE((x) => ({ ...x, public: true, reserve_porteurs: true }))}><b>Porteurs de la carte</b><span>Visible de tous, inscription avec la carte.</span></button>
-            <button type="button" className="tuile" aria-pressed={!e.public} onClick={() => setE((x) => ({ ...x, public: false }))}><b>Membres seulement</b><span>Invisible du site public.</span></button>
+            <button type="button" className="tuile" aria-pressed={!e.public} onClick={() => setE((x) => ({ ...x, public: false }))}>{e.type === 'reunion'
+              ? <><b>Non publique</b><span>Invisible du site public. Pour une réunion, « Tous les membres » ou « Réservée aux concernés (pôle, invités, inscrits) » se choisit dans Activités.</span></>
+              : <><b>Membres seulement</b><span>Invisible du site public.</span></>}</button>
           </div>
         </fieldset>
         <label className="coche"><input type="checkbox" checked={!!e.inscriptions_ouvertes} onChange={(x) => ch('inscriptions_ouvertes', x.target.checked)} /><span>Inscriptions ouvertes</span></label>
