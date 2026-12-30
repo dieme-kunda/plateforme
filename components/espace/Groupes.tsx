@@ -7,6 +7,9 @@
  * - Infos du groupe : photo, nom, responsables, membres ; ajouter (responsable), retirer, nommer responsable ; sourdine ; quitter.
  * - Transférer : vers une autre conversation (texte, photo, vidéo, document, vocal) ; jamais un message retiré ou signalé.
  * Le gouvernement ne lit pas les groupes : c'est dit en bas des infos.
+ * Reprise du 30/12 : comme WhatsApp, un nouveau venu lit à partir de son arrivée ; chaque entrée, départ, responsable et
+ * changement de nom est écrit dans le fil (ligne grise) et dans « Ce qui s'est passé » des infos (groupe_journal, sans contenu).
+ * Groupe de la maison : un simple membre n'invite que sa famille ; une autre personne, seulement par un responsable.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -22,6 +25,25 @@ import { preparer } from './Pieces';
 export type Personne = { id: string; nom: string; detail?: string | null; mineur?: boolean };
 const ini = (nom: string) => { const m = nom.trim().split(/\s+/); return initialesDe(m[0], m.length > 1 ? m[m.length - 1] : ''); };
 const MAX = 256;
+
+/** Une ligne du journal d'un groupe (groupe_journal) : « Awa a ajouté Moussa », « Moussa a quitté le groupe »… */
+export type LigneJournal = { le: string; action: string; acteur: string | null; acteur_nom: string | null; cible: string | null; cible_nom: string | null };
+export function phraseJournal(j: LigneJournal, moi: string): string {
+  const qui = j.acteur === moi ? 'Vous' : j.acteur_nom || 'La maison';
+  const cible = j.cible === moi ? 'vous' : j.cible_nom || 'un ancien membre';
+  const Cible = j.cible === moi ? 'Vous' : j.cible_nom || 'Un ancien membre';
+  switch (j.action) {
+    case 'cree': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} créé le groupe`;
+    case 'ajout': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} ajouté ${cible}`;
+    case 'retrait': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} retiré ${cible}`;
+    case 'depart': return `${Cible} ${j.cible === moi ? 'avez' : 'a'} quitté le groupe`;
+    case 'responsable': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} nommé ${cible} responsable`;
+    case 'plus_responsable': return `${Cible} ${j.cible === moi ? 'n’êtes' : 'n’est'} plus responsable`;
+    case 'renomme': return `${qui} ${j.acteur === moi ? 'avez' : 'a'} renommé le groupe « ${j.cible_nom ?? ''} »`;
+    case 'ferme': return 'Le groupe est fermé';
+    default: return 'Le groupe a changé';
+  }
+}
 
 /** Photo d'un groupe (lien signé court) ou le pictogramme groupe */
 export function AvGroupe({ photo, taille = 'l' }: { photo?: string | null; taille?: 's' | 'l' | 'xl' }) {
@@ -143,7 +165,7 @@ export function NouveauGroupe({ fermer, cree }: { fermer: () => void; cree: (can
         <button type="button" className="btn" disabled={envoi} onClick={creer}>{envoi ? 'Création…' : `Créer le groupe${choisis.length ? ` (${choisis.length + 1} personnes)` : ''}`}</button></>}>
       <label className="msg-champ">Nom du groupe
         <input className="input" maxLength={60} value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Cousins d’Argenteuil, Covoiturage du forum…" /></label>
-      <p className="grp-aide">Vous en êtes le responsable : vous ajoutez et retirez les membres. Seuls les membres du groupe lisent ses messages ; le gouvernement de la maison ne les lit pas.</p>
+      <p className="grp-aide">Vous en êtes le responsable : vous ajoutez et retirez les membres. Seuls les membres du groupe lisent ses messages ; le gouvernement de la maison ne les lit pas. Une personne ajoutée plus tard lit les messages à partir de son arrivée.</p>
       <ChoixPersonnes choisis={choisis} setChoisis={setChoisis} />
     </Ecran>
   );
@@ -151,7 +173,8 @@ export function NouveauGroupe({ fermer, cree }: { fermer: () => void; cree: (can
 
 /* ---------------------------------------------------------------- Infos du groupe */
 type Infos = { id: string; nom: string; description: string | null; photo: string | null; de_membres: boolean; cree_le: string; cree_par: string | null;
-  moi_admin: boolean; peut_ajouter: boolean; sourdine_jusquau: string | null; membres: { id: string; nom: string; admin: boolean; moi: boolean }[] };
+  moi_admin: boolean; peut_ajouter: boolean; sourdine_jusquau: string | null; membres: { id: string; nom: string; admin: boolean; moi: boolean }[];
+  arrive_le?: string | null; journal?: LigneJournal[] };
 
 export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: string; moi: string; fermer: () => void; quitte: () => void; change: () => void }) {
   const sb = useMemo(() => createClient(), []);
@@ -160,6 +183,7 @@ export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: str
   const [choisis, setChoisis] = useState<Personne[]>([]);
   const [nom, setNom] = useState<string | null>(null);
   const [geste, setGeste] = useState<Infos['membres'][number] | null>(null);
+  const [toutJournal, setToutJournal] = useState(false);
   const fichier = useRef<HTMLInputElement>(null);
   const lire = useCallback(async () => {
     const { data, error } = await sb.rpc('groupe_infos', { p_canal: canal });
@@ -222,6 +246,9 @@ export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: str
   if (ajout) return (
     <Ecran titre="Ajouter au groupe" fermer={() => { setAjout(false); setChoisis([]); }}
       pied={<button type="button" className="btn" disabled={!choisis.length} onClick={ajouter}>Ajouter{choisis.length ? ` ${choisis.length} personne${choisis.length > 1 ? 's' : ''}` : ''}</button>}>
+      <p className="grp-aide">{!i.de_membres && !i.moi_admin
+        ? 'Vous pouvez inviter quelqu’un de votre famille. Pour une autre personne, il faut un responsable du groupe.'
+        : 'La personne lira les messages postés à partir de son arrivée. Son arrivée est écrite dans le groupe.'}</p>
       <ChoixPersonnes choisis={choisis} setChoisis={setChoisis} exclus={new Set(i.membres.map((m) => m.id))} />
     </Ecran>);
   const enSourdine = i.sourdine_jusquau && new Date(i.sourdine_jusquau) > new Date();
@@ -270,11 +297,23 @@ export function InfosGroupe({ canal, moi, fermer, quitte, change }: { canal: str
               </button>
             </li>))}
         </ul>
-        {!i.de_membres && !i.membres.some((m) => m.admin) && <p className="grp-aide">Groupe de la maison : chaque membre peut y inviter un cousin.</p>}
+        {!i.de_membres && !i.moi_admin && <p className="grp-aide">Groupe de la maison : chaque membre peut y inviter quelqu’un de sa famille. Pour une autre personne, il faut un responsable.</p>}
       </section>
 
+      {(i.journal?.length ?? 0) > 0 && (
+        <section className="grp-bloc" aria-labelledby="grp-journal">
+          <p className="es-lab" id="grp-journal">Ce qui s’est passé</p>
+          <ul className="grp-journal">
+            {(toutJournal ? i.journal! : i.journal!.slice(0, 8)).map((j, k) => (
+              <li key={`${j.le}-${k}`}><span>{phraseJournal(j, moi)}</span>
+                <time dateTime={j.le}>{new Date(j.le).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time></li>))}
+          </ul>
+          {!toutJournal && i.journal!.length > 8 && <button type="button" className="lien" onClick={() => setToutJournal(true)}>Tout voir</button>}
+          {i.arrive_le && <p className="grp-aide">Vous lisez ce groupe depuis votre arrivée, le {new Date(i.arrive_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}.</p>}
+        </section>)}
+
       <div className="msg-feuille-actions"><button type="button" className="danger" onClick={quitter}>Quitter le groupe</button></div>
-      <p className="grp-aide grp-confid"><Picto n="cadenas" /> Seuls les membres du groupe lisent ses messages, ses vocaux et ses photos. Le gouvernement de la maison ne les lit pas ; s’il y a un problème, signalez le message : le bureau ne reçoit que lui.</p>
+      <p className="grp-aide grp-confid"><Picto n="cadenas" /> Seuls les membres du groupe lisent ses messages, ses vocaux et ses photos. Le gouvernement de la maison ne les lit pas et ne peut pas s’y ajouter ; s’il y a un problème, signalez le message : le bureau ne reçoit que lui. Chaque arrivée et chaque départ est écrit dans le groupe.</p>
 
       {geste && createPortal(
         <>

@@ -29,7 +29,7 @@ import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur } f
 import { ApercuPiece, type Brouillon, MediasConversation, MenuPieces, PieceBulle, preparer, VuePiece } from './Pieces';
 import { TexteLie } from './TexteLie';
 import { recompterNotifications } from '@/components/Notifications';
-import { AvGroupe, FeuilleTransfert, InfosGroupe, NouveauGroupe, REACTIONS } from './Groupes';
+import { AvGroupe, FeuilleTransfert, InfosGroupe, type LigneJournal, NouveauGroupe, phraseJournal, REACTIONS } from './Groupes';
 import { accord, de } from '@/lib/elision';
 import './messages.css';
 import './messagerie.css';
@@ -40,7 +40,9 @@ type Conv = { id: string; type: string; section: 'prive' | 'salon' | 'annonces' 
   /** messagerie_v6 : groupe (de famille ou de membres), responsable, sourdine, photo, « ne reçoit plus vos messages », accord, vide */
   de_membres?: boolean; groupe?: boolean; admin?: boolean; sourdine?: boolean; photo?: string | null; ne_recoit_plus?: boolean;
   autre_feminin?: boolean | null; nb_membres?: number | null; vide?: boolean };
-type Msg = R & { etat?: 'envoi' | 'erreur'; erreur?: string; _spec?: Envoi; _local?: string | null; _localMini?: string | null };
+type Msg = R & { etat?: 'envoi' | 'erreur'; erreur?: string; _spec?: Envoi; _local?: string | null; _localMini?: string | null;
+  /** Reprise 30/12 : ligne grise du journal d'un groupe (« Awa a ajouté Moussa »), pas un message */
+  _sys?: string };
 /** Ce qu'il faut pour (re)tenter l'envoi d'une pièce : le fichier reste sur l'appareil tant qu'il n'est pas parti. */
 type Envoi = { genre: 'vocal' | 'photo' | 'video' | 'document'; blob: Blob; type: string; ext: string; ms?: number; largeur?: number; hauteur?: number;
   nom?: string; mini?: Blob | null; legende?: string; local: string; localMini?: string | null;
@@ -315,6 +317,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
     sb.rpc('marquer_canal_lu', { p_canal: conv.id }).then(() => { dispatchEvent(new Event('dk:messages-lus')); recompterNotifications(); });
     fermerNotificationsDe(`/espace#messages/${conv.id}`);
   }, [sb, conv.id]);
+  const [journal, setJournal] = useState<LigneJournal[]>([]);
   const lire = useCallback(async () => {
     const { data } = await sb.from('messages').select('*').eq('canal_id', conv.id).order('created_at', { ascending: false }).limit(200);
     const recus = ((data as Msg[]) ?? []).reverse();
@@ -322,7 +325,16 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
       const enCours = (m ?? []).filter((x) => x.etat);   // garder les bulles en cours d'envoi et « Non envoyé »
       return [...recus, ...enCours];
     });
-  }, [sb, conv.id]);
+    // Groupe : entrées, départs, responsables, nom (la base ne donne que ce qui suit mon arrivée ; rien si la table manque)
+    if (conv.groupe) {
+      const { data: j, error } = await sb.from('groupe_journal').select('le,action,acteur,acteur_nom,cible,cible_nom')
+        .eq('canal_id', conv.id).order('le', { ascending: false }).limit(100);
+      if (!error) setJournal(((j as LigneJournal[]) ?? []).reverse());
+    }
+  }, [sb, conv.id, conv.groupe]);
+  // Après les infos du groupe (ajout, retrait, nom), relire le journal
+  const infosAvant = useRef(false);
+  useEffect(() => { if (infosAvant.current && !infos && conv.groupe) lire(); infosAvant.current = infos; }, [infos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lireReactions = useCallback(async () => {
     const { data, error } = await sb.rpc('reactions_canal', { p_canal: conv.id });
@@ -557,12 +569,17 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
 
   const groupes = useMemo(() => {
     const g: { jour: string; m: Msg[] }[] = [];
-    (msgs ?? []).forEach((m) => {
+    // Lignes du journal glissées à leur heure parmi les messages (seulement depuis le plus ancien message chargé)
+    const premier = (msgs ?? []).find((m) => !m.etat)?.created_at;
+    const sys: Msg[] = journal.filter((j) => !premier || (msgs ?? []).length < 200 || j.le >= premier)
+      .map((j, k) => ({ id: `sys-${k}-${j.le}`, created_at: j.le, _sys: phraseJournal(j, p.id) } as Msg));
+    const tous = sys.length ? [...(msgs ?? []), ...sys].sort((a, b) => (a.etat && !b.etat ? 1 : !a.etat && b.etat ? -1 : String(a.created_at).localeCompare(String(b.created_at)))) : (msgs ?? []);
+    tous.forEach((m) => {
       const j = jourLisible(m.created_at);
       if (g.length && g[g.length - 1].jour === j) g[g.length - 1].m.push(m); else g.push({ jour: j, m: [m] });
     });
     return g;
-  }, [msgs]);
+  }, [msgs, journal, p.id]);
   const nomCourt = (n?: string | null) => (n || 'Quelqu’un').split(' ')[0];
   const ecritTexte = ecrit.noms.length ? (conv.section === 'prive' ? 'écrit…' : ecrit.noms.length === 1 ? `${ecrit.noms[0]} écrit…` : `${ecrit.noms.length} personnes écrivent…`) : '';
   const sousTitre = ecritTexte || (conv.section === 'prive' ? presenceLisible(presence) || 'Vous deux seulement'
@@ -620,7 +637,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
 
       <div className="msg-defil" ref={defil} onScroll={(e) => { const el = e.currentTarget; enBas.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         <div className="sr" aria-live="polite">{annonce}</div>
-        {msgs === null ? <p className="muted">…</p> : msgs.length === 0 ? (
+        {msgs === null ? <p className="muted">…</p> : msgs.length === 0 && !journal.length ? (
           <p className="msg-vide">{conv.lecture_seule ? 'Aucune annonce pour l’instant. Le gouvernement publie ici les informations officielles.'
             : conv.section === 'prive' ? `Écrivez le premier message à ${conv.nom}.` : 'Pas encore de message dans ce salon. Dites bonjour !'}</p>
         ) : (
@@ -630,6 +647,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
                 <span className="msg-jour">{g.jour}</span>
                 <ol className="msg-fil">
                   {g.m.map((m, k) => {
+                    if (m._sys) return <li key={m.id} className="msg-systeme">{m._sys}</li>;
                     const moi = m.auteur_id === p.id;
                     const suite = k > 0 && g.m[k - 1].auteur_id === m.auteur_id;
                     const piece = m.piece_genre && !m.piece_retire_le && !m.retire_le;

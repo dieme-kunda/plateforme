@@ -162,6 +162,8 @@ export function EcranNotifications({ p, recharger }: { p: R; recharger: () => Pr
                 coche={r.email_actif} changer={(v) => general({ email_actif: v })} /></li>
             </ul>
             <p className="muted small">Un e-mail ne contient jamais le contenu de vos demandes ni de vos messages : seulement un titre et un lien vers votre espace.</p>
+            {/* Décision du président (30/12) : la convocation à l'AG part aussi par e-mail à qui a coupé ses e-mails (statuts, art. 18) */}
+            <p className="muted small">Une seule exception : la convocation à l’assemblée générale vous est toujours envoyée par e-mail, même si vous coupez les e-mails. Les statuts de la maison l’exigent (article 18).</p>
           </section>
           <p className="moi-urgences" role="note">{r.urgences}</p>
         </>

@@ -236,3 +236,10 @@ button.grp-personne { grid-template-columns: 40px minmax(0, 1fr) auto; }
 .msg-nouveau-groupe > span:last-child { display: grid; }
 .msg-nouveau-groupe small { color: var(--encre-2); font-size: 13px; }
 .msg-fil-ecran:has(.msg-cherche) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+/* Reprise 30/12 : journal d'un groupe (arrivées, départs, responsables, nom) dans le fil et dans les infos */
+.msg-systeme { justify-self: center; max-width: 92%; margin: 6px 0; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.85);
+  color: var(--encre-2); font-size: 13px; line-height: 1.35; text-align: center; list-style: none; }
+.grp-journal { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.grp-journal li { display: flex; justify-content: space-between; gap: 10px; font-size: var(--t-meta); color: var(--encre); }
+.grp-journal li span { min-width: 0; overflow-wrap: anywhere; }
+.grp-journal time { flex: none; color: var(--encre-2); font-size: 12px; }
