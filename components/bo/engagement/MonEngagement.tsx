@@ -16,6 +16,7 @@ import { pageAttestation } from './documents';
 import {
   aujourdhui, debutMois, autreMois, jourLong, nomMois, moisAnnee, deMois, eurosRonds, eurosCentimes, ouvrirDocument, ecrireDocument, fermerDocument,
 } from './outils';
+import { useAdmin } from '@/components/admin/outils';
 import './engagement.css';
 
 export const ACCROCHE = false;
@@ -23,6 +24,7 @@ export const ACCROCHE = false;
 const AIDE_VALIDATION: Partial<Record<NatureTemps, string>> = {
   bureau: 'Le temps du bureau est validé par la trésorerie ou la présidence.',
   forum: 'Le temps du forum est validé par la trésorerie ou la présidence.',
+  cours: 'Les séances dont vous faites l’appel s’ajoutent toutes seules ici. Ajoutez seulement la préparation.',
 };
 
 /** bo2 : joindre le ticket à un frais déjà déclaré (photo ou PDF ; la trésorerie est prévenue). */
@@ -58,6 +60,13 @@ export default function MonEngagement({ param }: { param?: string }) {
   const ceMois = debutMois(aujourdhui());
   const [mois, setMois] = useState<string>(() => (/^\d{4}-\d{2}$/.test(param ?? '') && `${param}-01` <= ceMois ? `${param}-01` : ceMois));
   const [d, setD] = useState<Donnees | null>(null);
+  const { moi } = useAdmin();
+  const intervenant = !!(moi as { intervenant?: boolean } | null)?.intervenant;
+  // activites : la phrase juste (le responsable du pôle, sinon la trésorerie ou la présidence)
+  const [quiValide, setQuiValide] = useState('');
+  useEffect(() => {
+    sb.rpc('qui_valide_mes_heures').then(({ data, error }) => { if (!error && typeof data === 'string') setQuiValide(data); }, () => undefined);
+  }, [sb]);
   const [etat, setEtat] = useState<'charge' | 'ok' | 'absent' | 'erreur'>('charge');
   const [erreur, setErreur] = useState('');
   const [frais, setFrais] = useState(false);
@@ -222,7 +231,7 @@ export default function MonEngagement({ param }: { param?: string }) {
                 </div>
                 {ajout && <p className="cg-erreur" role="alert"><Icone n="alerte" taille={20} />{ajout}</p>}
                 <button type="button" className="bo-btn large" onClick={ajouterAuPointage} disabled={envoi}><Icone n="plus" />{envoi ? 'Ajout…' : 'Ajouter au pointage'}</button>
-                <p className="cg-prive"><Icone n="coche" taille={18} /><span>{(nature && AIDE_VALIDATION[nature]) || 'Le référent de votre pôle valide en un geste.'}</span></p>
+                <p className="cg-prive"><Icone n="coche" taille={18} /><span>{[nature && AIDE_VALIDATION[nature], quiValide || 'Le référent de votre pôle, ou la trésorerie, valide en un geste.'].filter(Boolean).join(' ')}</span></p>
               </div>)}
           </section>
         </div>
@@ -254,7 +263,9 @@ export default function MonEngagement({ param }: { param?: string }) {
             <div className="eg-sec-tete"><h2 id={`${id}-at`}>Mon attestation</h2></div>
             <div className="eg-attest">
               <span className="ic" aria-hidden="true"><Icone n="doc" /></span>
-              <div><b>Attestation de bénévolat</b><p className="bo-meta">Vos heures, vos missions et la période, signée par la présidence.</p></div>
+              {intervenant
+                ? <div><b>Attestation de vos heures bénévoles</b><p className="bo-meta">Seulement le temps donné sans être payé. Si vos séances sont rémunérées (contrat d’intervention), elles n’y figurent pas : la trésorerie tient leur relevé.</p></div>
+                : <div><b>Attestation de bénévolat</b><p className="bo-meta">Vos heures, vos missions et la période, signée par la présidence.</p></div>}
               <button type="button" className="bo-btn large" onClick={attestation}><Icone n="doc" />Télécharger le PDF</button>
             </div>
             {doc && <p className="cg-erreur" role="alert"><Icone n="alerte" taille={20} />{doc}</p>}

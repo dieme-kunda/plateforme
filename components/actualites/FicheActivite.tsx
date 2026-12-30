@@ -10,12 +10,23 @@ import { COLS_EV, MENTION_ESSAI, datesDe, dateLongue, dateLongueParis, euros, li
 import { heureCourte } from '@/lib/donnees';
 import QR from '@/components/QR';
 import { nomFormat } from '@/lib/rubriques';
-import Accompagnants, { ChoixLien, pourLaBase, type Enfant, type Personne } from './Accompagnants';
+import Accompagnants, { ChoixLien, pourLaBase, type Ailleurs, type Enfant, type Personne } from './Accompagnants';
 import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { telErreur } from '@/lib/telephone';
 import { lireEvenementsDemo, titreEssai } from './actualites';
 
 const REGLE = 'Une fois payée, la participation n’est pas remboursée en cas d’absence. Si c’est la maison qui annule, vous êtes remboursé.';
+
+/** activites (P16) : « Idrissa est inscrit », « Idrissa et Awa sont inscrits », sinon « Vous êtes inscrit ». */
+function inscritsDe(b: R): string {
+  const liste = ((b.billets as R[]) ?? []);
+  const autres = liste.filter((x) => x.nom !== b.nom).map((x) => String(x.nom ?? '').trim().split(' ')[0]).filter(Boolean);
+  const parentVient = liste.some((x) => x.nom === b.nom);
+  if (!autres.length) return 'Vous êtes inscrit';
+  const et = autres.length === 1 ? autres[0] : `${autres.slice(0, -1).join(', ')} et ${autres[autres.length - 1]}`;
+  if (parentVient) return `Vous et ${et} êtes inscrits`;
+  return autres.length === 1 ? `${et} est inscrit` : `${et} sont inscrits`;
+}
 
 export default function FicheActivite({ slug }: { slug: string }) {
   const sb = createClient();
@@ -27,18 +38,35 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const [enfants, setEnfants] = useState<Enfant[]>([]);
   const [restantes, setRestantes] = useState<number | null | undefined>(undefined);
   const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', urgenceNom: '', urgenceTel: '', accord: true, nonRembourse: false });
+  // activites (P39, P18) : qui peut reprendre l'enfant ; accord du parent pour la voiture d'un accompagnateur (sorties)
+  const [reprise, setReprise] = useState('');
+  const [accordTransport, setAccordTransport] = useState(false);
   const [participe, setParticipe] = useState(true);
   const [avec, setAvec] = useState<Personne[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const [code, setCode] = useState<string | null>(null);       // code de l'inscription (visiteur) ; null pour un membre connecté
   const [billets, setBillets] = useState<R | null>(null);
+  // activites (P16) : les activités qui conviennent à un enfant hors tranche ; à qui écrire (intervenant, organisatrice)
+  const [ailleurs, setAilleurs] = useState<Ailleurs[]>([]);
+  const [animateurs, setAnimateurs] = useState<{ profil_id: string; nom: string; role: string }[]>([]);
+  const [ecrireErr, setEcrireErr] = useState('');
   const [prev, setPrev] = useState({ type: '', seance: '', message: '', fait: '' });
 
   const chargerBillets = useCallback(async (c: string | null) => {
     const { data, error } = await sb.rpc('billets_inscription', { p_slug: slug, p_code: c });
     if (!error && data) setBillets(data as R);
   }, [sb, slug]);
+  useEffect(() => {
+    if (!billets || !e?.id) return;
+    sb.rpc('animateurs_activite', { p_ev: e.id }).then(({ data, error }) => setAnimateurs(error ? [] : ((data as { profil_id: string; nom: string; role: string }[]) ?? [])));
+  }, [sb, billets, e?.id]);
+  const ecrireA = async (id: string) => {
+    setEcrireErr('');
+    const { data, error } = await sb.rpc('ouvrir_conversation', { autre: id });
+    if (error || !data) { setEcrireErr(/mineur|impossible/i.test(error?.message ?? '') ? 'La messagerie ne relie pas un adulte et un mineur : c’est le parent qui écrit.' : /carte/i.test(error?.message ?? '') ? 'La messagerie est réservée aux porteurs de la carte.' : 'La conversation n’a pas pu s’ouvrir. Réessayez dans un instant.'); return; }
+    location.href = `/espace#messages/${encodeURIComponent(String(data))}`;
+  };
 
   useEffect(() => {
     (async () => {
@@ -63,6 +91,11 @@ export default function FicheActivite({ slug }: { slug: string }) {
         ]);
         setMoi(p ?? null); setCotisant(!!c); setEnfants((en as Enfant[]) ?? []);
         if (!q) chargerBillets(null);
+        if (data.age_min != null || data.age_max != null) {
+          sb.from('evenements').select('titre,slug,age_min,age_max').eq('statut', 'publie').gte('debut', new Date().toISOString()).neq('id', data.id)
+            .or('age_min.not.is.null,age_max.not.is.null').limit(30)
+            .then(({ data: a }) => setAilleurs(((a as Ailleurs[]) ?? []).filter((x) => !titreEssai(x.titre))));
+        }
       }
     })();
   }, [sb, slug, chargerBillets]);
@@ -89,7 +122,13 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const passe = dates.length && +new Date(dates[dates.length - 1]) < Date.now() - 12 * 3600e3;
   const autres = pourLaBase(avec);
   const nb = (participe ? 1 : 0) + autres.length;
+  const avecMineur = pourEnfants || autres.some((x) => x.age !== '' && x.age != null && Number(x.age) < 18);
 
+  // activites (P16-5) : jamais d'erreur technique brute (« duplicate key value… ») ; un message clair et « réessayez »
+  const clair = (m: string) => /duplicate key|unique constraint/i.test(m) ? 'Cette inscription existe déjà : rechargez la page pour voir vos billets.'
+    : /violates|constraint|syntax|null value|permission denied|JWT|function .* does not exist|PGRST|relation .* does not exist/i.test(m)
+      ? 'Un souci technique a empêché l’inscription. Réessayez dans un instant ; si cela continue, écrivez à contactdiemekunda@gmail.com.'
+      : (m || 'L’inscription n’a pas pu se faire. Réessayez dans un instant.');
   const controler = () => {
     if (avec.some((x) => !x.prenom.trim() && (x.nom.trim() || x.telephone.trim()))) return 'Indiquez le prénom de chaque personne inscrite.';
     { const et = [moi ? '' : v.tel, v.urgenceTel, ...avec.map((x) => x.telephone)].map((t) => telErreur(t)).find(Boolean); if (et) return et; }
@@ -102,8 +141,12 @@ export default function FicheActivite({ slug }: { slug: string }) {
     setEnvoi(true); setErr('');
     const { error } = await sb.rpc('inscrire_activite_complet', { p_evenement: e.id, p_personnes: autres, p_contact_ok: v.accord,
       p_urgence_nom: v.urgenceNom || null, p_urgence_tel: v.urgenceTel || null, p_participe: participe, p_accord_non_rembourse: v.nonRembourse });
+    if (!error && avecMineur && (reprise.trim() || accordTransport)) {
+      const { error: e2 } = await sb.rpc('preciser_inscription', { p_evenement: e.id, p_reprise: reprise.trim() || null, p_accord_transport: accordTransport });
+      if (e2) { setEnvoi(false); setErr('Inscription faite, mais la personne autorisée et l’accord pour la voiture n’ont pas été enregistrés. Réessayez depuis cette page.'); chargerBillets(null); return; }
+    }
     setEnvoi(false);
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr(clair(error.message)); return; }
     chargerBillets(null);
   };
   const sInscrireVisiteur = async (x: React.FormEvent) => {
@@ -115,7 +158,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
     const { data, error } = await sb.rpc('inscrire_evenement_complet', { ev_slug: e.slug, p_nom: v.nom.trim(), p_tel: v.tel.trim() || null, p_email: v.email.trim() || null,
       p_lien: v.lien || null, p_contact_ok: v.accord, p_personnes: autres, p_participe: participe, p_accord_non_rembourse: v.nonRembourse });
     setEnvoi(false);
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr(clair(error.message)); return; }
     const c = String(data); setCode(c);
     history.replaceState(history.state, '', `/activites/${e.slug}?billet=${c}`);
     chargerBillets(c);
@@ -123,7 +166,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const prevenir = async () => {
     setPrev((p) => ({ ...p, fait: '' })); setErr('');
     const { error } = await sb.rpc('signaler_inscription', { p_slug: e.slug, p_code: code, p_type: prev.type, p_message: prev.message || null, p_seance: prev.seance || null });
-    if (error) { setErr(error.message); return; }
+    if (error) { setErr(clair(error.message)); return; }
     setPrev({ type: '', seance: '', message: '', fait: prev.type === 'retard' ? 'C’est noté : les organisateurs reçoivent une notification de votre retard.' : 'C’est noté : les organisateurs reçoivent une notification de votre absence.' });
   };
 
@@ -157,7 +200,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
       {e.description && <div className="fa-texte no-print">{String(e.description).split(/\n{2,}/).map((p: string, k: number) => <p key={k}>{p}</p>)}</div>}
 
       <section className="panneau act-inscr" aria-labelledby="t-inscr">
-        <h2 id="t-inscr" className="no-print">{billets ? (e.demo ? 'Vous êtes inscrit (essai)' : 'Vous êtes inscrit') : (e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris')}</h2>
+        <h2 id="t-inscr" className="no-print">{billets ? `${inscritsDe(billets)}${e.demo ? ' (essai)' : ''}` : (e.demo ? 'Je m’inscris (essai)' : pourEnfants && moi ? 'Inscrire un enfant' : 'Je m’inscris')}</h2>
         {e.demo && (billets || moi) && <p className="act-essai-mention fa-essai no-print"><span className="etq-demo">Démo</span> {MENTION_ESSAI}</p>}
         {billets ? (<>
           <div className="billets-imprimables">
@@ -167,7 +210,15 @@ export default function FicheActivite({ slug }: { slug: string }) {
                 <small className="billet-quand">{quandBillet}{ouBillet ? <><br />{ouBillet}</> : null}</small></div>))}
             </div>
           </div>
-          {billets.prix ? <p style={{ margin: 0 }}>À régler : <b>{euros(Number(billets.prix) * Number(billets.nb || 1))}</b>{Number(billets.nb) > 1 ? ` (${billets.nb} personnes × ${euros(Number(billets.prix))})` : ''}{billets.paye ? ' · déjà payé ✓' : ', sur place ou auprès de la trésorerie. Le paiement en ligne arrive bientôt.'}</p> : null}
+          {billets.prix ? <p style={{ margin: 0 }}>À régler : <b>{euros(Number(billets.prix) * Number(billets.nb || 1))}</b>{Number(billets.nb) > 1 ? ` (${billets.nb} personnes × ${euros(Number(billets.prix))})` : ''}{billets.paye ? ' · déjà payé ✓' : e.lien_paiement ? '.' : ', sur place ou auprès de la trésorerie.'}</p> : null}
+          {billets.prix && !billets.paye && e.lien_paiement && !e.demo ? <a className="btn no-print" style={{ justifySelf: 'start' }} href={e.lien_paiement} target="_blank" rel="noopener noreferrer">Payer en ligne</a> : null}
+          {animateurs.length > 0 && (
+            <div className="no-print" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span className="small">Une question ?</span>
+              {animateurs.filter((a, i, l) => l.findIndex((b) => b.profil_id === a.profil_id) === i).slice(0, 3).map((a) => (
+                <button key={a.profil_id} type="button" className="btn o sm" onClick={() => ecrireA(a.profil_id)}>Écrire à {a.nom.split(' ')[0]}{a.role === 'intervenant' ? ' (anime)' : ' (organise)'}</button>))}
+              {ecrireErr && <p className="erreur" role="alert" style={{ margin: 0, flexBasis: '100%' }}>{ecrireErr}</p>}
+            </div>)}
           <p className="small muted no-print" style={{ margin: 0 }}>{e.type === 'cours'
             ? <>Un billet par personne{e.format === 'visio' ? ' (pas besoin de le montrer pour la visio : le prof fait l’appel)' : ' : montrez-le à l’entrée, imprimé ou sur un téléphone'}. Les enfants n’ont pas besoin de billet : le prof fait l’appel avec leur nom.</>
             : <>Chaque personne a son billet : montrez-les à l’entrée, imprimés ou sur le téléphone. Le billet du parent fait aussi entrer toute la famille inscrite.</>}</p>
@@ -214,9 +265,17 @@ export default function FicheActivite({ slug }: { slug: string }) {
                   <button type="button" className={`btn sm ${!participe ? '' : 'o'}`} aria-pressed={!participe} onClick={() => setParticipe(false)}>{pourEnfants ? 'Seulement mes enfants' : 'D’autres personnes, sans moi'}</button>
                 </div>
               </fieldset>
-              <Accompagnants liste={avec} changer={setAvec} enfants={enfants} avecAge={pourEnfants || !participe} libelle={pourEnfants ? 'Enfant' : participe ? 'Accompagnant' : 'Personne'} />
+              <Accompagnants liste={avec} changer={setAvec} enfants={enfants} avecAge={pourEnfants || !participe} libelle={pourEnfants ? 'Enfant' : participe ? 'Accompagnant' : 'Personne'}
+                ageMin={e.age_min} ageMax={e.age_max} ailleurs={ailleurs} />
               {e.type === 'sortie' && <><label className="champ"><span>Personne à prévenir en cas de problème</span><input className="input" value={v.urgenceNom} onChange={(x) => setV({ ...v, urgenceNom: x.target.value })} /></label>
                 <ChampTelephone label="Son téléphone" valeur={v.urgenceTel} autoComplete="off" onChange={(x) => setV((w) => ({ ...w, urgenceTel: x }))} /></>}
+              {moi && avecMineur && (<>
+                <label className="champ" style={{ gridColumn: '1 / -1' }}><span>Qui peut reprendre l’enfant, si ce n’est pas vous ? (facultatif)</span>
+                  <input className="input" maxLength={160} value={reprise} onChange={(x) => setReprise(x.target.value)} placeholder="Prénom, nom et téléphone" /></label>
+                {e.type === 'sortie' && <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={accordTransport} onChange={(x) => setAccordTransport(x.target.checked)} />
+                  <span>J’accepte que mon enfant voyage dans la voiture d’un accompagnateur de la maison (assurance déclarée). Sans cette case, il ne monte dans aucune voiture de bénévole.</span></label>}
+                <small className="aide" style={{ gridColumn: '1 / -1' }}>Seuls l’organisatrice et la personne qui encadre le voient, le jour de l’activité.</small>
+              </>)}
               <p style={{ margin: 0, gridColumn: '1 / -1' }}><b>{nb || 0} personne{nb > 1 ? 's' : ''}</b>{prix && nb && !e.demo ? ` · ${euros((moi ? prix.mien : prix.plein) * nb)} au total` : ''}</p>
               {payant && <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.nonRembourse} onChange={(x) => setV({ ...v, nonRembourse: x.target.checked })} /><span><b>J’ai compris :</b> {REGLE}</span></label>}
               <label className="coche" style={{ gridColumn: '1 / -1' }}><input type="checkbox" checked={v.accord} onChange={(x) => setV({ ...v, accord: x.target.checked })} /><span>{autres.length ? 'Ces personnes et moi acceptons' : 'J’accepte'} de recevoir les nouvelles de la maison. Les coordonnées ne sont ni vendues ni transmises.</span></label>

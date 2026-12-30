@@ -9,6 +9,7 @@ import QR from '@/components/QR';
 import { type Acces, type Aller, ETAPES_ACCOMP, FONCTION_POLE, Picto, type R } from './base';
 import { Urgence } from './commun';
 import { BandeauCarte } from './Paiements';
+import MesMissions from './MesMissions';
 
 /* ================================================================ Le forum, pour L'équipe des événements (lot L1) */
 // Visible 7 jours avant le forum et jusqu'à la fin de la journée (heure de Paris). Consignes, billet d'essai, scanner en mode essai.
@@ -97,6 +98,9 @@ export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | n
         {(!evtJour || !evtJour.length) && <p className="muted" style={{ margin: 0 }}>Les jours d’événement, le scanner d’accueil s’ouvre depuis le back-office.</p>}
         {(!evtJour || !evtJour.length) && <a className="btn o" style={{ justifySelf: 'start' }} href="/admin#forum">Scanner d’accueil</a>}
       </div>
+
+      {/* activites (P40, P41-1, P38) : sorties, séances, heures et frais en un seul bloc */}
+      <MesMissions acces={acces} />
 
       <RapportBenevole />
 

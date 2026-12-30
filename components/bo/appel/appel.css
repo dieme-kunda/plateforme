@@ -1,0 +1,28 @@
+/* activites : l'appel du jour (intervenant, accompagnateur) et les bilans du mois. Mobile d'abord : gros boutons, une colonne. */
+.ap-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ap-tete p { margin: 0; font-size: var(--t-texte, 17px); }
+.ap-liste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.ap-liste li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px;
+  background: var(--blanc, #fff); box-shadow: var(--ombre-1); border-left: 5px solid var(--ligne, #d9d4cb); }
+.ap-liste li.present { border-left-color: var(--ok, #2f7d4f); }
+.ap-liste li.absent { border-left-color: var(--err, #A3342B); }
+.ap-qui { display: grid; gap: 3px; min-width: 0; }
+.ap-qui b { font: 700 var(--t-texte, 17px)/1.25 var(--f-texte); color: var(--nuit, #1d2433); }
+.ap-qui span { font-size: var(--t-meta, 15px); color: var(--encre-2, #4a4f5c); overflow-wrap: anywhere; }
+.ap-qui a { min-height: 44px; }
+.ap-signal { font-weight: 600; color: var(--err, #A3342B) !important; }
+.ap-boutons { display: flex; gap: 6px; flex: none; }
+.ap-boutons .bo-btn { min-height: 48px; min-width: 96px; }
+.ap-adultes { margin-top: 18px; }
+.ap-adultes h3 { margin: 0; font: 700 18px/1.25 var(--f-titre); }
+.ap-encart { display: grid; gap: 10px; }
+.ap-encart h2 { margin: 0; font: 700 19px/1.25 var(--f-titre); font-variation-settings: var(--titre-axes); color: var(--nuit); }
+.ap-prochaines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ap-prochaines li { display: grid; gap: 2px; }
+.ap-prochaines span { font-size: var(--t-meta); color: var(--encre-2); }
+.ap-bilan-btn { justify-content: flex-start; text-align: left; white-space: normal; }
+.ap-mois { display: flex; gap: 8px; }
+.ap-bilan { border: 0; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--blanc, #fff); box-shadow: var(--ombre-1); display: grid; gap: 8px; }
+.ap-bilan legend { float: left; width: 100%; padding: 0; font-size: var(--t-texte, 17px); }
+.ap-bilan-pied { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 520px) { .ap-liste li { flex-direction: column; align-items: stretch; } .ap-boutons .bo-btn { flex: 1; } }

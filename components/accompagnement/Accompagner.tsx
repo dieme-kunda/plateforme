@@ -2,11 +2,18 @@
 // Espace membre, « Accompagner des sorties » : mon profil d'accompagnateur (permis, voiture, BAFA, secourisme,
 // publics, bénévole ou rémunéré sur facture), puis les sorties qui cherchent des accompagnateurs, où je me positionne.
 // RPC : mon_profil_accompagnateur, enregistrer_accompagnateur, sorties_a_accompagner, me_positionner, me_desister.
+// activites (P41, P18) : « je viens en voiture » ≠ « je transporte des enfants » (assurance déclarée : declarer_assurance_vehicule) ;
+// désistement confirmé (prioritaire pour l'équipe quand on est retenu) ; une fois retenu : rendez-vous, contact, km et frais
+// (mes_roles_activites) ; « Mes sorties » séparées des « Sorties qui cherchent des accompagnateurs » ; heures écrites « 10 h ».
 import { useCallback, useEffect, useState } from 'react';
 import { fmtDate, fmtHeure } from '@/lib/donnees';
 import { Champ, Puces, messageErreur, sbClient } from '@/components/famille/commun';
 
-type Profil = { actif: boolean; permis: boolean; vehicule: boolean; places: number | null; bafa: boolean; secourisme: boolean; publics: string[]; paiement: 'benevole' | 'facture'; remarque: string | null };
+type Profil = { actif: boolean; permis: boolean; vehicule: boolean; places: number | null; bafa: boolean; secourisme: boolean; publics: string[]; paiement: 'benevole' | 'facture'; remarque: string | null; assurance_declaree_le?: string | null };
+type Role = { evenement_id: string; role: string; statut: string | null; rendez_vous: string | null; organisateur: string | null; organisateur_tel: string | null;
+  km: number | null; frais: number | null; frais_statut: string | null; transporte_enfants: boolean };
+const hFr = (d: string) => fmtHeure(d).replace(/^(\d{1,2}):00$/, '$1 h').replace(/^(\d{1,2}):(\d{2})$/, '$1 h $2');
+const FRAIS: Record<string, string> = { en_attente: 'à valider par la trésorerie', ticket_demande: 'à valider par la trésorerie', valide: 'validé, remboursement à venir', rembourse: 'remboursé', refuse: 'pas retenu' };
 type Sortie = { id: string; titre: string; debut: string; fin: string | null; lieu: string | null; pole: string | null; participants: number; mineurs: number;
   requis: number; retenus: number; volontaires: number; mon_statut: string | null; indemnite: number; net: number; frais_km: number };
 
@@ -17,6 +24,7 @@ const STATUT: Record<string, string> = { volontaire: 'Vous êtes positionné : l
 function FormProfil({ initial, onFini, onAnnuler }: { initial: Profil | null; onFini: () => void; onAnnuler?: () => void }) {
   const sb = sbClient();
   const [f, setF] = useState<Profil>(initial ?? { actif: true, permis: false, vehicule: false, places: null, bafa: false, secourisme: false, publics: [], paiement: 'benevole', remarque: '' });
+  const [assurance, setAssurance] = useState(!!initial?.assurance_declaree_le);
   const [err, setErr] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const maj = (k: keyof Profil, v: any) => setF((x) => ({ ...x, [k]: v }));
@@ -26,9 +34,14 @@ function FormProfil({ initial, onFini, onAnnuler }: { initial: Profil | null; on
     setErr('');
     if (!f.publics.length) return setErr('Dites qui vous pouvez accompagner (au moins un public).');
     setEnvoi(true);
-    const { error } = await sb.rpc('enregistrer_accompagnateur', { d: { ...f, places: f.vehicule && f.places != null ? f.places : null } });
+    const { assurance_declaree_le: _a, ...d } = f;
+    const { error } = await sb.rpc('enregistrer_accompagnateur', { d: { ...d, places: f.vehicule && f.places != null ? f.places : null } });
+    if (error) { setEnvoi(false); return setErr(messageErreur(error)); }
+    if (assurance !== !!initial?.assurance_declaree_le) {
+      const { error: e2 } = await sb.rpc('declarer_assurance_vehicule', { p_oui: f.vehicule && assurance });
+      if (e2) { setEnvoi(false); return setErr(messageErreur(e2)); }
+    }
     setEnvoi(false);
-    if (error) return setErr(messageErreur(error));
     onFini();
   };
   return (
@@ -42,6 +55,9 @@ function FormProfil({ initial, onFini, onAnnuler }: { initial: Profil | null; on
           <Champ label="Places libres dans la voiture" facultatif>
             <input className="input" inputMode="numeric" style={{ maxWidth: 120 }} value={f.places ?? ''} onChange={(e) => maj('places', e.target.value === '' ? null : Math.min(9, Number(e.target.value.replace(/\D/g, '')) || 0))} />
           </Champ>)}
+        {f.vehicule && (
+          <label className="coche"><input type="checkbox" checked={assurance} onChange={(e) => setAssurance(e.target.checked)} />
+            <span>Mon assurance auto couvre les passagers que je transporte, enfants compris (je l’atteste sur l’honneur). Sans cette case, vous venez en voiture sans transporter d’enfants.</span></label>)}
         {oui('bafa', 'J’ai le BAFA (ou un diplôme de l’animation)')}
         {oui('secourisme', 'J’ai une formation aux premiers secours (PSC1 ou équivalent)')}
       </div>
@@ -65,17 +81,19 @@ function FormProfil({ initial, onFini, onAnnuler }: { initial: Profil | null; on
   );
 }
 
-function CarteSortie({ s, vehicule, recharger }: { s: Sortie; vehicule: boolean; recharger: () => Promise<void> }) {
+function CarteSortie({ s, vehicule, assurance, role, recharger }: { s: Sortie; vehicule: boolean; assurance: boolean; role?: Role; recharger: () => Promise<void> }) {
   const sb = sbClient();
   const [ouvert, setOuvert] = useState(false);
   const [voiture, setVoiture] = useState(vehicule);
+  const [transport, setTransport] = useState(false);
+  const [confirmer, setConfirmer] = useState(false);
   const [mot, setMot] = useState('');
   const [err, setErr] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const manque = Math.max(0, s.requis - s.retenus);
   const positionner = async () => {
     setEnvoi(true); setErr('');
-    const { error } = await sb.rpc('me_positionner', { p_ev: s.id, p_vehicule: voiture, p_message: mot });
+    const { error } = await sb.rpc('me_positionner', { p_ev: s.id, p_vehicule: voiture, p_message: mot, p_transporte: voiture && transport });
     setEnvoi(false);
     if (error) return setErr(messageErreur(error));
     setOuvert(false); await recharger();
@@ -83,7 +101,7 @@ function CarteSortie({ s, vehicule, recharger }: { s: Sortie; vehicule: boolean;
   const desister = async () => {
     setEnvoi(true); setErr('');
     const { error } = await sb.rpc('me_desister', { p_ev: s.id });
-    setEnvoi(false);
+    setEnvoi(false); setConfirmer(false);
     if (error) return setErr(messageErreur(error));
     await recharger();
   };
@@ -91,17 +109,27 @@ function CarteSortie({ s, vehicule, recharger }: { s: Sortie; vehicule: boolean;
   return (
     <article className="res-carte">
       <h4>{s.titre}</h4>
-      <p className="res-org">{fmtDate(s.debut, { weekday: 'long', day: 'numeric', month: 'long' })} à {fmtHeure(s.debut)}{s.fin ? `, jusqu’à ${fmtHeure(s.fin)}` : ''}{s.lieu ? ` · ${s.lieu}` : ''}</p>
+      <p className="res-org">{fmtDate(s.debut, { weekday: 'long', day: 'numeric', month: 'long' })} à {hFr(s.debut)}{s.fin ? `, jusqu’à ${hFr(s.fin)}` : ''}{s.lieu ? ` · ${s.lieu}` : ''}</p>
       <p className="res-meta">
         <span>{s.participants} inscrit{s.participants > 1 ? 's' : ''}{s.mineurs ? `, dont ${s.mineurs} mineur${s.mineurs > 1 ? 's' : ''}` : ''}</span>
-        <span>{s.requis} accompagnateur{s.requis > 1 ? 's' : ''} nécessaire{s.requis > 1 ? 's' : ''}{manque > 0 ? ` · il en manque ${manque}` : ' · complet'}</span>
+        <span>{s.retenus} retenu{s.retenus > 1 ? 's' : ''} pour {s.requis} nécessaire{s.requis > 1 ? 's' : ''}{manque > 0 ? ` · il en manque ${manque}` : ' · encadrement complet'}</span>
         {s.net > 0 && <span className="res-gratuit">Mission : conditions de votre engagement</span>}
         {vehicule && s.frais_km > 0 && <span>Voiture : {euros(s.frais_km)} par km remboursés</span>}
       </p>
       {s.mon_statut && <p className={s.mon_statut === 'retenu' ? 'succes' : 'small'} style={{ margin: 0 }}>{STATUT[s.mon_statut]}</p>}
+      {s.mon_statut === 'retenu' && role && (
+        <ul className="es-a-faire">
+          <li><b>Rendez-vous</b><span>{role.rendez_vous || 'L’équipe vous précise le rendez-vous.'}</span></li>
+          <li><b>Contact</b><span>{role.organisateur ?? 'L’équipe de la sortie'}{role.organisateur_tel ? <> · <a href={`tel:${role.organisateur_tel.replace(/\s/g, '')}`}>{role.organisateur_tel}</a></> : ''}</span></li>
+          <li><b>Voiture</b><span>{role.transporte_enfants ? 'Vous transportez des enfants (seulement ceux dont le parent a donné son accord : liste le jour même).' : 'Vous ne transportez pas d’enfants.'}{role.km ? ` ${role.km} km retenus` : ''}{role.frais ? `, ${euros(role.frais)} ${FRAIS[role.frais_statut ?? ''] ?? ''}` : ''}</span></li>
+          <li><b>Le jour même</b><span>La liste des participants et les contacts d’urgence s’ouvrent dans « Ma journée » (back-office). Vous n’avez rien à payer : vous accompagnez, vous n’êtes pas inscrit.</span></li>
+        </ul>)}
       {ouvert ? (
         <div style={{ display: 'grid', gap: 8 }}>
           {vehicule && <label className="coche"><input type="checkbox" checked={voiture} onChange={(e) => setVoiture(e.target.checked)} /><span>Je viens avec ma voiture</span></label>}
+          {vehicule && voiture && (assurance
+            ? <label className="coche"><input type="checkbox" checked={transport} onChange={(e) => setTransport(e.target.checked)} /><span>Je peux transporter des enfants (seulement ceux dont le parent a donné son accord)</span></label>
+            : <p className="small muted" style={{ margin: 0 }}>Pour transporter des enfants, cochez d’abord l’assurance dans votre profil (« Modifier »).</p>)}
           <label className="champ"><span>Un mot (facultatif)</span><input className="input" maxLength={300} value={mot} onChange={(e) => setMot(e.target.value)} placeholder="Ex. je peux être là dès 9 h" /></label>
           <div className="fa-boutons fa-actions">
             <button className="btn sm" disabled={envoi} onClick={positionner}>{envoi ? 'Un instant…' : 'Je me positionne'}</button>
@@ -111,7 +139,15 @@ function CarteSortie({ s, vehicule, recharger }: { s: Sortie; vehicule: boolean;
       ) : (
         <div className="fa-boutons fa-actions">
           {!actif && <button className="btn sm" onClick={() => setOuvert(true)}>Je veux accompagner</button>}
-          {actif && <button className="btn o sm" disabled={envoi} onClick={desister}>Je me désiste</button>}
+          {actif && !confirmer && <button className="btn o sm" disabled={envoi} onClick={() => setConfirmer(true)}>Je me désiste</button>}
+        </div>)}
+      {confirmer && (
+        <div className="panneau" role="alertdialog" aria-label="Confirmer le désistement" style={{ display: 'grid', gap: 8 }}>
+          <p style={{ margin: 0 }}>{s.mon_statut === 'retenu' ? 'Vous êtes retenu : l’équipe compte sur vous. Elle sera prévenue tout de suite et cherchera quelqu’un d’autre.' : 'L’équipe sera prévenue.'} Vous désister ?</p>
+          <div className="fa-boutons fa-actions">
+            <button className="btn sm" disabled={envoi} onClick={desister}>{envoi ? 'Un instant…' : 'Oui, je me désiste'}</button>
+            <button className="btn o sm" disabled={envoi} onClick={() => setConfirmer(false)}>Non, je reste</button>
+          </div>
         </div>)}
       {err && <p className="erreur" role="alert">{err}</p>}
     </article>
@@ -122,12 +158,16 @@ export default function Accompagner() {
   const sb = sbClient();
   const [profil, setProfil] = useState<Profil | null | undefined>(undefined);
   const [sorties, setSorties] = useState<Sortie[]>([]);
+  const [roles, setRoles] = useState<Role[]>([]);
   const [edition, setEdition] = useState(false);
   const charger = useCallback(async () => {
-    const [a, b] = await Promise.all([sb.rpc('mon_profil_accompagnateur'), sb.rpc('sorties_a_accompagner')]);
+    const [a, b, c] = await Promise.all([sb.rpc('mon_profil_accompagnateur'), sb.rpc('sorties_a_accompagner'), sb.rpc('mes_roles_activites')]);
     setProfil((a.data as Profil) ?? null);
     setSorties((b.data as Sortie[]) ?? []);
+    setRoles(c.error ? [] : ((c.data as Role[]) ?? []).filter((r) => r.role === 'accompagnateur'));
   }, [sb]);
+  const miennes = sorties.filter((s) => s.mon_statut === 'retenu' || s.mon_statut === 'volontaire');
+  const autres = sorties.filter((s) => !miennes.includes(s));
   useEffect(() => { charger(); }, [charger]);
 
   return (
@@ -142,11 +182,16 @@ export default function Accompagner() {
             {profil.permis ? ' · permis' : ''}{profil.vehicule ? ` · voiture${profil.places ? ` (${profil.places} places)` : ''}` : ''}{profil.bafa ? ' · BAFA' : ''}{profil.secourisme ? ' · premiers secours' : ''} · {profil.paiement === 'facture' ? 'en mission' : 'bénévole'}</p>
           <button className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => setEdition(true)}>Modifier</button>
         </div>
+        {miennes.length > 0 && (
+          <section className="es-pile" style={{ gap: 12 }} aria-labelledby="t-acc-miennes">
+            <p className="es-lab" id="t-acc-miennes">Mes sorties</p>
+            <div className="res-grille">{miennes.map((s) => <CarteSortie key={s.id} s={s} vehicule={profil.vehicule} assurance={!!profil.assurance_declaree_le} role={roles.find((r) => r.evenement_id === s.id)} recharger={charger} />)}</div>
+          </section>)}
         {profil.actif && (
           <section className="es-pile" style={{ gap: 12 }} aria-labelledby="t-acc-sorties">
             <p className="es-lab" id="t-acc-sorties">Sorties qui cherchent des accompagnateurs</p>
-            {!sorties.length ? <p className="muted">Aucune pour le moment. Dès qu’une sortie a besoin de monde, elle apparaît ici et sur votre accueil.</p>
-              : <div className="res-grille">{sorties.map((s) => <CarteSortie key={s.id} s={s} vehicule={profil.vehicule} recharger={charger} />)}</div>}
+            {!autres.length ? <p className="muted">Aucune pour le moment. Dès qu’une sortie a besoin de monde, elle apparaît ici et sur votre accueil.</p>
+              : <div className="res-grille">{autres.map((s) => <CarteSortie key={s.id} s={s} vehicule={profil.vehicule} assurance={!!profil.assurance_declaree_le} recharger={charger} />)}</div>}
           </section>)}
       </>)}
     </div>

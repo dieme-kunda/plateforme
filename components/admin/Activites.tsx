@@ -19,6 +19,7 @@ import { Chargement, Feuille, Ico, Puces, Vide, aujourdhui, copier, correspond, 
 import { FeuilleEncaisserInscription } from './finances/EncaisserInscription';
 import Emargement from './Emargement';
 import AccompagnementSortie from './AccompagnementSortie';
+import IntervenantsActivite from './IntervenantsActivite';
 import { FeuilleRembourser } from './finances/Registre';
 import { pctEconomie, prixCotisantDe, useRemise } from '@/lib/remise';
 
@@ -719,6 +720,9 @@ function FicheActivite({ id, poles, vers }: { id: string; poles: PoleInfo[]; ver
       <PanneauAffiche e={e as any} gouv={gouv} gere={gere} recharger={chargerEv} />
       {e.statut === 'publie' && <Prevenus id={e.id} />}
       {e.type === 'sortie' && <AccompagnementSortie id={e.id} gere={gere} />}
+
+      {/* activites : qui anime (l'intervenant fait l'appel de ses séances, le jour même) */}
+      {e.type !== 'reunion' && <IntervenantsActivite e={e} gere={gere} />}
 
       {/* Émargement par séance */}
       <Emargement e={e} />
