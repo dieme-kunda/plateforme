@@ -233,6 +233,8 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
     const oncles = new Set([...gp].flatMap((g) => enfantsDe.get(g) ?? []).filter((x) => !mesParents.includes(x)));
     const neveux = new Set([...freres].flatMap((s) => enfantsDe.get(s) ?? []));
     const beaux = new Set([...freres].flatMap((s) => conjointsDe.get(s) ?? []).filter((x) => x !== R));
+    // Le conjoint de mon enfant : « Belle-fille » / « Gendre » (avant : « Famille »)
+    const beauxEnfants = new Set([...enf].flatMap((e) => conjointsDe.get(e) ?? []).filter((x) => x !== R && !enf.has(x)));
     // Retours du 28/12 : la famille de mon conjoint (beaux-parents, beaux-frères et belles-sœurs)
     const mesConjoints = conjointsDe.get(R) ?? [];
     const beauxParents = new Set(mesConjoints.flatMap((c) => parentsDe.get(c) ?? []));
@@ -263,6 +265,7 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
           : enfantDuConjoint(id) ? `Enfant de ${deQui(parentsBruts(id))}`
           : pEnf.has(id) ? f(n, 'Petit-fils', 'Petite-fille', 'Petit-enfant') : gp.has(id) ? f(n, 'Grand-père', 'Grand-mère', 'Grand-parent') : oncles.has(id) ? f(n, 'Oncle', 'Tante')
             : neveux.has(id) ? f(n, 'Neveu', 'Nièce') : beaux.has(id) || beauxFreres.has(id) ? f(n, 'Beau-frère', 'Belle-sœur')
+            : beauxEnfants.has(id) ? f(n, 'Gendre', 'Belle-fille', 'Conjoint de mon enfant')
             : beauxParents.has(id) ? f(n, 'Beau-père', 'Belle-mère', 'Beau-parent')
             : autresParents.has(id) ? f(n, `Père de ${deQui(autresParents.get(id)!)}`, `Mère de ${deQui(autresParents.get(id)!)}`, `Parent de ${deQui(autresParents.get(id)!)}`)
             : (n.generation ?? 0) >= 3 ? 'Aïeul' : 'Famille');
