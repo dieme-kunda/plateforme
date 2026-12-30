@@ -119,7 +119,7 @@ export async function programmer(a: { id?: string | null; cible: string; valeur?
 
 type Suivi = { peut_envoyer: boolean; envois: { id: string; le: string; auteur: string | null; cible: string; titre: string; nb: number; lus: number }[];
   programmes: { id: string; titre: string; cible: string; le: string; par: string | null; nb: number }[] };
-let abonnesSuivi = new Set<() => void>();
+const abonnesSuivi = new Set<() => void>();
 /** Après un envoi : le suivi se recharge partout où il est affiché. */
 export const rechargerSuivi = () => abonnesSuivi.forEach((f) => f());
 
