@@ -119,3 +119,10 @@
 /* Vérification : un caractère d'inversion (U+202E) écrit avant ou dans un lien ne retourne pas le domaine montré en clair */
 .msg-lien, .msg-lien-ext { unicode-bidi: isolate; direction: ltr; }
 .msg-sig-aide { margin: -6px 0 0; font-size: var(--t-meta); color: var(--encre-2, #4a4a4a); line-height: 1.4; }
+/* État « personne à qui parler » (conseil produit 30/12) : invitation à écrire à son foyer ou à un cousin. */
+.msg-inviter { margin-top: 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 14px; align-items: start; padding: 16px 18px; border-radius: var(--r-carte); background: var(--banco); }
+.msg-inviter .rond { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--blanc); color: var(--nuit); }
+.msg-inviter .rond svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: var(--icone-trait); stroke-linecap: round; stroke-linejoin: round; }
+.msg-inviter b { font: 700 var(--t-texte)/1.25 var(--f-titre); color: var(--nuit); }
+.msg-inviter p { margin: 4px 0 0; color: var(--encre-2); font-size: var(--t-meta); }
+.msg-inviter-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }

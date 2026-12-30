@@ -160,8 +160,19 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
   const q = recherche.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const tous = liste ?? [];
   const cherches = tous.filter((c) => !q || c.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
-  // Premier affichage : « Personnes », ou le premier filtre qui contient quelque chose ; ensuite, le dernier choix (appareil)
-  const filtre: FiltreConv = filtreChoisi ?? (FILTRES_CONV.find(([k]) => k !== 'tout' && tous.some((c) => dansFiltre(c, k)))?.[0] ?? 'tout');
+  // Premier affichage : « Tout » (conseil produit 30/12 : un nouveau ne tombe plus sur « Pôles » ou un filtre vide) ; ensuite, le dernier choix (appareil)
+  const filtre: FiltreConv = filtreChoisi ?? 'tout';
+  // Aucune conversation avec une personne : on propose d'écrire à son foyer ou de retrouver un cousin (les deux écrans existent).
+  const sansPersonne = liste !== null && !q && !tous.some((c) => c.section === 'prive') && (filtre === 'tout' || filtre === 'prive');
+  const inviter = valide && (
+    <div className="msg-inviter" role="note">
+      <span className="rond" aria-hidden="true"><Picto n="bulle" /></span>
+      <div><b>Écrivez à un proche</b><p>Un mot à quelqu’un de votre foyer, ou à un cousin retrouvé dans le répertoire : c’est ici que la famille se parle.</p></div>
+      <div className="msg-inviter-actions">
+        <button type="button" className="btn sm" onClick={() => aller('famille')}>Écrire à quelqu’un de mon foyer</button>
+        <button type="button" className="btn o sm" onClick={() => aller('repertoire')}>Retrouver un cousin</button>
+      </div>
+    </div>);
   // Annonces épinglées en tête de « Pôles » seulement ; ailleurs, l'ordre du dernier message (ordre de la base)
   const ranges = filtre === 'pole' ? [...cherches.filter((c) => c.section === 'annonces'), ...cherches.filter((c) => c.section !== 'annonces')] : cherches;
   const visibles = ranges.filter((c) => dansFiltre(c, filtre));
@@ -212,7 +223,7 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
               </li>);
           })}
         </ul>
-      ) : filtre !== 'tout' || q ? (
+      ) : sansPersonne && inviter ? null : filtre !== 'tout' || q ? (
         <div className="vide"><h3>{filtre === 'non_lus' && !q ? 'Tout est lu' : 'Aucune conversation ici'}</h3>
           <p>{q ? `Personne ne correspond à « ${recherche.trim()} ».` : filtre === 'non_lus' ? 'Vous avez lu tous vos messages.' : `Aucune conversation dans « ${libFiltre} ».`}</p>
           <button type="button" className="btn o" onClick={() => { setFiltre('tout'); setRecherche(''); }}>{q ? `Retirer « ${recherche.trim()} »` : 'Voir toutes les conversations'}</button></div>
@@ -222,6 +233,7 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
           <p>Retrouvez quelqu’un de la famille dans le répertoire et touchez « Écrire ».</p>
           {valide && <button type="button" className="btn" onClick={() => aller('repertoire')}>Ouvrir le répertoire</button>}</div>
       )}
+      {sansPersonne && inviter}
     </div>
   );
 }

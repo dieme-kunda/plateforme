@@ -410,7 +410,7 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
       </div>
       {centre ? <p className="fa-arbre-centre">Vous regardez le fromager de <b>{centre.nom}</b>.</p>
         : ancre && depart && <p className="fa-arbre-centre">Vous regardez <b>votre fromager</b>.</p>}
-      <p className="small" style={{ margin: 0 }}>{toutVoir && reduit ? 'Tout le fromager tient dans l’écran : touchez une personne pour agrandir autour d’elle.' : 'Faites glisser le fromager de côté avec le doigt. Touchez une personne pour ouvrir sa fiche (qui l’a remplie, compléter, ajouter son enfant…), ou « Voir son fromager » pour ouvrir sa famille.'}</p>
+      <p className="small" style={{ margin: 0 }}>{toutVoir && reduit ? 'Tout le fromager tient dans l’écran : écartez deux doigts pour zoomer, ou touchez une personne pour ouvrir sa fiche (le fromager s’agrandit autour d’elle).' : 'Faites glisser le fromager de côté avec le doigt. Touchez une personne pour ouvrir sa fiche (qui l’a remplie, compléter, ajouter son enfant…), ou « Voir son fromager » pour ouvrir sa famille.'}</p>
       {msg && <p className="succes" role="status">{msg}</p>}
 
       <div className={`fa-arbre-scroll${reduit ? ' reduit' : ''}`} ref={cadre} aria-busy={chargement}>
@@ -421,6 +421,11 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
               const id = (e.target as HTMLElement).closest('[data-id]')?.getAttribute('data-id');
               e.preventDefault(); e.stopPropagation();
               setViser(id ?? null); setToutVoir(false);
+              // « Tout voir » reste la vue d'arrivée (décision du président, 30/12) ; un toucher sur un nom agrandit autour de la personne
+              // ET ouvre sa fiche (sauf « Voir sa famille » / « Voir son fromager », qui gardent le simple agrandissement).
+              if (id && !(e.target as HTMLElement).closest('.fa-deplier, .fa-voir-arbre')) {
+                window.setTimeout(() => cadre.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"] .fa-noeud-ouvrir, [data-id="${CSS.escape(id)}"] .fa-modifier`)?.click(), 80);
+              }
             }}>
           <div className="fa-arbre-plan" ref={plan} key={`${gens}-${collat}-${centre?.id ?? ''}-${vue?.noeuds?.length ?? 0}`}
             style={reduit ? { transform: `scale(${echelle})`, transformOrigin: '0 0', minWidth: 0 } : undefined}>

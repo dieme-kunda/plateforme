@@ -9,7 +9,7 @@
 //  - compteur unique « dans la salle » (présents + entrées sans billet), le même que sur la fiche de l'activité.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { fmtDate, fmtHeure } from '@/lib/donnees';
+import { FORMULES, fmtDate, fmtHeure } from '@/lib/donnees';
 import { toast } from '@/components/Toast';
 import QR from '@/components/QR';
 import ChampTelephone from '@/components/saisie/ChampTelephone';
@@ -552,7 +552,6 @@ function ListeEmargement({ ouverte, fermer, inscrits, titre, faireEntrer }: { ou
   );
 }
 
-const FORMULES: Record<string, string> = { carte_seule: 'Carte seule', cotisant: 'Cotisant', senior: 'Cotisant senior' };
 const OBJETS: Record<string, string> = { carte: 'Carte annuelle', cotisation_mensuelle: 'Cotisation', cotisation_senior: 'Cotisation senior', don: 'Don', inscription: 'Activité', cagnotte: 'Cagnotte' };
 
 // Fiche d'une carte scannée : pour information, rien n'est enregistré

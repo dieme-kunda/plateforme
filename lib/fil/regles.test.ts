@@ -128,6 +128,13 @@ test('priorité de la chose mise en avant', () => {
   const s3 = jeu(); s3.deuils = []; s3.actualites = s3.actualites.filter((x) => !x.titre.startsWith('Avis'));
   const c = choisirUneChose(construireFil(s3), ACTIONS, s3.maintenant);
   assert.equal(c?.genre, 'action', 'le forum est à la une mais j’y suis inscrit : la première chose à faire');
+  // conseil produit (30/12) : « Créer mon mot de passe » n'est jamais la chose du jour ; à sa place, la prochaine date (le forum)
+  const mdp: ActionPerso = { cle: 'mdp', titre: 'Créer mon mot de passe', bouton: 'Créer', priorite: 5 };
+  const c2 = choisirUneChose(construireFil(s3), [mdp, ...ACTIONS], s3.maintenant);
+  assert.equal(c2?.genre, 'element', 'le mot de passe cède la place à la prochaine date');
+  const a5 = repartirAujourdhui(construireFil(s3), [mdp, ...ACTIONS], s3.maintenant);
+  assert.ok(!(a5.uneChose?.genre === 'action' && a5.uneChose.a.cle === 'mdp'), 'le mot de passe n’est pas la chose du jour');
+  assert.ok(a5.aussiPourVous.some((v) => v.genre === 'action' && v.a.cle === 'notifications'), 'la ligne du téléphone reste dans « Aussi pour vous »');
 });
 
 test('ce qui est plus haut n’est pas répété plus bas', () => {

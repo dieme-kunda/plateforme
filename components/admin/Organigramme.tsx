@@ -232,13 +232,15 @@ function EditerFiche({ f, bo, fermer, fini }: { f: R; bo: Bo; fermer: () => void
       <button type="button" className="org-retour" onClick={fermer}><Ico n="retour" />Fiches</button>
       <h2 id="ef-t">{f.nouvelle ? 'Nouvelle fiche sans compte' : `${v.nom_affiche || `${v.prenom ?? ''} ${v.nom ?? ''}`.trim()}`}</h2>
       {!sansCompte && <p className="org-note">Cette personne a un compte : sa place (bureau, pôle, bénévole) suit « Équipe et rôles ». Ici, seulement sa présentation.</p>}
+      {/* Conseil produit / vague 7 (30/12) : aussi pour une personne qui a un compte (sa fiche ne dit pas toujours « une femme ») :
+          « Vice-présidente », « Trésorière », « Intervenante »… */}
+      <label className="org-interr"><span><b>Accorder au féminin</b><small>« Vice-présidente », « Trésorière », « Adjointe »…{!sansCompte ? ' (si sa fiche ne le dit pas déjà)' : ''}</small></span><input type="checkbox" checked={!!v.feminin} onChange={(e) => maj('feminin', e.target.checked)} /></label>
       {sansCompte && (
         <>
           <div className="org-grille">
             <div className="org-champ"><label htmlFor="ef-prenom">Prénom</label><input id="ef-prenom" type="text" value={v.prenom ?? ''} onChange={(e) => maj('prenom', e.target.value)} /></div>
             <div className="org-champ"><label htmlFor="ef-nom">Nom</label><input id="ef-nom" type="text" value={v.nom ?? ''} onChange={(e) => maj('nom', e.target.value)} /></div>
           </div>
-          <label className="org-interr"><span><b>Accorder au féminin</b><small>« Trésorière », « Adjointe »…</small></span><input type="checkbox" checked={!!v.feminin} onChange={(e) => maj('feminin', e.target.checked)} /></label>
           <label className="org-interr"><span><b>Mineur</b><small>Prénom et initiale seulement, jamais de photo.</small></span><input type="checkbox" checked={!!v.mineur} onChange={(e) => maj('mineur', e.target.checked)} /></label>
           <div className="org-grille">
             <div className="org-champ"><label htmlFor="ef-poste">Poste au bureau</label>

@@ -46,6 +46,9 @@ button, input, select, textarea { font-family: inherit; }
 .muted { color: var(--encre-2); }
 .small { font-size: var(--t-meta); color: var(--encre-2); }
 :focus-visible { outline: 3px solid var(--bronze); outline-offset: 3px; }
+/* Titres qui reçoivent le focus par programme (arrivée par un lien, une notification, WhatsApp) : le lecteur d'écran y est posé,
+   sans cadre visible. Le focus clavier des boutons, liens et champs garde son cadre bronze (ci-dessus). */
+[tabindex="-1"]:focus, [tabindex="-1"]:focus-visible { outline: none; }
 .sr, .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; top: 0; left: 0; margin: -1px; } /* V9 correctifs : top/left fixés, sinon un texte masqué dans une carte d'un carrousel élargissait la page */
 /* Icône à trait (sprite V9 : 24 px, trait 1,75, bouts ronds) */
 .ic { width: var(--icone); height: var(--icone); fill: none; stroke: currentColor; stroke-width: var(--icone-trait); stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -226,15 +229,15 @@ textarea.input { min-height: 120px; resize: vertical; }
 .cm > div { position: relative; z-index: 1; }
 .cm.inactive { background: radial-gradient(120% 95% at 100% 0%, rgba(194,158,120,.16), transparent 55%), linear-gradient(140deg, #2A3443 0%, #36414F 50%, #242C38 100%); }
 .cm-haut { display: flex; align-items: center; gap: min(2.6cqw, 12px); min-width: 0; }
-.cm-haut img { width: min(10.5cqw, 46px); height: min(10.5cqw, 46px); border-radius: 22%; background: var(--kapok); padding: 2px; flex: none; box-shadow: 0 0 0 1px rgba(216,195,165,.5), 0 4px 10px rgba(0,0,0,.3); }
-.cm-maison { min-width: 0; }
+.cm-mono { width: min(10.5cqw, 46px); height: min(10.5cqw, 46px); border-radius: 22%; background: var(--kapok); padding: 2px; flex: none; box-sizing: border-box; display: block; overflow: hidden; box-shadow: 0 0 0 1px rgba(216,195,165,.5), 0 4px 10px rgba(0,0,0,.3); }
+.cm-mono img { width: 100%; height: 100%; display: block; border-radius: 18%; }
+.cm-maison { min-width: 0; flex: 1; }
 /* Ratio ISO 85,6 × 54 tenu par la hauteur minimale (largeur ÷ 1,586) : en « texte grand », la carte s'allonge au lieu de couper.
-   Carte étroite (téléphone de 360 px) et formule longue : le monogramme s'efface pour que la formule tienne sur sa ligne. */
-@container (max-width: 345px) { .cm-haut.long img { display: none; } }
+   La formule (badge) est sur sa propre ligne sous le nom : le titre « Diémé Kunda » garde toute la largeur à côté du monogramme. */
 .cm-maison b { display: block; font: 700 clamp(18px, 5.2cqw, 22px)/1.1 var(--f-titre); letter-spacing: .005em; white-space: nowrap;
   background: linear-gradient(180deg, #F6E9D2 0%, #E8D2AC 55%, #D6BA90 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .cm-maison span { display: block; font: 400 var(--t-meta)/1.3 var(--f-texte); color: var(--sable); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cm-formule { margin-left: auto; flex: none; font: 700 var(--t-meta)/1.2 var(--f-texte); font-style: normal; color: var(--nuit); padding: 5px 12px; border-radius: var(--r-rond); white-space: nowrap;
+.cm-formule { justify-self: start; margin: 1px 0 3px; font: 700 var(--t-meta)/1.15 var(--f-texte); font-style: normal; color: var(--nuit); padding: 3px 10px; border-radius: var(--r-rond); white-space: nowrap;
   background: linear-gradient(180deg, #EBD9BC, #D3B88F); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 6px rgba(0,0,0,.25); }
 .cm.inactive .cm-formule { background: var(--mil-fond); color: var(--mil); }
 .cm-bas { display: flex; align-items: flex-end; gap: min(3cqw, 14px); min-width: 0; }

@@ -465,8 +465,14 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
 
       <div key={etape} className="es-vue es-pile" data-sens={sens}>
         {etape === 1 && (<>
-          <Urgence compact />
-          <BoutonDeces ouvrir={() => { setValeurs({}); setF({ ...f, service_id: 'sante', motif: 'Deuil', objet: '', urgente: true }); setSens('d'); setEtape(2); window.scrollTo({ top: 0 }); }} />
+          {/* Conseil produit (30/12) : UN seul rappel deuil (au lieu de trois blocs), compact, pour que la question remonte au-dessus du pli. */}
+          <div className="es-urgence compact es-deuil-un" role="note">
+            <div><b>Un décès, une hospitalisation ?</b><p>La maison répond de jour comme de nuit.</p></div>
+            <div className="es-deuil-un-actions">
+              <button type="button" className="btn sm" onClick={() => { setValeurs({}); setF({ ...f, service_id: 'sante', motif: 'Deuil', objet: '', urgente: true }); setSens('d'); setEtape(2); window.scrollTo({ top: 0 }); }}>Signaler un décès</button>
+              <a className="btn o sm" href={URGENCE_TEL}><Picto n="tel" style={{ width: 20, height: 20, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />{URGENCE}</a>
+            </div>
+          </div>
           <h2 tabIndex={-1}>Pour quoi avez-vous besoin de nous ?</h2>
           <div className="es-services" role="radiogroup" aria-label="Le service">
             {tuiles(services).map((x) => (

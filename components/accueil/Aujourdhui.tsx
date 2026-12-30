@@ -83,7 +83,7 @@ function useActions(p: R, aller: Aller, installEvt: any) {
   if (!p.formule_souhaitee && !valide && ec.etat === 'jamais' && !p.carte_valide_jusquau) l.push({ cle: 'participation', titre: 'Choisir ma participation', texte: 'Carte seule, cotisation ou senior, en deux touchers.', bouton: 'Choisir', priorite: 5, f: () => { location.href = '/bienvenue?etape=participation'; } });
   if (!p.fiche_complete) l.push({ cle: 'fiche', titre: 'Terminer ma fiche', texte: 'Tout ce que vous avez rempli est gardé.', bouton: 'Reprendre', priorite: 6, f: () => { location.href = '/bienvenue'; } });
   l.push({ cle: 'famille', titre: 'Présenter ma famille', texte: 'Votre fromager commence ici.', bouton: 'Commencer', priorite: 7, f: () => aller('famille') });
-  if (notif === 'a_activer' || notif === 'installer_iphone') l.push({ cle: 'notifications', titre: 'Être prévenu sur ce téléphone', texte: 'Une réponse, un rendez-vous qui change.', bouton: notif === 'installer_iphone' ? 'Voir comment' : 'Activer', priorite: 7,
+  if (notif === 'a_activer' || notif === 'installer_iphone') l.push({ cle: 'notifications', titre: 'Faire sonner ce téléphone', texte: 'Activer les notifications et mettre l’appli sur l’écran d’accueil : une réponse, un rendez-vous qui change.', bouton: notif === 'installer_iphone' ? 'Voir comment' : 'Activer', priorite: 7,
     f: notif === 'installer_iphone' ? () => aller('aide') : async () => {
       try { await activerNotifications(sb); setNotif('actives'); toast('Notifications activées sur ce téléphone.'); } catch (e: any) { toast(e?.message || 'Activation impossible pour l’instant.', { type: 'err' }); }
     } });
@@ -104,6 +104,10 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
   const nomPole = (id?: string | null) => { const q = poles.find((x) => x.id === id); return q ? nomCourt(q.nom).split(' & ')[0] : null; };
   const faire = (cle: string) => actions.find((x) => cleAction(x) === cle)?.f();
 
+  // L'accueil est chargé : la feuille « Ce téléphone sonne » peut s'ouvrir (EtapeTelephone l'attend, décision du 30/12 : jamais avant).
+  const pret = s !== null;
+  useEffect(() => { if (pret) { try { (window as any).__dkAccueilPret = true; window.dispatchEvent(new Event('dk:accueil-pret')); } catch { /* rien */ } } }, [pret]);
+
   // Les activités « pensées pour vous » vues sur l'accueil sont marquées vues (comme avant)
   useEffect(() => {
     if (a.aussiPourVous.some((v) => v.genre === 'element' && v.el.type === 'activite' && v.el.nouveau)) {
@@ -122,7 +126,8 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
   const salut = <section className="ac-salut" aria-label="Bienvenue"><h1>Kasuumay, {p.prenom}.</h1><p>{date.charAt(0).toUpperCase() + date.slice(1)}</p></section>;
   const charge = s === null;
 
-  const blocUne = charge ? <div className="ac-une" aria-busy="true" style={{ minHeight: 160 }} /> : a.uneChose
+  // Conseil produit (30/12) : pendant le chargement, un squelette clair avec des mots (plus de grand bloc nuit vide qui a l'air cassé).
+  const blocUne = charge ? <div className="ac-une-attente" role="status" aria-busy="true"><span className="ac-une-attente-l" aria-hidden="true" /><span className="ac-une-attente-l court" aria-hidden="true" /><p>Votre journée se prépare…</p></div> : a.uneChose
     ? (a.uneChose.genre === 'element' ? <UneChoseElement x={a.uneChose.el} aller={aller} ouvrirActivite={ouvrirActivite} now={now} nomPole={nomPole} />
       : <UneChoseAction a={a.uneChose.a} faire={() => faire(cleAction((a.uneChose as { a: ActionPerso }).a))} />) : null;
 
