@@ -129,7 +129,7 @@ function CarteDossier({ d, modifier, recharger }: { d: Dossier; modifier: () => 
           {pret > 0 && Number(d.prete) > 0 && <p>Déjà rendu : <b>{euros(rendu)}</b> · reste : <b>{euros(Math.max(Number(d.prete) - rendu, 0))}</b></p>}
           {d.motifs && <p className="small">« {d.motifs} »</p>}
           {d.conditions && <p className="small"><b>Conditions :</b> {d.conditions}</p>}
-          {d.conditions_suspensives && <p className="small"><b>Avant tout versement :</b> {d.conditions_suspensives}{d.conditions_avant ? `, avant le ${fmtDate(d.conditions_avant, { dateStyle: 'long' })}` : ''}{d.conditions_levees_le ? ' — c’est fait.' : '. Envoyez le justificatif à la commission dès que vous l’avez (pièce jointe).'}</p>}
+          {d.conditions_suspensives && <p className="small"><b>Avant tout versement :</b> {d.conditions_suspensives}{d.conditions_avant ? `, avant le ${fmtDate(d.conditions_avant, { dateStyle: 'long' })}` : ''}{d.conditions_levees_le ? (d.conditions_issue === 'ecartee' ? ' — la commission a écarté cette condition.' : ' — c’est fait.') : '. Envoyez le justificatif à la commission dès que vous l’avez (pièce jointe).'}</p>}
         </div>)}
       {d.statut === 'contrat_a_signer' && <Contrat dossierId={d.id} role="beneficiaire" fini={recharger} />}
       {['refuse', 'reporte'].includes(d.statut) && d.motifs && <p className="av-msg"><b>Pourquoi :</b> {d.motifs}{d.conditions ? ` ${d.conditions}` : ''}</p>}

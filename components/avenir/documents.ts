@@ -24,7 +24,9 @@ const ACTIONS: Record<string, string> = { avenir_etape: 'Changement d’étape',
   avenir_contrat_contresigne: 'Contrat contresigné', avenir_versement_prepare: 'Versement préparé', avenir_versement_valide: 'Versement validé',
   avenir_remboursement: 'Remboursement noté', avenir_amenagement: 'Aménagement', avenir_mediation_ouverte: 'Médiation ouverte',
   avenir_mediation_close: 'Médiation close', avenir_mise_en_demeure: 'Mise en demeure', avenir_abandon_creance: 'Abandon de créance',
-  avenir_piece_ouverte: 'Pièce ouverte', decision_contre_majorite: 'Décision contre la majorité', avenir_conditions_levees: 'Condition suspensive levée',
+  avenir_piece_ouverte: 'Pièce ouverte', decision_contre_majorite: 'Décision contre la majorité', avenir_conditions_levees: 'Condition suspensive levée (deux signatures)',
+  avenir_conditions_levee_proposee: 'Levée de la condition proposée', avenir_conditions_ecart_propose: 'Mise à l’écart de la condition proposée',
+  avenir_conditions_ecartees: 'Condition suspensive écartée (deux signatures)', avenir_conditions_proposition_refusee: 'Proposition sur la condition refusée',
   avenir_audition_fixee: 'Audition fixée', avenir_demande_reliee: 'Demande reliée', avenir_accord_tombe: 'Accord tombé (montant libéré)' };
 const prenom = (nom?: string) => h(String(nom ?? '').split(' ')[0] || nom || '');
 
@@ -158,7 +160,7 @@ export function pagePV(dd: Donnees) {
     <p>Séance du ${h(jour(dd.decide_le))}${dd.lieu ? `, ${h(dd.lieu)}` : ''}. Dossier de <b>${h(dd.demandeur)}</b> : « ${h(dd.titre)} » (${h(TYPES[dd.type] ?? 'projet')}).
       ${dd.audition_le ? `Audition le ${h(jour(dd.audition_le))} (${dd.audition_mode === 'visio' ? 'en visio' : dd.audition_mode === 'huis_clos' ? 'à huis clos' : 'en famille'}).` : ''}</p>
     <p>${dd.audition_tenue_le ? (dd.sans_audition_motif ? `Pas d’audition : ${h(dd.sans_audition_motif)}.` : `Audition tenue le ${h(jour(dd.audition_tenue_le))}. Présents : ${h(dd.audition_presents ?? '')}.`) : ''}</p>
-    <p>Quorum requis : ${Number(dd.quorum ?? 3)} votants hors déport. Votants : ${votants.length}. ${votants.length >= Number(dd.quorum ?? 3) ? 'Le quorum est atteint.' : '<b>Le quorum n’est pas atteint.</b>'} Secrétaire de séance : ${h(dd.secretaire)}.</p>
+    <p>Quorum requis : ${Math.max(3, Number(dd.quorum ?? 3))} votants hors déport (membres de la commission au moment du vote). Votants : ${votants.length}. ${votants.length >= Math.max(3, Number(dd.quorum ?? 3)) ? 'Le quorum est atteint.' : '<b>Le quorum n’est pas atteint.</b>'} Secrétaire de séance : ${h(dd.secretaire)}.</p>
     <h2>Votes</h2>
     <table><thead><tr><th>Membre</th><th>Avis</th><th class="n">Note sur 100</th></tr></thead><tbody>
       ${votants.map((v) => `<tr><td>${h(v.nom)}</td><td>${h(AVIS[v.avis] ?? v.avis ?? '')}</td><td class="n">${v.total ?? ''}</td></tr>`).join('')}

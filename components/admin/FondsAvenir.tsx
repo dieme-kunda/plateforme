@@ -8,7 +8,8 @@
 //       dossier_avenir_detail, declarer_liens_avenir, changer_statut_avenir, voter_avenir, decider_avenir, avenir_contrat,
 //       contresigner_contrat_avenir, preparer_versement_avenir, valider_versement_avenir, rembourser_avenir, repondre_amenagement_avenir,
 //       ouvrir_mediation_avenir, clore_mediation_avenir, etablir_mise_en_demeure_avenir, etablir_pv_avenir, avenir_document,
-//       avenir_declaration_imprimable, avenir_rapport_ag, avenir_piece_ouvrir.
+//       avenir_declaration_imprimable, avenir_rapport_ag, avenir_piece_ouvrir, lever_conditions_avenir, ecarter_conditions_avenir,
+//       contresigner_conditions_avenir.
 import { telLisible } from '@/lib/telephone';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -169,9 +170,9 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
               {Number(d.montant_pret) > 0 && <p>Part prêtée à 0 % : {euros(d.montant_pret)} sur {d.duree_mois} mois (≈ {euros(simulerEcheancier(Number(d.montant_pret), d.duree_mois).m)} par mois), {premiereMensualite(d.differe_mois)}</p>}
               {d.motifs && <p>Motifs : {d.motifs}</p>}
               {d.conditions && <p>Conditions : {d.conditions}</p>}
-              {d.conditions_suspensives && <p>Condition suspensive : {d.conditions_suspensives}{d.conditions_avant ? `, avant le ${fmtDate(d.conditions_avant, { dateStyle: 'long' })}` : ''} · {d.conditions_levees_le ? `levée le ${fmtDate(d.conditions_levees_le, { dateStyle: 'short' })} (${d.conditions_justificatif})` : 'pas encore levée'}</p>}
+              {d.conditions_suspensives && <p>Condition suspensive : {d.conditions_suspensives}{d.conditions_avant ? `, avant le ${fmtDate(d.conditions_avant, { dateStyle: 'long' })}` : ''} · {d.conditions_levees_le ? `${d.conditions_issue === 'ecartee' ? 'écartée' : 'levée'} le ${fmtDate(d.conditions_levees_le, { dateStyle: 'short' })} (${d.conditions_justificatif})${d.conditions_contresigne_par_nom ? ` — ${d.conditions_levees_par_nom ?? '—'} et ${d.conditions_contresigne_par_nom}` : ''}` : 'pas encore levée'}</p>}
               <details><summary>Les votes ({(d.votes ?? []).filter((v: R) => !v.deport).length}) et les déports</summary>
-                {(d.votes ?? []).map((v: R, i: number) => <div key={i} className="av-vote"><b>{v.votant}</b><span>{v.deport ? v.commentaire : `${AVIS.find(([k]) => k === v.avis)?.[1] ?? '—'} · ${v.total}/100${v.commentaire ? ` · « ${v.commentaire} »` : ''}`}</span></div>)}
+                {(d.votes ?? []).map((v: R, i: number) => <div key={i} className="av-vote"><b>{v.votant}</b><span>{v.deport ? v.commentaire : `${AVIS.find(([k]) => k === v.avis)?.[1] ?? '—'} · ${v.total}/100${v.commentaire ? ` · « ${v.commentaire} »` : ''}${v.avis && v.compte === false ? ' · ne compte pas (hors commission au moment du vote)' : ''}`}</span></div>)}
               </details>
             </section>)}
           {place && ['contrat_a_signer', 'accorde', 'accorde_partiel'].includes(d.statut) && !d.decision_a_confirmer && !(d.versements ?? []).some((v: R) => v.valide_le && !v.annule_le) && <Clore d={d} envoi={envoi} agir={agir} />}
@@ -186,35 +187,35 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
 }
 
 /** Décision d'avant la mise à jour (sans contrat, parfois signée par une personne qui n'est plus habilitée) : confirmer ou refaire.
- *  6e passage : confirmer exige le quorum des votes VALIDES (membres actuels de la commission, hors déport) ; sinon seul « refaire ».
- *  Une condition « avant versement » écrite en texte libre devient une condition suspensive à lever (ou on dit qu'il n'y en a pas). */
+ *  Confirmer exige le quorum (3 au moins) des votes VALIDES : membres de la commission AU MOMENT DU VOTE, hors déport ; sinon seul « refaire ».
+ *  Une condition « avant versement » écrite en texte libre devient TOUJOURS une condition suspensive à lever (7e passage : plus de
+ *  « pas de condition » ; si elle n'a plus lieu d'être, elle est écartée ensuite par la présidence ET la trésorerie). */
 function Reprise({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   const [motif, setMotif] = useState('');
-  const [cond, setCond] = useState(''); const [avant, setAvant] = useState(''); const [sansCond, setSansCond] = useState(false);
+  const [cond, setCond] = useState(''); const [avant, setAvant] = useState('');
   const vv = d.votes_valides ?? {};
   const valides = Number(vv.valides ?? 0), quorum = Number(vv.quorum ?? 3), horsCom = Number(vv.hors_commission ?? 0);
   const quorumOk = valides >= quorum;
   const majoriteOk = Number(vv.pour ?? 0) > Number(vv.refus ?? 0) && Number(vv.pour ?? 0) > Number(vv.report ?? 0);
-  const condOk = !d.condition_dans_texte || sansCond || (cond.trim().length >= 5 && !!avant);
+  const condOk = !d.condition_dans_texte || (cond.trim().length >= 5 && !!avant);
   const nbVersements = (d.versements ?? []).filter((v: R) => !v.valide_le && !v.annule_le).length;
   const args: R = { p_id: d.id };
   if (cond.trim()) { args.p_conditions_suspensives = cond.trim(); args.p_conditions_avant = avant || null; }
-  if (sansCond && !cond.trim()) args.p_sans_condition = true;
   return (
     <section className="panneau ad-pile">
       <h3 style={{ margin: 0 }}>Décision d’avant la mise à jour : à confirmer ou à refaire</h3>
       <p style={{ margin: 0 }}>Signée par {d.decide_par_nom ?? '—'}{d.decide_le ? ` le ${fmtDate(d.decide_le, { dateStyle: 'long' })}` : ''}{d.decide_par_habilite === false ? <b className="erreur"> — cette personne n’est pas habilitée à signer une décision du fonds.</b> : ''}. Part donnée {euros(d.montant_aide)}, part prêtée {euros(d.montant_pret)}. Aucun contrat n’existe encore.</p>
       <p style={{ margin: 0 }} className={quorumOk && majoriteOk ? '' : 'erreur'}>
-        <b>Votes valides : {valides}/{quorum}</b> (membres actuels de la commission, hors déport){horsCom > 0 ? ` ; ${horsCom} vote(s) de personnes hors commission ne comptent pas` : ''}.
+        <b>Votes valides : {valides}/{quorum}</b> (membres de la commission au moment du vote, hors déport){horsCom > 0 ? ` ; ${horsCom} vote(s) de personnes hors commission ne comptent pas` : ''}.
         {' '}{!quorumOk ? 'Quorum non atteint : cette décision ne peut pas être confirmée, refaites-la (retour au vote).' : !majoriteOk ? 'La décision ne suit pas la majorité des votes valides : refaites-la.' : 'Le quorum est atteint.'}
       </p>
       {!d.place ? <p className="small" style={{ margin: 0 }}>Le président ou la trésorière confirme ou refait la décision.</p> : (<>
         {quorumOk && majoriteOk && d.condition_dans_texte && (
           <div className="ad-pile">
             <p style={{ margin: 0 }}>La décision pose une condition avant versement : « {d.conditions} ». Reportez-la comme condition à lever (avec sa date limite) : aucun versement ne sera possible avant sa levée, avec justificatif.</p>
-            <label className="champ"><span>Condition à lever avant tout versement</span><input className="input" value={cond} maxLength={600} disabled={sansCond} onChange={(e) => setCond(e.target.value)} placeholder="Ex. accord écrit d’Initiative France ou de la banque" /></label>
-            <label className="champ"><span>Au plus tard le</span><input className="input" type="date" value={avant} disabled={sansCond} onChange={(e) => setAvant(e.target.value)} /></label>
-            <label className="case"><input type="checkbox" checked={sansCond} onChange={(e) => setSansCond(e.target.checked)} /> Il n’y a pas de condition à lever avant le versement</label>
+            <label className="champ"><span>Condition à lever avant tout versement</span><input className="input" value={cond} maxLength={600} onChange={(e) => setCond(e.target.value)} placeholder="Ex. accord écrit d’Initiative France ou de la banque" /></label>
+            <label className="champ"><span>Au plus tard le</span><input className="input" type="date" value={avant} onChange={(e) => setAvant(e.target.value)} /></label>
+            <p className="small" style={{ margin: 0 }}>Si cette condition n’a plus lieu d’être, reportez-la quand même : elle pourra ensuite être écartée, avec un motif écrit, par la présidence et la trésorerie (deux signatures).</p>
           </div>)}
         <button className="btn" disabled={envoi || !quorumOk || !majoriteOk || !condOk} title={!quorumOk ? `Votes valides ${valides}/${quorum}` : undefined}
           onClick={() => agir('confirmer_decision_avenir', args, `Décision confirmée : le contrat est prêt à signer dans l’espace du demandeur.${nbVersements ? ` ${nbVersements} versement(s) préparé(s) sans contrat ont été annulés ; la trésorerie est prévenue.` : ''}`)}>
@@ -252,15 +253,34 @@ function Clore({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   );
 }
 
-/** Lever la condition suspensive de la décision, sur justificatif reçu (jamais « supposé »). */
+/** Lever (justificatif reçu, jamais « supposé ») ou écarter (motif écrit) la condition suspensive de la décision : deux signatures,
+ *  l'une pour la présidence, l'autre pour la trésorerie (7e passage). L'un propose, l'autre contresigne ou refuse. */
 function Conditions({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
-  const [j, setJ] = useState('');
+  const [j, setJ] = useState(''); const [motif, setMotif] = useState('');
+  const autre = d.conditions_propose_qualite === 'presidence' ? 'la trésorerie' : 'la présidence';
   return (
     <section className="panneau ad-pile">
       <h3 style={{ margin: 0 }}>Condition suspensive à lever</h3>
-      <p style={{ margin: 0 }}>« {d.conditions_suspensives} »{d.conditions_avant ? `, avant le ${fmtDate(d.conditions_avant, { dateStyle: 'long' })}` : ''}. Aucun versement avant.</p>
-      <label className="champ"><span>Justificatif reçu</span><input className="input" value={j} maxLength={300} onChange={(e) => setJ(e.target.value)} placeholder="Ex. lettre d’accord d’Initiative France du 12/03, jointe au dossier" /></label>
-      <button className="btn" disabled={envoi || j.trim().length < 8} onClick={() => agir('lever_conditions_avenir', { p_id: d.id, p_justificatif: j }, 'Condition levée : le versement peut être préparé.')}>Lever la condition</button>
+      <p style={{ margin: 0 }}>« {d.conditions_suspensives} »{d.conditions_avant ? `, avant le ${fmtDate(d.conditions_avant, { dateStyle: 'long' })}` : ''}. Aucun versement avant. Lever ou écarter la condition demande deux signatures : la présidence et la trésorerie.</p>
+      {d.conditions_proposition ? (
+        <div className="ad-pile">
+          <p style={{ margin: 0 }}><b>{d.conditions_proposition === 'levee' ? 'Levée proposée' : 'Mise à l’écart proposée'}</b> par {d.conditions_propose_par_nom ?? '—'}{d.conditions_propose_le ? ` le ${fmtDate(d.conditions_propose_le, { dateStyle: 'short' })}` : ''} : « {d.conditions_propose_texte} ». {d.peut_contresigner_conditions ? 'Votre contresignature est attendue.' : `En attente de la contresignature de ${autre}.`}</p>
+          {d.peut_contresigner_conditions && (
+            <div className="puces">
+              <button className="btn" disabled={envoi} onClick={() => agir('contresigner_conditions_avenir', { p_id: d.id, p_accord: true }, d.conditions_proposition === 'levee' ? 'Condition levée (deux signatures) : le versement peut être préparé.' : 'Condition écartée (deux signatures) : le versement peut être préparé.')}>Contresigner</button>
+              <button className="btn o sm" disabled={envoi} onClick={() => agir('contresigner_conditions_avenir', { p_id: d.id, p_accord: false }, 'Proposition refusée : la condition reste à lever.')}>Refuser</button>
+            </div>)}
+        </div>
+      ) : (<>
+        <label className="champ"><span>Justificatif reçu</span><input className="input" value={j} maxLength={300} onChange={(e) => setJ(e.target.value)} placeholder="Ex. lettre d’accord d’Initiative France du 12/03, jointe au dossier" /></label>
+        <button className="btn" disabled={envoi || j.trim().length < 8} onClick={() => agir('lever_conditions_avenir', { p_id: d.id, p_justificatif: j }, 'Levée proposée : elle prend effet à la contresignature de l’autre signataire (présidence ou trésorerie).')}>Proposer la levée</button>
+        <details><summary>La condition n’a plus lieu d’être : l’écarter</summary>
+          <div className="ad-pile" style={{ marginTop: 8 }}>
+            <label className="champ"><span>Pourquoi (30 caractères au moins, noté au journal du dossier)</span><input className="input" value={motif} maxLength={300} onChange={(e) => setMotif(e.target.value)} placeholder="Ex. Initiative France a fermé son dispositif : la famille finance seule le reste" /></label>
+            <button className="btn o sm" disabled={envoi || motif.trim().length < 30} onClick={() => agir('ecarter_conditions_avenir', { p_id: d.id, p_motif: motif }, 'Mise à l’écart proposée : elle prend effet à la contresignature de l’autre signataire.')}>Proposer d’écarter la condition</button>
+          </div>
+        </details>
+      </>)}
     </section>
   );
 }
@@ -345,8 +365,8 @@ function Vote({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   const votes = (d.votes ?? []) as R[];
   return (
     <section className="panneau ad-pile">
-      <h3 style={{ margin: 0 }}>Vote de la commission ({votes.filter((v) => !v.deport && v.avis).length} sur {d.tableau?.quorum ?? 3} nécessaires)</h3>
-      {votes.map((v, i) => <div key={i} className="av-vote"><b>{v.votant}{v.moi ? ' (vous)' : ''}</b><span>{v.deport ? v.commentaire : `${AVIS.find(([k]) => k === v.avis)?.[1] ?? '—'} · ${v.total}/100${v.commentaire ? ` · « ${v.commentaire} »` : ''}`}</span>
+      <h3 style={{ margin: 0 }}>Vote de la commission ({votes.filter((v) => v.compte ?? (!v.deport && v.avis)).length} vote(s) valide(s) sur {Math.max(3, Number(d.tableau?.quorum ?? 3))} nécessaires)</h3>
+      {votes.map((v, i) => <div key={i} className="av-vote"><b>{v.votant}{v.moi ? ' (vous)' : ''}</b><span>{v.deport ? v.commentaire : `${AVIS.find(([k]) => k === v.avis)?.[1] ?? '—'} · ${v.total}/100${v.commentaire ? ` · « ${v.commentaire} »` : ''}${v.avis && v.compte === false ? ' · ne compte pas (hors commission au moment du vote)' : ''}`}</span>
         {v.deport && v.deport_auto && d.place === 'presidence' && !v.moi && /oncle/.test(v.commentaire ?? '') && !(d.deports_leves ?? []).some((l: R) => l.profil_id === v.votant_id) && <LeverDeport d={d} v={v} envoi={envoi} agir={agir} />}</div>)}
       {(d.deports_leves ?? []).map((l: R, i: number) => <div key={`l${i}`} className="small" style={{ display: 'grid', gap: 4 }}>
         <span>Levée du déport de {l.nom} proposée par {l.propose_par} : « {l.motif} » — {l.contresigne_le ? `contresignée par ${l.contresigne_par} (notée au PV, dans la décision et au rapport AG)` : 'en attente de la contresignature de la trésorière'}.</span>
