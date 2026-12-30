@@ -14,9 +14,9 @@
 // coffre_pieces (29/12) : toute pièce autre que CV, lettre ou photo va au COFFRE (marquée « Coffre ») : la famille, la personne
 // qui suit la demande et le responsable du pôle (ou à défaut son adjoint) seulement ; côté équipe, ouvrir passe par coffre_ouvrir (noté au journal, que
 // la famille voit) ; la famille retire sa pièce, l'équipe l'efface une fois la démarche faite (coffre_retirer).
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { deposerPiece, ouvrirPiece, tailleFichier } from '@/components/emploi/commun';
+import { chargerFenetre, deposerPiece, fenetreImmediate, ouvrirPiece, tailleFichier, telechargerDepuis } from '@/components/emploi/commun';
 import '@/components/emploi/emploi.css';
 import './demandes.css';
 
@@ -58,19 +58,65 @@ function reponsesAuxAttentes(pieces: R[]) {
 
 const Appareil = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>;
 
-/** Boutons de dépôt : « Prendre une photo » (téléphone) et « Choisir un fichier » (image ou PDF). */
-function Depot({ deposer, occupe, accept, libelle = 'Choisir un fichier' }: { deposer: (f: File) => void; occupe: boolean; accept: string; libelle?: string }) {
+const MAX = 10 * 1048576;
+type Choisi = { id: string; f: File; apercu?: string };
+const extension = (n: string) => (n.includes('.') ? n.split('.').pop()!.slice(0, 4).toUpperCase() : 'FICHIER');
+
+/** Boutons de dépôt : « Prendre une photo » (téléphone) et « Choisir un fichier » (image ou PDF).
+ *  hotfix-pieces : choisir un fichier ne l'envoie plus. Les fichiers choisis s'affichent (nom, taille, vignette d'une image) ; on en
+ *  retire, on en ajoute d'autres, puis « Envoyer ces N pièces ». `envoyer` rend les fichiers qui ne sont pas partis (ils restent). */
+function Depot({ envoyer, occupe, accept, libelle = 'Choisir un fichier', pret = true, raison }: {
+  envoyer: (fichiers: File[]) => Promise<File[]>; occupe: boolean; accept: string; libelle?: string;
+  /** Faux tant que le type de document n'est pas choisi : l'envoi attend, avec `raison`. */ pret?: boolean; raison?: string;
+}) {
   const [tactile, setTactile] = useState(false);
+  const [choisis, setChoisis] = useState<Choisi[]>([]);
+  const vus = useRef<Choisi[]>([]);
+  vus.current = choisis;
   useEffect(() => { setTactile(matchMedia('(pointer: coarse)').matches); }, []);
-  const choisir = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) deposer(f); };
+  useEffect(() => () => { vus.current.forEach((c) => c.apercu && URL.revokeObjectURL(c.apercu)); }, []);
+  const ajouter = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fs = Array.from(e.target.files ?? []); e.target.value = '';
+    if (!fs.length) return;
+    setChoisis((l) => [...l, ...fs.map((f, i) => ({ id: `${Date.now()}-${i}-${f.name}`, f, apercu: f.type.startsWith('image/') ? URL.createObjectURL(f) : undefined }))]);
+  };
+  const retirer = (ids: string[]) => setChoisis((l) => {
+    l.filter((c) => ids.includes(c.id)).forEach((c) => c.apercu && URL.revokeObjectURL(c.apercu));
+    return l.filter((c) => !ids.includes(c.id));
+  });
+  const trop = choisis.filter((c) => c.f.size > MAX);
+  const partir = async () => {
+    const restes = await envoyer(choisis.map((c) => c.f));
+    retirer(choisis.filter((c) => !restes.includes(c.f)).map((c) => c.id));
+  };
   if (occupe) return <p className="muted" role="status" style={{ margin: 0 }}>Envoi en cours…</p>;
+  const n = choisis.length;
   return (
-    <span className="pc-depot">
-      {tactile && <label className="btn sm"><Appareil />Prendre une photo
-        <input type="file" className="sr" accept="image/*" capture="environment" onChange={choisir} /></label>}
-      <label className={`btn sm${tactile ? ' o' : ''}`}>{libelle}
-        <input type="file" className="sr" accept={accept} onChange={choisir} /></label>
-    </span>
+    <div className="pc-depot-zone">
+      {n > 0 && (<>
+        <p className="pc-sous" style={{ margin: 0 }}>Vérifiez avant d’envoyer</p>
+        <ul className="pc-choisis" aria-label="Fichiers choisis, pas encore envoyés">{choisis.map((c) => (
+          <li key={c.id} className="pc-choisi">
+            {c.apercu ? <img src={c.apercu} alt={`Aperçu de ${c.f.name}`} className="pc-vignette" /> : <span className="pc-vignette" aria-hidden="true">{extension(c.f.name)}</span>}
+            <span className="pc-choisi-nom"><b>{c.f.name}</b>
+              <small className={c.f.size > MAX ? 'err' : undefined}>{tailleFichier(c.f.size)}{c.f.size > MAX ? ' : trop lourd (10 Mo au plus), retirez-le' : ''}</small></span>
+            <button type="button" className="lien" aria-label={`Retirer ${c.f.name}`} onClick={() => retirer([c.id])}>Retirer</button>
+          </li>))}</ul>
+      </>)}
+      <span className="pc-depot">
+        {tactile && <label className={`btn sm${n ? ' o' : ''}`}><Appareil />{n ? 'Prendre une autre photo' : 'Prendre une photo'}
+          <input type="file" className="sr" accept="image/*" capture="environment" onChange={ajouter} /></label>}
+        <label className={`btn sm${tactile || n ? ' o' : ''}`}>{n ? 'Ajouter un autre fichier' : libelle}
+          <input type="file" className="sr" accept={accept} multiple onChange={ajouter} /></label>
+      </span>
+      {n > 0 && (<>
+        {!pret && raison && <p className="erreur" style={{ margin: 0 }}>{raison}</p>}
+        <span className="em-actions">
+          <button type="button" className="btn sm" disabled={!pret || trop.length > 0} onClick={partir}>{n === 1 ? 'Envoyer cette pièce' : `Envoyer ces ${n} pièces`}</button>
+          <button type="button" className="btn sm o" onClick={() => retirer(choisis.map((c) => c.id))}>Tout retirer</button>
+        </span>
+      </>)}
+    </div>
   );
 }
 
@@ -79,17 +125,22 @@ function Depot({ deposer, occupe, accept, libelle = 'Choisir un fichier' }: { de
  * un panneau titré, et rien du tout quand il n'y a ni pièce, ni demande du pôle, ni lien à proposer.
  * `suggestions` : côté équipe, documents de la fiche d'aide proposés en puces dans « Demander une pièce ».
  */
-export default function Pieces({ demande, modifiable = true, equipe = false, mode = 'sur_demande', types, natures, vide, cadre, titre, suggestions = [], sante = false, recharge = 0, coffre }: {
+export default function Pieces({ demande, modifiable = true, equipe = false, mode = 'sur_demande', types, natures, vide, cadre, titre, suggestions = [], sante = false, recharge = 0, coffre, nbCoffre = 0 }: {
   demande: string; modifiable?: boolean; equipe?: boolean; mode?: ModePiecesFamille; types?: string[]; natures?: string[];
   vide?: string; cadre?: boolean; titre?: string; suggestions?: string[]; sante?: boolean; recharge?: number;
   /** Côté équipe : accès au coffre (coffre_contenu.acces) : 'equipe' | 'engagement' | 'aucun'. */
   coffre?: string;
+  /** hotfix-pieces : nombre de papiers au coffre (coffre_contenu.nb_pieces), pour dire quoi faire quand on ne peut pas les ouvrir. */
+  nbCoffre?: number;
 }) {
   const sb = createClient();
   const libres = (types ?? natures ?? []).filter((k) => (equipe ? true : NATURES_LIBRES.includes(k)));
   const [pieces, setPieces] = useState<R[] | null>(null);
   const [moi, setMoi] = useState<string | null>(null);
-  const [nature, setNature] = useState(libres[0] ?? 'autre');
+  // hotfix-pieces : plus de type choisi d'office (avant : « Courrier », le premier de la liste) : la personne choisit
+  const [nature, setNature] = useState<string | null>(libres.length === 1 ? libres[0] : null);
+  const [refus, setRefus] = useState<'engagement' | 'suivi' | null>(null);
+  const [secours, setSecours] = useState<{ url: string; nom: string } | null>(null);
   const [ouvert, setOuvert] = useState(false); // zone libre (famille) ou « Ajouter une pièce » (équipe), repliée par défaut
   const [occupe, setOccupe] = useState<string | null>(null); // clé du dépôt en cours
   const [err, setErr] = useState(''); const [ok, setOk] = useState('');
@@ -112,27 +163,61 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
   // Côté équipe sans accès au coffre : une pièce demandée puis envoyée (ligne « reçue » sans fichier visible) = « au coffre »
   const auCoffre = equipe && coffre !== 'equipe' ? (pieces ?? []).filter((x) => !x.chemin && x.etat === 'recue') : [];
   const fichiers = (pieces ?? []).filter((x) => x.chemin && x.etat !== 'demandee');
+  // hotfix-pieces : papiers au coffre que cette personne ne peut pas (encore) ouvrir : la liste ne les montre pas (règle d'accès)
+  const auCoffreFerme = equipe && !!coffre && coffre !== 'equipe' && nbCoffre > 0;
   // Pièce attendue par le pôle et pas encore envoyée (demandée, ou à refaire sans remplacement) : la zone libre disparaît
   const enAttente = (pieces ?? []).some((x) => (x.etat === 'demandee' || (x.etat === 'a_refaire' && x.chemin)) && !rep.get(x.id));
   const lienLibre = !equipe && modifiable && !enAttente && (mode === 'proposee' || mode === 'au_depot') && libres.length > 0;
 
-  const deposer = async (nat: string, f: File, cle: string) => {
+  /** hotfix-pieces : envoie les fichiers vérifiés, un par un ; rend ceux qui ne sont pas partis (ils restent à l'écran). */
+  const deposer = async (nat: string | null, fs: File[], cle: string): Promise<File[]> => {
+    if (!nat) { setErr('Choisissez d’abord le type de document.'); return fs; }
     setErr(''); setOk(''); setOccupe(cle);
-    const e = await deposerPiece(demande, nat, f);
+    const partis: string[] = []; const restes: File[] = []; const erreurs: string[] = [];
+    for (const f of fs) {
+      const e = await deposerPiece(demande, nat, f);
+      if (e) { erreurs.push(e); restes.push(f); } else partis.push(f.name);
+    }
     setOccupe(null);
-    if (e) setErr(e); else { setOk(`« ${f.name} » est bien envoyé.`); if (cle === 'libre') setOuvert(false); }
+    if (partis.length) setOk(partis.length === 1 ? `« ${partis[0]} » est bien envoyé.` : `${partis.length} pièces sont bien envoyées : ${partis.map((n) => `« ${n} »`).join(', ')}.`);
+    if (erreurs.length) setErr(erreurs.join(' '));
+    else if (cle === 'libre') { setOuvert(false); if (libres.length !== 1) setNature(null); }
     charger();
+    return restes;
   };
+  /** Le refus du coffre, en clair : ce qu'il faut faire, au lieu de « Pièce introuvable ». La règle ne change pas. */
+  const lireRefus = (m?: string) => {
+    if (m && /engagement/i.test(m)) { setRefus('engagement'); return; }
+    if (m && /introuvable|seuls la personne/i.test(m)) { setRefus('suivi'); return; }
+    setErr(m || 'La pièce ne s’ouvre pas. Réessayez.');
+  };
+  const versEngagement = () => {
+    const el = document.getElementById(`cf-engagement-${demande}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (el.querySelector('input[type="checkbox"]') as HTMLInputElement | null)?.focus({ preventScroll: true });
+  };
+  // « Voir » : la fenêtre s'ouvre dans le geste, l'adresse arrive ensuite. « Télécharger » : dans la page, sous le vrai nom, sans onglet.
   // Pièce du coffre côté équipe : le SERVEUR contrôle (coffre_ouvrir, noté au journal) et signe un lien de 60 secondes
   const ouvrir = async (x: R, telecharger = false) => {
-    if (!equipe || !x.confidentiel) { ouvrirPiece(x, telecharger); return; }
-    setErr('');
-    const fenetre = window.open('about:blank', '_blank');            // ouverte tout de suite (sinon le navigateur la bloque)
+    setErr(''); setRefus(null); setSecours(null);
+    const nom = x.nom_fichier || x.libelle || 'piece';
+    if (!equipe || !x.confidentiel) {
+      const r = await ouvrirPiece(x, telecharger);
+      if (r.erreur) setErr(r.erreur);
+      if (r.lien) setSecours({ url: r.lien, nom });
+      return;
+    }
+    const fenetre = telecharger ? null : fenetreImmediate();          // ouverte tout de suite (sinon le navigateur la bloque)
     const r = await fetch('/api/coffre/fichier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ piece: x.id, telecharger }) })
-      .then((x) => x.json()).catch(() => ({ erreur: 'La pièce ne s’ouvre pas. Vérifiez la connexion, puis réessayez.' }));
-    if (r?.url && fenetre) { fenetre.opener = null; fenetre.location.href = r.url; return; }
+      .then((x) => x.json()).catch(() => ({ erreur: 'La pièce ne s’ouvre pas. Vérifiez la connexion, puis réessayez.', reseau: true }));
+    if (r?.url) {
+      if (telecharger) await telechargerDepuis(r.url, nom);
+      else if (!chargerFenetre(fenetre, r.url)) setSecours({ url: r.url, nom });
+      return;
+    }
     fenetre?.close();
-    setErr(r?.erreur || 'La pièce ne s’ouvre pas. Réessayez.');
+    if (r?.reseau) setErr(r.erreur); else lireRefus(r?.erreur);
   };
   const retirerCoffre = async (x: R) => {
     setErr(''); setOk(''); setRetrait(null);
@@ -235,10 +320,11 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
                   <small>{r ? `Envoyée le ${fmt(r.created_at)}` : equipe ? `En attente de la famille depuis le ${fmt(x.created_at)}` : `Demandée le ${fmt(x.created_at)}`}</small></span>
                 {!equipe && !r && modifiable && consigne(x)}
                 <span className="em-actions">
-                  {r ? <span className="pastille ok pc-etat">Envoyée</span>
-                    : !equipe && modifiable && <Depot accept={x.nature === 'cv' || x.nature === 'lettre' ? ACCEPTE_EMPLOI : ACCEPTE} occupe={occupe === x.id} deposer={(f) => deposer(x.nature, f, x.id)} />}
+                  {r && <span className="pastille ok pc-etat">Envoyée</span>}
                   {boutonRetrait(x)}
                 </span>
+                {!r && !equipe && modifiable && (
+                  <div style={{ gridColumn: '1 / -1' }}><Depot accept={x.nature === 'cv' || x.nature === 'lettre' ? ACCEPTE_EMPLOI : ACCEPTE} occupe={occupe === x.id} envoyer={(fs) => deposer(x.nature, fs, x.id)} /></div>)}
                 {confirmeRetrait(x)}
               </li>);
           })}</ul>
@@ -265,16 +351,16 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
                 {remplacee && <p className="muted" style={{ margin: 0, gridColumn: '1 / -1' }}>Remplacée par « {remplacee.nom_fichier} », envoyée le {fmt(remplacee.created_at)}.</p>}
                 <span className="em-actions">
                   <span className={`pastille ${ton} pc-etat`}>{remplacee ? 'Remplacée' : equipe && (x.etat ?? 'recue') === 'recue' ? 'À vérifier' : lib}</span>
-                  <button type="button" className="btn o sm" onClick={() => ouvrir(x)}>Ouvrir</button>
-                  <button type="button" className="lien" onClick={() => ouvrir(x, true)}>Télécharger</button>
+                  <button type="button" className="btn o sm" aria-label={`Voir ${x.nom_fichier || 'la pièce'}`} onClick={() => ouvrir(x)}>Voir</button>
+                  <button type="button" className="btn o sm" aria-label={`Télécharger ${x.nom_fichier || 'la pièce'}`} onClick={() => ouvrir(x, true)}>Télécharger</button>
                   {equipe && modifiable && !remplacee && x.etat !== 'acceptee' && <button type="button" className="btn sm" onClick={() => statuer(x, 'acceptee')}>Accepter</button>}
                   {equipe && modifiable && !remplacee && x.etat !== 'a_refaire' && refaire?.id !== x.id && <button type="button" className="btn sm o" onClick={() => setRefaire({ id: x.id, motif: '' })}>À refaire</button>}
                   {boutonRetrait(x)}
                 </span>
                 {aRefaire && !equipe && modifiable && (<>
                   {consigne(x)}
-                  <span className="em-actions" style={{ gridColumn: '1 / -1' }}>
-                    <Depot accept={x.nature === 'cv' || x.nature === 'lettre' ? ACCEPTE_EMPLOI : ACCEPTE} occupe={occupe === x.id} deposer={(f) => deposer(x.nature, f, x.id)} libelle="Envoyer un nouveau fichier" /></span></>)}
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <Depot accept={x.nature === 'cv' || x.nature === 'lettre' ? ACCEPTE_EMPLOI : ACCEPTE} occupe={occupe === x.id} envoyer={(fs) => deposer(x.nature, fs, x.id)} libelle="Choisir un nouveau fichier" /></div></>)}
                 {refaire && refaire.id === x.id && (
                   <form className="pc-confirme" onSubmit={(e) => { e.preventDefault(); if (refaire.motif.trim()) statuer(x, 'a_refaire', refaire.motif); }}>
                     <label className="champ"><span>Ce qu’il faut refaire (la famille le lit)</span>
@@ -287,7 +373,16 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
                 {confirmeRetrait(x)}
               </li>);
           })}</ul>
-        ) : equipe && !demandees.length && <p className="muted" style={{ margin: 0 }}>{vide ?? 'Aucune pièce pour le moment.'}</p>}
+        ) : equipe && !demandees.length && !auCoffreFerme && <p className="muted" style={{ margin: 0 }}>{vide ?? 'Aucune pièce pour le moment.'}</p>}
+        {/* hotfix-pieces : des papiers au coffre qu'on ne peut pas ouvrir : on dit quoi faire, au lieu de « Aucune pièce » */}
+        {(auCoffreFerme || refus) && (
+          <div className="pc-refus" role={refus ? 'alert' : undefined}>
+            {auCoffreFerme && <p><b>{nbCoffre > 1 ? `${nbCoffre} papiers sont au coffre de la demande.` : 'Un papier est au coffre de la demande.'}</b></p>}
+            {(refus ?? (coffre === 'engagement' ? 'engagement' : 'suivi')) === 'engagement' ? (<>
+              <p>Signez l’engagement de confidentialité pour ouvrir les papiers.</p>
+              {coffre === 'engagement' && <button type="button" className="btn sm" style={{ justifySelf: 'start' }} onClick={versEngagement}>Signer l’engagement</button>}
+            </>) : <p>Seule la personne qui suit la demande, ou le responsable du pôle, peut ouvrir ce papier.</p>}
+          </div>)}
       </>)}
 
       {/* Famille : lien discret, zone repliée, seulement si le motif le permet et que rien n'est attendu */}
@@ -297,8 +392,9 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           {libres.length > 1 && (
             <div className="puces" role="radiogroup" aria-label="Type de document">{libres.map((k) => (
               <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>)}
-          <Depot accept={nature === 'photo' ? 'image/*' : accept} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
-          <small className="muted">{emploi ? 'Photo, PDF ou Word, 10 Mo au plus.' : 'Photo ou PDF, 10 Mo au plus.'} {['cv', 'lettre', 'photo'].includes(nature) ? '' : 'Ce document ira dans le coffre : seuls la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint, pourront l’ouvrir, et vous verrez chaque ouverture.'}</small>
+          <Depot accept={nature === 'photo' ? 'image/*' : accept} occupe={occupe === 'libre'} envoyer={(fs) => deposer(nature, fs, 'libre')}
+            pret={!!nature} raison="Choisissez d’abord le type de document, juste au-dessus." />
+          <small className="muted">{emploi ? 'Photo, PDF ou Word, 10 Mo au plus.' : 'Photo ou PDF, 10 Mo au plus.'} {!nature || ['cv', 'lettre', 'photo'].includes(nature) ? '' : 'Ce document ira dans le coffre : seuls la personne qui suit votre demande et le responsable du pôle, ou à défaut son adjoint, pourront l’ouvrir, et vous verrez chaque ouverture.'}</small>
           <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
         </div>
       ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Joindre un document</button>)}
@@ -309,14 +405,18 @@ export default function Pieces({ demande, modifiable = true, equipe = false, mod
           <p className="pc-sous" style={{ margin: 0 }}>Ajouter une pièce</p>
           <div className="puces" role="radiogroup" aria-label="Type de document">{(libres.length ? libres : NATURES.map(([k]) => k)).map((k) => (
             <button key={k} type="button" role="radio" className="puce-choix" aria-checked={nature === k} onClick={() => setNature(k)}>{libNature(k)}</button>))}</div>
-          <Depot accept={nature === 'photo' ? 'image/*' : ACCEPTE_EMPLOI} occupe={occupe === 'libre'} deposer={(f) => deposer(nature, f, 'libre')} />
-          <small className="muted">Photo, PDF ou Word, 10 Mo au plus. {['cv', 'lettre', 'photo'].includes(nature) || coffre === 'equipe' ? ''
+          <Depot accept={nature === 'photo' ? 'image/*' : ACCEPTE_EMPLOI} occupe={occupe === 'libre'} envoyer={(fs) => deposer(nature, fs, 'libre')}
+            pret={!!nature} raison="Choisissez d’abord le type de document, juste au-dessus." />
+          <small className="muted">Photo, PDF ou Word, 10 Mo au plus. {!nature || ['cv', 'lettre', 'photo'].includes(nature) || coffre === 'equipe' ? ''
             : coffre === 'engagement' ? 'Pièce du coffre : signez d’abord l’engagement de confidentialité (panneau « Coffre »).'
             : 'Pièce du coffre : seuls la personne qui suit la demande et le responsable du pôle, ou à défaut son adjoint, la déposent.'}</small>
           <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(false)}>Fermer</button>
         </div>
       ) : <button type="button" className="lien" style={{ justifySelf: 'start' }} onClick={() => setOuvert(true)}>Ajouter une pièce soi-même</button>)}
 
+      {secours && (
+        <p className="pc-lien-secours" role="status" style={{ margin: 0 }}>La fenêtre n’a pas pu s’ouvrir.{' '}
+          <a href={secours.url} target="_blank" rel="noopener noreferrer" onClick={() => setTimeout(() => setSecours(null), 500)}>Touchez ici pour voir « {secours.nom} »</a>.</p>)}
       {ok && <p className="succes" role="status">{ok}</p>}
       {err && <p className="erreur" role="alert">{err}</p>}
     </div>

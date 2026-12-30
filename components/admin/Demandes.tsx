@@ -164,6 +164,7 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
   const voitPieces = !!d && (d.referent_id === moi.id || dirigePole);
   const [coffreMaj, setCoffreMaj] = useState(0);
   const [coffreAcces, setCoffreAcces] = useState<string | undefined>(undefined);
+  const [nbCoffre, setNbCoffre] = useState(0);   // hotfix-pieces : papiers au coffre, pour dire quoi faire au lieu de « Aucune pièce »
   // Précisions écrites par la famille (coffre_pieces) : réservées au référent et au responsable du pôle, ou à défaut son adjoint (engagement signé) ;
   // les autres voient dans la description une mention à la place. null = non lisibles ici.
   const [precisions, setPrecisions] = useState<string | null>(null);
@@ -476,14 +477,14 @@ function FicheDemande({ s, d, retour, recharger, dans }: { s: R; d?: R; retour: 
           {peutTraiter && (
             <section className="panneau ad-pile ad-o4" aria-labelledby="t-pieces">
               <h2 id="t-pieces" className="ad-h2">Pièces</h2>
-              <Pieces demande={d.id} equipe modifiable={voitPieces && !['resolue', 'close'].includes(d.statut)} natures={NATURES.map(([k]) => k)} sante={!!d.sante} recharge={coffreMaj} coffre={coffreAcces}
+              <Pieces demande={d.id} equipe modifiable={voitPieces && !['resolue', 'close'].includes(d.statut)} natures={NATURES.map(([k]) => k)} sante={!!d.sante} recharge={coffreMaj} coffre={coffreAcces} nbCoffre={nbCoffre}
                 suggestions={piecesDuMotif(guide ?? undefined, d.service_id, d.motif || d.objet).mode === 'aucune' ? [] : (ficheAide?.documents ?? []).filter((x) => !/garder pour soi|pas [àa] nous|ne jamais nous/i.test(x) && !pieceInterdite(x, { sante: !!d.sante })).slice(0, 8)}
                 vide={voitPieces ? 'Aucune pièce. Si un papier manque, touchez « Demander une pièce » : la famille est prévenue.' : 'Aucune pièce ordinaire (CV, lettre, photo). Les pièces confidentielles sont au coffre, ci-dessous.'} />
             </section>
           )}
 
           {peutTraiter && (
-            <div className="ad-o4"><Coffre demande={d.id} cote="equipe" surAcces={setCoffreAcces} apresChangement={() => { setCoffreMaj((n) => n + 1); recharger(); chargerMsgs(); }}
+            <div className="ad-o4"><Coffre demande={d.id} cote="equipe" surAcces={(a, n) => { setCoffreAcces(a); setNbCoffre(n); }} apresChangement={() => { setCoffreMaj((n) => n + 1); recharger(); chargerMsgs(); }}
               messages={msgs.map((m) => ({ id: m.id, libelle: `${m.interne ? 'Note' : 'Message'} de ${m.auteur_nom || 'la famille'}, ${fmtDate(m.created_at, { day: 'numeric', month: 'short' })} : ${String(m.contenu ?? '').slice(0, 50)}…` }))} /></div>
           )}
 

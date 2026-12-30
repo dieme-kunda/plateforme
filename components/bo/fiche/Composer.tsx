@@ -13,6 +13,7 @@ import { Erreur } from './champs';
 import { erreur, heureMots, isoParis, jourMots, jourParis, quandMots } from './outils';
 import { ChoixRendezVous, erreurRendezVous, type ValeurRdv } from './FeuillePlanifier';
 import { trouverDate } from './dates';
+import { exempleDocument, useDocumentsDuMotif } from './documentsMotif';
 import '@/components/demandes/objets.css';
 
 const TOUS = Object.keys(MODELES) as ModeleReponse[];
@@ -28,14 +29,17 @@ const AIDE_BLOC: Record<string, string> = {
   salutation: 'son prénom, ou la forme choisie', ouverture: 'selon le moment de vie', dit: 'ce que la famille nous a dit', nous_faisons: 'ce qui part avec le message, ce qu’on fait',
   vous_faites: 'ses étapes, dans son espace', prochain_contact: 'obligatoire, avec une date', corps: '', signature: 'vous et votre pôle',
 };
-/** Les variables qu'on peut remplir pour chaque modèle (le reste se remplit tout seul depuis la demande). */
-const OPTIONS: Partial<Record<ModeleReponse, { cle: string; mot: string; aide?: string }[]>> = {
-  'bo:document': [{ cle: 'document', mot: 'Le document', aide: 'par exemple : une copie de l’acte de mariage' }, { cle: 'document_pourquoi', mot: 'Pourquoi on en a besoin', aide: 'une phrase' }],
-  'bo:bonne-nouvelle': [{ cle: 'resultat', mot: 'La bonne nouvelle', aide: 'par exemple : la date du mariage est fixée' }],
-  'bo:cloture': [{ cle: 'resultat', mot: 'Ce qui est réglé', aide: 'par exemple : la salle est réservée et la famille prévenue' }],
+/** Les variables qu'on peut remplir pour chaque modèle (le reste se remplit tout seul depuis la demande).
+ *  hotfix-pieces : plus aucun exemple propre à une aide (avant : « une copie de l'acte de mariage », « la date du mariage est
+ *  fixée », « la salle est réservée » pour TOUTES les demandes). L'exemple du document vient de la fiche d'aide du motif quand elle
+ *  en a une (logement : « bail et dernières quittances… »), sinon un exemple neutre. */
+const OPTIONS = (docs: string[]): Partial<Record<ModeleReponse, { cle: string; mot: string; aide?: string }[]>> => ({
+  'bo:document': [{ cle: 'document', mot: 'Le document', aide: exempleDocument(docs) }, { cle: 'document_pourquoi', mot: 'Pourquoi on en a besoin', aide: 'une phrase' }],
+  'bo:bonne-nouvelle': [{ cle: 'resultat', mot: 'La bonne nouvelle', aide: 'par exemple : votre dossier est accepté' }],
+  'bo:cloture': [{ cle: 'resultat', mot: 'Ce qui est réglé', aide: 'par exemple : le dossier est déposé et vous avez la réponse' }],
   'bo:hors-champ': [{ cle: 'ce_qu_on_ne_peut_pas', mot: 'Ce qu’on ne peut pas faire' }, { cle: 'raison_simple', mot: 'La raison, simplement' }, { cle: 'alternative', mot: 'Ce qu’on peut faire à la place' }],
   'bo:relais': [{ cle: 'ce_que_je_garde', mot: 'Ce que vous gardez', aide: 'par exemple : tout le reste' }],
-};
+});
 
 /** Les modèles proposés d'abord, selon où en est la demande (la base a déjà décidé de la prochaine chose : on s'en sert). */
 function proposes(regle: string, aPoint: boolean, nbMessages: number): ModeleReponse[] {
@@ -53,6 +57,7 @@ function proposes(regle: string, aPoint: boolean, nbMessages: number): ModeleRep
 export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: string; serviceId?: Uuid }) {
   const { sb, id, fiche, prenom, recharger, montrer, messages, numero, moiId } = useFiche();
   const nuitPermise = fiche.demande.deuil || fiche.demande.urgente;
+  const docs = useDocumentsDuMotif(sb, fiche.demande.service_id, fiche.demande.motif, !!fiche.demande.sante);
   const dernierPoint = (fiche.points ?? [])[0];
   const pointRecent = !!dernierPoint && dernierPoint.resultat === 'jointe' && Date.now() - new Date(dernierPoint.le).getTime() < 3 * 86400000;
   const proposesL = useMemo(() => proposes(fiche.prochaine.regle, pointRecent, (messages ?? []).length), [fiche.prochaine.regle, pointRecent, messages]);
@@ -164,7 +169,7 @@ export default function Composer({ modeleDepart, serviceId }: { modeleDepart?: s
     retour();
   };
 
-  const opts = OPTIONS[modele] ?? [];
+  const opts = OPTIONS(docs)[modele] ?? [];
   return (
     <div className="fd-composer">
       <a className="bo-entete-retour bo-focus" href={`#demande/${numero}`}><Icone n="retour" />{prenom}, {numero}</a>

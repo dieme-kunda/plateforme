@@ -1,6 +1,6 @@
 'use client';
 // « Avec la famille » (maquette 01, en bas à gauche ; 02a sur téléphone) : ce qu'elle nous a dit, nos échanges (lecture),
-// le bouton « Répondre » (le seul chemin pour écrire), puis le « Bon à savoir » replié.
+// le bouton « Répondre » (le seul chemin pour écrire), les pièces et le coffre (hotfix-pieces), puis le « Bon à savoir » replié.
 import { useState } from 'react';
 import Icone from '@/components/bo/commun/Icone';
 import { annulerReponseDifferee, modifierReponseDifferee } from '@/lib/bo/api';
@@ -8,6 +8,7 @@ import type { MessageProgramme, ObjetJoint } from '@/lib/bo/types';
 import { ObjetsDuMessage } from '@/components/demandes/ObjetsJoints';
 import { useFiche, type Message } from './contexte';
 import { ditEquipe, erreur, heureMots, jourCourt } from './outils';
+import PiecesFiche from './PiecesFiche';
 
 export function Bulle({ m, prenom, familleId, objets = [] }: { m: Message; prenom: string; familleId?: string; objets?: ObjetJoint[] }) {
   const { sb } = useFiche();
@@ -131,6 +132,8 @@ export default function AvecFamille() {
       <h2 id="fd-avec" className="fd-sec-titre">Avec la famille</h2>
       <CeQuElleADit />
       <Echanges />
+      {/* hotfix-pieces : les pièces reçues et le coffre, ici et non plus seulement dans l'ancien écran */}
+      <PiecesFiche />
       <BonASavoir />
     </section>
   );

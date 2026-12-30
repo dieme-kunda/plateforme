@@ -26,7 +26,7 @@ function Journal({ lignes, famille }: { lignes: R[]; famille: boolean }) {
   );
 }
 
-function Engagement({ e, signe }: { e: R; signe: () => void }) {
+function Engagement({ e, signe, ancre }: { e: R; signe: () => void; ancre?: string }) {
   const sb = createClient();
   const [lu, setLu] = useState(false); const [envoi, setEnvoi] = useState(false); const [err, setErr] = useState('');
   const signer = async () => {
@@ -37,7 +37,7 @@ function Engagement({ e, signe }: { e: R; signe: () => void }) {
     signe();
   };
   return (
-    <div className="cf-engagement">
+    <div className="cf-engagement" id={ancre} tabIndex={-1}>
       <p style={{ margin: 0 }}><b>Avant d’ouvrir le coffre, signez l’engagement de confidentialité.</b> Une seule fois : il vaut pour toutes les demandes.</p>
       <div className="cf-texte" tabIndex={0} aria-label="Texte de l’engagement">{String(e.texte ?? '')}</div>
       <label className="gd-accord"><input type="checkbox" checked={lu} onChange={(x) => setLu(x.target.checked)} />
@@ -95,8 +95,9 @@ export function MasquerPassage({ demande, messages, fait, famille = false }: { d
 
 export default function Coffre({ demande, cote, messages = [], apresChangement, surAcces }: {
   demande: string; cote: 'famille' | 'equipe'; messages?: MessagePourMasque[]; apresChangement?: () => void;
-  /** Côté équipe : l'accès au coffre ('equipe' | 'engagement' | 'aucun'), pour que « Pièces » dise la vérité. */
-  surAcces?: (acces: string) => void;
+  /** Côté équipe : l'accès au coffre ('equipe' | 'engagement' | 'aucun') et le nombre de papiers au coffre, pour que « Pièces »
+   *  dise la vérité (hotfix-pieces : et ce qu'il faut faire pour les ouvrir). */
+  surAcces?: (acces: string, nbPieces: number) => void;
 }) {
   const sb = createClient();
   const [c, setC] = useState<R | null>(null);
@@ -107,7 +108,7 @@ export default function Coffre({ demande, cote, messages = [], apresChangement, 
   const charger = useCallback(async () => {
     const { data, error } = await sb.rpc('coffre_contenu', { p_demande: demande });
     setC(error ? null : (data as R));
-    if (!error) surAcces?.(String((data as R)?.acces ?? 'aucun'));
+    if (!error) surAcces?.(String((data as R)?.acces ?? 'aucun'), Number((data as R)?.nb_pieces ?? 0));
   }, [sb, demande]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { charger(); }, [charger]);
   const apres = () => { charger(); apresChangement?.(); };
@@ -175,7 +176,7 @@ export default function Coffre({ demande, cote, messages = [], apresChangement, 
         ? `${[nbP ? pluriel(nbP, 'pièce', 'pièces') : '', nbN ? pluriel(nbN, 'numéro', 'numéros') : ''].filter(Boolean).join(' et ')} protégé${nbP + nbN > 1 ? 's' : ''}.`
         : 'Rien dans le coffre pour le moment.'} Seuls la personne qui suit la demande et le responsable du pôle, ou à défaut son adjoint, l’ouvrent, après l’engagement de confidentialité. Chaque ouverture est notée, et la famille la voit.</p>
       {acces === 'aucun' && (nbP > 0 || nbN > 0) && <p className="muted" style={{ margin: 0 }}>Pour y accéder, prenez la demande (vous en devenez la personne qui la suit).</p>}
-      {acces === 'engagement' && c.engagement && <Engagement e={c.engagement} signe={apres} />}
+      {acces === 'engagement' && c.engagement && <Engagement e={c.engagement} signe={apres} ancre={`cf-engagement-${demande}`} />}
       {acces === 'equipe' && (<>
         {numeros.length > 0 && (
           <ul className="em-liste">{numeros.map((n) => (
@@ -190,7 +191,7 @@ export default function Coffre({ demande, cote, messages = [], apresChangement, 
                   : <button type="button" className="lien" onClick={() => setConfirme(n.id)}>Effacer (démarche faite)</button>}
               </span>
             </li>))}</ul>)}
-        {nbP > 0 && <p className="muted" style={{ margin: 0 }}>Les pièces du coffre sont dans « Pièces » ci-dessous, marquées « Coffre ». Une fois la démarche faite, effacez-les.</p>}
+        {nbP > 0 && <p className="muted" style={{ margin: 0 }}>Les pièces du coffre sont dans « Pièces », marquées « Coffre » : « Voir » ou « Télécharger ». Une fois la démarche faite, effacez-les.</p>}
         <p className="pc-sous" style={{ margin: 0 }}>Journal du coffre (la famille le voit)</p>
         <Journal lignes={journal} famille={false} />
         <small className="muted">{effacement}</small>

@@ -15,6 +15,18 @@
 .pc-form { display: grid; gap: 12px; padding: 14px; border: 1.5px dashed var(--line); border-radius: 14px; background: var(--card); }
 .pc-confirme { display: grid; gap: 10px; grid-column: 1 / -1; padding: 12px 14px; border-radius: 12px; background: var(--creme2); }
 .pc-confirme p { margin: 0; }
+/* hotfix-pieces : les fichiers choisis restent à l'écran (nom, taille, vignette) jusqu'à « Envoyer ces N pièces » */
+.pc-depot-zone { display: grid; gap: 10px; }
+.pc-choisis { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pc-choisi { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card, #fff); }
+.pc-vignette { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--creme2); display: grid; place-items: center; font: 700 14px var(--cond, inherit); color: var(--bronze-t); letter-spacing: .04em; }
+.pc-choisi-nom { display: grid; min-width: 0; }
+.pc-choisi-nom b { overflow-wrap: anywhere; font-weight: 600; }
+.pc-choisi-nom small { color: var(--muted, #6b6258); }
+.pc-choisi-nom small.err { color: var(--err); }
+.pc-refus { display: grid; gap: 8px; padding: 12px 14px; border-radius: 12px; background: #fffaf3; border: 1.5px solid var(--bronze); }
+.pc-refus p { margin: 0; }
+.pc-lien-secours { overflow-wrap: anywhere; }
 
 /* Bandeau « [Prénom] suit votre demande » */
 .dm-suivi { display: flex; gap: 12px; align-items: start; background: var(--creme2); border-radius: 14px; padding: 14px 16px; font-size: 19px; }

@@ -58,10 +58,44 @@ export async function deposerPiece(demande: string, nature: string, f: File): Pr
   return null;
 }
 
-export async function ouvrirPiece(p: R, telecharger = false) {
+/** hotfix-pieces : ouvre une fenêtre TOUT DE SUITE, dans le geste. Safari (iPhone, iPad, Mac) bloque une fenêtre ouverte après une
+ *  attente : on l'ouvre vide d'abord, l'adresse vient ensuite (chargerFenetre). */
+export function fenetreImmediate(): Window | null {
+  try { return window.open('about:blank', '_blank'); } catch { return null; }
+}
+/** Charge l'adresse dans la fenêtre ouverte d'avance. Faux si le navigateur l'a refusée : l'écran propose alors un lien à toucher. */
+export function chargerFenetre(w: Window | null, url: string): boolean {
+  if (!w || w.closed) return false;
+  try { w.opener = null; } catch { /* rien */ }
+  w.location.href = url;
+  return true;
+}
+/** hotfix-pieces : télécharge DANS la page, sous le vrai nom du fichier, sans onglet vide. Le fichier est lu puis enregistré ;
+ *  si la lecture échoue, l'adresse signée (qui porte download=nom) est suivie dans la page même : la pièce part en téléchargement. */
+export async function telechargerDepuis(url: string, nom: string): Promise<void> {
+  try {
+    const r = await fetch(url, { credentials: 'omit' });
+    if (!r.ok) throw new Error(String(r.status));
+    const lien = URL.createObjectURL(await r.blob());
+    const a = document.createElement('a');
+    a.href = lien; a.download = nom || 'piece'; a.rel = 'noopener'; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(lien), 60000);
+  } catch {
+    window.location.assign(url);
+  }
+}
+
+/** Voir ou télécharger une pièce hors coffre (et toutes les pièces côté famille). Rend une erreur à afficher, ou le lien à toucher
+ *  quand le navigateur a refusé la fenêtre (appli installée sur iPhone). */
+export async function ouvrirPiece(p: R, telecharger = false): Promise<{ erreur?: string; lien?: string }> {
+  const fenetre = telecharger ? null : fenetreImmediate();          // avant l'attente : sinon Safari la bloque
   const sb = createClient();
-  const { data } = await sb.storage.from('pieces').createSignedUrl(p.chemin, 600, telecharger ? { download: p.nom_fichier || true } : undefined);
-  if (data?.signedUrl) window.open(data.signedUrl, '_blank', 'noopener');
+  const nom = p.nom_fichier || 'piece';
+  const { data, error } = await sb.storage.from('pieces').createSignedUrl(p.chemin, 600, telecharger ? { download: nom } : undefined);
+  if (error || !data?.signedUrl) { fenetre?.close(); return { erreur: 'La pièce ne s’ouvre pas. Vérifiez la connexion, puis réessayez.' }; }
+  if (telecharger) { await telechargerDepuis(data.signedUrl, nom); return {}; }
+  return chargerFenetre(fenetre, data.signedUrl) ? {} : { lien: data.signedUrl };
 }
 
 /** Coordonnées d'une ville (centre de la commune), pour chercher les offres autour. */

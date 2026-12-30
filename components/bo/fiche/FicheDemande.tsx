@@ -20,6 +20,7 @@ import { FicheCtx, type CtxFiche, type Message } from './contexte';
 import EnTeteFiche, { CestA, Etapes3, type ActionMenu } from './EnTeteFiche';
 import Besoin, { AideBesoin, AnnonceBloc, DemarchesBesoin, EnTeteBesoin, besoinPresse } from './Besoin';
 import AvecFamille, { BonASavoir, CeQuElleADit, Echanges } from './AvecFamille';
+import PiecesFiche from './PiecesFiche';
 import Chronologie, { ChronoComplete, Notes } from './Chronologie';
 import FeuillePoint from './FeuillePoint';
 import FeuillePlanifier from './FeuillePlanifier';
@@ -337,6 +338,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
               ))}
               <CeQuElleADit />
               <Echanges />
+              <PiecesFiche />
               <BonASavoir />
             </>}
             {ongletOuvert === 'aide' && <>
