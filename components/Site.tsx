@@ -410,7 +410,7 @@ function InscriptionForum({ refFen, connecte, onInscrit }: { refFen: React.RefOb
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [envoi, setEnvoi] = useState(false);
-  const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', accord: true });
+  const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', accord: false });
   const [avec, setAvec] = useState<Personne[]>([]);
   // Membre connecté : on ne redemande pas ce que la maison sait (nom, téléphone, e-mail, lien) ; ses enfants en une touche.
   const [connu, setConnu] = useState<string>('');
