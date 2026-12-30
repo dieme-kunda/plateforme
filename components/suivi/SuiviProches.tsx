@@ -24,12 +24,14 @@ export default function SuiviProches({ aller }: { aller: (k: string, extra?: R) 
   const sb = createClient();
   const [proches, setProches] = useState<R[] | null>(null);
   const [enfants, setEnfants] = useState<R[]>([]);
+  const [bilans, setBilans] = useState<R[]>([]);   // activites : le bilan du mois écrit par l'intervenant
   const [err, setErr] = useState('');
   const charger = useCallback(async () => {
-    const [{ data, error }, { data: e }] = await Promise.all([sb.rpc('mes_proches_suivis'), sb.rpc('suivi_enfants')]);
+    const [{ data, error }, { data: e }, b] = await Promise.all([sb.rpc('mes_proches_suivis'), sb.rpc('suivi_enfants'), sb.rpc('mes_bilans_enfants')]);
     if (error) setErr(errTexte(error));
     setProches((data as R[]) ?? []);
     setEnfants((e as R[]) ?? []);
+    setBilans(b.error ? [] : ((b.data as R[]) ?? []));
   }, [sb]);
   useEffect(() => { charger(); }, [charger]);
   // Les rapports affichés sont « vus » : la pastille « nouveau » disparaît à la prochaine visite
@@ -39,7 +41,7 @@ export default function SuiviProches({ aller }: { aller: (k: string, extra?: R) 
   return (
     <div className="es-pile">
       <div className="es-titre"><h2>Suivi de mes proches</h2>
-        <p>Quand la maison rend visite à vos parents, fait leurs courses ou une démarche pour eux, le rapport arrive ici. Pour vos enfants, vous voyez leur présence à chaque cours.</p></div>
+        <p>Quand la maison rend visite à vos parents, fait leurs courses ou une démarche pour eux, le rapport arrive ici. Pour vos enfants, vous voyez leur présence à chaque cours et le bilan du mois écrit par la personne qui anime.</p></div>
       {err && <p className="erreur" role="alert">{err}</p>}
 
       <section className="es-pile" aria-labelledby="sv-parents" style={{ gap: 16 }}>
@@ -53,7 +55,7 @@ export default function SuiviProches({ aller }: { aller: (k: string, extra?: R) 
       <section className="es-pile" aria-labelledby="sv-enfants" style={{ gap: 16 }}>
         <h3 id="sv-enfants" style={{ margin: 0 }}>Mes enfants aux cours</h3>
         {!enfants.length ? <p className="muted" style={{ margin: 0 }}>Quand vous inscrivez un enfant à un cours ou un atelier, sa présence à chaque séance s’affiche ici.</p>
-          : <SuiviEnfants lignes={enfants} />}
+          : <SuiviEnfants lignes={enfants} bilans={bilans} />}
       </section>
     </div>
   );
@@ -156,7 +158,7 @@ function CarteProche({ p, recharger, aller }: { p: R; recharger: () => void; all
 
 const MOIS_LONG = (iso: string) => new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'Europe/Paris' }).format(new Date(iso));
 
-function SuiviEnfants({ lignes }: { lignes: R[] }) {
+function SuiviEnfants({ lignes, bilans }: { lignes: R[]; bilans: R[] }) {
   // Regroupe par enfant puis par activité
   const groupes = useMemo(() => {
     const m = new Map<string, { enfant: string; acts: Map<string, { titre: string; slug: string; format: string; seances: R[] }> }>();
@@ -182,6 +184,13 @@ function SuiviEnfants({ lignes }: { lignes: R[] }) {
             return (
               <div key={a.slug} className="es-pile" style={{ gap: 10 }}>
                 <a href={`/activites/${encodeURIComponent(a.slug)}`} style={{ fontWeight: 600 }}>{a.titre}</a>
+                {bilans.filter((b) => b.evenement_id === a.seances[0]?.evenement_id && b.personne_id === a.seances[0]?.personne_id).slice(0, 2).map((b) => (
+                  <div key={`${b.evenement_id}-${b.mois}`} className="panneau" style={{ display: 'grid', gap: 4 }}>
+                    <b>Bilan de {new Date(`${b.mois}T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}{b.auteur ? `, par ${b.auteur}` : ''}</b>
+                    {b.presence && <span><b>Présence :</b> {b.presence}</span>}
+                    {b.progres && <span><b>Progrès :</b> {b.progres}</span>}
+                    {b.conseil && <span><b>Conseil :</b> {b.conseil}</span>}
+                  </div>))}
                 {mois.size > 0 && (
                   <ul className="sv-bilan">{[...mois.entries()].reverse().map(([k, x]) => (
                     <li key={k}><b>{k.charAt(0).toUpperCase() + k.slice(1)}</b><span>{x.n} séance{x.n > 1 ? 's' : ''} · {x.pres} présent{x.pres > 1 ? 's' : ''}{x.abs ? ` · ${x.abs} absence${x.abs > 1 ? 's' : ''}` : ''}{x.n - x.pres - x.abs > 0 ? ` · ${x.n - x.pres - x.abs} non cochée${x.n - x.pres - x.abs > 1 ? 's' : ''}` : ''}</span></li>))}</ul>

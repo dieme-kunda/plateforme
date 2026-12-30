@@ -87,9 +87,10 @@ export const AVIS: Record<Avis, { bouton: string; deuil: string }> = {
 export const NATURES_TEMPS: Record<NatureTemps, string> = {
   accompagnement: 'Points de suivi et orientations', reponse_ecrite: 'Réponses écrites aux familles', permanence_deces: 'Permanence décès',
   permanence: 'Permanence', bureau: 'Réunion du bureau', forum: 'Préparation du forum', autre: 'Autre',
+  cours: 'Cours ou atelier animé', sortie: 'Accompagnement de sortie',
 };
 /** Ce qu'on peut ajouter à la main dans « Mon pointage ». */
-export const NATURES_A_AJOUTER: NatureTemps[] = ['bureau', 'permanence', 'forum', 'autre'];
+export const NATURES_A_AJOUTER: NatureTemps[] = ['cours', 'sortie', 'bureau', 'permanence', 'forum', 'autre'];
 export const STATUTS_TEMPS: Record<StatutTemps, string> = { compte: 'Compté', a_valider: 'À valider', valide: 'Validé', refuse: 'Pas retenu' };
 export const NATURES_FRAIS: Record<NatureFrais, string> = {
   transport: 'Transport', impression: 'Impression', fournitures: 'Fournitures', repas: 'Repas', telephone: 'Téléphone', autre: 'Autre',

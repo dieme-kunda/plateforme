@@ -200,7 +200,8 @@ export default function Espace() {
   const valide = carteValable(p);
   const gouv = p.role === 'gouvernement' || p.role === 'admin';
   const aDesPoles = !!acces?.poles?.length;
-  const benevole = !!(acces?.benevole ?? p.benevole) || aDesPoles;
+  // activites (P38-3, P39-4) : l'intervenant a aussi l'espace bénévole (ses séances, les sorties à accompagner)
+  const benevole = !!(acces?.benevole ?? p.benevole) || !!(acces?.intervenant ?? p.intervenant) || aDesPoles;
   const backOffice = gouv || benevole;
   const rubs = RUB.filter((r) => (r.k !== 'benevole' || benevole) && (!['accompagner', 'projet'].includes(r.k) || !estMineurDate(p.date_naissance)));
   const visibles = new Set(rubs.map((r) => r.k));
@@ -248,13 +249,14 @@ export default function Espace() {
             {onglet === 'demandes' && <Demandes p={p} valide={valide} aller={aller} extra={extra} />}
             {onglet === 'suivi' && <SuiviProches aller={aller} />}
             {onglet === 'ressources' && <MesRessources />}
-            {onglet === 'projet' && <MonProjet />}
-            {onglet === 'accompagner' && <Accompagner />}
+            {/* (bureau_releve, P10-3) un mineur qui ouvre ces rubriques par un lien direct lit une explication, pas un formulaire refusé à la fin */}
+            {onglet === 'projet' && (estMineurDate(p.date_naissance) ? <PourLesMajeurs titre="Le Fonds d’avenir" texte="Le Fonds d’avenir se demande par un adulte. Si tu as un projet (études, permis, matériel), parles-en à ton père ou à ta mère : ils peuvent déposer le dossier pour toi depuis leur espace." aller={aller} /> : <MonProjet />)}
+            {onglet === 'accompagner' && (estMineurDate(p.date_naissance) ? <PourLesMajeurs titre="Accompagner les sorties" texte="Les accompagnants des sorties sont des adultes (ils conduisent, ils répondent des enfants). Tu peux t’inscrire aux sorties comme participant, et aider à les préparer avec ton responsable de pôle." aller={aller} /> : <Accompagner />)}
             {onglet === 'messages' && <Messages p={p} valide={valide} aller={aller} canalInitial={extra.canal} />}
             {onglet === 'organigramme' && <Organigramme aller={aller} personne={extra.personne} />}
             {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} personne={extra.personne} />}
             {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
-            {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles et aux membres des pôles.</p>)}
+            {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles, aux intervenants et aux membres des pôles.</p>)}
             {onglet === 'accompagne' && <Accompagne aller={aller} valide={valide} />}
             {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
             {onglet === 'deuil' && <EspaceDeuil id={extra.deuil} aller={aller} />}
@@ -272,5 +274,19 @@ export default function Espace() {
       {menu && <Feuille onglet={groupe.k} aller={aller} fermer={fermerMenu} gouv={gouv} backOffice={backOffice} sortir={sortir} />}
       <EtapeTelephone installEvt={installEvt} aller={aller} />
     </>
+  );
+}
+
+/** Rubrique réservée aux majeurs, ouverte par un lien direct par un mineur : une explication et la suite possible. */
+function PourLesMajeurs({ titre, texte, aller }: { titre: string; texte: string; aller: (k: string) => void }) {
+  return (
+    <div className="es-pile">
+      <div className="es-titre"><h2>{titre}</h2></div>
+      <div className="panneau es-lignee">
+        <span className="es-lab" style={{ margin: 0 }}>Réservé aux membres majeurs</span>
+        <p style={{ margin: 0 }}>{texte}</p>
+        <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('agenda')}>Voir les activités</button>
+      </div>
+    </div>
   );
 }

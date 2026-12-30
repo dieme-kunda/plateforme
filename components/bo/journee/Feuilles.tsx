@@ -94,33 +94,65 @@ export function FeuilleRelais({ relais, mode, fermer, apres }: { relais: Element
   );
 }
 
-/** Nouveaux inscrits à accueillir (bureau) : un appel ou un message de bienvenue, puis « Accueilli·e » en un geste. */
+/** Nouveaux inscrits à accueillir (bureau) : un appel ou un message de bienvenue, puis « Accueilli·e » (annulable quelques secondes).
+ *  (bureau_releve, P25-3/P25-6) nouveaux_a_accueillir() complète chaque ligne : téléphone si la personne l'a autorisé, date d'inscription,
+ *  « Mineur · contacter le parent » ; un message de bienvenue prêt à envoyer. */
+const BIENVENUE = (prenom: string) => `Bonjour ${prenom}, bienvenue dans la maison Diémé Kunda ! Je suis du bureau. Si vous avez une question sur votre espace, votre carte ou les activités, répondez-moi ici. À bientôt au forum du 17 janvier.`;
 export function FeuilleInscrits({ ouverte, fermer, lignes, total }: { ouverte: boolean; fermer: () => void; lignes: LigneATraiter[]; total: number }) {
   const { aller } = useAdmin();
   const { montrer } = useBandeau();
   const [err, setErr] = useState('');
+  const [infos, setInfos] = useState<Record<string, R>>({});
+  const [faits, setFaits] = useState<string[]>([]);
+  useEffect(() => {
+    if (!ouverte) return;
+    setFaits([]);
+    createClient().rpc('nouveaux_a_accueillir').then(({ data }) => {
+      if (Array.isArray(data)) setInfos(Object.fromEntries((data as R[]).map((x) => [x.id, x])));
+    });
+  }, [ouverte]);
+  const idDe = (x: LigneATraiter) => x.profil_id || (x.url ?? '').split('#dossier/m/')[1]?.split('/')[0];
   const accueillir = async (x: LigneATraiter) => {
-    const id = x.profil_id || (x.url ?? '').split('#dossier/m/')[1]?.split('/')[0];
+    const id = idDe(x);
     if (!id) return;
     setErr('');
-    const { error } = await createClient().rpc('marquer_accueilli', { p_profil: id });
+    const sb = createClient();
+    const { error } = await sb.rpc('marquer_accueilli', { p_profil: id });
     if (error) { setErr(fonctionManquante(error) ? 'L’accueil arrive avec la mise à jour de la base.' : messageBase(error, 'Cela n’a pas pu être enregistré.')); return; }
-    montrer('Accueil noté. La ligne disparaît pour tout le bureau.');
+    setFaits((f) => [...f, id]);
+    montrer('Accueil noté. La ligne disparaît pour tout le bureau.', async () => {
+      const { error: e2 } = await sb.rpc('annuler_accueil', { p_profil: id });
+      if (e2) { setErr(messageBase(e2, 'L’annulation n’a pas pu être enregistrée.')); return; }
+      setFaits((f) => f.filter((y) => y !== id));
+      rafraichirATraiter();
+    }, 8000);
     rafraichirATraiter();
   };
+  const copier = async (texte: string) => { try { await navigator.clipboard.writeText(texte); montrer('Message copié : collez-le dans votre messagerie.'); } catch { /* sans presse-papiers */ } };
+  const vues = lignes.filter((x) => !faits.includes(idDe(x) ?? ''));
   return (
     <Feuille titre="Nouveaux inscrits à accueillir" sousTitre="Un appel ou un message de bienvenue, puis « Accueilli·e »." ouverte={ouverte} fermer={fermer}>
       <div className="bo-j-feuille">
         {err && <p className="bo-j-erreur" role="alert">{err}</p>}
-        {!lignes.length ? <p>Personne à accueillir dans ces deux semaines.</p> : (
-          <ul className="bo-j-inscrits">{lignes.map((x, i) => {
+        {!vues.length ? <p>Personne à accueillir dans ces deux semaines.</p> : (
+          <ul className="bo-j-inscrits">{vues.map((x, i) => {
             const [nom, numero] = x.titre.replace(/^Nouvel inscrit : /, '').split(' · ');
             const [prenom, ...reste] = (nom ?? '').split(' ');
             const dossier = (x.url ?? '').split('#dossier/')[1];
+            const info = infos[idDe(x) ?? ''] ?? {};
+            const tel = info.telephone as string | undefined;
+            const message = BIENVENUE(info.prenom || prenom);
             return (
               <li key={`${x.url}-${i}`}>
                 <Avatar cle={x.profil_id || nom} prenom={prenom} nom={reste.join(' ')} taille="m" />
-                <span className="txt"><b>{nom}</b><small>{numero ?? ''}</small></span>
+                <span className="txt"><b>{nom}</b>
+                  <small>{[numero, info.ville, info.inscrit_le ? `inscrit·e le ${new Date(info.inscrit_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}` : null].filter(Boolean).join(' · ')}</small>
+                  {info.mineur && <small className="bo-j-mineur"><b>Mineur · contacter le parent</b>{info.parent ? ` (${info.parent})` : ''}</small>}
+                  {!info.mineur && !tel && info.id && <small>Pas de téléphone partagé : écrivez-lui par la messagerie.</small>}
+                </span>
+                {!info.mineur && tel && <a className="bo-btn contour petit" href={`tel:${telNet(tel)}`}><Icone n="telephone" />{telVu(tel)}</a>}
+                {!info.mineur && tel && <a className="bo-btn contour petit" href={`sms:${telNet(tel)}?&body=${encodeURIComponent(message)}`}>Message</a>}
+                {!info.mineur && <button type="button" className="bo-lien" onClick={() => copier(message)}>Copier le message de bienvenue</button>}
                 <button type="button" className="bo-btn doux petit" onClick={() => accueillir(x)}><Icone n="coche" />Accueilli·e</button>
                 {dossier && <button type="button" className="bo-lien" onClick={() => { fermer(); aller('dossier', dossier); }}>Dossier<span className="bo-sr"> de {nom}</span></button>}
               </li>);

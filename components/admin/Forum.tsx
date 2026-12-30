@@ -31,11 +31,15 @@ type EntreeAttente = { id: string; ev: string; n: number; le: string };
 type Bilan = { t: string; ev?: string; valeur?: string };
 type Retour = { ton: 'ok' | 'deja' | 'non' | 'file' | 'liste' | 'essai'; titre: string; nom?: string | null; message?: string; membre?: R | null; carteInactive?: string; aRegler?: R | null; valeur?: string; tenir?: boolean };
 
-// Événement proposé par défaut : le prochain (ou celui en cours), sinon le plus récent
-export function evenementParDefaut(evs: R[]): string {
+// Événement proposé par défaut : celui d'aujourd'hui, sinon le prochain ouvert au public (le forum plutôt qu'une réunion interne),
+// sinon le prochain, sinon le plus récent (bureau_releve, P76 : le scanner s'ouvrait sur la « Réunion du gouvernement »)
+export function evenementParDefaut(evs: R[], prefere?: string): string {
+  if (prefere && evs.some((e) => e.id === prefere)) return prefere; // l'événement où je tiens un poste
   const limite = Date.now() - 12 * 3600e3;
   const a_venir = evs.filter((e) => new Date(e.fin ?? e.debut).getTime() >= limite).sort((a, b) => +new Date(a.debut) - +new Date(b.debut));
-  return a_venir[0]?.id ?? [...evs].sort((a, b) => +new Date(b.debut) - +new Date(a.debut))[0]?.id ?? '';
+  const aujourdhui = a_venir.find((e) => new Date(e.debut).toDateString() === new Date().toDateString());
+  return aujourdhui?.id ?? a_venir.find((e) => e.public !== false && e.inscriptions_ouvertes !== false)?.id ?? a_venir[0]?.id
+    ?? [...evs].sort((a, b) => +new Date(b.debut) - +new Date(a.debut))[0]?.id ?? '';
 }
 
 export function useEvenements() {
@@ -65,6 +69,10 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
   const [ev, setEv] = useState('');
   const [inscrits, setInscrits] = useState<R[]>([]);
   const [compteur, setCompteur] = useState<R | null>(null);
+  // (bureau_releve, P76-3) hors de la fenêtre J-1/J+1 : le nombre d'inscrits et la date d'ouverture de la liste (aucun nom)
+  const [apercu, setApercu] = useState<R | null>(null);
+  const [billet, setBillet] = useState(false);
+  const apercuDe = useRef('');
   const [file, setFile] = useState<EnAttente[]>([]);
   const [fileEntrees, setFileEntrees] = useState<EntreeAttente[]>([]);
   const [essaiEntrees, setEssaiEntrees] = useState(0);
@@ -93,10 +101,14 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
 
   // « Scanner l'entrée » depuis une activité (#forum/<id>) : le scanner s'ouvre sur cette activité
   const depart = useRef(evDepart);
+  // (bureau_releve) l'activité où je tiens un poste (planning des bénévoles) est proposée d'abord
+  const [monPoste, setMonPoste] = useState<string | undefined>();
+  const [posteLu, setPosteLu] = useState(false);
+  useEffect(() => { sb.rpc('mes_creneaux').then(({ data }) => { setMonPoste(((data as R[] | null) ?? [])[0]?.evenement_id); setPosteLu(true); }, () => setPosteLu(true)); }, [sb]);
   useEffect(() => {
     if (depart.current && evs.some((e) => e.id === depart.current)) { setEv(depart.current); setModeEtat('activite'); depart.current = undefined; return; }
-    if (!ev && evs.length) setEv(evenementParDefaut(evs));
-  }, [evs, ev]);
+    if (!ev && evs.length && (posteLu || depart.current)) setEv(evenementParDefaut(evs, monPoste));
+  }, [evs, ev, posteLu, monPoste]);
   useEffect(() => { setFile(lireLS<EnAttente[]>(CLE_FILE, [])); setFileEntrees(lireLS<EntreeAttente[]>(CLE_FILE_ENTREES, [])); }, []);
   const evActuel = evs.find((e) => e.id === ev);
   // Mode essai : l'activité n'a pas lieu aujourd'hui (heure de Paris). La base n'enregistre rien non plus (pointer, scanner_evenement, compter_entree).
@@ -110,8 +122,13 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     try {
       const { data, error } = await sb.rpc('compteur_evenement', { p_ev: ev });
       if (error) throw error;
-      setCompteur(data as R);
-    } catch (e) { if (fonctionAbsente(e)) setCompteur(null); /* hors ligne : on garde le dernier chiffre */ }
+      setCompteur(data as R); setApercu(null);
+    } catch (e) {
+      if (fonctionAbsente(e)) setCompteur(null); /* hors ligne : on garde le dernier chiffre */
+      if (apercuDe.current === ev) return; // l'aperçu ne change guère : une fois par activité choisie
+      const { data: a, error: ea } = await sb.rpc('apercu_accueil', { p_ev: ev });
+      if (!ea && a) { setApercu(a as R); apercuDe.current = ev; }
+    }
   }, [sb, ev]);
 
   // Liste des inscrits (feuille d'émargement + recherche hors ligne)
@@ -126,12 +143,12 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
     } catch { /* hors ligne ou hors de la fenêtre d'accueil : on garde la copie locale */ }
     chargerCompteur();
   }, [sb, ev, chargerCompteur]);
-  useEffect(() => { setInscrits([]); setCompteur(null); chargerInscrits(); const t = setInterval(chargerInscrits, 20000); return () => clearInterval(t); }, [chargerInscrits]);
+  useEffect(() => { setInscrits([]); setCompteur(null); setApercu(null); apercuDe.current = ''; chargerInscrits(); const t = setInterval(chargerInscrits, 20000); return () => clearInterval(t); }, [chargerInscrits]);
 
   const fileDeCetEv = file.filter((f) => f.ev === ev);
   const entreesEnAttente = fileEntrees.filter((f) => f.ev === ev).reduce((s, f) => s + f.n, 0);
   const personnes = (i: R) => i.nb_personnes || 1;
-  const attendus = compteur?.inscrits ?? inscrits.reduce((s, i) => s + personnes(i), 0);
+  const attendus = compteur?.inscrits ?? (inscrits.length ? inscrits.reduce((s, i) => s + personnes(i), 0) : apercu?.inscrits ?? 0);
   // Arrivés réels : présences de la journée (F11 « arrives »), sinon le billet pointé
   const arrivesDe = (i: R) => (typeof i.arrives === 'number' ? i.arrives : i.pointe_le ? personnes(i) : 0);
   const presents = compteur?.presents ?? inscrits.reduce((s, i) => s + arrivesDe(i), 0);
@@ -412,7 +429,13 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
       {essai && (
         <div className="forum-essai" role="status">
           <Ico n="guide" />
-          <span><b>Mode essai :</b> l’accueil ouvre le jour de l’activité. Rien n’est enregistré. Entraînez-vous avec le billet d’essai <b>{BILLET_ESSAI}</b> (dans l’espace bénévole) ou un vrai billet.</span>
+          <span><b>Mode essai :</b> rien n’est enregistré.{' '}
+            {apercu && !apercu.fenetre
+              ? <>La liste des inscrits s’ouvre la veille, le {fmtDate(apercu.liste_le, { day: 'numeric', month: 'long' })} ({apercu.inscrits} inscrit{apercu.inscrits > 1 ? 's' : ''} à ce jour). </>
+              : <>L’accueil ouvre le jour de l’activité. </>}
+            Entraînez-vous avec le billet d’essai <b>{BILLET_ESSAI}</b> ou un vrai billet.{' '}
+            <button type="button" className="lien" aria-expanded={billet} onClick={() => setBillet((b) => !b)}>{billet ? 'Cacher le billet d’essai' : 'Afficher le billet d’essai'}</button></span>
+          {billet && <span className="qr-blanc forum-billet-essai"><QR valeur={BILLET_ESSAI} taille={160} alt="Billet d’essai ESSAI-00" /></span>}
         </div>
       )}
       {(!enLigne || attente > 0) && (

@@ -318,7 +318,14 @@ button.ad-chiffre:hover { border-color: var(--bronze); }
   .recu-fond { position: static; background: #fff; }
   .recu { box-shadow: none; }
   .ad { display: block; }
+  /* (bureau_releve, P01b-8) l'appli ne s'imprime pas : barre du haut, recherche, cloche, onglets, bandeaux */
+  .ad-haut-bo, .ad-sous, .ad-marque-tel, .ad-horsligne, .ad-reserve, .bandeau-global, nav[aria-label] { display: none !important; }
+  .ad-principal { display: block !important; position: static !important; }
+  .ad-main { padding-top: 0 !important; margin-top: 0 !important; }
+  .fin-legende, .fin-legende * { hyphens: manual !important; word-break: normal !important; overflow-wrap: normal !important; }
+  .fin-ag-provisoire { border: 1px solid #000; padding: 6px 10px; }
 }
+.fin-ag-provisoire { margin: 6px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--creme, #f7f1e6); color: var(--ink); font-size: 16px; }
 
 @media (prefers-reduced-motion: reduce) {
   .ad-page, .feuille, .feuille-fond, .recu, .recu-fond, .forum-retour, .forum-retour-in { animation: none !important; }

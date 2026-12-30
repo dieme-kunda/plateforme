@@ -269,9 +269,10 @@ function Liste({ tous, q, effacer }: { tous: (Personne & { ou: string[] })[]; q:
 function VersEngagement({ aller, fermer, principal }: { aller: AllerFn; fermer: () => void; principal?: boolean }) {
   return (
     <div className="org-engage">
-      <p><b>Être bénévole dès maintenant</b></p>
-      <p className="muted">Accompagnez les sorties et les activités de la maison : vous dites qui vous pouvez accompagner et vous vous positionnez sur les sorties. Les conditions sont précisées dans votre engagement.</p>
-      <button type="button" className={principal ? 'o-btn' : 'o-btn contour'} onClick={() => { fermer(); aller('accompagner'); }}><Ico n="main" />Mon engagement bénévole</button>
+      <p><b>Deux façons d’aider dès maintenant</b></p>
+      <p className="muted"><b>L’équipe des événements</b> (bénévoles) : accueil, scan, restauration le jour du forum et des fêtes. Les bénévoles choisissent leur poste dans leur espace bénévole.</p>
+      <p className="muted"><b>Les accompagnants</b> : accompagner les sorties et les personnes. Vous dites qui vous pouvez accompagner ; les conditions sont précisées dans votre engagement.</p>
+      <button type="button" className={principal ? 'o-btn' : 'o-btn contour'} onClick={() => { fermer(); aller('accompagner'); }}><Ico n="main" />Accompagner les sorties</button>
     </div>
   );
 }
