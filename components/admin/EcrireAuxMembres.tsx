@@ -26,6 +26,13 @@ const absente = (e: any) => e && (e.code === 'PGRST202' || e.code === '42883');
 /** Date AAAA-MM-JJ dans n jours (heure de Paris). */
 const dansJours = (n: number) => new Date(Date.now() + n * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' });
 
+/** « AAAA-MM-JJTHH:mm » à l'heure de Paris, dans n minutes (format du champ datetime-local de l'envoi programmé). */
+function dansMinutesParis(n: number) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(Date.now() + n * 60e3)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
 export default function EcrireAuxMembres({ param }: { param?: string }) {
   const sb = createClient();
   const [cible, setCible] = useState<Cible>('tous');
@@ -103,12 +110,16 @@ export default function EcrireAuxMembres({ param }: { param?: string }) {
     if (!pret || !nb) return;
     if (!(await confirmerEnvoi({ nb, titre: titreFinal, cible, nomValeur, m: moment }))) return;
     setEnvoi(true); setErr('');
-    if (moment.mode === 'programme') {
-      const e = await programmer({ cible, valeur: valeur || null, titre: titreFinal, corps: corpsFinal, url: '/espace', m: moment,
+    // R-C2 b : une convocation « Maintenant » part aussi par l'envoi programmé (dans les minutes qui suivent) : la base y
+    // contrôle la date de l'AG et les 15 jours (statuts, article 18)
+    const convocMaintenant = modele === 'convocation' && moment.mode !== 'programme';
+    if (moment.mode === 'programme' || convocMaintenant) {
+      const m = convocMaintenant ? { ...moment, mode: 'programme' as const, le: dansMinutesParis(7) } : moment;
+      const e = await programmer({ cible, valeur: valeur || null, titre: titreFinal, corps: corpsFinal, url: '/espace', m,
         modele: modele === 'libre' ? null : modele, agLe: modele === 'convocation' ? ag.date : null });
       setEnvoi(false);
       if (e) { setErr(e); toast(e, { type: 'err' }); return; }
-      toast('Envoi programmé : il est dans le suivi, annulable jusqu’à l’heure du départ.', { type: 'ok' });
+      toast(convocMaintenant ? 'Convocation enregistrée : elle part dans les minutes qui suivent (suivi ci-dessous).' : 'Envoi programmé : il est dans le suivi, annulable jusqu’à l’heure du départ.', { type: 'ok' });
       setTitre(''); setCorps(''); setAg({ ...ag, ordre: '' }); setMoment(MOMENT_DEPART()); rechargerSuivi();
       return;
     }
