@@ -326,7 +326,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
       <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-racines">
         <header><div><h2 id="fa-t-racines">Mes racines</h2></div></header>
         <div className="fa-liste">
-          {pl.tous.map((p) => { const r: 'pere' | 'mere' = p.sexe === 'F' ? 'mere' : 'pere'; return (
+          {/* tous les parents (naissance, adoption, tutelle…) ; « Mon parent » si le sexe n'est pas renseigné */}
+          {fiche.parents.map((p) => { const r: 'pere' | 'mere' = p.sexe === 'F' ? 'mere' : 'pere'; return (
             carte({ p, zone: 'racines', roleFiche: r, role: libParent(p),
               extra: <>
                 {r === 'mere' && !p.nom && p.niveau !== 'masque' && <span className="fa-detail">Ajoutez son nom de jeune fille : c’est lui qui dit votre côté mère (« Assempoul »).</span>}

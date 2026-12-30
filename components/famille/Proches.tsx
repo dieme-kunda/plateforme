@@ -253,7 +253,7 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
             <div className="pr-actions">
               <button type="button" className="btn o sm" onClick={() => { setChoix({ lien: choix.lien === 'pere' ? 'mere' : 'pere', depuis, avec: null }); setErrs({}); }}>
                 Oui : j’ajoute {moiMeme ? 'mon autre parent' : 'son autre parent'}</button>
-              <button type="button" className="lien" onClick={() => setChoix((c) => ({ ...c, confirme: true }))}>Non, c’est {choix.lien === 'pere' ? 'sa mère' : 'son père'}</button>
+              <button type="button" className="lien" onClick={() => setChoix((c) => ({ ...c, confirme: true }))}>Non, c’est {moiMeme ? (choix.lien === 'pere' ? 'ma mère' : 'mon père') : (choix.lien === 'pere' ? 'sa mère' : 'son père')} : j’ajoute {moiMeme ? (choix.lien === 'pere' ? 'mon père' : 'ma mère') : (choix.lien === 'pere' ? 'son père' : 'sa mère')}</button>
             </div>
           </div>)}
         {choix.lien === 'demi_frere_soeur' && (
@@ -559,7 +559,7 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
       const m = String(error?.message ?? '');
       return setMsg({ ok: false, t: /porteurs de la carte/i.test(m) ? 'La messagerie est réservée aux porteurs de la carte : votre carte doit être active pour écrire.'
         : /Charte/i.test(m) ? 'Signez d’abord la charte dans votre espace pour utiliser la messagerie.'
-        : /^Conversation impossible/.test(m) ? 'La messagerie ne relie pas un adulte et un mineur. Écrivez plutôt à son parent.' : messageErreur(error) });
+        : /^Conversation impossible/.test(m) ? 'La conversation n’est pas possible ici (un adulte et un mineur ne s’écrivent pas dans la messagerie, ou ce compte n’est pas actif). Écrivez plutôt à son parent, ou à la maison.' : messageErreur(error) });
     }
     onFermer();
     window.dispatchEvent(new CustomEvent('dk:conversation', { detail: { canal: data, avec: nom } }));
