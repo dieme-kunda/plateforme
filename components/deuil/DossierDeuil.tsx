@@ -18,6 +18,7 @@ import Calendrier from './Calendrier';
 import Argent from './Argent';
 import Avis from './Avis';
 import Trace from './Trace';
+import SuiviDeuil from './Suivi';
 import ListeDeuils from './ListeDeuils';
 import './deuil.css';
 
@@ -43,9 +44,11 @@ function Dossier({ id }: { id: string }) {
   }, [data, tentative, indispo, sb, id, charger]);
   if (indispo) return <div className="ad-page"><Vide titre="Le dossier de deuil arrive avec la mise à jour de la base." texte="La demande reste suivie comme avant (permanence, relances, parcours)." /></div>;
   if (data === undefined || (data === null && !tentative)) return <div className="ad-page"><Chargement /></div>;
+  // (deuil) La permanence décès, la présidence et l'équipe Solidarité qui ne suivent pas ce deuil voient son suivi (étape, appels,
+  // prendre / confier), jamais le dossier ni la demande.
   if (!data) return (
     <div className="ad-page"><button className="lien ad-retour" onClick={() => aller('deuil' as never)}><Ico n="retour" /> Tous les deuils</button>
-      <Vide titre="Dossier réservé" texte={err || 'Le dossier de deuil est ouvert à l’accompagnant et à la direction du pôle Solidarité ; les caisses à la trésorerie.'} icone="cadenas" /></div>
+      <SuiviDeuil id={id} recharger={charger} sinon={<Vide titre="Dossier réservé" texte={err || 'Le dossier de deuil est ouvert à l’accompagnant et à la direction du pôle Solidarité ; les caisses à la trésorerie.'} icone="cadenas" />} /></div>
   );
   const equipe = data.role === 'equipe';
   const d = (data.dossier ?? {}) as R;
@@ -79,6 +82,7 @@ function Dossier({ id }: { id: string }) {
         </div>
       </header>
       {err && <p className="erreur" role="alert">{err}</p>}
+      <SuiviDeuil id={data.demande_id ?? id} recharger={charger} />
       {onglets.length > 1 && <Puces label="Parties du dossier" valeur={vue} changer={(v) => { setOnglet(v); window.scrollTo({ top: 0 }); }} options={onglets} />}
       <div className={`dl-mise${equipe ? ' avec-cote' : ''}`}>
         <div className="dl-principal">

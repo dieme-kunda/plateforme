@@ -55,6 +55,7 @@ export function FeuillePermanence({ ligne, fermer }: { ligne: LigneATraiter | nu
           {whatsapp(tel, paysProbable(c)) && <a className="bo-btn contour large" href={whatsapp(tel, paysProbable(c))!} target="_blank" rel="noopener noreferrer"><Icone n="bulle" />WhatsApp</a>}
         </> : <p>Pas de numéro dans la fiche : voyez avec la direction Solidarité.</p>)}
         <p className="bo-meta">Vous ne lisez pas la demande : la direction Solidarité la suit. Votre appel lui est signalé.</p>
+        {demande && <a className="bo-btn contour" href={`/admin#deuil/${demande}`} onClick={fermer}><Icone n="horloge" />Rappeler à une heure convenue, confier le deuil</a>}
       </div>
     </Feuille>
   );
