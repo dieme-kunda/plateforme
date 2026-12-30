@@ -16,7 +16,7 @@ import { fmtDate } from '@/lib/donnees';
 import { Chargement, Feuille, Vide, exporterCsv, messageErreur, useAdmin, type R } from './outils';
 import { placeArgent } from './finances/accords';
 import ChoixMembre from './ChoixMembre';
-import { CRITERES, LIENS, STATUTS_AIDE, euros, libForme, libPiece, libStatut, libType, nombre, resteACharge, simulerEcheancier, tonStatut, type Aide } from '@/components/avenir/commun';
+import { CRITERES, LIENS, STATUTS_AIDE, euros, libForme, libPiece, libStatut, libType, nombre, resteACharge, simulerEcheancier, premiereMensualite, tonStatut, type Aide } from '@/components/avenir/commun';
 import Contrat from '@/components/avenir/Contrat';
 import { TITRES, ecrireAvenir } from '@/components/avenir/documents';
 import { ouvrirDocument } from '@/components/bo/engagement/outils';
@@ -27,12 +27,14 @@ const EN_COURS = ['depose', 'incomplet', 'instruction', 'audition', 'deliberatio
 const AVIS: [string, string][] = [['accord', 'Accord'], ['accord_partiel', 'Accord en partie'], ['reporte', 'Reporter'], ['refuse', 'Refus']];
 const PRET_EN_COURS = ['en_remboursement', 'en_retard', 'suspendu', 'mediation'];
 
-export default function FondsAvenir({ decide }: { decide: boolean }) {
+export default function FondsAvenir({ decide, ouvrirId }: { decide: boolean; ouvrirId?: string }) {
   const sb = useMemo(() => createClient(), []);
   const [l, setL] = useState<R[] | null>(null);
   const [tb, setTb] = useState<R | null>(null);
   const [err, setErr] = useState('');
-  const [ouvert, setOuvert] = useState<string | null>(null);
+  const [ouvert, setOuvert] = useState<string | null>(ouvrirId || null);
+  // #avenir/<dossier> (Ma journée, notification « versement annulé ») : le dossier s'ouvre directement
+  useEffect(() => { if (ouvrirId) setOuvert(ouvrirId); }, [ouvrirId]);
   const [vue, setVue] = useState<'dossiers' | 'commission' | 'tresorerie'>('dossiers');
   const charger = useCallback(async () => {
     const [a, b] = await Promise.all([sb.rpc('dossiers_avenir_commission'), sb.rpc('avenir_tableau')]);
@@ -164,7 +166,7 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
             <section className="av-decision">
               <p><b>Décision du {fmtDate(d.decide_le, { dateStyle: 'long' })} : {libStatut(d.decision ?? d.statut)}</b></p>
               {Number(d.montant_aide) > 0 && <p>Part donnée : {euros(d.montant_aide)}</p>}
-              {Number(d.montant_pret) > 0 && <p>Part prêtée à 0 % : {euros(d.montant_pret)} sur {d.duree_mois} mois (≈ {euros(simulerEcheancier(Number(d.montant_pret), d.duree_mois).m)} par mois){d.differe_mois ? `, après ${d.differe_mois} mois` : ''}</p>}
+              {Number(d.montant_pret) > 0 && <p>Part prêtée à 0 % : {euros(d.montant_pret)} sur {d.duree_mois} mois (≈ {euros(simulerEcheancier(Number(d.montant_pret), d.duree_mois).m)} par mois), {premiereMensualite(d.differe_mois)}</p>}
               {d.motifs && <p>Motifs : {d.motifs}</p>}
               {d.conditions && <p>Conditions : {d.conditions}</p>}
               {d.conditions_suspensives && <p>Condition suspensive : {d.conditions_suspensives}{d.conditions_avant ? `, avant le ${fmtDate(d.conditions_avant, { dateStyle: 'long' })}` : ''} · {d.conditions_levees_le ? `levée le ${fmtDate(d.conditions_levees_le, { dateStyle: 'short' })} (${d.conditions_justificatif})` : 'pas encore levée'}</p>}
@@ -183,49 +185,47 @@ function Fiche({ id, decide, fermer, recharger }: { id: string; decide: boolean;
   );
 }
 
-/** Décision d'avant la mise à jour (sans contrat, parfois signée par une personne qui n'est plus habilitée) : confirmer ou refaire. */
+/** Décision d'avant la mise à jour (sans contrat, parfois signée par une personne qui n'est plus habilitée) : confirmer ou refaire.
+ *  6e passage : confirmer exige le quorum des votes VALIDES (membres actuels de la commission, hors déport) ; sinon seul « refaire ».
+ *  Une condition « avant versement » écrite en texte libre devient une condition suspensive à lever (ou on dit qu'il n'y en a pas). */
 function Reprise({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   const [motif, setMotif] = useState('');
+  const [cond, setCond] = useState(''); const [avant, setAvant] = useState(''); const [sansCond, setSansCond] = useState(false);
+  const vv = d.votes_valides ?? {};
+  const valides = Number(vv.valides ?? 0), quorum = Number(vv.quorum ?? 3), horsCom = Number(vv.hors_commission ?? 0);
+  const quorumOk = valides >= quorum;
+  const majoriteOk = Number(vv.pour ?? 0) > Number(vv.refus ?? 0) && Number(vv.pour ?? 0) > Number(vv.report ?? 0);
+  const condOk = !d.condition_dans_texte || sansCond || (cond.trim().length >= 5 && !!avant);
+  const nbVersements = (d.versements ?? []).filter((v: R) => !v.valide_le && !v.annule_le).length;
+  const args: R = { p_id: d.id };
+  if (cond.trim()) { args.p_conditions_suspensives = cond.trim(); args.p_conditions_avant = avant || null; }
+  if (sansCond && !cond.trim()) args.p_sans_condition = true;
   return (
     <section className="panneau ad-pile">
-      <h3 style={{ margin: 0 }}>Décision d’avant la mise à jour : à confirmer</h3>
+      <h3 style={{ margin: 0 }}>Décision d’avant la mise à jour : à confirmer ou à refaire</h3>
       <p style={{ margin: 0 }}>Signée par {d.decide_par_nom ?? '—'}{d.decide_le ? ` le ${fmtDate(d.decide_le, { dateStyle: 'long' })}` : ''}{d.decide_par_habilite === false ? <b className="erreur"> — cette personne n’est pas habilitée à signer une décision du fonds.</b> : ''}. Part donnée {euros(d.montant_aide)}, part prêtée {euros(d.montant_pret)}. Aucun contrat n’existe encore.</p>
+      <p style={{ margin: 0 }} className={quorumOk && majoriteOk ? '' : 'erreur'}>
+        <b>Votes valides : {valides}/{quorum}</b> (membres actuels de la commission, hors déport){horsCom > 0 ? ` ; ${horsCom} vote(s) de personnes hors commission ne comptent pas` : ''}.
+        {' '}{!quorumOk ? 'Quorum non atteint : cette décision ne peut pas être confirmée, refaites-la (retour au vote).' : !majoriteOk ? 'La décision ne suit pas la majorité des votes valides : refaites-la.' : 'Le quorum est atteint.'}
+      </p>
       {!d.place ? <p className="small" style={{ margin: 0 }}>Le président ou la trésorière confirme ou refait la décision.</p> : (<>
-        <button className="btn" disabled={envoi} onClick={() => agir('confirmer_decision_avenir', { p_id: d.id }, 'Décision confirmée : le contrat est prêt à signer dans l’espace du demandeur.')}>Confirmer la décision (le contrat est préparé)</button>
-        <label className="champ"><span>Ou la refaire (motif)</span><input className="input" value={motif} maxLength={300} onChange={(e) => setMotif(e.target.value)} placeholder="Ex. décision signée par une personne non habilitée ; montant à revoir" /></label>
-        <button className="btn o sm" disabled={envoi || motif.trim().length < 10} onClick={() => agir('refaire_decision_avenir', { p_id: d.id, p_motif: motif }, 'Le dossier revient au vote de la commission ; les versements préparés sont annulés.')}>Refaire la décision</button>
+        {quorumOk && majoriteOk && d.condition_dans_texte && (
+          <div className="ad-pile">
+            <p style={{ margin: 0 }}>La décision pose une condition avant versement : « {d.conditions} ». Reportez-la comme condition à lever (avec sa date limite) : aucun versement ne sera possible avant sa levée, avec justificatif.</p>
+            <label className="champ"><span>Condition à lever avant tout versement</span><input className="input" value={cond} maxLength={600} disabled={sansCond} onChange={(e) => setCond(e.target.value)} placeholder="Ex. accord écrit d’Initiative France ou de la banque" /></label>
+            <label className="champ"><span>Au plus tard le</span><input className="input" type="date" value={avant} disabled={sansCond} onChange={(e) => setAvant(e.target.value)} /></label>
+            <label className="case"><input type="checkbox" checked={sansCond} onChange={(e) => setSansCond(e.target.checked)} /> Il n’y a pas de condition à lever avant le versement</label>
+          </div>)}
+        <button className="btn" disabled={envoi || !quorumOk || !majoriteOk || !condOk} title={!quorumOk ? `Votes valides ${valides}/${quorum}` : undefined}
+          onClick={() => agir('confirmer_decision_avenir', args, `Décision confirmée : le contrat est prêt à signer dans l’espace du demandeur.${nbVersements ? ` ${nbVersements} versement(s) préparé(s) sans contrat ont été annulés ; la trésorerie est prévenue.` : ''}`)}>
+          Confirmer la décision (le contrat est préparé{nbVersements ? `, ${nbVersements} versement(s) préparé(s) annulé(s)` : ''})</button>
+        <label className="champ"><span>Ou la refaire (motif)</span><input className="input" value={motif} maxLength={300} onChange={(e) => setMotif(e.target.value)} placeholder="Ex. quorum non atteint ; décision signée par une personne non habilitée" /></label>
+        <button className={quorumOk && majoriteOk ? 'btn o sm' : 'btn sm'} disabled={envoi || motif.trim().length < 10} onClick={() => agir('refaire_decision_avenir', { p_id: d.id, p_motif: motif }, 'Le dossier revient au vote de la commission ; les versements préparés sont annulés.')}>Refaire la décision</button>
       </>)}
     </section>
   );
 }
 
-/** Noter le membre qui a aidé à préparer le dossier : il est déporté d'office (il lit seulement avec l'accord du demandeur). */
-function Accompagnant({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
-  const [m, setM] = useState<R | null>(null);
-  return (
-    <details className="panneau"><summary>{d.accompagnant ? `Accompagnant : ${d.accompagnant}` : 'Noter l’accompagnant du dossier'}</summary>
-      <div className="ad-pile" style={{ marginTop: 8 }}>
-        <ChoixMembre valeur={m} changer={setM} libelle="Le membre qui a aidé à préparer ce dossier" aide="Il est déporté d’office : il ne vote pas et ne signe rien pour ce dossier." />
-        <button className="btn o sm" disabled={envoi || !m} onClick={() => m && agir('noter_accompagnant_avenir', { p_id: d.id, p_profil: m.id }, 'Accompagnant noté (déporté d’office).')}>Noter l’accompagnant</button>
-      </div>
-    </details>
-  );
-}
-
-/** Clore un accord qui ne sera pas utilisé (aucun versement) : libère le montant réservé. */
-function Clore({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
-  const [motif, setMotif] = useState('');
-  return (
-    <details className="panneau"><summary>Clore cet accord (le montant réservé est libéré)</summary>
-      <div className="ad-pile" style={{ marginTop: 8 }}>
-        <label className="champ"><span>Pourquoi</span><input className="input" value={motif} maxLength={1000} onChange={(e) => setMotif(e.target.value)} placeholder="Ex. condition non remplie ; projet abandonné" /></label>
-        <button className="btn o sm" disabled={envoi || motif.trim().length < 10} onClick={async () => (await confirmer({ question: 'Clore cet accord ?', detail: 'Rien ne sera versé ; le contrat est annulé et le montant réservé redevient disponible.', oui: 'Clore l’accord', danger: true })) && agir('changer_statut_avenir', { p_id: d.id, p_statut: 'clos', p_message: motif }, 'Accord clos : le montant est libéré.')}>Clore l’accord</button>
-      </div>
-    </details>
-  );
-}
-
-/** Lever la condition suspensive de la décision, sur justificatif reçu (jamais « supposé »). */
 function Conditions({ d, envoi, agir }: { d: R; envoi: boolean; agir: Agir }) {
   const [j, setJ] = useState('');
   return (

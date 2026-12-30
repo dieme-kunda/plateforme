@@ -3,6 +3,7 @@
 // ce fichier ne fait que la mise en page. Le texte du contrat n'est jamais réécrit ici : il est affiché tel qu'il a été signé.
 // Tant que reglages.avenir_modeles_valides_le est vide, chaque document porte « Modèle à faire valider par Maître Afula ».
 // Imports relatifs seulement : le même fichier sert à produire les exemples PDF (outils/avenir/exemples.mjs).
+import { premiereMensualite } from './commun';
 import { h, pageDoc, MAISON, dateCourte, aujourdhui, htmlDocument, ecrireDocument, type FenetreDoc } from '../bo/engagement/outils';
 
 export type Donnees = Record<string, any>;
@@ -19,7 +20,7 @@ const DECISIONS: Record<string, string> = { accorde: 'Accord', accorde_partiel: 
 const AVIS: Record<string, string> = { accord: 'Accord', accord_partiel: 'Accord en partie', reporte: 'Report', refuse: 'Refus' };
 const MOYENS: Record<string, string> = { virement: 'virement', prelevement: 'virement permanent', especes: 'espèces', cheque: 'chèque' };
 const ACTIONS: Record<string, string> = { avenir_etape: 'Changement d’étape', avenir_declaration_liens: 'Déclaration de liens', avenir_deport: 'Déport',
-  avenir_audition_tenue: 'Audition tenue', avenir_vote: 'Vote', avenir_decision: 'Décision', avenir_contrat_signe: 'Contrat signé',
+  avenir_audition_tenue: 'Audition tenue', avenir_vote: 'Vote', avenir_decision: 'Décision', avenir_decision_confirmee: 'Décision confirmée', avenir_contrat_signe: 'Contrat signé',
   avenir_contrat_contresigne: 'Contrat contresigné', avenir_versement_prepare: 'Versement préparé', avenir_versement_valide: 'Versement validé',
   avenir_remboursement: 'Remboursement noté', avenir_amenagement: 'Aménagement', avenir_mediation_ouverte: 'Médiation ouverte',
   avenir_mediation_close: 'Médiation close', avenir_mise_en_demeure: 'Mise en demeure', avenir_abandon_creance: 'Abandon de créance',
@@ -128,7 +129,7 @@ export function pageDecision(dd: Donnees) {
     <h2>La décision : ${h(DECISIONS[dd.decision] ?? dd.decision)}</h2>
     ${accord ? `<div class="encadre">
       ${Number(dd.montant_aide) > 0 ? `<p>Part donnée : <b>${eur(dd.montant_aide)}</b> — elle ne se rembourse pas.</p>` : ''}
-      ${Number(dd.montant_pret) > 0 ? `<p>Part prêtée à 0 %, sans frais : <b>${eur(dd.montant_pret)}</b>, en ${n} mensualité${n > 1 ? 's' : ''} d’environ ${eur(dd.mensualite)}, la première le 5 du ${Number(dd.differe_mois) > 0 ? `${Number(dd.differe_mois) + 1}e mois` : 'mois'} qui suit le versement complet.</p>` : ''}
+      ${Number(dd.montant_pret) > 0 ? `<p>Part prêtée à 0 %, sans frais : <b>${eur(dd.montant_pret)}</b>, en ${n} mensualité${n > 1 ? 's' : ''} d’environ ${eur(dd.mensualite)}, ${premiereMensualite(dd.differe_mois)}.</p>` : ''}
       ${dd.conditions_suspensives ? `<p><b>Condition à remplir avant tout versement</b> : ${h(dd.conditions_suspensives)}${dd.conditions_avant ? `, avant le ${h(jour(dd.conditions_avant))} (passé cette date, l’accord tombe)` : ''}.</p>` : ''}
       <p style="margin:0">L’argent est versé directement au prestataire, sur facture ou devis, jamais en espèces.</p></div>` : ''}
     <h2>Pourquoi</h2><p style="white-space:pre-line">${h(dd.motifs)}</p>
@@ -137,7 +138,8 @@ export function pageDecision(dd: Donnees) {
     <p>Ont voté : ${votants.map((v) => h(v.nom)).join(', ') || '—'} (${Number(dd.pour ?? 0)} pour, ${Number(dd.refus ?? 0)} refus, ${Number(dd.report ?? 0)} report).
       ${deportes.length ? `Se sont retirés, comme le prévoit le règlement : ${deportes.map((x) => `${h(x.nom)} (${h(x.motif)})`).join(', ')}.` : 'Aucun membre ne s’est retiré.'}
       ${dd.contre_majorite ? ' La décision s’écarte de la majorité des votes : le motif en est conservé avec la décision.' : ''}
-      ${Number(dd.deports_leves) > 0 ? ` ${Number(dd.deports_leves)} déport d’office pour un lien éloigné a été levé, sur motif écrit du président contresigné par la trésorière.` : ''}</p>
+      ${Number(dd.deports_leves) > 0 ? ` ${Number(dd.deports_leves)} déport d’office pour un lien éloigné a été levé, sur motif écrit du président contresigné par la trésorière.` : ''}
+      ${dd.confirmation ? ` Décision prise le ${h(jour(dd.decide_le_initial))}, avant la mise à jour des règles du Fonds, et confirmée le ${h(jour(dd.decide_le))} (seuls les votes des membres actuels de la commission comptent).` : ''}</p>
     <h2>Et maintenant</h2>
     ${accord ? `<p>Votre ${Number(dd.montant_pret) > 0 ? 'contrat de prêt' : 'convention d’aide'} est prêt à signer dans votre espace, rubrique « Fonds d’avenir ». Rien n’est versé avant votre signature et celle de la présidence.</p>` : ''}
     <p>Si vous n’êtes pas d’accord, vous pouvez demander à la commission de réexaminer votre dossier, dans les deux mois, en lui écrivant depuis votre espace et en apportant un élément nouveau. ${dd.decision === 'refuse' || dd.decision === 'reporte' ? 'Vous pouvez aussi déposer un nouveau dossier quand votre projet aura avancé.' : ''}</p>
@@ -166,7 +168,8 @@ export function pagePV(dd: Donnees) {
     ${deportes.length ? `<table><thead><tr><th>Membre</th><th>Motif</th></tr></thead><tbody>${deportes.map((x) => `<tr><td>${h(x.nom)}</td><td>${h(x.motif)}</td></tr>`).join('')}</tbody></table>
       <p class="mention">Les membres déportés n’ont participé ni à l’audition, ni au vote, ni à la signature de la décision.</p>` : '<p>Aucun déport.</p>'}
     <h2>Décision</h2>
-    <p><b>${h(DECISIONS[dd.decision] ?? dd.decision)}</b>${accord ? ` : part donnée ${eur(dd.montant_aide)}, part prêtée ${eur(dd.montant_pret)}${Number(dd.montant_pret) > 0 ? ` sur ${dd.duree_mois} mois, différé de ${dd.differe_mois} mois` : ''}` : ''}. Signée par ${h(dd.signataire_decision)}.</p>
+    <p><b>${h(DECISIONS[dd.decision] ?? dd.decision)}</b>${accord ? ` : part donnée ${eur(dd.montant_aide)}, part prêtée ${eur(dd.montant_pret)}${Number(dd.montant_pret) > 0 ? ` sur ${dd.duree_mois} mois, différé de ${dd.differe_mois} mois` : ''}` : ''}. ${dd.confirmee_le ? `Décision d’avant la mise à jour des règles, confirmée le ${h(jour(dd.confirmee_le))} par ${h(dd.signataire_decision)}` : `Signée par ${h(dd.signataire_decision)}`}.</p>
+    ${dd.conditions_suspensives ? `<p><b>Condition à lever avant tout versement :</b> ${h(dd.conditions_suspensives)}.</p>` : ''}
     <p style="white-space:pre-line"><b>Motifs :</b> ${h(dd.motifs)}</p>
     ${dd.conditions ? `<p style="white-space:pre-line"><b>${accord ? 'Conditions' : 'Conseils'} :</b> ${h(dd.conditions)}</p>` : ''}
     ${dd.contre_majorite ? `<p><b>Décision contraire à la majorité des votes.</b> Motif : ${h(dd.motif_ecart)}</p>` : ''}

@@ -62,6 +62,12 @@ export function simulerEcheancier(pret: number, duree: number) {
   const n = Math.ceil(pret / m);
   return { n, m, derniere: Math.round((pret - m * (n - 1)) * 100) / 100 };
 }
+/** Date de la 1re mensualité, dite partout comme dans le contrat et l'échéancier de la base (_avenir_generer_echeancier) :
+ *  le différé se compte depuis le versement complet ; la 1re mensualité tombe le 5 du (différé + 1)e mois qui suit. */
+export function premiereMensualite(differe: number | null | undefined, jour = 5) {
+  const d = Math.max(0, Math.round(Number(differe) || 0));
+  return `la première le ${jour} du ${d > 0 ? `${d + 1}e mois` : 'mois'} qui suit le versement complet${d > 0 ? ` (différé de ${d} mois)` : ''}`;
+}
 export const libStatut = (k: string) => STATUTS_DOSSIER[k]?.[0] ?? k;
 export const tonStatut = (k: string) => STATUTS_DOSSIER[k]?.[1] ?? 'att';
 

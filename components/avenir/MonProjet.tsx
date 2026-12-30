@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fmtDate } from '@/lib/donnees';
 import { Champ, Puces, messageErreur, sbClient } from '@/components/famille/commun';
-import { AIDES_PUBLIQUES, FORMES, NATURES_PIECE, PIECES_CONSEILLEES, STATUTS_AIDE, TYPES_PROJET, euros, libForme, libPiece, libStatut, libType,
+import { AIDES_PUBLIQUES, FORMES, NATURES_PIECE, PIECES_CONSEILLEES, STATUTS_AIDE, TYPES_PROJET, euros, premiereMensualite, libForme, libPiece, libStatut, libType,
   nombre, resteACharge, simulerEcheancier, tonStatut, type Aide } from './commun';
 import Contrat from './Contrat';
 import { ouvrirDocument } from '@/components/bo/engagement/outils';
@@ -119,12 +119,13 @@ function CarteDossier({ d, modifier, recharger }: { d: Dossier; modifier: () => 
         <span className={`pastille ${tonStatut(d.statut)}`}>{libStatut(d.statut)}</span>
       </div>
       {brouillon && Number(d.cout_total) > 0 && <p className="small" style={{ margin: 0 }}>Coût {euros(d.cout_total)} · reste à financer {euros(resteACharge(Number(d.cout_total), d.aides ?? [], Number(d.apport ?? 0)))}{d.pieces ? ` · ${d.pieces} pièce(s)` : ''}</p>}
-      {d.message_commission && <p className="av-msg"><b>La commission :</b> {d.message_commission}</p>}
+      {/* le message d'étape de la commission (ex. « passe à l'étude… pour l'audition ») n'a plus de sens une fois la décision prise */}
+      {!decide && d.message_commission && <p className="av-msg"><b>La commission :</b> {d.message_commission}</p>}
       {d.statut === 'audition' && d.audition_le && <p className="av-msg"><b>Votre audition :</b> {fmtDate(d.audition_le, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}{d.audition_lieu ? `, ${d.audition_lieu}` : ''}. Préparez 5 minutes pour présenter votre projet : pourquoi, combien, ce que vous avez déjà fait.</p>}
       {decide && ['contrat_a_signer', 'accorde', 'accorde_partiel', 'verse_partiel', 'verse', 'en_remboursement', 'en_retard', 'suspendu', 'mediation', 'solde'].includes(d.statut) && (
         <div className="av-decision">
           {aide > 0 && <p><b>{euros(aide)}</b> donnés par la maison</p>}
-          {pret > 0 && <p><b>{euros(pret)}</b> prêtés à 0 %, sans frais : {simulerEcheancier(pret, d.duree_mois).n} mensualités d’environ {euros(simulerEcheancier(pret, d.duree_mois).m)}{d.differe_mois ? `, la première ${d.differe_mois + 1} mois après le versement complet` : ', la première le mois qui suit le versement complet'}.</p>}
+          {pret > 0 && <p><b>{euros(pret)}</b> prêtés à 0 %, sans frais : {simulerEcheancier(pret, d.duree_mois).n} mensualités d’environ {euros(simulerEcheancier(pret, d.duree_mois).m)}{(d.echeances ?? []).length ? `, la première le ${fmtDate(d.echeances[0].date_echeance, { dateStyle: 'long' })}` : `, ${premiereMensualite(d.differe_mois)}`}.</p>}
           {pret > 0 && Number(d.prete) > 0 && <p>Déjà rendu : <b>{euros(rendu)}</b> · reste : <b>{euros(Math.max(Number(d.prete) - rendu, 0))}</b></p>}
           {d.motifs && <p className="small">« {d.motifs} »</p>}
           {d.conditions && <p className="small"><b>Conditions :</b> {d.conditions}</p>}

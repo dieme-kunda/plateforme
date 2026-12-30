@@ -514,7 +514,7 @@ export default function Admin() {
           {vue === 'guides' && ok('guides') && <Guides param={param} />}
           {vue === 'equipe' && ok('equipe') && <Equipe />}
           {vue === 'mots' && ok('mots') && <MotsJoola />}
-          {vue === 'avenir' && ok('avenir') && <FondsAvenir decide={droits.gouv || droits.tresorerie} />}
+          {vue === 'avenir' && ok('avenir') && <FondsAvenir decide={droits.gouv || droits.tresorerie} ouvrirId={param || undefined} />}
           {vue === 'administratif' && ok('administratif') && <DocumentsAdministratifs />}
           {vue === 'documents' && ok('documents') && <Documents />}
           {vue === 'offres' && ok('offres') && <OffresFamille />}
