@@ -110,10 +110,12 @@ function jourLisible(d: string) {
   return fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
-function depuisCanaux(l: R[], moi: string): Conv[] {
+// Repli si mes_conversations ne répond pas. Le nom d'une conversation privée n'est plus stocké (RGPD : « Conversation ») :
+// seule mes_conversations le construit (« Ancien membre » après un effacement).
+function depuisCanaux(l: R[]): Conv[] {
   return l.map((c) => ({
     id: c.id, type: c.type, section: c.type === 'prive' ? 'prive' : c.type === 'annonces' ? 'annonces' : c.type === 'pole' ? 'pole' : 'salon',
-    nom: c.type === 'prive' ? (String(c.nom).split(' · ').find((n: string) => n !== moi) ?? c.nom) : c.nom,
+    nom: c.type === 'prive' ? 'Conversation' : c.nom,
     description: c.description, lecture_seule: !!c.lecture_seule, peut_ecrire: !c.lecture_seule, pole_id: c.pole_id, non_lus: 0, ordre: c.ordre,
   }));
 }
@@ -139,10 +141,10 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
     let l: Conv[];
     if (error || !Array.isArray(data)) {
       const { data: c } = await sb.from('canaux').select('*').order('ordre');
-      l = depuisCanaux((c as R[]) ?? [], `${p.prenom ?? ''} ${p.nom ?? ''}`.trim());
+      l = depuisCanaux((c as R[]) ?? []);
     } else l = data as Conv[];
     cacheListe = l; setListe(l);
-  }, [sb, p.prenom, p.nom]);
+  }, [sb]);
   useEffect(() => { charger(); }, [charger]);
   // Retour dans l'appli : la liste a pu changer pendant la veille
   useEffect(() => {
@@ -663,7 +665,7 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence, liste, ouvri
                         {m.reponse_a && !m.retire_le && (() => { const c = parId.get(m.reponse_a);
                           // message cité que l'on ne peut pas lire (d'avant mon arrivée) : rien à toucher
                           if (!c && (toutCharge || introuvables.has(m.reponse_a))) return (
-                            <div className="msg-citation inerte"><b>Message</b><span>{conv.groupe ? 'Message d’avant votre arrivée' : 'Message indisponible'}</span></div>);
+                            <div className="msg-citation inerte"><span>{conv.groupe ? 'Message d’avant votre arrivée' : 'Message indisponible'}</span></div>);
                           return (
                           <button type="button" className="msg-citation" onClick={() => allerA(m.reponse_a)} aria-label={`Répond à ${c ? (c.auteur_id === p.id ? 'votre message' : `un message ${de(c.auteur_nom)}`) : 'un message'} : voir`}>
                             <b>{c ? (c.auteur_id === p.id ? 'Vous' : c.auteur_nom) : 'Message'}</b><span>{c ? (c.retire_le ? 'Message retiré.' : String(c.contenu).slice(0, 120)) : 'Message plus ancien : touchez pour le voir'}</span></button>); })()}
