@@ -33,7 +33,8 @@ type Retour = { ton: 'ok' | 'deja' | 'non' | 'file' | 'liste' | 'essai'; titre: 
 
 // Événement proposé par défaut : celui d'aujourd'hui, sinon le prochain ouvert au public (le forum plutôt qu'une réunion interne),
 // sinon le prochain, sinon le plus récent (bureau_releve, P76 : le scanner s'ouvrait sur la « Réunion du gouvernement »)
-export function evenementParDefaut(evs: R[]): string {
+export function evenementParDefaut(evs: R[], prefere?: string): string {
+  if (prefere && evs.some((e) => e.id === prefere)) return prefere; // l'événement où je tiens un poste
   const limite = Date.now() - 12 * 3600e3;
   const a_venir = evs.filter((e) => new Date(e.fin ?? e.debut).getTime() >= limite).sort((a, b) => +new Date(a.debut) - +new Date(b.debut));
   const aujourdhui = a_venir.find((e) => new Date(e.debut).toDateString() === new Date().toDateString());
@@ -100,10 +101,14 @@ export default function Forum({ fermer, evDepart }: { fermer: () => void; evDepa
 
   // « Scanner l'entrée » depuis une activité (#forum/<id>) : le scanner s'ouvre sur cette activité
   const depart = useRef(evDepart);
+  // (bureau_releve) l'activité où je tiens un poste (planning des bénévoles) est proposée d'abord
+  const [monPoste, setMonPoste] = useState<string | undefined>();
+  const [posteLu, setPosteLu] = useState(false);
+  useEffect(() => { sb.rpc('mes_creneaux').then(({ data }) => { setMonPoste(((data as R[] | null) ?? [])[0]?.evenement_id); setPosteLu(true); }, () => setPosteLu(true)); }, [sb]);
   useEffect(() => {
     if (depart.current && evs.some((e) => e.id === depart.current)) { setEv(depart.current); setModeEtat('activite'); depart.current = undefined; return; }
-    if (!ev && evs.length) setEv(evenementParDefaut(evs));
-  }, [evs, ev]);
+    if (!ev && evs.length && (posteLu || depart.current)) setEv(evenementParDefaut(evs, monPoste));
+  }, [evs, ev, posteLu, monPoste]);
   useEffect(() => { setFile(lireLS<EnAttente[]>(CLE_FILE, [])); setFileEntrees(lireLS<EntreeAttente[]>(CLE_FILE_ENTREES, [])); }, []);
   const evActuel = evs.find((e) => e.id === ev);
   // Mode essai : l'activité n'a pas lieu aujourd'hui (heure de Paris). La base n'enregistre rien non plus (pointer, scanner_evenement, compter_entree).
