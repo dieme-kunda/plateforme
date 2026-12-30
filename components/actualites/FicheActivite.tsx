@@ -57,7 +57,8 @@ export default function FicheActivite({ slug }: { slug: string }) {
       if (uid) {
         const [{ data: p }, { data: c }, { data: en }] = await Promise.all([
           sb.from('profils').select('id,prenom,nom,charte_signee_le').eq('id', uid).maybeSingle(),
-          sb.rpc('paie_prix_cotisant', { p: uid }),
+          // « à moi », sans paramètre (fix_proche_2) ; l'ancienne fonction tant que la base n'est pas à jour
+          sb.rpc('je_paie_prix_cotisant').then((r) => (r.error ? sb.rpc('paie_prix_cotisant', { p: uid }) : r)),
           sb.rpc('mes_enfants'),
         ]);
         setMoi(p ?? null); setCotisant(!!c); setEnfants((en as Enfant[]) ?? []);

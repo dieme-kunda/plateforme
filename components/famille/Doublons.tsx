@@ -11,7 +11,8 @@ import { messageErreur, sbClient } from './commun';
 
 /** Prénoms tapés en minuscules : « john DIEME » devient « John DIEME ». */
 export const joli = (t?: string | null) => (t ?? '').replace(/(^|[\s'-])(\p{Ll})/gu, (_, a, b) => a + b.toUpperCase());
-const nee = (annee?: number | null, femme?: boolean) => (annee ? `, ${femme ? 'née' : 'né'} en ${annee}` : '');
+/** « né » / « née » ; null = sexe inconnu → « né(e) ». */
+const nee = (annee?: number | null, femme?: boolean | null) => (annee ? `, ${femme === null ? 'né(e)' : femme ? 'née' : 'né'} en ${annee}` : '');
 
 /** Prévient l'arbre et la page famille qu'une fiche a été réunie. */
 export const signalerChangementFamille = () => { try { window.dispatchEvent(new Event('dk-famille-change')); } catch { /* rien */ } };
@@ -19,7 +20,7 @@ export function useChangementFamille(f: () => void) {
   useEffect(() => { window.addEventListener('dk-famille-change', f); return () => window.removeEventListener('dk-famille-change', f); }, [f]);
 }
 
-type Ressemble = { id: string; nom: string | null; annee: number | null; ajoute_par: string | null; comme: string | null; village?: string | null; meme_village?: boolean; en_attente?: boolean; attend?: string | null };
+type Ressemble = { id: string; nom: string | null; annee: number | null; ajoute_par: string | null; comme: string | null; village?: string | null; meme_village?: boolean; en_attente?: boolean; attend?: string | null; foyer?: string | null };
 
 export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
   const sb = sbClient();
@@ -66,6 +67,7 @@ export function DejaDansLArbre({ onRelie }: { onRelie?: () => void }) {
         <div className="fa-demande" key={r.id}>
           <p><b>{joli(r.ajoute_par) || 'Un membre'}</b> a ajouté {r.comme ? <>« <b>{r.nom}</b>{nee(r.annee)} » comme {r.comme}</> : <>« <b>{r.nom}</b>{nee(r.annee)} » à sa famille</>}{r.village ? <>, village de <b>{r.village}</b>{r.meme_village ? ' (le vôtre)' : ''}</> : null}.</p>
           <p className="small">Est-ce bien vous ? Une année de naissance un peu différente n’empêche pas : on se trompe souvent.</p>
+          {r.foyer && <p className="small">Si c’est vous, vous rejoindrez le foyer de <b>{joli(r.foyer)}</b>.</p>}
           <div className="fa-boutons fa-actions">
             <button className="btn sm" disabled={!!occupe} onClick={() => repondre(r, true)}>{occupe === r.id ? 'Un instant…' : 'Oui, c’est moi'}</button>
             <button className="btn o sm" disabled={!!occupe} onClick={() => repondre(r, false)}>Non, ce n’est pas moi</button>
@@ -133,13 +135,16 @@ export async function chercherDoublons(prenom: string, nom: string, annee: numbe
 }
 
 /** Avis affiché dans la fiche avant d'enregistrer. `choisir(id)` : même personne ; `choisir(null)` : quelqu'un d'autre. */
-export function AvisDoublon({ doublons, choisir, occupe }: { doublons: Doublon[]; choisir: (id: string | null) => void; occupe?: boolean }) {
+export function AvisDoublon({ doublons, choisir, occupe, sexe }: { doublons: Doublon[]; choisir: (id: string | null) => void; occupe?: boolean; sexe?: string | null }) {
+  // Le sexe saisi dans la fiche en cours (c'est la même personne si on la choisit) : « née » pour une femme
+  const femme = sexe === 'F' ? true : sexe === 'M' ? false : null;
+  const e = femme ? 'e' : '';
   return (
     <div className="fa-demande fa-doublon" role="alertdialog" aria-labelledby="fa-doublon-t">
       <p id="fa-doublon-t"><b>Une fiche presque pareille existe déjà.</b></p>
       {doublons.map((d) => (
         <div key={d.id} style={{ display: 'grid', gap: 8 }}>
-          <p>« <b>{d.nom}</b>{nee(d.annee)} »{d.membre ? ', membre de la maison' : d.a_moi && !d.ajoute_par ? ', déjà dans votre famille' : d.ajoute_par ? `, ajouté${d.comme ? ` comme ${d.comme}` : ''} par ${joli(d.ajoute_par)}` : ''}.</p>
+          <p>« <b>{d.nom}</b>{nee(d.annee, femme)} »{d.membre ? ', membre de la maison' : d.a_moi && !d.ajoute_par ? ', déjà dans votre famille' : d.ajoute_par ? `, ajouté${e}${d.comme ? ` comme ${d.comme}` : ''} par ${joli(d.ajoute_par)}` : ''}.</p>
           <button className="btn sm" style={{ justifySelf: 'start' }} disabled={occupe} onClick={() => choisir(d.id)}>
             {d.membre ? 'C’est ce membre : il confirmera depuis son espace' : 'C’est la même personne'}</button>
         </div>))}

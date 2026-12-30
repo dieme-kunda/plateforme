@@ -87,6 +87,19 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
     return true;
   };
 
+  // fix_proche_5 : si la fiche saisie par le demandeur a entre-temps un compte, la demande est close (« a_refaire ») sans erreur brute
+  const confirmerRattachement = async (id: string, de?: string) => {
+    let reponse: unknown = null;
+    const ok = await action(async () => {
+      const r = await sb.rpc('repondre_rattachement', { p_demande: id, p_accepte: true });
+      reponse = r.data;
+      return r;
+    }, 'Lien confirmé. Vos fiches sont maintenant reliées.');
+    if (ok && reponse === 'a_refaire') {
+      setMsg({ t: `Ce lien n’a pas pu être fait : la fiche que ${de || 'cette personne'} avait saisie a changé entre-temps. La demande est close et ${de || 'cette personne'} est prévenu(e) : il ou elle peut vous en renvoyer une.`, ok: false });
+    }
+  };
+
   const envoyerDemande = async () => {
     const e: Record<string, string> = {};
     if (!demande.relation) e.relation = 'Dites-nous qui est cette personne pour vous.';
@@ -233,7 +246,7 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
               <p><b>{r.de}</b> dit être {INVERSE[r.relation] ?? 'de votre famille'}.</p>
               {r.message && <p className="small">« {r.message} »</p>}
               <div className="fa-boutons fa-actions">
-                <button className="btn sm" disabled={occupe} onClick={() => action(() => sb.rpc('repondre_rattachement', { p_demande: r.id, p_accepte: true }), 'Lien confirmé. Vos fiches sont maintenant reliées.')}>Confirmer</button>
+                <button className="btn sm" disabled={occupe} onClick={() => confirmerRattachement(r.id, r.de)}>Confirmer</button>
                 <button className="btn o sm" disabled={occupe} onClick={() => action(() => sb.rpc('repondre_rattachement', { p_demande: r.id, p_accepte: false }), 'Demande refusée.')}>Refuser</button>
               </div>
             </div>))}
@@ -241,7 +254,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
             {envoyees.map((r) => (
               <div className="fa-carte" key={r.id}>
                 <span className="fa-role">Demande envoyée</span>
-                <b className="fa-nom">{r.vers}</b>
+                {/* Le nom n'est donné qu'une fois la demande acceptée (fix_proche_3) */}
+                <b className="fa-nom">{r.vers || 'En attente de sa réponse'}</b>
                 <span className="fa-detail">{RELATIONS_DEMANDE[r.relation] ?? ''}</span>
                 <span className={`pastille ${STATUTS[r.statut]?.[1] ?? ''}`} style={{ justifySelf: 'start' }}>{STATUTS[r.statut]?.[0] ?? r.statut}</span>
                 {r.statut === 'en_attente' && <button className="lien" style={{ justifySelf: 'start' }} disabled={occupe}
