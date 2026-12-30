@@ -98,8 +98,17 @@ export function placerParents(parents: Personne[] | null | undefined) {
     aUnParent: tous.length > 0 || (parents ?? []).length > 0,
   };
 }
-export const libParent = (p: Personne, moi = true) =>
-  p.sexe === 'M' ? (moi ? 'Mon père' : 'Son père') : p.sexe === 'F' ? (moi ? 'Ma mère' : 'Sa mère') : (moi ? 'Mon parent' : 'Son parent');
+export const libParent = (p: Personne, moi = true) => {
+  const base = p.sexe === 'M' ? (moi ? 'Mon père' : 'Son père') : p.sexe === 'F' ? (moi ? 'Ma mère' : 'Sa mère') : (moi ? 'Mon parent' : 'Son parent');
+  // Vérification B3 : le conjoint d'un parent (lien « alliance ») n'est jamais « Ma mère » ; adoption, tutelle, enfant confié : dit tel quel
+  switch (p.qualite) {
+    case 'alliance': return p.sexe === 'F' ? 'Belle-mère' : p.sexe === 'M' ? 'Beau-père' : 'Conjoint de mon parent';
+    case 'adoption': return p.sexe === 'F' ? `${base} adoptive` : p.sexe === 'M' ? `${base} adoptif` : `${base} adoptif`;
+    case 'tutelle': return p.sexe === 'F' ? (moi ? 'Ma tutrice' : 'Sa tutrice') : (moi ? 'Mon tuteur' : 'Son tuteur');
+    case 'confie': return moi ? `${base} (qui m’élève)` : `${base} (qui l’élève)`;
+    default: return base;
+  }
+};
 /** Accords : « né » / « née » / « né(e) » selon le sexe connu. */
 export const accord = (p: Partial<Personne> | null | undefined, m: string, f: string, n?: string) => (p?.sexe === 'F' ? f : p?.sexe === 'M' ? m : (n ?? m));
 /* ---------- Vague 5 (P02, P07, P27) : accords de genre, un seul endroit ----------

@@ -282,9 +282,9 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
           <div className="pr-info" role="status">
             <p style={{ margin: 0 }}>{beau(neutreSeul.prenom) || 'Un parent'} est déjà relié{moiMeme ? ' à vous' : ''} comme parent. Est-ce {moiMeme ? 'votre' : 'son'} {choix.lien === 'pere' ? 'père' : 'mère'} ?</p>
             <div className="pr-actions">
-              <button type="button" className="btn o sm" onClick={() => { setChoix({ lien: choix.lien === 'pere' ? 'mere' : 'pere', depuis, avec: null }); setErrs({}); }}>
+              <button type="button" className="btn o sm" onClick={() => { sb.rpc('preciser_sexe', { p_personne: neutreSeul.id, p_sexe: choix.lien === 'pere' ? 'M' : 'F' }).then(() => {}, () => {}); setChoix({ lien: choix.lien === 'pere' ? 'mere' : 'pere', depuis, avec: null }); setErrs({}); }}>
                 Oui : j’ajoute {moiMeme ? 'mon autre parent' : 'son autre parent'}</button>
-              <button type="button" className="lien" onClick={() => setChoix((c) => ({ ...c, confirme: true }))}>Non, c’est {moiMeme ? (choix.lien === 'pere' ? 'ma mère' : 'mon père') : (choix.lien === 'pere' ? 'sa mère' : 'son père')} : j’ajoute {moiMeme ? (choix.lien === 'pere' ? 'mon père' : 'ma mère') : (choix.lien === 'pere' ? 'son père' : 'sa mère')}</button>
+              <button type="button" className="lien" onClick={() => { sb.rpc('preciser_sexe', { p_personne: neutreSeul.id, p_sexe: choix.lien === 'pere' ? 'F' : 'M' }).then(() => {}, () => {}); setChoix((c) => ({ ...c, confirme: true })); }}>Non, c’est {moiMeme ? (choix.lien === 'pere' ? 'ma mère' : 'mon père') : (choix.lien === 'pere' ? 'sa mère' : 'son père')} : j’ajoute {moiMeme ? (choix.lien === 'pere' ? 'mon père' : 'ma mère') : (choix.lien === 'pere' ? 'son père' : 'sa mère')}</button>
             </div>
           </div>)}
         {(choix.lien === 'grand_parent' || choix.lien === 'oncle_tante') && (
@@ -666,9 +666,9 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
           ) : (<>
             <Faits p={p} />
             {/* « Mes racines » (décision du président, 30/12) : pays, jamais les papiers ; visibilité au choix */}
-            <Racines personneId={p.moi ? null : p.id} moi={!!p.moi} prenom={beau(p.prenom)} sexe={p.sexe} />
+            <Racines personneId={p.moi ? null : p.id} moi={!!p.moi} prenom={beau(p.prenom)} sexe={p.sexe} mineur={!!p.mineur || p.niveau === 'mineur'} />
             {p.compte && !p.moi && <p className="pr-note">{beau(p.prenom)} a son compte : {p.sexe === 'F' ? 'elle tient elle-même sa fiche' : p.sexe === 'M' ? 'il tient lui-même sa fiche' : `c’est ${beau(p.prenom) || 'cette personne'} qui tient sa fiche`}.</p>}
-            {p.compte && !p.moi && p.niveau !== 'mineur' && !p.mineur && !p.decede && (
+            {p.compte && !p.moi && !p.decede && (!(p.niveau === 'mineur' || p.mineur) || p.niveau === 'complet') && (
               <button type="button" className="btn pr-ecrire" disabled={occupe} onClick={ecrire}>Écrire à {beau(p.prenom) || nom}</button>)}
             {(p.droits.completer || p.droits.ajouter || onVoirFromager || p.droits.signaler_deces) && (
               <ul className="pr-gestes">

@@ -19,9 +19,13 @@ const EN_TETE = ['Sénégal', 'France', 'Gambie', 'Guinée-Bissau'];
 /** Texte d'accord : à valider par Maître Afula (avocate de la maison). */
 export const TEXTE_ACCORD_RACINES = 'Ces informations sont facultatives. Je choisis qui les voit, et je peux les effacer à tout moment. Elles servent aussi, sans aucun nom, aux chiffres de la maison (« Les pays de la famille »). Elles ne disent rien de mes papiers ni de ma nationalité.';
 
-export default function Racines({ personneId, prenom, sexe, moi, titre = true }: {
+export default function Racines({ personneId, prenom, sexe, moi, titre = true, mineur }: {
   /** null = moi */ personneId: string | null; prenom?: string | null; sexe?: string | null; moi?: boolean; titre?: boolean;
+  /** vérification S4 : un mineur ne publie pas à tous les membres */ mineur?: boolean;
 }) {
+  // Vérification B2 : pour la fiche d'un proche, « moi seul » veut dire ceux qui tiennent sa fiche (sa famille proche qui la gère)
+  const choixVoit = VISIBILITE.filter((x) => !(mineur && x.v === 'membres'))
+    .map((x) => (x.v === 'moi' && !moi ? { v: 'moi', t: 'Ceux qui tiennent sa fiche' } : x));
   const sb = sbClient();
   const [lu, setLu] = useState<Lu>(null);
   const [charge, setCharge] = useState(false);
@@ -73,7 +77,7 @@ export default function Racines({ personneId, prenom, sexe, moi, titre = true }:
         {lignes.length > 0
           ? <dl className="pr-faits">{lignes.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
           : <p className="small" style={{ margin: 0 }}>{moi ? 'D’où venez-vous, d’où viennent vos parents ? Le pays suffit.' : `D’où vient ${qui}, d’où viennent ses parents ? Le pays suffit.`}</p>}
-        {lu.modifiable && lu.visibilite && <p className="small" style={{ margin: 0 }}>Visible de : {VISIBILITE.find((x) => x.v === lu.visibilite)?.t.toLowerCase()}.</p>}
+        {lu.modifiable && lu.visibilite && <p className="small" style={{ margin: 0 }}>Visible de : {(choixVoit.find((x) => x.v === lu.visibilite) ?? VISIBILITE.find((x) => x.v === lu.visibilite))?.t.toLowerCase()}.</p>}
         {lu.modifiable && <div className="fa-boutons">
           <button type="button" className="btn o sm" onClick={() => { setOk(''); setEdition(true); }}>{lignes.length ? 'Modifier' : 'Renseigner'}</button>
           {lignes.length > 0 && <button type="button" className="lien" disabled={envoi} onClick={effacer}>Effacer</button>}
@@ -87,7 +91,7 @@ export default function Racines({ personneId, prenom, sexe, moi, titre = true }:
           <div className="champ"><span>{saMere}</span><ChoixPays valeur={f.mere} onChange={(v) => setF({ ...f, mere: v })} label={saMere} enTete={EN_TETE} /></div>
           {senegal && <ChoixVillage valeur={f.villageNom} label="Au Sénégal : le village ou la région (facultatif)" onChange={(nom, id) => setF({ ...f, villageNom: nom, village: id })} />}
           <div className="champ"><span>Qui voit ces informations ?</span>
-            <Tuiles petites label="Qui voit ces informations ?" valeur={f.visibilite} onChange={(v) => setF({ ...f, visibilite: v || f.visibilite })} options={VISIBILITE} /></div>
+            <Tuiles petites label="Qui voit ces informations ?" valeur={f.visibilite} onChange={(v) => setF({ ...f, visibilite: v || f.visibilite })} options={choixVoit} /></div>
           <label className="coche"><input type="checkbox" checked={f.accord} onChange={(e) => setF({ ...f, accord: e.target.checked })} />
             <span>{moi ? '' : `${prenom || 'Cette personne'} est d’accord. `}{TEXTE_ACCORD_RACINES}</span></label>
           <div className="fa-boutons">

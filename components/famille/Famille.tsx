@@ -80,6 +80,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
   }, [fiche, aOuvrir, profil?.date_naissance]);
   useEffect(() => { if (editeur) setTimeout(() => zoneEditeur.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }, [editeur]);
 
+  // Vérification M5 : la réponse « Famara est mon père » est enregistrée (si la fiche est tenue par la famille ; un membre répond lui-même)
+  const preciser = (x: Personne, sx: 'F' | 'M') => { if (!x.est_membre) sb.rpc('preciser_sexe', { p_personne: x.id, p_sexe: sx }).then(() => charger(), () => {}); };
   const ouvrir = (e: Editeur) => { setMsg(null); setARetirer(null); setEditeur(e); };
   const fini = async (texte: string) => { setEditeur(null); setMsg({ t: texte, ok: true }); await charger(); };
   const action = async (fn: () => PromiseLike<{ error: any }>, ok: string): Promise<boolean> => {
@@ -328,14 +330,14 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
         <header><div><h2 id="fa-t-racines">Mes racines</h2></div></header>
         <div className="fa-liste">
           {/* tous les parents (naissance, adoption, tutelle…) ; « Mon parent » si le sexe n'est pas renseigné */}
-          {fiche.parents.map((p) => { const r: 'pere' | 'mere' = p.sexe === 'F' ? 'mere' : 'pere'; return (
+          {fiche.parents.map((p) => { const r: 'pere' | 'mere' = p.sexe === 'F' ? 'mere' : 'pere'; const nat = !p.qualite || p.qualite === 'naissance'; return (
             carte({ p, zone: 'racines', roleFiche: r, role: libParent(p),
               extra: <>
-                {r === 'mere' && !p.nom && p.niveau !== 'masque' && <span className="fa-detail">Ajoutez son nom de jeune fille : c’est lui qui dit votre côté mère (« Assempoul »).</span>}
+                {nat && r === 'mere' && !p.nom && p.niveau !== 'masque' && <span className="fa-detail">Ajoutez son nom de jeune fille : c’est lui qui dit votre côté mère (« Assempoul »).</span>}
                 {p.annee_arrivee_france ? <span className="fa-detail">Arrivé{r === 'mere' ? 'e' : ''} en France en {p.annee_arrivee_france}</span> : null}
                 {fiche.grands_parents.filter((g) => g.enfant_id === p.id).length > 0 && (
                   <span className="fa-detail">Ses parents : {fiche.grands_parents.filter((g) => g.enfant_id === p.id).map((g) => g.niveau === 'masque' ? 'fiche privée' : `${nomComplet(g)}${g.decede ? ` (${decedeTexte(g)})` : ''}`).join(', ')}</span>)}
-                {!mineur && p.modifiable !== false && !p.est_membre && fiche.grands_parents.filter((g) => g.enfant_id === p.id).length < 2 && (
+                {nat && !mineur && p.modifiable !== false && !p.est_membre && fiche.grands_parents.filter((g) => g.enfant_id === p.id).length < 2 && (
                   <button className="lien" style={{ justifySelf: 'start' }} onClick={() => {
                     const gp = fiche.grands_parents.filter((g) => g.enfant_id === p.id);
                     const role: LienProche = gp.some((g) => g.sexe === 'M') ? 'mere' : 'pere';
@@ -350,8 +352,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
               : <div className="fa-confirmer" role="group" aria-label="Votre autre parent">
                   <p>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est déjà relié à vous comme parent. Est-ce votre père ou votre mère ?` : 'Votre parent déjà relié est-il votre père ou votre mère ?'} Nous ouvrons ensuite la fiche de l’autre parent.</p>
                   <div className="fa-boutons">
-                    <button className="btn o sm" onClick={() => { setQuestionParent(null); setFeuille({ t: 'ajout', lien: 'mere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est mon père` : 'C’est mon père'}</button>
-                    <button className="btn o sm" onClick={() => { setQuestionParent(null); setFeuille({ t: 'ajout', lien: 'pere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est ma mère` : 'C’est ma mère'}</button>
+                    <button className="btn o sm" onClick={() => { setQuestionParent(null); preciser(pl.neutres[0], 'M'); setFeuille({ t: 'ajout', lien: 'mere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est mon père` : 'C’est mon père'}</button>
+                    <button className="btn o sm" onClick={() => { setQuestionParent(null); preciser(pl.neutres[0], 'F'); setFeuille({ t: 'ajout', lien: 'pere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est ma mère` : 'C’est ma mère'}</button>
                     <button className="lien" onClick={() => setQuestionParent(null)}>Annuler</button>
                   </div>
                 </div>)

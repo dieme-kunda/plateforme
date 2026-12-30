@@ -22,7 +22,7 @@ import ChoixLangues from '@/components/saisie/ChoixLangues';
 import ChoixPays from '@/components/saisie/ChoixPays';
 import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { paysProbable, telErreur } from '@/lib/telephone';
-import { placerParents,
+import { libParent, placerParents,
   APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
   Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, neeTexte, nomComplet, nomDepartement, sbClient, useRefs,
   decedeTexte,
@@ -302,7 +302,7 @@ export default function Bienvenue() {
 
   /* ---------- Barre du bas : retour + bouton principal ---------- */
   const familleEcran = ecran === 'parents' || ecran === 'foyer';
-  const vide = (ecran === 'parents' && !pere && !mere)
+  const vide = (ecran === 'parents' && !plB.aUnParent)
     || (ecran === 'foyer' && etatConjoint !== 'attente' && !fiche?.conjoints.length && !fiche?.enfants.length && !fiche?.fratrie.length);
   const libelle = ecran === 'accueil' ? 'Commencer' : ecran === 'decalogue' ? 'J’ai lu, continuer'
     : ecran === 'signature' ? (signe ? 'Continuer' : 'J’accepte et je signe') : ecran === 'choix' ? 'Enregistrer mes choix'
@@ -548,7 +548,16 @@ export default function Bienvenue() {
             ) : (
               <p className="bv-lead">Pour vous retrouver dans le registre et le fromager de la famille. S’ils sont déjà membres, cochez la case et tapez leur prénom et leur nom : nous les retrouvons parmi les membres.</p>)}
             {!mineur && <DejaDansLArbre onRelie={chargerFiche} />}
-            {mineurFamille || (['pere', 'mere'] as const).map((role) => {
+            {/* Vérification S2 : un parent sans « homme » ou « femme » est montré tel quel (« Mon parent ») ; on ne propose jamais un 2e père */}
+            {!mineurFamille && plB.neutres.length > 0 && (
+              <section className="bv-bloc">
+                <h2 className="bv-sous">Mes parents</h2>
+                <div className="fa-grille">{plB.tous.map((x) => carteFamille(x, x.sexe === 'F' ? 'mere' : 'pere', libParent(x)))}</div>
+                {!plB.complet && (form?.role === 'pere'
+                  ? <AjouterProche depuis={null} dansFeuille={false} onFini={async () => { await chargerFiche(); setEnregistre(true); }} onFermer={() => { setForm(null); chargerFiche(); }} />
+                  : !form && <button className="fa-ajout bv-ajout" onClick={() => setForm({ role: 'pere' })}>{PICTOS.plus}J’ajoute mon autre parent</button>)}
+              </section>)}
+            {mineurFamille || plB.neutres.length > 0 || (['pere', 'mere'] as const).map((role) => {
               const x = role === 'pere' ? pere : mere;
               const ancien = role === 'pere' ? p.pere : p.mere;
               return (
@@ -591,7 +600,7 @@ export default function Bienvenue() {
               {!fiche?.enfants.length && p.enfants && <p className="small">Vous aviez noté : « {p.enfants} ».</p>}
             </>
             <h2 className="bv-sous">Mes frères et sœurs</h2>
-            {(!pere && !mere ? (
+            {(!plB.aUnParent ? (
               <div className="panneau"><p style={{ margin: 0 }}>La fratrie se rattache à vos parents. Renseignez d’abord votre père ou votre mère.</p>
                 <button className="lien" onClick={() => aller(IDX('parents'))}>Revenir à mes parents</button></div>
             ) : (<>

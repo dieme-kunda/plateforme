@@ -479,8 +479,10 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
               e.preventDefault(); e.stopPropagation();
               // 2e toucher rapproché : agrandir autour de la personne
               if (tape.current) { clearTimeout(tape.current); tape.current = null; setViser(id); setToutVoir(false); return; }
-              // 1er toucher : l'action du bouton touché (fiche, « Voir son fromager »…), juste après le délai du double toucher
-              const bouton = el.closest('button') as HTMLButtonElement | null;
+              // 1er toucher : en « Tout voir », n'importe où sur une carte ouvre SA FICHE (vérification M4 : le bas de carte ne déplie plus
+              // la famille par erreur) ; hors carte, le bouton touché. Juste après le délai du double toucher.
+              const carte = el.closest<HTMLElement>('[data-id]');
+              const bouton = (carte?.querySelector<HTMLButtonElement>('.fa-noeud-ouvrir, .fa-modifier') ?? el.closest('button')) as HTMLButtonElement | null;
               tape.current = setTimeout(() => { tape.current = null; if (bouton && bouton.isConnected) { laisser.current = true; bouton.click(); laisser.current = false; } }, 260);
             }}>
           <div className="fa-arbre-plan" ref={plan} key={`${gens}-${collat}-${centre?.id ?? ''}-${vue?.noeuds?.length ?? 0}`}
@@ -528,7 +530,7 @@ function Noeud({ p, i, racine, lien, onOuvrir, ouvrable, famille, deplie, onDepl
 }) {
   const couleurs = { ['--i' as any]: i, ...(bande ? { ['--bande' as any]: bande } : {}), ...(teinte ? { ['--teinte' as any]: teinte } : {}) };
   const voir = (onVoirArbre || onFiche) ? (<>
-    {onFiche && <button type="button" className="lien fa-voir-arbre" onClick={(e) => { e.stopPropagation(); onFiche(); }} aria-label={`Voir la fiche de ${nomComplet(p)}`}>Voir sa fiche</button>}
+    {onFiche && !ouvrable && <button type="button" className="lien fa-voir-arbre" onClick={(e) => { e.stopPropagation(); onFiche(); }} aria-label={`Voir la fiche de ${nomComplet(p)}`}>Voir sa fiche</button>}
     {onVoirArbre && <button type="button" className="lien fa-voir-arbre" onClick={(e) => { e.stopPropagation(); onVoirArbre(); }}>Voir son fromager</button>}
   </>) : null;
   const masque = p.niveau === 'masque' || p.masque;
