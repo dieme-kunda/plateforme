@@ -92,6 +92,12 @@
 .ac-urgence a { color: #7A2F1C; font-weight: 700; white-space: nowrap; }
 .ac-vide { color: var(--encre-2); margin: 0; }
 .ac-squel { height: 72px; border-radius: var(--r-carte); background: var(--banco); }
+/* Chargement de « la chose du jour » : clair, comme les autres squelettes, avec une phrase (conseil produit 30/12). */
+.ac-une-attente { margin-top: 18px; min-height: 140px; border-radius: var(--r-carte); background: var(--banco); padding: 22px 22px 20px 24px; display: grid; align-content: start; gap: 12px; }
+.ac-une-attente-l { display: block; height: 16px; width: 46%; border-radius: var(--r-rond); background: rgba(27,40,59,.08); }
+.ac-une-attente-l.court { width: 72%; height: 22px; }
+.ac-une-attente p { margin: 6px 0 0; font: 600 var(--t-meta)/1.3 var(--f-texte); color: var(--encre-2); }
+@media (prefers-reduced-motion: no-preference) { .ac-une-attente-l { animation: ac-pulse 1.4s ease-in-out infinite alternate; } @keyframes ac-pulse { from { opacity: .55; } to { opacity: 1; } } }
 
 /* Ordinateur : deux colonnes (maquette 02) */
 @media (min-width: 1000px) {

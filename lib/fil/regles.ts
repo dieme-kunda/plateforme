@@ -261,8 +261,19 @@ export function choisirUneChose(fil: ElementFil[], actions: ActionPerso[], now: 
   const p3 = act.find((a) => a.priorite === 3); if (p3) return { genre: 'action', a: p3 };
   const une = fil.filter((x) => x.une && x.type === 'activite' && x.date && x.date >= now && x.date - now <= DUREES.datesProches && !x.inscrit).sort(triUne)[0];
   if (une) return { genre: 'element', el: une };
-  return act[0] ? { genre: 'action', a: act[0] } : null;
+  // Conseil produit (30/12) : « Créer mon mot de passe » n'est jamais « la chose du jour » (il reste dans « Aussi pour vous ») ;
+  // à défaut d'une vraie chose à faire, on met en avant mon prochain rendez-vous (où je suis inscrit), sinon ce que la maison met à la une
+  // (le forum…), sinon la prochaine activité ; puis les petites étapes (fiche, famille).
+  if (act[0] && !SECONDAIRES_UNE.has(act[0].cle)) return { genre: 'action', a: act[0] };
+  const reste = act.filter((a) => !SECONDAIRES_UNE.has(a.cle));
+  if (reste[0] && reste[0].priorite <= 5) return { genre: 'action', a: reste[0] };
+  const prochaine = fil.filter((x) => x.type === 'activite' && x.date && x.date >= now && x.date - now <= DUREES.datesProches)
+    .sort((a, b) => Number(!a.inscrit) - Number(!b.inscrit) || Number(!a.une) - Number(!b.une) || (a.date ?? 0) - (b.date ?? 0))[0];
+  if (prochaine) return { genre: 'element', el: prochaine };
+  return reste[0] ? { genre: 'action', a: reste[0] } : null;
 }
+/** Actions qui ne prennent jamais la place de « la chose du jour » (elles restent dans « Aussi pour vous »). */
+const SECONDAIRES_UNE = new Set(['mdp']);
 
 /* ------------------------------------------------------------------------------------------------ 3. Répartition d'Aujourd'hui */
 export const cleAction = (a: ActionPerso) => `act:${a.cle}`;
@@ -285,7 +296,13 @@ export function repartirAujourdhui(fil: ElementFil[], actions: ActionPerso[], no
     if (garde) candidats.push({ r: x.nouveau ? 1 : 3, t: -recu, v: { genre: 'element', el: x }, cle: x.cle });
   }
   for (const a of actions) candidats.push({ r: rangAction(a), t: a.priorite, v: { genre: 'action', a }, cle: cleAction(a) });
-  const aussiPourVous = candidats.sort((a, b) => a.r - b.r || a.t - b.t).filter((c) => !pris.has(c.cle)).slice(0, 3).map((c) => (pris.add(c.cle), c.v));
+  const tries = candidats.sort((a, b) => a.r - b.r || a.t - b.t).filter((c) => !pris.has(c.cle));
+  const trois = tries.slice(0, 3);
+  // Décision du président (30/12) : la ligne « Être prévenu sur ce téléphone » (ou « Ajouter l'application ») reste dans « Aussi pour vous »
+  // tant que ce n'est pas fait : elle prend la dernière des trois places si elle n'y est pas déjà.
+  const tel = tries.find((c) => c.cle === 'act:notifications') ?? tries.find((c) => c.cle === 'act:installer');
+  if (tel && !trois.includes(tel)) trois.splice(Math.min(trois.length, 2), trois.length >= 3 ? 1 : 0, tel);
+  const aussiPourVous = trois.map((c) => (pris.add(c.cle), c.v));
 
   // Dans la famille : avis de décès de la semaine, bonnes nouvelles (jusqu'à la fête, 14 jours au plus), arrivées des 7 jours en une ligne
   const deuils = fil.filter((x) => deuilDiffuse(x) && now - x.publieLe <= DUREES.deuilFamille).sort((a, b) => b.publieLe - a.publieLe);

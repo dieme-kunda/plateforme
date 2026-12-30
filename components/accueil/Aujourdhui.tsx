@@ -104,6 +104,10 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
   const fil = useMemo(() => (s ? construireFil(s) : []), [s]);
   const now = s?.maintenant || Date.now();
   const a = useMemo(() => repartirAujourdhui(fil, actions, now), [fil, actions, now]);
+  // L'accueil est chargé : la feuille « Ce téléphone sonne » peut s'ouvrir (EtapeTelephone l'attend, décision du 30/12 : jamais avant).
+  useEffect(() => { if (s) { try { (window as any).__dkAccueilPret = true; window.dispatchEvent(new Event('dk:accueil-pret')); } catch { /* rien */ } } }, [s]);
+  // Conseil produit (30/12) : pendant le chargement, un squelette clair avec des mots (plus de grand bloc nuit vide qui a l'air cassé).
+  const attenteUne = <div className="ac-une-attente" role="status" aria-busy="true"><span className="ac-une-attente-l" aria-hidden="true" /><span className="ac-une-attente-l court" aria-hidden="true" /><p>Votre journée se prépare…</p></div>;
   const couleur = (x: ElementFil) => poles.find((q) => q.id === x.pole)?.couleur;
   const nomPole = (id?: string | null) => { const q = poles.find((x) => x.id === id); return q ? nomCourt(q.nom).split(' & ')[0] : null; };
   const faire = (cle: string) => actions.find((x) => cleAction(x) === cle)?.f();
@@ -233,12 +237,12 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
     <div className="ac">
       {salut}
       <div className="ac-grille">
-        <div className="ac-col-g">{blocUne}{blocAussi}{blocFamille}{blocNouvelles}</div>
+        <div className="ac-col-g">{s === null ? attenteUne : blocUne}{blocAussi}{blocFamille}{blocNouvelles}</div>
         <div className="ac-col-d">{blocDates}{blocAcces}{urgence}</div>
       </div>
     </div>
   );
-  return <div className="ac">{salut}{blocUne}{blocAussi}{blocFamille}{blocDates}{blocNouvelles}{blocAcces}{urgence}</div>;
+  return <div className="ac">{salut}{s === null ? attenteUne : blocUne}{blocAussi}{blocFamille}{blocDates}{blocNouvelles}{blocAcces}{urgence}</div>;
 }
 
 /** Le dernier avis lu (dates, « Je serai présent ») : gardé le temps de la session, pour qu'un nouvel affichage ne clignote pas. */

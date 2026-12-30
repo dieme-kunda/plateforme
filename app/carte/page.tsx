@@ -5,7 +5,8 @@ import QR from '@/components/QR';
 import { carteDepuisProfil, ecrireCarte, enregistrerSW, lireCarte, type BilletCache, type CarteCache } from './cache';
 import '../espace.css';
 
-const FORMULE: Record<string, string> = { carte_seule: 'Carte d’adhérent', cotisant: 'Cotisant', senior: 'Cotisant senior' };
+// Même vocabulaire que la carte et Mes paiements (FORMULES de lib/donnees, recopié ici pour garder la page hors ligne légère).
+const FORMULE: Record<string, string> = { carte_seule: 'Carte seule', cotisant: 'Cotisant', senior: 'Senior' };
 const jourParis = (d: Date | string) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date(d));
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', ...o }).format(new Date(d));
 

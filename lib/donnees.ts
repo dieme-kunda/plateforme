@@ -90,7 +90,8 @@ export const lienAffiche = (k?: string | null) => (!k || k === 'mariage' ? '' : 
 export const STATUTS_CARTE: Record<string, string> = {
   sans_carte: 'Pas encore de carte', active: 'Carte active', expiree: 'Carte expirée', suspendue: 'Carte suspendue',
 };
-export const FORMULES: Record<string, string> = { carte_seule: 'Carte seule', cotisant: 'Cotisant', senior: 'Cotisant senior' };
+/** Un seul vocabulaire pour la formule (conseil produit 30/12) : carte de membre = l'objet ; formule = Carte seule / Cotisant / Senior. */
+export const FORMULES: Record<string, string> = { carte_seule: 'Carte seule', cotisant: 'Cotisant', senior: 'Senior' };
 /** Statuts d'une demande : mêmes mots et mêmes couleurs dans l'espace des familles et dans le back-office.
  *  Résolue = le besoin est réglé (seule à porter la coche ✓) ; Clôturée = fermée sans suite, ou annulée par la famille. */
 export const STATUTS_DEMANDE: Record<string, string> = {

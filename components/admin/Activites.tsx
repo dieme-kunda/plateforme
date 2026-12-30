@@ -180,10 +180,12 @@ function ListeActivites({ pole, info, poles, vers }: { pole?: string; info: Pole
 }
 
 /* ---------------------------------------------------------------- Création / modification en étapes */
+/** Assemblée générale, réunion d'information générale : jamais « réservée aux concernés » (même règle en base, ux_rapide.sql). */
+const REUNION_GENERALE = /assembl[ée]e\s+g[ée]n[ée]rale|\bAG\b|r[ée]union\s+d.information|information\s+g[ée]n[ée]rale/i;
 const ETAPES = ['L’essentiel', 'Quand et où', 'Qui et combien', 'Prix et paiement', 'Pour les inscrits', 'Aperçu'];
 const VIDE: R = {
   type: 'sortie', titre: '', accroche: '', description: '', photo_url: '', debut: '', fin: '', seances: [] as string[], format: 'sur_place', lieu: '', adresse: '',
-  rendez_vous: '', lien_visio: '', public_cible: '', age_min: '', age_max: '', capacite: '', reserve_porteurs: false, public: true,
+  rendez_vous: '', lien_visio: '', public_cible: '', age_min: '', age_max: '', capacite: '', reserve_porteurs: false, public: true, reservee_concernes: false,
   prix_carte: '', prix_cotisant: '', lien_paiement: '', a_apporter: '', infos_participants: '', inscriptions_ouvertes: true, statut: 'brouillon', pole_id: '',
 };
 const versForm = (e: R): R => ({
@@ -216,10 +218,12 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
 
   useEffect(() => {
     if (!id) return;
-    sb.from('evenements').select(COLS_EV).eq('id', id).maybeSingle().then(({ data, error }) => {
+    sb.from('evenements').select(COLS_EV).eq('id', id).maybeSingle().then(async ({ data, error }) => {
       if (error || !data) { setErr(error ? messageErreur(error) : 'Activité introuvable.'); return; }
+      // « Réservée aux concernés » (ux_rapide.sql) : lu à part, sans casser une base qui n'a pas encore la colonne
+      const { data: rc } = await sb.from('evenements').select('reservee_concernes').eq('id', id).maybeSingle();
       // Lien visio et infos pratiques ne se lisent pas dans la table : rpc infos_activite (organisateurs)
-      infosActivite(id).then((inf) => setF(versForm({ ...data, ...(inf ?? {}) })));
+      infosActivite(id).then((inf) => setF(versForm({ ...data, reservee_concernes: !!(rc as R | null)?.reservee_concernes, ...(inf ?? {}) })));
     });
   }, [sb, id]);
 
@@ -275,6 +279,8 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
       format: f.format || 'sur_place', lieu: f.lieu.trim() || null, adresse: f.adresse.trim() || null, rendez_vous: f.rendez_vous.trim() || null, lien_visio: f.lien_visio.trim() || null,
       public_cible: f.public_cible.trim() || null, age_min: amin, age_max: amax, capacite: cap,
       reserve_porteurs: !!f.reserve_porteurs, public: !!f.public,
+      // Réunion « réservée aux concernés » (ux_rapide.sql) : envoyé seulement pour une réunion, ou pour retirer la réserve
+      ...(f.type === 'reunion' || f.reservee_concernes ? { reservee_concernes: f.type === 'reunion' && !f.public && !!f.reservee_concernes && !REUNION_GENERALE.test(f.titre) } : {}),
       prix_carte: pc, prix_cotisant: pc == null ? null : (pk ?? pc), lien_paiement: f.lien_paiement.trim() || null,
       a_apporter: f.a_apporter.trim() || null, infos_participants: f.infos_participants.trim() || null,
       pole_id: poleId, inscriptions_ouvertes: !!f.inscriptions_ouvertes,
@@ -423,8 +429,15 @@ function EditeurActivite({ id, pole, poles, vers }: { id?: string; pole?: string
             <div className="tuiles petites">
               <button type="button" className="tuile" aria-pressed={!!f.public && !f.reserve_porteurs} onClick={() => setF((x) => ({ ...x!, public: true, reserve_porteurs: false }))}><b>Tout le monde</b><span>Visible aussi sur le site public.</span></button>
               <button type="button" className="tuile" aria-pressed={!!f.public && !!f.reserve_porteurs} onClick={() => setF((x) => ({ ...x!, public: true, reserve_porteurs: true }))}><b>Porteurs de la carte</b><span>Visible de tous, inscription avec la carte.</span></button>
-              <button type="button" className="tuile" aria-pressed={!f.public} onClick={() => setF((x) => ({ ...x!, public: false }))}><b>Membres seulement</b><span>Invisible du site public, réservé aux porteurs de la carte.</span></button>
+              {f.type === 'reunion' ? (<>
+                <button type="button" className="tuile" aria-pressed={!f.public && !f.reservee_concernes} onClick={() => setF((x) => ({ ...x!, public: false, reservee_concernes: false }))}><b>Tous les membres</b><span>Assemblée générale, réunion d’information : visible de tous les membres, invisible du site public.</span></button>
+                <button type="button" className="tuile" aria-pressed={!f.public && !!f.reservee_concernes} onClick={() => setF((x) => ({ ...x!, public: false, reservee_concernes: true }))}><b>Réservée aux concernés (pôle, invités, inscrits)</b><span>Seuls la voient et s’y inscrivent : le gouvernement, les membres du pôle, les personnes invitées ou inscrites par l’équipe.</span></button>
+              </>) : (
+                <button type="button" className="tuile" aria-pressed={!f.public} onClick={() => setF((x) => ({ ...x!, public: false }))}><b>Membres seulement</b><span>Invisible du site public, réservé aux porteurs de la carte.</span></button>)}
             </div>
+            {f.type === 'reunion' && !f.public && !!f.reservee_concernes && (REUNION_GENERALE.test(f.titre)
+              ? <p className="small" role="note" style={{ margin: '8px 0 0' }}>Une assemblée générale ou une réunion d’information générale n’est jamais réservée : elle restera visible de tous les membres.</p>
+              : <p className="small" role="note" style={{ margin: '8px 0 0' }}>Les autres membres ne la voient pas : ni dans l’agenda, ni dans les nouvelles, ni dans la Diffusion ou la une. Pour inviter quelqu’un hors du pôle, inscrivez-le depuis la liste des inscrits.</p>)}
           </fieldset>
           <label className="coche"><input type="checkbox" checked={!!f.inscriptions_ouvertes} onChange={(e) => ch('inscriptions_ouvertes', e.target.checked)} /><span>Inscriptions ouvertes</span></label>
         </section>

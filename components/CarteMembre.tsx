@@ -1,6 +1,7 @@
 'use client';
 import { useRef } from 'react';
 import QR from './QR';
+import { FORMULES } from '@/lib/donnees';
 
 export type CarteInfos = {
   prenom?: string | null; nom?: string | null; numero?: string | null; formule?: string | null;
@@ -11,7 +12,6 @@ export type CarteInfos = {
   id?: string | null; photoUrl?: string | null; foyer?: string | null;
 };
 
-const LIB: Record<string, string> = { carte_seule: 'Carte d’adhérent', cotisant: 'Cotisant', senior: 'Cotisant senior' };
 const teinte = (c: string) => { let h = 0; for (let i = 0; i < c.length; i++) h = (h * 31 + c.charCodeAt(i)) >>> 0; return h % 6; };
 const AV = ['riziere', 'laterite', 'indigo', 'mangrove', 'mil', 'karite'];
 export const initialesCarte = (c: CarteInfos) => `${(c.prenom ?? '').trim().charAt(0)}${(c.nom ?? '').trim().charAt(0)}`.toUpperCase() || '·';
@@ -51,22 +51,26 @@ export default function CarteMembre({ c, onPresenter, sansQr }: { c: CarteInfos;
   const annee = c.valide_jusquau ? String(c.valide_jusquau).slice(0, 4) : '';
   const jusquau = c.valide_jusquau ? new Date(c.valide_jusquau).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Paris' }) : '';
   const expiree = !c.exemple && (c.statut === 'expiree' || (c.statut === 'active' && echue));
-  const formule = active ? LIB[c.formule || 'carte_seule'] : expiree ? 'Expirée' : 'En attente';
+  // Un seul vocabulaire (conseil produit 30/12) : l'objet est la « carte de membre », le badge dit la formule (Carte seule / Cotisant / Senior),
+  // comme Mes paiements et le back-office (FORMULES).
+  const formule = active ? FORMULES[c.formule || 'carte_seule'] ?? FORMULES.carte_seule : expiree ? 'Expirée' : 'En attente';
   const lignee = c.lignee ? c.lignee.replace(/^.*·\s*/, '') : 'Carte de membre';
   return (
     <div className="carte-3d" onPointerMove={bouge} onPointerLeave={repos}>
       <article ref={ref} className={`cm${active ? '' : ' inactive'}`}
         aria-label={`Carte de membre Diémé Kunda de ${nom}${c.numero ? `, numéro ${c.numero}` : ''}${active && jusquau ? `, valable jusqu’au ${jusquau}` : active ? '' : expiree ? `, expirée${jusquau ? ` le ${jusquau}` : ''}` : ', en attente de paiement'}`}>
         <span className="cm-lisere" aria-hidden="true" />
-        <div className={`cm-haut${formule.length > 10 ? ' long' : ''}`}>
-          <img src="/img/monogramme-96.webp" alt="" width={40} height={40} />
+        {/* En-tête : le monogramme a sa place réservée (cadre fixe, même avant le chargement de l'image) et le titre toute la largeur
+            restante ; le badge de formule a sa propre ligne, sous le nom (il ne coupe plus « Diémé Kunda », même à 360). */}
+        <div className="cm-haut">
+          <span className="cm-mono" aria-hidden="true"><img src="/img/monogramme-96.webp" alt="" width={46} height={46} /></span>
           <div className="cm-maison"><b>Diémé Kunda</b><span>{lignee}</span></div>
-          <em className="cm-formule">{formule}</em>
         </div>
         <div className="cm-bas">
           <PhotoCarte c={c} />
           <div className="cm-nom">
             <b>{nom}</b>
+            <em className="cm-formule">{formule}</em>
             <span className="cm-num">{c.numero || (c.exemple ? 'DK-2027-0001' : '—')}</span>
             {active && jusquau && <span>valable jusqu’au <span className="cm-date">{jusquau}</span></span>}
             {!active && <span>{expiree ? (jusquau ? <>expirée le <span className="cm-date">{jusquau}</span></> : 'à renouveler') : 'activée au paiement'}</span>}

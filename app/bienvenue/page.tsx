@@ -30,7 +30,7 @@ import {
 import '../espace.css';
 import './bienvenue.css';
 import { peutEtreSenior, useReglagesTarifs } from '@/lib/remise';
-import { FORUM_DATE, finCarte } from '@/lib/donnees';
+import { FORMULES, FORUM_DATE, finCarte } from '@/lib/donnees';
 import { etatCarte, usePaiementEnLigne } from '@/lib/carte';
 
 type Profil = Record<string, any>;
@@ -689,7 +689,7 @@ export default function Bienvenue() {
                 ['Mon foyer', `${fiche?.conjoints.length ?? 0} conjoint · ${fiche?.enfants.length ?? 0} enfant${(fiche?.enfants.length ?? 0) > 1 ? 's' : ''} · ${fiche?.fratrie.length ?? 0} frère${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''} ou sœur${(fiche?.fratrie.length ?? 0) > 1 ? 's' : ''}`, 'foyer'],
                 ['Ce que j’apporte', (p.langues_codes ?? []).map((c: string) => refs.langues.find((l) => l.code === c)?.libelle ?? c).join(', ') || 'À compléter', 'apport'],
                 ['Mes choix', [(age === null || age >= 18) && 'répertoire', registre && 'registre', p.consentement_image && 'photos', p.consentement_nouvelles && 'nouvelles', p.consentement_poles_le && 'pôles'].filter(Boolean).join(', ') || 'Aucun partage', 'choix'],
-                ['Ma formule', { carte_seule: 'Carte seule', cotisant: 'Carte + cotisation', senior: 'Carte + cotisation senior' }[p.formule_souhaitee as string] ?? '—', 'choix'],
+                ['Ma formule', FORMULES[p.formule_souhaitee as string] ?? '—', 'choix'],
               ] as [string, string, string][]).map(([t, v, e]) => (
                 <div key={t}><span className="lab">{t}</span><p>{v}</p><button className="lien" onClick={() => aller(IDX(e))}>Modifier</button></div>))}
             </div>

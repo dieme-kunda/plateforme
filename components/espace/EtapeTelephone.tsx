@@ -9,6 +9,8 @@
  * « Plus tard » ferme tout de suite : jamais de blocage de l'accès. Rien ne s'affiche si les notifications sont actives
  * sur cet appareil. Sur ordinateur, c'est facultatif : proposé une fois par mois au plus.
  * Seule chose gardée sur l'appareil : la date du dernier « Plus tard » (localStorage). Rien de plus en base.
+ * Décision du président (30/12, « l'espacer ») : la feuille ne s'ouvre qu'une fois l'accueil chargé (jamais avant le contenu) ;
+ * après deux « Plus tard » de suite, pause de 7 jours ; la ligne « Être prévenu sur ce téléphone » reste dans « Aussi pour vous ».
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -18,6 +20,9 @@ import { Picto } from './base';
 import './etape-telephone.css';
 
 const CLE = 'dk-etape-tel-plus-tard';
+const CLE_N = 'dk-etape-tel-plus-tard-n';   // nombre de « Plus tard » de suite (remis à zéro quand c'est fait)
+/** Signal posé par l'accueil quand son contenu est chargé (Aujourdhui : window.__dkAccueilPret + cet évènement) : la feuille n'apparaît qu'après. */
+const EVT_ACCUEIL_PRET = 'dk:accueil-pret';
 const jour = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const joursDepuis = (iso: string) => Math.floor((new Date(`${jour()}T00:00:00`).getTime() - new Date(`${iso}T00:00:00`).getTime()) / 86400e3);
 
@@ -43,8 +48,9 @@ function enPause(a: Appareil, e: EtapeTel): boolean {
   let d: string | null = null; try { d = localStorage.getItem(CLE); } catch { /* rien */ }
   if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
   const n = joursDepuis(d);
+  let fois = 0; try { fois = Number(localStorage.getItem(CLE_N) || 0) || 0; } catch { /* rien */ }
   if (a.genre === 'ordinateur') return n < 30;
-  if (e === 'refusees' || e === 'ancien') return n < 7;
+  if (e === 'refusees' || e === 'ancien' || fois >= 2) return n < 7;
   return n < 1;
 }
 
@@ -63,21 +69,35 @@ export default function EtapeTelephone({ installEvt, aller }: { installEvt: any;
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    let fini = false;
-    const t = window.setTimeout(async () => {
-      const ap = detecterAppareil();
-      const etat = await etatNotifications();
-      if (fini) return;
-      if (etat === 'actives') { resynchroniserAbonnement(sb); return; }
-      const e = premiereEtape(ap, etat);
-      if (!e || enPause(ap, e)) return;
-      setA(ap); setEtape(e);
-    }, 900);    // laisser l'espace s'afficher d'abord
-    return () => { fini = true; clearTimeout(t); };
+    let fini = false; let t = 0;
+    const lancer = () => {
+      window.clearTimeout(t);
+      t = window.setTimeout(async () => {
+        const ap = detecterAppareil();
+        const etat = await etatNotifications();
+        if (fini) return;
+        if (etat === 'actives') { resynchroniserAbonnement(sb); return; }
+        const e = premiereEtape(ap, etat);
+        if (!e || enPause(ap, e)) return;
+        setA(ap); setEtape(e);
+      }, 900);  // l'accueil est affiché : on le laisse se lire un instant
+    };
+    // Jamais avant le contenu : on attend que l'accueil soit chargé (sur réseau lent, la feuille ne couvre plus le squelette).
+    if ((window as any).__dkAccueilPret) lancer(); else window.addEventListener(EVT_ACCUEIL_PRET, lancer, { once: true });
+    // Arrivée par un lien profond (notification vers #demandes, #messages…) : l'accueil n'est pas monté ; on attend que la page
+    // soit chargée, puis un instant pour lire l'écran, avant de proposer la feuille (vérification 30/12, M7).
+    let secours = 0;
+    const surAccueil = () => { const h = location.hash.replace(/^#/, '').split(/[/?]/)[0]; return h === '' || h === 'accueil'; };
+    const plusTardSiAilleurs = () => { secours = window.setTimeout(() => { if (!fini && !surAccueil() && !(window as any).__dkAccueilPret) lancer(); }, 4000); };
+    if (document.readyState === 'complete') plusTardSiAilleurs(); else window.addEventListener('load', plusTardSiAilleurs, { once: true });
+    return () => { fini = true; clearTimeout(t); clearTimeout(secours); window.removeEventListener(EVT_ACCUEIL_PRET, lancer); window.removeEventListener('load', plusTardSiAilleurs); };
   }, [sb]);
 
-  const plusTard = useCallback(() => { try { localStorage.setItem(CLE, jour()); } catch { /* rien */ } setEtape(null); }, []);
-  const termine = useCallback(() => { try { localStorage.removeItem(CLE); } catch { /* rien */ } setEtape(null); }, []);
+  const plusTard = useCallback(() => {
+    try { localStorage.setItem(CLE, jour()); localStorage.setItem(CLE_N, String((Number(localStorage.getItem(CLE_N) || 0) || 0) + 1)); } catch { /* rien */ }
+    setEtape(null);
+  }, []);
+  const termine = useCallback(() => { try { localStorage.removeItem(CLE); localStorage.removeItem(CLE_N); } catch { /* rien */ } setEtape(null); }, []);
 
   // Feuille accessible : le focus va sur le titre, Échap = « Plus tard », le fond ne défile pas
   const ouverte = !!etape;

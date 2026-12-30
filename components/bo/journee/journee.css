@@ -89,3 +89,6 @@
 .bo-j-alerte-tete span { flex: 1; display: grid; gap: 2px; }
 .bo-j-alerte-tete small { color: var(--encre-2); font-size: var(--t-meta); }
 .bo-j-alerte-tete:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }
+/* Nouveaux arrivants en une seule ligne (conseil produit 30/12), dans un encart comme « Pour la maison ». */
+.bo-j-arrivees > .bo-j-replie { background: var(--blanc); border-radius: 20px; box-shadow: var(--ombre-1); padding: 8px 20px; }
+.bo-j-arrivees #bo-j-arrivees-liste { margin-top: 12px; display: grid; gap: 10px; }

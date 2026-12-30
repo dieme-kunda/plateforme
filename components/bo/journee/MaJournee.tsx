@@ -336,16 +336,28 @@ function useATrier(actif: boolean) {
   return n;
 }
 
+/** Conseil produit (30/12) : les nouveaux arrivants tiennent en UNE ligne (« 199 nouveaux arrivants : faire un coucou »), placée après
+ *  les demandes et les urgences ; un toucher ouvre la liste, où le coucou reste disponible pour chacun (20 par 20). */
 function Arrivees({ liste, coucou, ecrire }: { liste: Arrivee[]; coucou: (a: Arrivee) => Promise<string | void>; ecrire: (a: Arrivee) => void }) {
-  const [tout, setTout] = useState(false);
-  const montres = tout ? liste : liste.slice(0, 3);
+  const [ouvert, setOuvert] = useState(false);
+  const [n, setN] = useState(20);
+  const aSaluer = liste.filter((a) => !a.coucou_fait).length;
+  const montres = liste.slice(0, n);
   return (
-    <section className="bo-j-groupe" aria-labelledby="bo-j-arrivees" id="arrivees">
-      <h2 id="bo-j-arrivees" className="bo-j-groupe-t">Ils ont rejoint la maison <span className="bo-j-compte vert">{liste.length}</span><small>ces deux semaines</small></h2>
-      <div className="bo-j-cartes">
-        {montres.map((a) => <CarteArrivee key={a.profil_id} arrivee={a} coucou={coucou} message={ecrire} />)}
-      </div>
-      {liste.length > 3 && <button type="button" className="bo-lien" aria-expanded={tout} onClick={() => setTout((t) => !t)}>{tout ? 'Voir moins' : `Voir les ${liste.length} nouvelles personnes`}</button>}
+    <section className="bo-j-groupe bo-j-arrivees" aria-labelledby="bo-j-arrivees" id="arrivees">
+      <h2 id="bo-j-arrivees" className="bo-sr">Ils ont rejoint la maison</h2>
+      <button type="button" className="bo-j-replie" aria-expanded={ouvert} aria-controls="bo-j-arrivees-liste" onClick={() => setOuvert((o) => !o)}>
+        <Icone n="groupe" /><span className="txt">{liste.length} nouve{liste.length > 1 ? 'aux arrivants' : 'l arrivant'}{aSaluer ? ' : faire un coucou' : ''}
+          <small>{aSaluer ? `${aSaluer} à saluer, ces deux semaines` : 'Tout le monde a reçu un coucou, ces deux semaines'}</small></span>
+        <span className="bo-j-compte vert">{liste.length}</span><Icone n="chevron" className="chev" />
+      </button>
+      {ouvert && (
+        <div id="bo-j-arrivees-liste">
+          <div className="bo-j-cartes">
+            {montres.map((a) => <CarteArrivee key={a.profil_id} arrivee={a} coucou={coucou} message={ecrire} />)}
+          </div>
+          {liste.length > n && <button type="button" className="bo-lien" onClick={() => setN((x) => x + 20)}>Voir 20 de plus ({liste.length - n} restant{liste.length - n > 1 ? 's' : ''})</button>}
+        </div>)}
     </section>
   );
 }

@@ -23,6 +23,7 @@ import { confirmer } from '@/components/Confirmer';
 import { messageErreur } from '@/components/famille/commun';
 import { type Aller, initialesDe, Picto, type R, teinteDe } from './base';
 import { BandeauCarte } from './Paiements';
+import EcrireAProche from './EcrireAProche';
 import BoutonCarte from '@/components/carte/BoutonCarte';
 import { bucketDe, presenceLisible, type Presence, useAccuses, useEcrit, usePresences, useReglagesMessagerie, uuid, type EtatCoche } from './messagerie';
 import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur, type VocalPret } from './Vocal';
@@ -187,8 +188,11 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
   const q = recherche.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const tous = liste ?? [];
   const cherches = tous.filter((c) => !q || c.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
-  // Premier affichage : « Personnes », ou le premier filtre qui contient quelque chose ; ensuite, le dernier choix (appareil)
-  const filtre: FiltreConv = filtreChoisi ?? (FILTRES_CONV.find(([k]) => k !== 'tout' && tous.some((c) => dansFiltre(c, k)))?.[0] ?? 'tout');
+  // Premier affichage : « Tout » (conseil produit 30/12 : un nouveau ne tombe plus sur « Pôles » ou un filtre vide) ; ensuite, le dernier choix (appareil)
+  const filtre: FiltreConv = filtreChoisi ?? 'tout';
+  // Aucune conversation avec une personne : on propose d'écrire à son foyer ou de retrouver un cousin (les deux écrans existent).
+  const sansPersonne = liste !== null && !q && !tous.some((c) => c.section === 'prive') && (filtre === 'tout' || filtre === 'prive');
+  const inviter = valide && <EcrireAProche aller={aller} />;
   // Annonces épinglées en tête de « Pôles » seulement ; ailleurs, l'ordre du dernier message (ordre de la base)
   const ranges = filtre === 'pole' ? [...cherches.filter((c) => c.section === 'annonces'), ...cherches.filter((c) => c.section !== 'annonces')] : cherches;
   // Vague 6 (P79-6) : une conversation ouverte par « Écrire » mais restée vide n'est pas montrée dans la liste
@@ -258,7 +262,7 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
               </li>);
           })}
         </ul>
-      ) : filtre !== 'tout' || q ? (
+      ) : sansPersonne && inviter ? null : filtre !== 'tout' || q ? (
         <div className="vide"><h3>{filtre === 'non_lus' && !q ? 'Tout est lu' : 'Aucune conversation ici'}</h3>
           <p>{q ? `Personne ne correspond à « ${recherche.trim()} ».` : filtre === 'non_lus' ? 'Vous avez lu tous vos messages.' : `Aucune conversation dans « ${libFiltre} ».`}</p>
           <button type="button" className="btn o" onClick={() => { setFiltre('tout'); setRecherche(''); }}>{q ? `Retirer « ${recherche.trim()} »` : 'Voir toutes les conversations'}</button></div>
@@ -268,6 +272,7 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
           <p>Retrouvez quelqu’un de la famille dans le répertoire et touchez « Écrire ».</p>
           {valide && <button type="button" className="btn" onClick={() => aller('repertoire')}>Ouvrir le répertoire</button>}</div>
       )}
+      {sansPersonne && inviter}
     </div>
   );
 }
