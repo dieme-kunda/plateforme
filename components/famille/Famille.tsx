@@ -12,7 +12,7 @@ import { teinteDe } from '@/components/espace/base';
    mais qui est de ma famille proche s'ouvre dans FicheProche (completer_proche), jamais dans l'ancien formulaire. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ChercherProche, Champ, Fiche, FichePersonne, type Proche, Personne, PICTOS, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
+  ChercherProche, Champ, Fiche, FichePersonne, type Proche, Personne, PICTOS, libParent, phraseDemande, placerParents, QUALITES_COUPLE, QUALITES_ENFANT, RELATIONS_DEMANDE, RolePersonne, TEXTE_PROCHES, Tuiles,
   datesTexte, estMineurDate, initiales, libActivite, manquesPersonne, messageErreur, neeTexte, nomComplet, sbClient,
   decedeTexte,
 } from './commun';
@@ -40,6 +40,7 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
   const [feuille, setFeuille] = useState<FeuilleFamille>(null);
   // Les enfants de mon conjoint (même nés d'une autre union) : nos enfants (retours du président, 28/12)
   const [duConjoint, setDuConjoint] = useState<Personne[]>([]);
+  const [questionParent, setQuestionParent] = useState<null | '?'>(null);
   const VIDE = { ouvert: false, numero: '', cible: null as Proche | null, relation: '', message: '' };
   const [demande, setDemande] = useState(VIDE);
   const [errDemande, setErrDemande] = useState<Record<string, string>>({});
@@ -59,7 +60,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
   useEffect(() => {
     if (!fiche || !aOuvrir || dejaOuvert.current || estMineurDate(profil?.date_naissance)) return;
     dejaOuvert.current = true;
-    const parent = (sx: 'M' | 'F') => fiche.parents.find((x) => x.sexe === sx);
+    const pl = placerParents(fiche.parents);
+    const parent = (sx: 'M' | 'F') => (sx === 'M' ? pl.pere : pl.mere);
     type Z = 'foyer' | 'racines' | 'fratrie';
     const trouve: [Personne, RolePersonne, Z][] = [
       ...fiche.parents.map((x) => [x, x.sexe === 'F' ? 'mere' : 'pere', 'racines'] as [Personne, RolePersonne, 'racines']),
@@ -71,11 +73,15 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
     if (t) { setEditeur({ zone: t[2], role: t[1], initial: t[0] }); return; }
     if (aOuvrir === 'pere' || aOuvrir === 'mere') {
       const x = parent(aOuvrir === 'pere' ? 'M' : 'F');
-      setEditeur({ zone: 'racines', role: aOuvrir, initial: x ?? null });
+      // Vague 5 : un seul formulaire pour AJOUTER un parent (« Ajouter un proche ») ; l'ancien ne sert plus qu'à modifier
+      if (x) setEditeur({ zone: 'racines', role: aOuvrir, initial: x });
+      else if (!pl.complet) setFeuille({ t: 'ajout', lien: aOuvrir });
     } else if (aOuvrir === 'conjoint' || aOuvrir === 'enfant') setEditeur({ zone: 'foyer', role: aOuvrir });
   }, [fiche, aOuvrir, profil?.date_naissance]);
   useEffect(() => { if (editeur) setTimeout(() => zoneEditeur.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }, [editeur]);
 
+  // Vérification M5 : la réponse « Famara est mon père » est enregistrée (si la fiche est tenue par la famille ; un membre répond lui-même)
+  const preciser = (x: Personne, sx: 'F' | 'M') => { if (!x.est_membre) sb.rpc('preciser_sexe', { p_personne: x.id, p_sexe: sx }).then(() => charger(), () => {}); };
   const ouvrir = (e: Editeur) => { setMsg(null); setARetirer(null); setEditeur(e); };
   const fini = async (texte: string) => { setEditeur(null); setMsg({ t: texte, ok: true }); await charger(); };
   const action = async (fn: () => PromiseLike<{ error: any }>, ok: string): Promise<boolean> => {
@@ -124,8 +130,11 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
   if (errChargement) return <div className="panneau"><p className="erreur" role="alert">{errChargement}</p><button className="btn o sm" onClick={charger}>Réessayer</button></div>;
   if (!fiche) return <p className="muted" aria-live="polite">Chargement de votre famille…</p>;
 
-  const pere = fiche.parents.find((p) => p.sexe === 'M');
-  const mere = fiche.parents.find((p) => p.sexe === 'F');
+  // Vague 5 (P17-2, P13-1) : les parents par les liens ; un parent sans sexe renseigné est « Mon parent »
+  const pl = placerParents(fiche.parents);
+  const { pere, mere } = pl;
+  const unions = fiche.conjoints.filter((c) => c.qualite !== 'separes' && c.qualite !== 'divorces');
+  const passees = fiche.conjoints.filter((c) => c.qualite === 'separes' || c.qualite === 'divorces');
   const auFoyer = new Set((fiche.foyer?.membres ?? []).map((m) => m.id));
   const recues = fiche.rattachements.recues.filter((r) => r.statut === 'en_attente');
   const envoyees = fiche.rattachements.envoyees.slice(0, 8);
@@ -137,7 +146,7 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
   const editeurDe = (zone: string) => editeur && editeur.zone === zone ? (
     <div ref={zoneEditeur}>
       <FichePersonne key={`${editeur.role}-${editeur.initial?.id ?? 'n'}-${editeur.pour ?? ''}`} role={editeur.role} initial={editeur.initial} pour={editeur.pour} titre={editeur.titre}
-        conjoints={fiche.conjoints.filter((c) => c.niveau !== 'masque')} aPere={!!pere} aMere={!!mere} nomDefaut={monNom}
+        conjoints={fiche.conjoints.filter((c) => c.niveau !== 'masque')} aPere={!!pere || pl.neutres.length > 0} aMere={!!mere || pl.neutres.length > 0} nomDefaut={monNom}
         prefill={editeur.prefill} onAnnuler={() => setEditeur(null)}
         onFini={(_, note) => fini(note ?? (editeur.initial ? 'Fiche mise à jour.' : 'C’est enregistré : la famille s’agrandit.'))} />
     </div>) : null;
@@ -220,6 +229,17 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
     );
   };
 
+  const extraConjoint = (c: Personne) => (<>
+              {!mineur && c.lien_id && !c.decede && (
+                <label className="champ fa-situation"><span>Situation du couple</span>
+                  <select className="input" value={c.qualite ?? 'mariage'} disabled={occupe}
+                    onChange={(e) => action(() => sb.rpc('modifier_lien', { p_lien: c.lien_id, p_qualite: e.target.value }), 'Situation du couple mise à jour.')}>
+                    {Object.entries(QUALITES_COUPLE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
+                  </select></label>)}
+              {!mineur && auFoyer.has(c.id) && !c.decede && !quitter && (
+                <button className="lien fa-lien-discret" onClick={() => setQuitter({ enfants: fiche.enfants.filter((e) => parentDe(e.id) && auFoyer.has(e.id) && !e.decede).map((e) => e.id), qualite: 'separes' })}>Je quitte ce foyer</button>)}
+            </>);
+
   // Le lien « alliance » (enfant de mon conjoint) n'est jamais affiché : décision du président.
   // Retours du 28/12 : l'enfant de mon conjoint est « notre enfant » (mot réservé à la famille, jamais montré aux autres membres)
   const libEnfant = (e: Personne) => `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'}${e.qualite === 'alliance' ? ' · notre enfant' : e.qualite && e.qualite !== 'naissance' && QUALITES_ENFANT[e.qualite] ? ` · ${QUALITES_ENFANT[e.qualite].toLowerCase()}` : ''}`;
@@ -234,7 +254,7 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
       {!mineur && (
         <button type="button" className="pr-ajout-principal" onClick={() => setFeuille({ t: 'ajout' })}>
           <span className="rond" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
-          <span><b>Ajouter un proche</b><small>Un frère, une sœur, un neveu, un grand-parent… même s’il ne s’inscrira jamais. Le fromager de la famille sera complet.</small></span>
+          <span><b>Ajouter un proche</b><small>Un parent, un grand-parent, un oncle, une tante, un cousin, un frère, une sœur, un neveu… même s’il ne s’inscrira jamais. Le fromager de la famille sera complet.</small></span>
         </button>)}
 
       {/* ---------- Demandes de rattachement ---------- */}
@@ -243,7 +263,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
           <header><div><h2 id="fa-t-ratt">Demandes de rattachement</h2><p>Un lien entre deux membres n’existe qu’une fois confirmé par les deux.</p></div></header>
           {recues.map((r) => (
             <div className="fa-demande" key={r.id}>
-              <p><b>{r.de}</b> dit être {INVERSE[r.relation] ?? 'de votre famille'}.</p>
+              <p><b>{phraseDemande(r).titre}</b></p>
+              <p className="small">{phraseDemande(r).explication}</p>
               {r.message && <p className="small">« {r.message} »</p>}
               <div className="fa-boutons fa-actions">
                 <button className="btn sm" disabled={occupe} onClick={() => confirmerRattachement(r.id, r.de)}>Confirmer</button>
@@ -272,19 +293,9 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
         <header><div><h2 id="fa-t-foyer">Mon foyer</h2></div></header>
         <div className="fa-liste">
           {moi && carte({ p: moi, role: 'Moi', moiMeme: true, zone: 'foyer' })}
-          {fiche.conjoints.map((c) => carte({ p: c, zone: 'foyer', roleFiche: 'conjoint',
+          {unions.map((c) => carte({ p: c, zone: 'foyer', roleFiche: 'conjoint',
             role: `${c.sexe === 'F' ? 'Conjointe' : 'Conjoint'}${c.qualite ? ` · ${QUALITES_COUPLE[c.qualite]?.toLowerCase()}` : ''}`,
-            extra: <>
-              {c.origine ? <span className="fa-detail">Origine : {c.origine === 'joola' ? 'joola' : c.origine_precision || 'autre'} (visible du foyer seulement)</span> : null}
-              {!mineur && c.lien_id && !c.decede && (
-                <label className="champ fa-situation"><span>Situation du couple</span>
-                  <select className="input" value={c.qualite ?? 'mariage'} disabled={occupe}
-                    onChange={(e) => action(() => sb.rpc('modifier_lien', { p_lien: c.lien_id, p_qualite: e.target.value }), 'Situation du couple mise à jour.')}>
-                    {Object.entries(QUALITES_COUPLE).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-                  </select></label>)}
-              {!mineur && auFoyer.has(c.id) && !c.decede && !quitter && (
-                <button className="lien fa-lien-discret" onClick={() => setQuitter({ enfants: fiche.enfants.filter((e) => parentDe(e.id) && auFoyer.has(e.id) && !e.decede).map((e) => e.id), qualite: 'separes' })}>Je quitte ce foyer</button>)}
-            </> }))}
+            extra: extraConjoint(c) }))}
           {quitter && (
             <div className="fa-confirmer" role="group" aria-label="Quitter ce foyer">
               <p><b>Je quitte ce foyer.</b> Vous créez votre propre foyer. Les enfants que vous emmenez restent aussi visibles de l’autre parent : chacun continue de les voir et de les inscrire.</p>
@@ -304,7 +315,10 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
             </div>)}
           {fiche.enfants.map((e) => carte({ p: e, zone: 'foyer', roleFiche: 'enfant', role: libEnfant(e),
             extra: auFoyer.has(e.id) && !e.decede ? <span className="fa-detail">Vit au foyer{e.mineur ? ' · couvert par ma carte' : ''}</span> : null }))}
-          {duConjoint.filter((e) => !fiche.enfants.some((x) => x.id === e.id)).map((e) => carte({ p: e, zone: 'foyer', role: `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'} · notre enfant` }))}
+          {/* Vague 5 (P17-1) : l'enfant d'une coépouse n'est pas le mien : « Enfant de Famara et Diarra » ; l'enfant de mon conjoint
+              né d'une union passée reste « notre enfant » (décision du 28/12) */}
+          {duConjoint.filter((e) => !fiche.enfants.some((x) => x.id === e.id)).map((e) => carte({ p: e, zone: 'foyer',
+            role: e.coepouse ? `Enfant de ${[e.parent_prenom, e.autre_parent_prenom].filter(Boolean).join(' et ')}` : `${e.sexe === 'F' ? 'Fille' : e.sexe === 'M' ? 'Fils' : 'Enfant'} · notre enfant` }))}
           {!mineur && <>
             <button className="fa-ajout" onClick={() => ouvrir({ zone: 'foyer', role: 'conjoint' })}>{PICTOS.anneaux}Ajouter mon conjoint</button>
             <button className="fa-ajout" onClick={() => ouvrir({ zone: 'foyer', role: 'enfant' })}>{PICTOS.plus}Ajouter un enfant</button>
@@ -313,27 +327,53 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
         {editeurDe('foyer')}
       </section>
 
+      {/* Vague 5 (P13-2) : une union passée (séparés, divorcés) n'est pas dans « Mon foyer » */}
+      {passees.length > 0 && (
+        <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-unions">
+          <header><div><h2 id="fa-t-unions">Autres unions</h2><p>Les unions passées restent dans le fromager, hors de votre foyer. Vos enfants communs restent reliés à vous deux.</p></div></header>
+          <div className="fa-liste">
+            {passees.map((c) => carte({ p: c, zone: 'foyer', roleFiche: 'conjoint',
+              role: `${c.sexe === 'F' ? 'Ancienne conjointe' : 'Ancien conjoint'} · ${QUALITES_COUPLE[c.qualite ?? '']?.toLowerCase() ?? 'union passée'}`,
+              extra: extraConjoint(c) }))}
+          </div>
+        </section>)}
+
       {/* ---------- Mes racines ---------- */}
       <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-racines">
         <header><div><h2 id="fa-t-racines">Mes racines</h2></div></header>
         <div className="fa-liste">
-          {([['pere', pere, 'Mon père'], ['mere', mere, 'Ma mère']] as const).map(([r, p, lib]) => p ? (
-            carte({ p, zone: 'racines', roleFiche: r, role: lib,
+          {/* tous les parents (naissance, adoption, tutelle…) ; « Mon parent » si le sexe n'est pas renseigné */}
+          {fiche.parents.map((p) => { const r: 'pere' | 'mere' = p.sexe === 'F' ? 'mere' : 'pere'; const nat = !p.qualite || p.qualite === 'naissance'; return (
+            carte({ p, zone: 'racines', roleFiche: r, role: libParent(p),
               extra: <>
-                {r === 'mere' && !p.nom && p.niveau !== 'masque' && <span className="fa-detail">Ajoutez son nom de jeune fille : c’est lui qui dit votre côté mère (« Assempoul »).</span>}
+                {nat && r === 'mere' && !p.nom && p.niveau !== 'masque' && <span className="fa-detail">Ajoutez son nom de jeune fille : c’est lui qui dit votre côté mère (« Assempoul »).</span>}
                 {p.annee_arrivee_france ? <span className="fa-detail">Arrivé{r === 'mere' ? 'e' : ''} en France en {p.annee_arrivee_france}</span> : null}
                 {fiche.grands_parents.filter((g) => g.enfant_id === p.id).length > 0 && (
                   <span className="fa-detail">Ses parents : {fiche.grands_parents.filter((g) => g.enfant_id === p.id).map((g) => g.niveau === 'masque' ? 'fiche privée' : `${nomComplet(g)}${g.decede ? ` (${decedeTexte(g)})` : ''}`).join(', ')}</span>)}
-                {!mineur && p.modifiable !== false && !p.est_membre && fiche.grands_parents.filter((g) => g.enfant_id === p.id).length < 2 && (
+                {nat && !mineur && p.modifiable !== false && !p.est_membre && fiche.grands_parents.filter((g) => g.enfant_id === p.id).length < 2 && (
                   <button className="lien" style={{ justifySelf: 'start' }} onClick={() => {
                     const gp = fiche.grands_parents.filter((g) => g.enfant_id === p.id);
-                    const role: RolePersonne = gp.some((g) => g.sexe === 'M') ? 'mere' : 'pere';
-                    ouvrir({ zone: 'racines', role, pour: p.id, titre: `${role === 'pere' ? 'Le père' : 'La mère'} de ${p.prenom ?? (r === 'pere' ? 'mon père' : 'ma mère')}` });
+                    const role: LienProche = gp.some((g) => g.sexe === 'M') ? 'mere' : 'pere';
+                    setFeuille({ t: 'ajout', depuis: p.id, nom: p.prenom ?? '', lien: role });
                   }}>+ Ajouter ses parents (mes grands-parents)</button>)}
               </> })
-          ) : !mineur ? (
-            <button key={r} className="fa-ajout" onClick={() => ouvrir({ zone: 'racines', role: r })}>{PICTOS.racines}Ajouter {r === 'pere' ? 'mon père' : 'ma mère'}</button>
-          ) : null)}
+          ); })}
+          {/* Vague 5 (P17-2, P13-1) : on ne propose pas un 2e père à côté d'un parent sans sexe ; on lui demande qui c'est */}
+          {!mineur && !pl.complet && (pl.neutres.length === 1 && !pere && !mere
+            ? (questionParent === null
+              ? <button className="fa-ajout" onClick={() => setQuestionParent('?')}>{PICTOS.racines}Ajouter mon autre parent</button>
+              : <div className="fa-confirmer" role="group" aria-label="Votre autre parent">
+                  <p>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est déjà relié à vous comme parent. Est-ce votre père ou votre mère ?` : 'Votre parent déjà relié est-il votre père ou votre mère ?'} Nous ouvrons ensuite la fiche de l’autre parent.</p>
+                  <div className="fa-boutons">
+                    <button className="btn o sm" onClick={() => { setQuestionParent(null); preciser(pl.neutres[0], 'M'); setFeuille({ t: 'ajout', lien: 'mere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est mon père` : 'C’est mon père'}</button>
+                    <button className="btn o sm" onClick={() => { setQuestionParent(null); preciser(pl.neutres[0], 'F'); setFeuille({ t: 'ajout', lien: 'pere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est ma mère` : 'C’est ma mère'}</button>
+                    <button className="lien" onClick={() => setQuestionParent(null)}>Annuler</button>
+                  </div>
+                </div>)
+            : <>
+              {pl.peutAjouterPere && !pl.neutres.length && <button className="fa-ajout" onClick={() => setFeuille({ t: 'ajout', lien: 'pere' })}>{PICTOS.racines}Ajouter mon père</button>}
+              {pl.peutAjouterMere && !pl.neutres.length && <button className="fa-ajout" onClick={() => setFeuille({ t: 'ajout', lien: 'mere' })}>{PICTOS.racines}Ajouter ma mère</button>}
+            </>)}
         </div>
         {editeurDe('racines')}
         <p className="fa-note">{PICTOS.lettre}<span>{TEXTE_PROCHES}</span></p>
@@ -341,11 +381,13 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
 
       {/* ---------- Frères et sœurs ---------- */}
       <section className="fa-section" style={{ padding: 0 }} aria-labelledby="fa-t-fratrie">
-        <header><div><h2 id="fa-t-fratrie">Mes frères et sœurs</h2>{!(pere || mere) && <p>Renseignez d’abord votre père ou votre mère.</p>}</div></header>
+        <header><div><h2 id="fa-t-fratrie">Mes frères et sœurs</h2>{!pl.aUnParent && <p>Renseignez d’abord votre père ou votre mère.</p>}</div></header>
         <div className="fa-liste">
           {fiche.fratrie.map((s) => carte({ p: s, zone: 'fratrie', roleFiche: 'fratrie',
-            role: `${s.sexe === 'F' ? (s.demi ? 'Demi-sœur' : 'Sœur') : s.sexe === 'M' ? (s.demi ? 'Demi-frère' : 'Frère') : s.demi ? 'Demi-frère ou demi-sœur' : 'Frère ou sœur'}` }))}
-          {!mineur && (pere || mere) && <button className="fa-ajout" onClick={() => ouvrir({ zone: 'fratrie', role: 'fratrie' })}>{PICTOS.plus}Ajouter un frère ou une sœur</button>}
+            role: `${s.sexe === 'F' ? (s.demi ? 'Demi-sœur' : 'Sœur') : s.sexe === 'M' ? (s.demi ? 'Demi-frère' : 'Frère') : s.demi ? 'Demi-frère ou demi-sœur' : 'Frère ou sœur'}${s.demi && s.par ? ` (par ${s.par})` : ''}` }))}
+          {!mineur && pl.aUnParent && <button className="fa-ajout" onClick={() => pl.neutres.length
+            // parent sans sexe : la feuille « Ajouter un proche » nomme les parents (« Famara »), sans « même père / même mère »
+            ? setFeuille({ t: 'ajout' }) : ouvrir({ zone: 'fratrie', role: 'fratrie' })}>{PICTOS.plus}Ajouter un frère ou une sœur</button>}
         </div>
         {editeurDe('fratrie')}
       </section>
@@ -372,10 +414,10 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
                     : r === 'enfant' ? { zone: 'foyer', role: 'enfant', prefill }
                     : r === 'frere_soeur' && (pere || mere) ? { zone: 'fratrie', role: 'fratrie', prefill }
                     : { zone: 'racines', role: !pere ? 'pere' : !mere ? 'mere' : 'pere', prefill };
-                  if (r === 'parent' && pere && mere) { setErrDemande((x) => ({ ...x, numero: 'Votre père et votre mère sont déjà dans vos racines : modifiez leur fiche dans « Mes racines ».' })); return; }
+                  if (r === 'parent' && pl.complet) { setErrDemande((x) => ({ ...x, numero: 'Votre père et votre mère sont déjà dans vos racines : modifiez leur fiche dans « Mes racines ».' })); return; }
                   setDemande(VIDE); setErrDemande({}); ouvrir(e);
                 }} />
-              <Champ label="Un mot pour elle" facultatif>
+              <Champ label={`Un mot pour ${demande.cible ? 'cette personne' : 'accompagner la demande'}`} facultatif>
                 <textarea className="input" maxLength={300} value={demande.message} onChange={(e) => setDemande({ ...demande, message: e.target.value })} placeholder="Par exemple : « C’est Awa, ta fille aînée »" />
               </Champ>
               <div className="fa-actions">

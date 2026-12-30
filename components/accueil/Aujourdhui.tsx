@@ -18,7 +18,7 @@ import { type Aller, auj, lireMesDemandes, Picto, type R, URGENCE, URGENCE_TEL }
 import { usePolesCouleurs, nomCourt } from '@/components/activites/commun';
 import Arrivees from '@/components/espace/Arrivees';
 import { toast } from '@/components/Toast';
-import { estMineurDate } from '@/components/famille/commun';
+import { estMineurDate, phraseDemande, type Rattachement } from '@/components/famille/commun';
 import { BoutonFeliciter, PileAvatars, Vignette, geste, heure, jourCourt, jourMois, jourSemaine, listeMots, ouvrirLien, useFil, useLarge } from './commun';
 
 type Props = { p: R; aller: Aller; installEvt: any; ouvrirActivite: (slug: string) => void; arrivees?: boolean };
@@ -40,6 +40,25 @@ function useActions(p: R, aller: Aller, installEvt: any) {
   const [quiAgit, setQuiAgit] = useState<Record<string, QuiAgit>>({});
   const [notif, setNotif] = useState<EtatNotif | null>(null);
   const [install, setInstall] = useState<'?' | 'oui' | 'non'>('?');
+  // Vague 5 (P27-1) : une demande de rattachement en attente est « à vous de jouer » ; « Présenter ma famille » seulement si le fromager est vide
+  const [demandesRatt, setDemandesRatt] = useState<Rattachement[]>([]);
+  const [familleVide, setFamilleVide] = useState<boolean | null>(null);
+  // Décision du président (30/12) : « Homme » ou « Femme ». Une fiche sans sexe est demandée une fois : à la personne, ou à qui l'a créée
+  const [maPersonne, setMaPersonne] = useState<string | null>(null);
+  const [sexes, setSexes] = useState<{ moi: boolean; proches: { id: string; prenom: string | null; nom: string | null }[] }>({ moi: false, proches: [] });
+  const lireRatt = () => sb.rpc('mes_rattachements').then(({ data }) =>
+    setDemandesRatt((((data as R)?.recues ?? []) as Rattachement[]).filter((r) => r.statut === 'en_attente')), () => {});
+  useEffect(() => {
+    lireRatt();
+    sb.rpc('sexes_a_completer').then(({ data, error }) => { if (!error && data) setSexes(data as typeof sexes); }, () => {});
+    sb.rpc('ma_personne').then(async ({ data: pid }) => {
+      if (typeof pid !== 'string') return setFamilleVide(true);
+      setMaPersonne(pid);
+      const { count } = await sb.from('liens').select('id', { count: 'exact', head: true }).or(`de_id.eq.${pid},vers_id.eq.${pid}`);
+      setFamilleVide(!count);
+    }, () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sb]);
   useEffect(() => {
     sb.rpc('mes_proches_suivis').then(({ data }) => setRapports(((data as R[]) ?? []).filter((x) => x.nouveaux > 0)), () => {});
     Promise.all([sb.rpc('mon_profil_accompagnateur'), sb.rpc('sorties_a_accompagner')]).then(([a, b]) =>
@@ -58,7 +77,7 @@ function useActions(p: R, aller: Aller, installEvt: any) {
 
   const valide = carteValable(p);
   const cotisant = ['cotisant', 'senior'].includes(p.formule);
-  const l: (ActionPerso & { f: () => void })[] = [];
+  const l: (ActionPerso & { f: () => void; f2?: () => void })[] = [];
   // P59-1 : un seul état, nommé pareil partout (« Carte expirée le JJ/MM/AAAA » + « Renouveler ma carte · 30 € »)
   const ec = etatCarte(p);
   if (!valide) l.push(ec.etat === 'expiree'
@@ -83,7 +102,32 @@ function useActions(p: R, aller: Aller, installEvt: any) {
   // P59-2 : seulement à un nouveau membre qui n'a jamais eu de carte (un ancien membre n'est jamais renvoyé dans l'inscription)
   if (!p.formule_souhaitee && !valide && ec.etat === 'jamais' && !p.carte_valide_jusquau) l.push({ cle: 'participation', titre: 'Choisir ma participation', texte: 'Carte seule, cotisation ou senior, en deux touchers.', bouton: 'Choisir', priorite: 5, f: () => { location.href = '/bienvenue?etape=participation'; } });
   if (!p.fiche_complete) l.push({ cle: 'fiche', titre: 'Terminer ma fiche', texte: 'Tout ce que vous avez rempli est gardé.', bouton: 'Reprendre', priorite: 6, f: () => { location.href = '/bienvenue'; } });
-  l.push({ cle: 'famille', titre: 'Présenter ma famille', texte: 'Votre fromager commence ici.', bouton: 'Commencer', priorite: 7, f: () => aller('famille') });
+  demandesRatt.slice(0, 2).forEach((r) => {
+    const ph = phraseDemande(r);
+    const repondre = async (oui: boolean) => {
+      if (!oui && !window.confirm(`Refuser la demande de ${r.prenom || r.de || 'ce membre'} ? Vos fiches ne seront pas reliées.`)) return;
+      const { error } = await sb.rpc('repondre_rattachement', { p_demande: r.id, p_accepte: oui });
+      if (error) { toast(error.message || 'La réponse n’a pas pu partir. Réessayez.', { type: 'err' }); return; }
+      toast(oui ? 'Lien confirmé. Vos fiches sont maintenant reliées.' : 'Demande refusée. Rien n’a changé.');
+      setDemandesRatt((x) => x.filter((y) => y.id !== r.id));
+    };
+    l.push({ cle: `ratt-${r.id}`, lab: 'À vous de jouer', titre: `${r.prenom || r.de || 'Un membre'} attend votre confirmation`,
+      texte: `${ph.titre} ${ph.explication}`, bouton: 'Confirmer', bouton2: 'Refuser', priorite: 2, icone: 'fromager',
+      f: () => repondre(true), f2: () => repondre(false) });
+  });
+  const preciser = async (id: string, sx: 'F' | 'M', moi: boolean) => {
+    const { error } = await sb.rpc('preciser_sexe', { p_personne: id, p_sexe: sx });
+    if (error) { toast(error.message || 'Réessayez dans un instant.', { type: 'err' }); return; }
+    toast('Merci, c’est noté : le fromager affiche le bon mot.');
+    setSexes((x) => moi ? { ...x, moi: false } : { ...x, proches: x.proches.filter((y) => y.id !== id) });
+  };
+  if (sexes.moi && maPersonne) l.push({ cle: 'sexe-moi', lab: 'Une seule question', titre: 'Pour bien afficher votre famille : vous êtes…',
+    texte: 'C’est ce qui fait « père » ou « mère », « fils » ou « fille » dans le fromager.', bouton: 'Une femme', bouton2: 'Un homme', priorite: 2, icone: 'fromager',
+    f: () => preciser(maPersonne, 'F', true), f2: () => preciser(maPersonne, 'M', true) });
+  sexes.proches.slice(0, 3).forEach((x) => l.push({ cle: `sexe-${x.id}`, titre: `${x.prenom || 'Un proche'}${x.nom ? ` ${x.nom.toUpperCase()}` : ''} (fiche que vous avez ajoutée) : une femme ou un homme ?`,
+    texte: 'Pour que le fromager dise « sa fille » ou « son fils », « sa sœur » ou « son frère ».', bouton: 'Une femme', bouton2: 'Un homme', priorite: 4, icone: 'fromager',
+    f: () => preciser(x.id, 'F', false), f2: () => preciser(x.id, 'M', false) }));
+  if (familleVide) l.push({ cle: 'famille', titre: 'Présenter ma famille', texte: 'Votre fromager commence ici.', bouton: 'Commencer', priorite: 7, f: () => aller('famille') });
   if (notif === 'a_activer' || notif === 'installer_iphone') l.push({ cle: 'notifications', titre: 'Être prévenu sur ce téléphone', texte: 'Une réponse, un rendez-vous qui change.', bouton: notif === 'installer_iphone' ? 'Voir comment' : 'Activer', priorite: 7,
     f: notif === 'installer_iphone' ? () => aller('aide') : async () => {
       try { await activerNotifications(sb); setNotif('actives'); toast('Notifications activées sur ce téléphone.'); } catch (e: any) { toast(e?.message || 'Activation impossible pour l’instant.', { type: 'err' }); }
@@ -111,6 +155,7 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
   const couleur = (x: ElementFil) => poles.find((q) => q.id === x.pole)?.couleur;
   const nomPole = (id?: string | null) => { const q = poles.find((x) => x.id === id); return q ? nomCourt(q.nom).split(' & ')[0] : null; };
   const faire = (cle: string) => actions.find((x) => cleAction(x) === cle)?.f();
+  const faire2 = (cle: string) => actions.find((x) => cleAction(x) === cle)?.f2?.();
 
   // Les activités « pensées pour vous » vues sur l'accueil sont marquées vues (comme avant)
   useEffect(() => {
@@ -132,7 +177,7 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
 
   const blocUne = charge ? <div className="ac-une" aria-busy="true" style={{ minHeight: 160 }} /> : a.uneChose
     ? (a.uneChose.genre === 'element' ? <UneChoseElement x={a.uneChose.el} aller={aller} ouvrirActivite={ouvrirActivite} now={now} nomPole={nomPole} />
-      : <UneChoseAction a={a.uneChose.a} faire={() => faire(cleAction((a.uneChose as { a: ActionPerso }).a))} />) : null;
+      : <UneChoseAction a={a.uneChose.a} faire={() => faire(cleAction((a.uneChose as { a: ActionPerso }).a))} faire2={() => faire2(cleAction((a.uneChose as { a: ActionPerso }).a))} />) : null;
 
   const blocAussi = a.aussiPourVous.length > 0 && (
     <section className="ac-bloc" aria-labelledby="ac-t-aussi" style={{ marginTop: 22 }}>
@@ -143,6 +188,7 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
             {(() => { const [ic, ton] = ICONE_ACTION[v.a.cle] ?? [v.a.icone ?? 'horloge', '']; return <span className={`ac-ic ${ton}`} aria-hidden="true"><Picto n={ic} /></span>; })()}
             <span className="ac-txt"><b>{v.a.titre}</b>{v.a.texte && <small>{v.a.texte}</small>}</span>
             <button type="button" className="btn o sm" onClick={() => faire(cleAction(v.a))}>{v.a.bouton}<span className="sr"> : {v.a.titre}</span></button>
+            {v.a.bouton2 && <button type="button" className="lien" onClick={() => faire2(cleAction(v.a))}>{v.a.bouton2}<span className="sr"> : {v.a.titre}</span></button>}
           </li>
         ) : v.el.type === 'ressource' ? (
           <li key={v.el.cle} className="ac-rangee" data-cle={v.el.cle}>
@@ -297,13 +343,14 @@ function UneChoseElement({ x, aller, ouvrirActivite, now, nomPole }: { x: Elemen
   );
 }
 
-function UneChoseAction({ a, faire }: { a: ActionPerso; faire: () => void }) {
+function UneChoseAction({ a, faire, faire2 }: { a: ActionPerso; faire: () => void; faire2?: () => void }) {
   return (
     <section className="ac-une" aria-labelledby="ac-t-une" data-cle={`act:${a.cle}`}>
       <p className="lab">{a.lab ?? 'À vous de jouer'}</p>
       <h2 id="ac-t-une">{a.titre}</h2>
       {a.texte && <p>{a.texte}</p>}
-      <div className="actions"><button type="button" className="btn cr" onClick={faire}>{a.bouton}</button></div>
+      <div className="actions"><button type="button" className="btn cr" onClick={faire}>{a.bouton}</button>
+        {a.bouton2 && faire2 && <button type="button" className="btn o" onClick={faire2}>{a.bouton2}</button>}</div>
     </section>
   );
 }

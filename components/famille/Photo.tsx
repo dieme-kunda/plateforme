@@ -55,7 +55,7 @@ export function ChoixPhoto({ personneId, actuelle, mineur, quoi = 'ma photo', on
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState(''); const [ok, setOk] = useState('');
   if (!PHOTOS_ACTIVES) return null;
-  const choisir = () => { setErr(''); setOk(''); if (mineur && !accord) { setErr('Cochez d’abord la case sur l’accord des deux parents.'); return; } entree.current?.click(); };
+  const choisir = () => { setErr(''); setOk(''); if (mineur && !accord) { setErr('Cochez d’abord la case : en tant que parent, vous autorisez cette photo pour la famille.'); return; } entree.current?.click(); };
   const envoyer = async (f?: File | null) => {
     if (!f) return;
     setEnvoi(true); setErr(''); setOk('');
@@ -83,9 +83,10 @@ export function ChoixPhoto({ personneId, actuelle, mineur, quoi = 'ma photo', on
     <div className="photo-choix">
       {mineur && (
         <label className="coche"><input type="checkbox" checked={accord} onChange={(e) => setAccord(e.target.checked)} />
-          <span>L’autre parent est d’accord, et l’enfant est associé à ce choix selon son âge (loi du 19 février 2024). La photo d’un enfant n’est visible que de sa famille.</span></label>)}
+          {/* Décision du président (30/12, 15 h 59) : l'accord d'un seul parent suffit ; le texte dit la vérité */}
+          <span>En tant que parent, j’autorise la publication de cette photo pour la famille. La photo d’un enfant n’est visible que de sa famille ; vous pouvez la retirer à tout moment.</span></label>)}
       <div className="fa-boutons">
-        <button type="button" className="btn o sm" disabled={envoi} onClick={choisir}>{envoi ? 'Envoi…' : actuelle ? `Changer ${quoi}` : `Ajouter ${quoi}`}</button>
+        <button type="button" className="btn o sm" disabled={envoi} onClick={choisir}>{envoi ? 'Envoi…' : actuelle ? `Changer ${quoi.replace(/^une /, 'la ')}` : `Ajouter ${quoi}`}</button>
         {actuelle && <button type="button" className="lien" disabled={envoi} onClick={retirer}>Retirer la photo</button>}
       </div>
       <input ref={entree} type="file" accept="image/*" hidden onChange={(e) => envoyer(e.target.files?.[0])} />

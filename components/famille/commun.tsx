@@ -25,6 +25,8 @@ export type Personne = {
   mineur_declare?: boolean | null;
   niveau?: 'complet' | 'defunt' | 'membres' | 'mineur' | 'masque'; generation?: number; masque?: boolean;
   qualite?: string | null; lien_id?: string; demi?: boolean; role?: string; enfant_id?: string;
+  /** Fratrie (vague 5) : prénoms des parents en commun (« par Famara »). Enfants du conjoint : enfant d'une coépouse, autre parent. */
+  par?: string | null; coepouse?: boolean; parent_prenom?: string | null; autre_parent_prenom?: string | null;
   /* Famille V3 */
   nom_usage?: string | null; telephone?: string | null; email?: string | null; ville?: string | null;
   activite?: Activite | null; metier?: string | null; logement?: Logement | null;
@@ -66,7 +68,9 @@ export function manquesPersonne(p?: Personne | null): string[] {
   // famille_proches (28/12) : jamais de relance pour le téléphone ou l'e-mail d'un proche (seulement avec son accord)
   return m;
 }
-export type Rattachement = { id: string; de?: string; vers?: string; relation: string; message?: string | null; statut: string; le: string };
+export type Rattachement = { id: string; de?: string; vers?: string; relation: string; message?: string | null; statut: string; le: string;
+  /** Vague 5 (P27-2) : qui c'est — la fiche déjà dans mon fromager, nos enfants en commun, le sexe pour les accords. */
+  sexe?: 'F' | 'M' | null; prenom?: string | null; deja?: { id: string; prenom: string | null; ajoutee_le: string | null } | null; enfants_communs?: number };
 export type Fiche = {
   moi: Personne; parents: Personne[]; grands_parents: Personne[]; conjoints: Personne[];
   enfants: Personne[]; fratrie: Personne[];
@@ -75,6 +79,64 @@ export type Fiche = {
 };
 
 export const sbClient = () => createClient();
+
+/* ---------- Vague 5 (P17-2, P13-1) : père et mère par les liens de parenté, jamais par le sexe seul ----------
+   Un parent qui a répondu « Je préfère ne pas répondre » n'a pas de sexe : il reste « Mon parent », compte parmi les deux
+   parents de naissance, et ouvre la fratrie comme les autres. */
+const deNaissance = (p: Personne) => !p.qualite || p.qualite === 'naissance';
+export function placerParents(parents: Personne[] | null | undefined) {
+  const tous = (parents ?? []).filter(deNaissance);
+  const pere = tous.find((p) => p.sexe === 'M');
+  const mere = tous.find((p) => p.sexe === 'F');
+  const neutres = tous.filter((p) => p !== pere && p !== mere && p.sexe !== 'M' && p.sexe !== 'F');
+  const complet = tous.length >= 2;
+  return {
+    pere, mere, neutres, tous, complet,
+    /** Il reste une place de père (ou de mère) : moins de deux parents de naissance et aucun parent de ce sexe. */
+    peutAjouterPere: !complet && !pere, peutAjouterMere: !complet && !mere,
+    /** Au moins un parent relié, quel que soit son sexe : la fratrie et la demi-fratrie s'ouvrent. */
+    aUnParent: tous.length > 0 || (parents ?? []).length > 0,
+  };
+}
+export const libParent = (p: Personne, moi = true) => {
+  const base = p.sexe === 'M' ? (moi ? 'Mon père' : 'Son père') : p.sexe === 'F' ? (moi ? 'Ma mère' : 'Sa mère') : (moi ? 'Mon parent' : 'Son parent');
+  // Vérification B3 : le conjoint d'un parent (lien « alliance ») n'est jamais « Ma mère » ; adoption, tutelle, enfant confié : dit tel quel
+  switch (p.qualite) {
+    case 'alliance': return p.sexe === 'F' ? 'Belle-mère' : p.sexe === 'M' ? 'Beau-père' : 'Conjoint de mon parent';
+    case 'adoption': return p.sexe === 'F' ? `${base} adoptive` : p.sexe === 'M' ? `${base} adoptif` : `${base} adoptif`;
+    case 'tutelle': return p.sexe === 'F' ? (moi ? 'Ma tutrice' : 'Sa tutrice') : (moi ? 'Mon tuteur' : 'Son tuteur');
+    case 'confie': return moi ? `${base} (qui m’élève)` : `${base} (qui l’élève)`;
+    default: return base;
+  }
+};
+/** Accords : « né » / « née » / « né(e) » selon le sexe connu. */
+export const accord = (p: Partial<Personne> | null | undefined, m: string, f: string, n?: string) => (p?.sexe === 'F' ? f : p?.sexe === 'M' ? m : (n ?? m));
+/* ---------- Vague 5 (P02, P07, P27) : accords de genre, un seul endroit ----------
+   `g(sexe)` rend les mots accordés au sexe connu ; sexe inconnu : la forme neutre (« il ou elle » n'apparaît jamais). */
+export function g(sexe?: string | null, prenom?: string | null) {
+  const F = sexe === 'F', M = sexe === 'M';
+  const nom = prenom || 'cette personne';
+  return {
+    il: F ? 'elle' : M ? 'il' : nom, Il: F ? 'Elle' : M ? 'Il' : (prenom || 'Cette personne'),
+    lui: F ? 'elle' : M ? 'lui' : nom, le: F ? 'la' : M ? 'le' : '',
+    e: F ? 'e' : M ? '' : '(e)', ne: F ? 'née' : M ? 'né' : 'né(e)', decede: F ? 'décédée' : M ? 'décédé' : 'décédé(e)',
+    /** « S'il s'inscrit » / « Si elle s'inscrit » / « Si Awa s'inscrit » */
+    sIl: F ? 'si elle' : M ? 's’il' : `si ${nom}`, SIl: F ? 'Si elle' : M ? 'S’il' : `Si ${nom}`,
+  };
+}
+
+/* ---------- P43-3 : une correction de naissance qui fait passer les 18 ans n'est jamais silencieuse ---------- */
+const mineurPar = (date?: string | null, annee?: number | null) =>
+  date ? estMineurDate(date) : annee ? annee >= new Date().getFullYear() - 18 : null;
+/** Le texte de confirmation si la correction change la majorité (sinon null). La base prévient aussi le secrétariat et l'autre parent. */
+export function confirmationMajorite(prenom: string | null | undefined, avant: { date?: string | null; annee?: number | null }, apres: { date?: string | null; annee?: number | null }) {
+  const a = mineurPar(avant.date, avant.annee), b = mineurPar(apres.date || null, apres.annee ?? null);
+  if (a === null || b === null || a === b) return null;
+  const qui = prenom || 'Cette personne';
+  return b
+    ? `Avec cette date, ${qui} aura moins de 18 ans : sa fiche sera protégée comme celle d’un mineur. Le secrétariat et l’autre parent seront prévenus. Confirmer ?`
+    : `Avec cette date, ${qui} aura 18 ans ou plus : ${qui} ne sera plus protégé(e) comme mineur(e) (photo, prix, sorties). Le secrétariat et l’autre parent seront prévenus. Confirmer ?`;
+}
 
 /* ---------- Messages d'erreur lisibles ---------- */
 export function messageErreur(e: any): string {
@@ -91,6 +153,12 @@ export function messageErreur(e: any): string {
   // jamais de jargon à l'écran. Les refus déjà rédigés en français par nos fonctions (même code 42501) restent affichés tels quels.
   if (/permission denied|row-level security|insufficient privilege/i.test(m) || (e?.code === '42501' && !/[àâçéèêëîïôûùüœ’]/i.test(m)))
     return 'Cet enregistrement n’a pas pu se faire. Réessayez ; si cela continue, écrivez à la maison (contactdiemekunda@gmail.com).';
+  // Erreurs techniques de la base : jamais en anglais à l'écran (P16-2, P02/P07)
+  if (/duplicate key|violates unique constraint|violates foreign key|null value in column|deadlock|could not serialize|syntax error|relation .* does not exist|function .* does not exist/i.test(m))
+    return 'Cet enregistrement n’a pas pu se faire, à cause d’un souci technique de notre côté. Réessayez dans un instant ; si cela continue, écrivez à la maison (contactdiemekunda@gmail.com).';
+  // Contrôle brut de la base (liens_controler) : jamais tel quel (P17-3)
+  if (/déjà deux parents de naissance/.test(m))
+    return 'Deux parents sont déjà reliés à cette personne dans le fromager. Si l’un d’eux n’est pas le bon, ouvrez sa fiche pour le corriger, ou écrivez au secrétariat.';
   return m;
 }
 
@@ -118,13 +186,33 @@ export function datesTexte(p: Partial<Personne>): string {
   const d = p.annee_deces ?? (p.date_deces ? new Date(p.date_deces).getFullYear() : null);
   if (p.decede) return `${n ?? '?'} – ${d ?? '?'}`;
   if (p.date_naissance) { const a = ageDe(p.date_naissance); return a !== null ? `${a} an${a > 1 ? 's' : ''}` : ''; }
-  if (n) return `${p.sexe === 'F' ? 'née' : 'né'} en ${n}`;
+  if (n) return `${p.sexe === 'F' ? 'née' : p.sexe === 'M' ? 'né' : 'né(e)'} en ${n}`;
   return '';
 }
 export const QUALITES_ENFANT: Record<string, string> = { naissance: 'Né(e) de nous', adoption: 'Adopté(e)', confie: 'Enfant confié(e)', tutelle: 'Sous ma tutelle' };
 export const QUALITES_COUPLE: Record<string, string> = { mariage: 'Mariés', union: 'En union', separes: 'Séparés', divorces: 'Divorcés' };
 export const RELATIONS: Record<string, string> = { parent: 'son parent', enfant: 'son enfant', conjoint: 'son conjoint', frere_soeur: 'son frère ou sa sœur' };
 export const RELATIONS_DEMANDE: Record<string, string> = { parent: 'Mon père ou ma mère', enfant: 'Mon fils ou ma fille', conjoint: 'Mon conjoint', frere_soeur: 'Mon frère ou ma sœur' };
+
+/* ---------- Vague 5 (P27-1, P27-2) : une demande de rattachement dit qui c'est et ce que fait « Confirmer » ---------- */
+export function phraseDemande(r: Rattachement) {
+  const qui = r.prenom || r.de || 'Ce membre';
+  const e = r.sexe === 'F' ? 'e' : r.sexe === 'M' ? '' : '(e)';
+  const lui = r.sexe === 'F' ? 'elle' : r.sexe === 'M' ? 'lui' : qui;
+  const rel: Record<string, string> = {
+    parent: r.sexe === 'F' ? 'votre fille' : r.sexe === 'M' ? 'votre fils' : 'votre enfant',
+    enfant: r.sexe === 'F' ? 'votre mère' : r.sexe === 'M' ? 'votre père' : 'votre parent',
+    conjoint: r.sexe === 'F' ? 'votre conjointe' : 'votre conjoint',
+    frere_soeur: r.sexe === 'F' ? 'votre sœur' : r.sexe === 'M' ? 'votre frère' : 'votre frère ou votre sœur',
+  };
+  const titre = `${r.de || qui} dit être ${rel[r.relation] ?? 'de votre famille'}.`;
+  const n = r.enfants_communs ?? 0;
+  const quand = r.deja?.ajoutee_le ? ` le ${new Date(r.deja.ajoutee_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
+  const explication = r.deja
+    ? `C’est ${r.deja.prenom || qui}, que vous aviez déjà ajouté${e} à votre fromager${quand}. En confirmant, vos deux fiches n’en font plus qu’une : ${qui} tient la sienne ${lui === qui ? 'elle-même' : `${lui}-même`}${n > 0 ? `, et ${n > 1 ? `vos ${n} enfants restent reliés` : 'votre enfant reste relié'} à ${lui}` : ''}. Rien n’est effacé.`
+    : `En confirmant, ${qui} est relié${e} à vous dans le fromager comme ${rel[r.relation] ?? 'membre de votre famille'}. En refusant, rien ne change.`;
+  return { titre, explication };
+}
 
 /* ---------- Départements (Île-de-France en tête, puis tous, puis hors de France) ---------- */
 export { DEPARTEMENTS_IDF, DEPARTEMENTS_AUTRES, DEPT_HORS_FRANCE, nomDepartement } from '@/lib/departements';
@@ -517,11 +605,12 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     if (avecRattachement && !f.cible && !f.numero.trim()) e.numero = 'Tapez son prénom et son nom, puis touchez la bonne personne dans la liste.';
     else if (avecRattachement && !f.cible && !/^DK-\d{4}-\d{3,5}$/i.test(f.numero.trim())) e.numero = 'Le numéro de membre ressemble à DK-2027-0042.';
     if (!f.prenom.trim() && !(avecRattachement && (f.cible || f.numero.trim()))) e.prenom = 'Il nous manque le prénom.';
+    // Décision du président (30/12) : sexe obligatoire pour toute fiche ajoutée (le parent le tient de son rôle)
+    if (!estParent && !initial && f.sexe !== 'F' && f.sexe !== 'M' && !(avecRattachement && (f.cible || f.numero.trim()))) e.sexe = 'Touchez l’une des deux réponses : c’est ce qui fait « fils » ou « fille », « frère » ou « sœur » dans le fromager.';
     if (role === 'enfant' && !f.dateN) e.dateN = 'Choisissez le jour, le mois et l’année : la date protège les mineurs.';
     if (demanderMineur && f.mineurDeclare === null) e.mineurDeclare = 'Répondez Oui ou Non : sans date de naissance, c’est ce qui protège les mineurs.';
     if (f.decede && f.anneeD && f.anneeN && f.anneeD < f.anneeN) e.anneeD = 'L’année du décès est avant l’année de naissance.';
     if (role === 'fratrie' && creation && !f.memePere && !f.memeMere) e.parents = 'Choisissez au moins un parent en commun.';
-    if (f.accordOrigine && !f.origine) e.origine = 'Choisissez Joola ou Autre, ou décochez l’accord.';
     if (role === 'enfant' && creation && f.filiation !== 'moi' && !f.autreParent) e.filiation = 'Touchez le conjoint concerné.';
     if (voirCoordonnees && f.accordCoord && f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Cette adresse e-mail ne semble pas complète.';
     if (voirCoordonnees && f.accordCoord && f.telephone.trim()) { const et = telErreur(f.telephone); if (et) e.telephone = et; }
@@ -536,6 +625,11 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       requestAnimationFrame(() => boite.current?.querySelector<HTMLElement>('.fa-en-erreur')?.closest('details')?.setAttribute('open', ''));
       requestAnimationFrame(() => boite.current?.querySelector<HTMLElement>('.fa-en-erreur')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       return;
+    }
+    if (initial) {
+      const t = confirmationMajorite(f.prenom.trim(), { date: initial.date_naissance, annee: initial.annee_naissance },
+        role === 'enfant' || role === 'conjoint' ? { date: f.dateN || null, annee: initial.annee_naissance } : { date: initial.date_naissance, annee: f.anneeN });
+      if (t && !window.confirm(t)) return;
     }
     const sb = sbClient();
     const d: Record<string, any> = { prenom: f.prenom.trim(), nom: f.nom.trim() };
@@ -570,8 +664,6 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     if (f.decede) d.visibilite = f.garderPrive ? 'foyer' : 'membres';
     else { d.visibilite = f.registre ? 'membres' : 'foyer'; if (f.registre) d.consentement_personne = true; }
     if (role === 'conjoint') {
-      if (f.accordOrigine && f.origine) { d.origine = f.origine; d.origine_precision = f.origine === 'autre' ? f.originePrecision.trim() : ''; d.consentement_origine = true; }
-      else if (initial?.origine) { d.origine = ''; d.origine_precision = ''; } // accord retiré : on efface tout
     }
     setEnvoi(true);
     // Avant d'ajouter quelqu'un : une fiche presque pareille existe-t-elle déjà ?
@@ -671,8 +763,8 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
         <p className="fa-bloc-but">Pour la reconnaître dans le fromager et le registre des familles (pôle Culture & Patrimoine). Seul le prénom est demandé.</p>
 
         {!estParent && (
-          <Champ label={role === 'enfant' ? 'Fille ou garçon' : 'Une femme ou un homme'} facultatif aide="Pour dire « fils », « fille », « sœur »… dans le fromager.">
-            <Tuiles petites label="Sexe" valeur={f.sexe} onChange={(v) => maj('sexe', f.sexe === v ? '' : v)}
+          <Champ label={role === 'enfant' ? 'Fille ou garçon' : 'Une femme ou un homme'} erreur={errs.sexe} aide="Pour dire « fils », « fille », « sœur »… dans le fromager.">
+            <Tuiles petites label="Sexe" valeur={f.sexe} onChange={(v) => maj('sexe', v)}
               options={role === 'enfant' ? [{ v: 'F', t: 'Une fille' }, { v: 'M', t: 'Un garçon' }] : [{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} />
           </Champ>)}
 
@@ -751,7 +843,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
               <Tuiles petites label="Lien avec l’enfant" valeur={f.qualite} onChange={(v) => maj('qualite', v)}
                 options={Object.entries(QUALITES_ENFANT).map(([v, t]) => ({ v, t }))} />
             </Champ>)}
-          {majeur && <label className="coche"><input type="checkbox" checked={f.auFoyer} onChange={(e) => maj('auFoyer', e.target.checked)} /><span>Il ou elle vit avec moi</span></label>}
+          {majeur && <label className="coche"><input type="checkbox" checked={f.auFoyer} onChange={(e) => maj('auFoyer', e.target.checked)} /><span>{g(f.sexe, f.prenom.trim() || null).Il} vit avec moi</span></label>}
         </>)}
 
       {role === 'fratrie' && creation && (
@@ -863,18 +955,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             <span>{role === 'pere' ? 'Il' : 'Elle'} n’est jamais venu{role === 'mere' ? 'e' : ''} en France</span></label>
         </Champ>)}
 
-      {role === 'conjoint' && (
-        <details className="fa-origine" open={f.accordOrigine}>
-          <summary>Son origine (facultatif)</summary>
-          <p className="small">Seulement si votre conjoint est d’accord. Cette information reste dans votre foyer : elle n’apparaît jamais dans le fromager partagé ni dans le répertoire.</p>
-          <label className="coche"><input type="checkbox" checked={f.accordOrigine} onChange={(e) => maj('accordOrigine', e.target.checked)} />
-            <span>Mon conjoint est d’accord pour que son origine soit enregistrée</span></label>
-          {f.accordOrigine && (
-            <Champ label="Son origine" erreur={errs.origine}>
-              <Tuiles petites label="Origine" valeur={f.origine} onChange={(v) => maj('origine', v)} options={[{ v: 'joola', t: 'Joola' }, { v: 'autre', t: 'Autre' }]} />
-              {f.origine === 'autre' && <input className="input" value={f.originePrecision} maxLength={60} onChange={(e) => maj('originePrecision', e.target.value)} placeholder="Pays ou communauté" aria-label="Pays ou communauté" />}
-            </Champ>)}
-        </details>)}
+      {/* Décision du président (30/12) : « Son origine : Joola / Autre » est remplacée par « Mes racines » (pays), sur la fiche de la personne */}
 
       {f.decede ? (
         <label className="coche"><input type="checkbox" checked={f.garderPrive} onChange={(e) => maj('garderPrive', e.target.checked)} />

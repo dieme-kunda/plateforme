@@ -1,7 +1,9 @@
 'use client';
 import { paysProbable, telHref, telLisible, telWhatsapp } from '@/lib/telephone';
-import Arbre from './Arbre';
-import MiniFromager from './MiniFromager';
+import dynamic from 'next/dynamic';
+// Vague 5 (P17-5) : fromager et mini-fromager chargés seulement quand on les ouvre
+const Arbre = dynamic(() => import('./Arbre'), { ssr: false, loading: () => <p className="muted" role="status">Nous dessinons le fromager…</p> });
+const MiniFromager = dynamic(() => import('./MiniFromager'), { ssr: false });
 import { AvatarV9 } from '@/components/espace/ui';
 import { Picto } from '@/components/espace/base';
 /* Répertoire des membres : recherche + filtres en puces. Données : repertoire(...) (porteurs de la carte, majeurs, consentants). */

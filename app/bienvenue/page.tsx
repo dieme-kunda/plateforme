@@ -7,7 +7,7 @@
    N'écrit plus les anciens textes : pere, mere, conjoint, enfants, fratrie, langues, apport.
    ===================================================================== */
 import { DejaDansLArbre, useChangementFamille } from '@/components/famille/Doublons';
-import { ConjointInscrit } from '@/components/famille/Proches';
+import { AjouterProche, ConjointInscrit } from '@/components/famille/Proches';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DECALOGUE, ENGAGEMENT, RUPTURES } from '@/lib/charte';
@@ -22,7 +22,7 @@ import ChoixLangues from '@/components/saisie/ChoixLangues';
 import ChoixPays from '@/components/saisie/ChoixPays';
 import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { paysProbable, telErreur } from '@/lib/telephone';
-import {
+import { libParent, placerParents,
   APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
   Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, neeTexte, nomComplet, nomDepartement, sbClient, useRefs,
   decedeTexte,
@@ -32,6 +32,7 @@ import './bienvenue.css';
 import { peutEtreSenior, useReglagesTarifs } from '@/lib/remise';
 import { FORMULES, FORUM_DATE, finCarte } from '@/lib/donnees';
 import { etatCarte, usePaiementEnLigne } from '@/lib/carte';
+import Racines from '@/components/famille/Racines';
 
 type Profil = Record<string, any>;
 // Les mêmes questions qu'avant, regroupées en 10 écrans (au lieu de 23) pour un parcours plus court à vivre
@@ -207,6 +208,7 @@ export default function Bienvenue() {
         const e: Record<string, string> = {};
         if (!t('prenom')) e.prenom = 'Il nous manque votre prénom.';
         if (!t('nom')) e.nom = 'Il nous manque votre nom.';
+        if (sexe !== 'F' && sexe !== 'M') e.sexe = 'Touchez « Une femme » ou « Un homme » : c’est ce qui fait « père » ou « mère » dans le fromager.';
         if (!p.date_naissance) e.date_naissance = 'Choisissez le jour, le mois et l’année.';
         else if (new Date(p.date_naissance) > new Date()) e.date_naissance = 'Cette date est dans le futur.';
         { const et = telErreur(t('telephone'), { requis: true, pays: paysProbable(p) }); if (et) e.telephone = t('telephone') ? et : 'Il nous manque votre numéro de téléphone.'; }
@@ -290,15 +292,17 @@ export default function Bienvenue() {
 
   /* ---------- Pré-remplissage depuis les anciens textes de la fiche ---------- */
   const decoupeNom = (s?: string | null) => { const m = (s ?? '').trim().split(/\s+/); return m[0] ? { prenom: m[0], nom: m.slice(1).join(' ') } : undefined; };
-  const pere = fiche?.parents.find((x) => x.sexe === 'M');
-  const mere = fiche?.parents.find((x) => x.sexe === 'F');
+  // Vague 5 : les parents par les liens (un parent sans sexe compte ; deux parents reliés = plus rien à ajouter)
+  const plB = placerParents(fiche?.parents);
+  const pere = plB.pere ?? (plB.complet ? plB.neutres[0] : undefined);
+  const mere = plB.mere ?? (plB.complet ? plB.neutres[plB.pere ? 0 : 1] : undefined);
   const conjointsVisibles = useMemo(() => (fiche?.conjoints ?? []).filter((c) => c.niveau !== 'masque'), [fiche]);
 
   if (!p) return <><EnTete /><main className="w app-corps">{perdu ? (<div className="panneau" style={{ display: 'grid', gap: 12, maxWidth: 620 }}><h2>Votre fiche ne se charge pas</h2><p style={{ margin: 0 }}>Réessayez dans un instant. Si cela continue, écrivez à contactdiemekunda@gmail.com.</p><button className="btn" style={{ justifySelf: 'start' }} onClick={() => location.reload()}>Réessayer</button></div>) : <p className="muted" aria-live="polite">Chargement…</p>}</main></>;
 
   /* ---------- Barre du bas : retour + bouton principal ---------- */
   const familleEcran = ecran === 'parents' || ecran === 'foyer';
-  const vide = (ecran === 'parents' && !pere && !mere)
+  const vide = (ecran === 'parents' && !plB.aUnParent)
     || (ecran === 'foyer' && etatConjoint !== 'attente' && !fiche?.conjoints.length && !fiche?.enfants.length && !fiche?.fratrie.length);
   const libelle = ecran === 'accueil' ? 'Commencer' : ecran === 'decalogue' ? 'J’ai lu, continuer'
     : ecran === 'signature' ? (signe ? 'Continuer' : 'J’accepte et je signe') : ecran === 'choix' ? 'Enregistrer mes choix'
@@ -435,9 +439,10 @@ export default function Bienvenue() {
               <Champ id="prenom" label="Prénom" erreur={errs.prenom}><input className="input" aria-labelledby="prenom-l" autoComplete="given-name" value={p.prenom ?? ''} aria-invalid={!!errs.prenom || undefined} onChange={(e) => maj('prenom', e.target.value)} /></Champ>
               <Champ id="nom" label={sexe === 'F' ? 'Nom de naissance (jeune fille)' : 'Nom'} erreur={errs.nom}><input className="input" aria-labelledby="nom-l" autoComplete="family-name" value={p.nom ?? ''} aria-invalid={!!errs.nom || undefined} onChange={(e) => maj('nom', e.target.value)} /></Champ>
             </div>
-            <Champ label="Je suis" facultatif aide="Pour le fromager de la famille : « père » ou « mère », « fils » ou « fille ».">
-              <Tuiles petites label="Je suis" valeur={sexe || 'nr'} onChange={(v) => { setSexe(v === 'nr' ? '' : v); setEnregistre(false); }}
-                options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }, { v: 'nr', t: 'Je préfère ne pas répondre' }]} />
+            {/* Décision du président (30/12) : « Homme » ou « Femme », obligatoire ; plus de « Je préfère ne pas répondre » */}
+            <Champ id="sexe" label="Je suis" erreur={errs.sexe} aide="Pour le fromager de la famille : « père » ou « mère », « fils » ou « fille ».">
+              <Tuiles petites label="Je suis" valeur={sexe} onChange={(v) => { setSexe(v); setEnregistre(false); setErrs((x) => ({ ...x, sexe: '' })); }}
+                options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} />
             </Champ>
             {sexe === 'F' && (
               <Champ id="nom_usage" label="Nom d’épouse (si vous êtes mariée)" facultatif aide="Votre nom de naissance reste votre nom dans la maison : il dit votre famille.">
@@ -543,19 +548,34 @@ export default function Bienvenue() {
             ) : (
               <p className="bv-lead">Pour vous retrouver dans le registre et le fromager de la famille. S’ils sont déjà membres, cochez la case et tapez leur prénom et leur nom : nous les retrouvons parmi les membres.</p>)}
             {!mineur && <DejaDansLArbre onRelie={chargerFiche} />}
-            {mineurFamille || (['pere', 'mere'] as const).map((role) => {
+            {/* Vérification S2 : un parent sans « homme » ou « femme » est montré tel quel (« Mon parent ») ; on ne propose jamais un 2e père */}
+            {!mineurFamille && plB.neutres.length > 0 && (
+              <section className="bv-bloc">
+                <h2 className="bv-sous">Mes parents</h2>
+                <div className="fa-grille">{plB.tous.map((x) => carteFamille(x, x.sexe === 'F' ? 'mere' : 'pere', libParent(x)))}</div>
+                {!plB.complet && (form?.role === 'pere'
+                  ? <AjouterProche depuis={null} dansFeuille={false} onFini={async () => { await chargerFiche(); setEnregistre(true); }} onFermer={() => { setForm(null); chargerFiche(); }} />
+                  : !form && <button className="fa-ajout bv-ajout" onClick={() => setForm({ role: 'pere' })}>{PICTOS.plus}J’ajoute mon autre parent</button>)}
+              </section>)}
+            {mineurFamille || plB.neutres.length > 0 || (['pere', 'mere'] as const).map((role) => {
               const x = role === 'pere' ? pere : mere;
               const ancien = role === 'pere' ? p.pere : p.mere;
               return (
                 <section key={role} className="bv-bloc">
                   <h2 className="bv-sous">{role === 'pere' ? 'Mon père' : 'Ma mère'}</h2>
                   {x ? (<div className="fa-grille">{carteFamille(x, role, role === 'pere' ? 'Mon père' : 'Ma mère')}</div>) : null}
-                  {form?.role === role ? formulaire(role, x ? undefined : decoupeNom(ancien))
+                  {/* Vague 5 : un seul formulaire pour AJOUTER un parent (celui de « Ajouter un proche », sans village prérempli) ; l'ancien sert à modifier */}
+                  {form?.role === role ? (x || form.initial ? formulaire(role)
+                    : <AjouterProche depuis={null} lien={role} dansFeuille={false} prefill={decoupeNom(ancien)}
+                        onFini={async () => { await chargerFiche(); setEnregistre(true); }} onFermer={() => { setForm(null); chargerFiche(); }} />)
                     : !x && !form && <button className="fa-ajout bv-ajout" onClick={() => setForm({ role })}>{PICTOS.plus}{role === 'pere' ? 'J’ajoute mon père' : 'J’ajoute ma mère'}</button>}
                   {!x && ancien && <p className="small">Vous aviez noté : « {ancien} ». Nous l’avons repris, vérifiez.</p>}
                 </section>);
             })}
             {!mineur && <p className="fa-note">{PICTOS.lettre}<span>{TEXTE_PROCHES}</span></p>}
+            {/* « Mes racines » (décision du président, 30/12) : facultatif, modifiable ensuite dans « Moi » */}
+            {!mineur && fiche?.moi?.id && <section className="bv-bloc"><h2 className="bv-sous">Mes racines <small className="muted">(facultatif)</small></h2>
+              <Racines personneId={null} moi titre={false} /></section>}
           </>)}
 
           {/* ===== 6. Mon foyer ===== */}
@@ -580,7 +600,7 @@ export default function Bienvenue() {
               {!fiche?.enfants.length && p.enfants && <p className="small">Vous aviez noté : « {p.enfants} ».</p>}
             </>
             <h2 className="bv-sous">Mes frères et sœurs</h2>
-            {(!pere && !mere ? (
+            {(!plB.aUnParent ? (
               <div className="panneau"><p style={{ margin: 0 }}>La fratrie se rattache à vos parents. Renseignez d’abord votre père ou votre mère.</p>
                 <button className="lien" onClick={() => aller(IDX('parents'))}>Revenir à mes parents</button></div>
             ) : (<>
