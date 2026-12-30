@@ -11,5 +11,5 @@ way to do this is to:
 3. If you make modifications to LAME, you *must* release these
    these modifications back to the LAME project, under the LGPL.
 
-Le texte complet de la LGPL-3.0 : https://www.gnu.org/licenses/lgpl-3.0.html
+Textes complets joints : LGPL-3.0.txt et GPL-3.0.txt (dans ce même dossier /vocal/).
 Source : https://github.com/shijinyu/lamejs (publié sur npm : @breezystack/lamejs 1.2.7), d’après https://github.com/zhuker/lamejs.

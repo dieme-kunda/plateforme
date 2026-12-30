@@ -16,6 +16,12 @@ const ENTETES = [
 const nextConfig = {
   serverExternalPackages: ['qrcode'], experimental: { serverActions: { bodySizeLimit: '2mb' } }, env: { NEXT_PUBLIC_VERSION: VERSION },
   poweredByHeader: false,
-  async headers() { return [{ source: '/:path*', headers: ENTETES }]; },
+  async headers() {
+    return [
+      { source: '/:path*', headers: ENTETES },
+      // Encodeur MP3 des vocaux : fichiers versionnés par leur nom (lame-1.2.7.min.js, mp3-1.js) → gardés un an par le téléphone
+      ...['/vocal/lame-1.2.7.min.js', '/vocal/mp3-1.js'].map((source) => ({ source, headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] })),
+    ];
+  },
 };
 export default nextConfig;

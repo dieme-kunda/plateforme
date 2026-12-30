@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { duree, dureeLue, lienSigne } from './messagerie';
 import { ALERTE_ENREGISTREMENT, MESSAGE_INCOMPLET, VITESSES, lectureIncomplete, choisirFormat, doitConvertir, formatReel, messageLecture, vitesseLue, vitesseSuivante, type FormatAudio } from '@/lib/vocal';
-import { ErreurVocal, oublierSource, sourceVocal, urlSilence, versMp3, webkitIci, type SourceVocal } from './vocalNavigateur';
+import { ErreurVocal, analyser, arreterConversion, lectureDirecte, lienPret, lienVocal, octetsVocal, oublierOctets, urlSilence, versMp3, webkitIci, wavDe } from './vocalNavigateur';
 
 export const VOCAL_MAX_MS = 180_000;
 export const VOCAL_MAX_OCTETS = 5 * 1024 * 1024;
@@ -116,7 +116,7 @@ export function useEnregistreur() {
     }, 200);
   }, [format, arreter]);
   const annuler = useCallback(() => {
-    annule.current = true;
+    annule.current = true; arreterConversion();
     const r = rec.current;
     if (r && r.state !== 'inactive') r.stop(); else { couper(); setEtat('repos'); }
     setResultat((x) => { if (x) URL.revokeObjectURL(x.url); return null; });
@@ -153,108 +153,139 @@ function barres(cle: string, n = 30) {
 export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }: {
   id: string; chemin?: string | null; urlLocale?: string | null; ms?: number | null; auteur?: string; moi?: boolean; compact?: boolean;
 }) {
-  // L'élément audio est toujours là, sans source tant qu'on n'a pas touché ▶ (rien n'est chargé pour rien) ; sa source est
-  // posée à la main : 1) silence joué DANS le geste (l'iPhone refuse une lecture lancée après une attente réseau),
-  // 2) fichier téléchargé une fois (format reconnu, converti en WAV si l'appareil ne sait pas le lire), 3) lecture.
+  // Voir vocalNavigateur.ts. Au toucher : si le lien est prêt (préparé à l'affichage), la source est posée et play() part
+  // dans le geste ; sinon un court silence est joué dans le geste (l'iPhone autorise ensuite l'élément), puis le lien
+  // arrive et la lecture part. WebM/Ogg sur iPhone : téléchargé puis rejoué en WAV. Échec : un nouveau lien et les octets
+  // du fichier, puis le WAV, puis un message utile avec « Réessayer » et « Télécharger le vocal ».
   const audio = useRef<HTMLAudioElement>(null);
-  const source = useRef<SourceVocal | null>(urlLocale ? { url: urlLocale, type: '', conteneur: 'inconnu', converti: false, ext: '' } : null);
-  const posee = useRef<string | null>(null);         // URL posée sur l'élément (hors silence)
+  const posee = useRef<string | null>(null);        // source posée sur l'élément (hors silence)
   const silence = useRef(false);
+  const jeton = useRef(0);                          // chaque toucher / « Réessayer » a son numéro : les réponses en retard sont ignorées
+  const etape = useRef<'direct' | 'blob' | 'wav'>('direct');
+  const enSecours = useRef(0);                      // numéro du toucher dont le secours est en cours (jamais deux à la fois)
+  const mesUrls = useRef<string[]>([]);             // adresses « blob: » créées par cette bulle, libérées à son départ
+  const visible = useRef(false);
   const [joue, setJoue] = useState(false);
   const [pos, setPos] = useState(positions.get(id) ?? 0);       // secondes
   const [dur, setDur] = useState((ms ?? 0) / 1000);
   const [err, setErr] = useState('');
   const [telecharger, setTelecharger] = useState(false);
+  const [reessayer, setReessayer] = useState(false);
   const [charge, setCharge] = useState(false);
   const [vitesse, setVitesse] = useState<number>(vitesseCourante);
   const boite = useRef<HTMLDivElement>(null);
   const hauteurs = useMemo(() => barres(id), [id]);
 
-  // Préparé d'avance quand la bulle est à l'écran : au toucher, la lecture part tout de suite, DANS le geste (iPhone).
+  // Lien préparé quand la bulle est (presque) à l'écran, et renouvelé avant d'expirer tant qu'elle y reste.
   useEffect(() => {
-    if (urlLocale || !chemin || !boite.current || typeof IntersectionObserver === 'undefined') return;
-    let fini = false;
-    const o = new IntersectionObserver((e) => {
-      if (fini || !e.some((x) => x.isIntersecting)) return;
-      fini = true; o.disconnect();
-      sourceVocal(`vocaux/${chemin}`, () => lienSigne('vocaux', chemin)).then((s) => { if (!source.current) source.current = s; }, () => { /* au toucher */ });
-    }, { rootMargin: '200px 0px' });
-    o.observe(boite.current);
-    return () => { fini = true; o.disconnect(); };
+    if (urlLocale || !chemin || !boite.current) return;
+    const preparer = () => { if (visible.current && !lienPret(chemin)) lienVocal(chemin, false, true).catch(() => { /* au toucher */ }); };
+    let o: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      o = new IntersectionObserver((e) => { visible.current = e.some((x) => x.isIntersecting); preparer(); }, { rootMargin: '200px 0px' });
+      o.observe(boite.current);
+    } else { visible.current = true; preparer(); }
+    const t = window.setInterval(preparer, 60_000);
+    return () => { o?.disconnect(); clearInterval(t); };
   }, [chemin, urlLocale]);
-
   useEffect(() => {   // un seul vocal à la fois
     const autre = (e: Event) => { if ((e as CustomEvent).detail !== id) audio.current?.pause(); };
     addEventListener('dk:vocal-lecture', autre);
     return () => removeEventListener('dk:vocal-lecture', autre);
   }, [id]);
-  useEffect(() => () => { const a = audio.current; if (a && !urlLocale && posee.current) positions.set(id, a.currentTime); }, [id, urlLocale]);
+  useEffect(() => () => {
+    const a = audio.current; if (a && !urlLocale && posee.current) positions.set(id, a.currentTime);
+    mesUrls.current.forEach((u) => URL.revokeObjectURL(u)); mesUrls.current = [];
+  }, [id, urlLocale]);
 
   const echec = (raison: 'geste' | 'format' | 'reseau' | 'absent') => {
-    setCharge(false); setErr(messageLecture(raison)); setTelecharger((raison === 'format' || raison === 'geste') && !!(chemin || source.current));
+    setCharge(false); setJoue(false); setErr(messageLecture(raison));
+    setTelecharger((raison === 'format' || raison === 'geste') && !!chemin);
     setReessayer(raison === 'format' || raison === 'reseau');
   };
-  const [reessayer, setReessayer] = useState(false);
-  const lancer = async (a: HTMLAudioElement, s: SourceVocal) => {
+  const poser = (a: HTMLAudioElement, u: string) => {
     silence.current = false;
-    if (posee.current !== s.url) { posee.current = s.url; a.src = s.url; a.load(); }
+    if (posee.current !== u) { posee.current = u; a.src = u; a.load(); }
     a.playbackRate = vitesseCourante; a.defaultPlaybackRate = vitesseCourante;
+  };
+  const jouer = (a: HTMLAudioElement, t: number) => {
     dispatchEvent(new CustomEvent('dk:vocal-lecture', { detail: id }));
-    try { await a.play(); setCharge(false); }
-    catch (e: any) {
+    let p: Promise<void> | undefined;
+    try { p = a.play(); } catch (e) { p = Promise.reject(e); }
+    p?.catch((e: any) => {
+      if (t !== jeton.current) return;
       const n = String(e?.name || '');
-      if (n === 'AbortError') return;                                   // remplacé par une autre lecture
-      if (n === 'NotAllowedError') { echec('geste'); return; }           // l'appareil veut un nouvel appui : la source est prête
-      await secours(a);
-    }
+      if (n === 'AbortError') return;                                   // remplacé par une autre source
+      if (n === 'NotAllowedError') { echec('geste'); return; }           // le lien est prêt : un nouveau toucher suffit
+      secours(t);
+    });
   };
-  // Format refusé par l'appareil : on décode et on rejoue en WAV (une fois) ; sinon message + « Télécharger »
-  const secours = async (a: HTMLAudioElement) => {
-    const s = source.current;
-    if (!s || s.converti || !chemin) { echec('format'); return; }
+  // Lecture directe refusée (lien expiré, format mal annoncé) : les octets (nouveau lien si besoin), lus tels quels s'ils
+  // sont lisibles ici, sinon rejoués en WAV. Une seule fois par toucher (l'erreur de play() et l'événement error arrivent tous deux).
+  const secours = async (t: number) => {
+    const a = audio.current;
+    if (!a || !chemin || enSecours.current === t || t !== jeton.current) return;
+    enSecours.current = t; setCharge(true);
     try {
-      setCharge(true);
-      const w = await sourceVocal(`vocaux/${chemin}`, () => lienSigne('vocaux', chemin), true);
-      source.current = w; await lancer(a, w);
-    } catch (e) { echec(e instanceof ErreurVocal ? e.raison : 'format'); }
+      const buf = await octetsVocal(chemin);
+      if (t !== jeton.current) return;
+      const f = analyser(buf);
+      let u: string;
+      if (etape.current === 'direct' && f.natif) { etape.current = 'blob'; u = URL.createObjectURL(new Blob([buf], { type: f.type })); }
+      else if (etape.current !== 'wav') { etape.current = 'wav'; u = await wavDe(buf); }
+      else { echec('format'); return; }
+      mesUrls.current.push(u);
+      if (t !== jeton.current) return;
+      poser(a, u); jouer(a, t);
+    } catch (e) { if (t === jeton.current) echec(e instanceof ErreurVocal ? e.raison : 'format'); }
+    finally { if (enSecours.current === t) enSecours.current = 0; }
   };
-
-  const basculer = async () => {
-    const a = audio.current; if (!a) return;
-    if (joue) { a.pause(); return; }
-    setErr(''); setTelecharger(false); setReessayer(false);
-    if (source.current) { await lancer(a, source.current); return; }
-    if (!chemin) return;
-    // 1) dans le geste : l'élément est « autorisé » à jouer (iPhone, iPad, Safari du Mac)
+  const debloquer = (a: HTMLAudioElement) => {
     silence.current = true; posee.current = null;
     try { a.src = urlSilence(); const p = a.play(); if (p) p.catch(() => {}); } catch { /* rien */ }
-    setCharge(true);
-    try {
-      const s = await sourceVocal(`vocaux/${chemin}`, () => lienSigne('vocaux', chemin));
-      source.current = s;
-      await lancer(a, s);
-    } catch (e) {
-      // le silence de déblocage s'arrête et ne compte pas comme une lecture (sinon « vocal incomplet » à tort)
-      try { a.pause(); a.removeAttribute('src'); a.load(); } catch { /* rien */ }
-      silence.current = false; posee.current = null; echec(e instanceof ErreurVocal ? e.raison : 'reseau');
-    }
   };
-  const recuperer = async () => {   // « Télécharger » : le fichier tel qu'envoyé (blob déjà là, sinon lien de téléchargement)
-    const s = source.current;
-    if (s && !s.converti && s.url.startsWith('blob:')) {
-      const l = document.createElement('a'); l.href = s.url; l.download = `message-vocal.${s.ext || 'audio'}`; l.click(); return;
-    }
-    if (!chemin) return;
-    const u = await lienSigne('vocaux', chemin, `message-vocal.${chemin.split('.').pop()}`);
-    if (u) location.assign(u); else echec('absent');
+  const arreterSilence = (a: HTMLAudioElement) => {
+    if (!silence.current) return;
+    try { a.pause(); a.removeAttribute('src'); a.load(); } catch { /* rien */ }
+    silence.current = false;
   };
 
+  const basculer = () => {
+    const a = audio.current; if (!a) return;
+    if (charge) { jeton.current++; a.pause(); arreterSilence(a); setCharge(false); return; }   // toucher pendant le chargement = annuler
+    if (joue) { a.pause(); return; }
+    setErr(''); setTelecharger(false); setReessayer(false);
+    const t = ++jeton.current;
+    if (urlLocale) { poser(a, urlLocale); jouer(a, t); return; }
+    if (!chemin) return;
+    // Déjà une source qui a marché (reprise après pause) : on continue
+    if (posee.current && (etape.current !== 'direct' || posee.current === lienPret(chemin))) { setCharge(a.readyState < 3); jouer(a, t); return; }
+    if (etape.current === 'direct' && lectureDirecte(chemin)) {
+      const l = lienPret(chemin);
+      if (l) { setCharge(true); poser(a, l); jouer(a, t); return; }          // dans le geste
+      debloquer(a); setCharge(true);
+      lienVocal(chemin).then((u) => { if (t !== jeton.current) return; poser(a, u); jouer(a, t); },
+        (e) => { if (t !== jeton.current) return; arreterSilence(a); echec(e instanceof ErreurVocal ? e.raison : 'reseau'); });
+      return;
+    }
+    // WebM/Ogg sur iPhone (ou format inconnu) : télécharger puis WAV
+    debloquer(a); setCharge(true);
+    if (etape.current === 'direct') etape.current = 'blob';    // la lecture directe ne marchera pas ici
+    secours(t).then(() => { if (t === jeton.current && !posee.current) arreterSilence(a); });
+  };
+  const encore = () => {   // « Réessayer » : tout reprend de zéro (nouveau lien, nouveau téléchargement)
+    if (chemin) oublierOctets(chemin);
+    etape.current = 'direct'; posee.current = null; enSecours.current = 0;
+    basculer();
+  };
+  const recuperer = async () => {   // « Télécharger le vocal » : le fichier tel qu'envoyé
+    if (!chemin) return;
+    const u = await lienSigne('vocaux', chemin, `message-vocal.${chemin.split('.').pop()}`);
+    if (u) location.assign(u); else echec('reseau');
+  };
   const changerVitesse = () => {
     const v = vitesseSuivante(vitesse); vitesseCourante = v; setVitesse(v);
     const a = audio.current; if (a) { a.playbackRate = v; a.defaultPlaybackRate = v; }
-  };
-  const encore = () => {   // « Réessayer » : on repart de zéro (nouveau lien, nouveau téléchargement)
-    source.current = urlLocale ? source.current : null; posee.current = null; oublierSource(`vocaux/${chemin}`); basculer();
   };
 
   const total = dur || (ms ?? 0) / 1000 || 1;
@@ -262,9 +293,10 @@ export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }
   const deplacer = (v: number) => { setPos(v); positions.set(id, v); if (audio.current && posee.current && !silence.current) audio.current.currentTime = v; };
   const lib = `${moi ? 'Votre message vocal' : `Message vocal${auteur ? ` de ${auteur}` : ''}`}, ${dureeLue(ms ?? total * 1000)}`;
   return (
-    <div ref={boite} className={`voc-lecteur${compact ? ' compact' : ''}${joue ? ' joue' : ''}`}>
-      <button type="button" className="voc-lire" onClick={basculer} aria-label={joue ? 'Mettre en pause' : `Écouter : ${lib}`} aria-busy={charge || undefined}>
-        <Ic n={joue ? 'pause' : 'lire'} />
+    <div ref={boite} className={`voc-lecteur${compact ? ' compact' : ''}${joue ? ' joue' : ''}${charge ? ' charge' : ''}`}>
+      <button type="button" className="voc-lire" onClick={basculer} aria-busy={charge || undefined}
+        aria-label={charge ? 'Chargement du message vocal… (toucher pour annuler)' : joue ? 'Mettre en pause' : `Écouter : ${lib}`}>
+        <Ic n={joue && !charge ? 'pause' : 'lire'} />
       </button>
       <span className="voc-onde">
         <span className="voc-barres" aria-hidden="true">
@@ -274,20 +306,23 @@ export function LecteurVocal({ id, chemin, urlLocale, ms, auteur, moi, compact }
           onChange={(e) => deplacer(Number(e.target.value))} aria-label={`Position dans ${moi ? 'votre message vocal' : 'le message vocal'}`}
           aria-valuetext={`${duree(pos * 1000)} sur ${duree(total * 1000)}`} />
       </span>
-      <span className="voc-duree" aria-hidden="true">{duree((joue || pos > 0 ? (pos > 0 ? pos : 0) : total) * 1000)}</span>
+      <span className="voc-duree" aria-hidden="true">{charge ? 'Chargement…' : duree((joue || pos > 0 ? (pos > 0 ? pos : 0) : total) * 1000)}</span>
       {!compact && (joue || pos > 0 || vitesse !== 1) && <button type="button" className="voc-vitesse" onClick={changerVitesse}
         aria-label={`Vitesse de lecture : ${vitesseLue(vitesse)}. Toucher pour passer à ${vitesseLue(vitesseSuivante(vitesse))}`}>{vitesseLue(vitesse)}</button>}
       <audio ref={audio} preload="none"
         onLoadedMetadata={(e) => { if (silence.current) return; const a = e.currentTarget; if (Number.isFinite(a.duration) && a.duration > 0) setDur(a.duration); const p = positions.get(id); if (p && p < (Number.isFinite(a.duration) ? a.duration : total) - 0.3) a.currentTime = p; }}
         onTimeUpdate={(e) => { if (silence.current) return; const t = e.currentTarget.currentTime; setPos(t); if (!urlLocale) positions.set(id, t); }}
-        onPlay={() => { if (!silence.current) setJoue(true); }} onPause={() => setJoue(false)}
+        onWaiting={() => { if (!silence.current && posee.current) setCharge(true); }}
+        onPlaying={() => { if (!silence.current) { setCharge(false); setJoue(true); } }}
+        onPlay={() => { if (!silence.current && posee.current) setJoue(true); }} onPause={() => { if (!silence.current) setJoue(false); }}
         onEnded={(e) => {
           if (silence.current || !posee.current) return;
           const a = e.currentTarget; const joueS = Number.isFinite(a.duration) && a.duration > 0 ? a.duration : a.currentTime;
           setJoue(false); setPos(0); positions.delete(id);
           if (!urlLocale && lectureIncomplete(joueS, ms)) setErr(MESSAGE_INCOMPLET);
         }}
-        onError={(e) => { if (silence.current || !posee.current) return; const a = e.currentTarget; setJoue(false); secours(a); }} />
+        onError={() => { if (silence.current || !posee.current) return; setJoue(false); if (urlLocale) echec('format'); else secours(jeton.current); }} />
+      {charge && <span className="sr" role="status">Chargement du message vocal</span>}
       {err && <span className="voc-err" role="alert">{err}
         {reessayer && <> <button type="button" className="lien voc-reessayer" onClick={encore}>Réessayer</button></>}
         {telecharger && <> <button type="button" className="lien voc-telecharger" onClick={recuperer}>Télécharger le vocal</button></>}</span>}
@@ -306,6 +341,7 @@ export function ApercuVocal({ enr, annuler, envoyer }: { enr: Enregistrement; an
     <div className="voc-apercu" role="group" aria-label="Réécouter avant d’envoyer">
       <button type="button" className="voc-corbeille" onClick={annuler} aria-label="Supprimer ce message vocal"><Ic n="corbeille" /></button>
       <LecteurVocal id={`apercu-${enr.url}`} urlLocale={enr.url} ms={enr.ms} moi compact />
+      {attente && <span className="voc-prep" role="status">Préparation du vocal…</span>}
       {alerte && !trop && <span className="voc-err voc-alerte" role="status">{alerte}</span>}
       {trop ? <span className="voc-err" role="alert">Trop long pour être envoyé (5 Mo au plus) : enregistrez un message plus court.</span>
         : <button type="button" className="msg-envoyer" onClick={partir} aria-busy={attente || undefined}

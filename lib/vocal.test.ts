@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
 // @ts-ignore — l'extension .ts est demandée par Node (types effacés) ; le compilateur du projet n'en a pas besoin
-import { lectureIncomplete, MESSAGE_INCOMPLET, ALERTE_ENREGISTREMENT, controleEnregistrement, VITESSES, vitesseSuivante, vitesseLue, choisirFormat, doitConvertir, estWebKit, formatReel, reconnaitre, lectureNative, typeDuChemin, mono, reechantillonner, en16bits, wav, encoderMp3, MP3, dureeMs, messageLecture, ESSAIS_ENREGISTREMENT } from './vocal.ts';
+import { conteneurDuChemin, planLecture, raisonLien, raisonTelechargement, lectureIncomplete, MESSAGE_INCOMPLET, ALERTE_ENREGISTREMENT, controleEnregistrement, VITESSES, vitesseSuivante, vitesseLue, choisirFormat, doitConvertir, estWebKit, formatReel, reconnaitre, lectureNative, typeDuChemin, mono, reechantillonner, en16bits, wav, encoderMp3, MP3, dureeMs, messageLecture, ESSAIS_ENREGISTREMENT } from './vocal.ts';
 
 const UA = {
   iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
@@ -118,9 +118,9 @@ test('WAV : en-tête exact, lisible par ffprobe', () => {
   } catch (e: any) { if (e.code !== 'ENOENT') throw e; }
 });
 
-test('MP3 avec le vrai lamejs servi au navigateur (public/vocal/lame.min.js) : fichier valide, durée juste', () => {
+test('MP3 avec le vrai lamejs servi au navigateur (public/vocal/lame-1.2.7.min.js) : fichier valide, durée juste', () => {
   const ctx: any = {}; vm.createContext(ctx);
-  vm.runInContext(readFileSync(new URL('../public/vocal/lame.min.js', import.meta.url), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('../public/vocal/lame-1.2.7.min.js', import.meta.url), 'utf8'), ctx);
   assert.equal(typeof ctx.lamejs.Mp3Encoder, 'function');
   const n = MP3.frequence * 3; const pcm = new Int16Array(n);
   for (let i = 0; i < n; i++) pcm[i] = Math.round(Math.sin((2 * Math.PI * 440 * i) / MP3.frequence) * 12000);
@@ -137,11 +137,11 @@ test('MP3 avec le vrai lamejs servi au navigateur (public/vocal/lame.min.js) : f
   assert.ok((180 * MP3.kbps * 1000) / 8 < 5 * 1024 * 1024);
 });
 
-test('le fil de conversion (public/vocal/mp3.js) répond comme encoderMp3', async () => {
-  const ctx: any = { importScripts: () => vm.runInContext(readFileSync(new URL('../public/vocal/lame.min.js', import.meta.url), 'utf8'), ctx), Uint8Array, recu: null as any };
+test('le fil de conversion (public/vocal/mp3-1.js) répond comme encoderMp3', async () => {
+  const ctx: any = { importScripts: (u: string) => { assert.equal(u, '/vocal/lame-1.2.7.min.js'); vm.runInContext(readFileSync(new URL('../public/vocal/lame-1.2.7.min.js', import.meta.url), 'utf8'), ctx); }, Uint8Array, recu: null as any };
   ctx.self = ctx; ctx.postMessage = (m: any) => { ctx.recu = m; };
   vm.createContext(ctx);
-  vm.runInContext(readFileSync(new URL('../public/vocal/mp3.js', import.meta.url), 'utf8'), ctx);
+  vm.runInContext(readFileSync(new URL('../public/vocal/mp3-1.js', import.meta.url), 'utf8'), ctx);
   const pcm = new Int16Array(24000).map((_, i) => Math.round(Math.sin(i / 7) * 9000));
   ctx.onmessage({ data: { pcm, frequence: 24000, kbps: 48 } });
   assert.equal(ctx.recu.ok, true);
@@ -173,4 +173,32 @@ test('lecture incomplète : fichier bien plus court que la durée annoncée', ()
   assert.equal(lectureIncomplete(1, 2000), false);
   assert.equal(lectureIncomplete(1, null), false);
   assert.match(MESSAGE_INCOMPLET, /renvoyer/);
+});
+
+test('plan de lecture : direct par le lien pour tout ce qui se lit nativement, conversion du WebM/Ogg sur iPhone seulement', () => {
+  const chrome = (t: string) => (/webm|ogg|mp4|mpeg|aac|wav/.test(t) ? 'maybe' : '');
+  const safari = (t: string) => (/mp4|mpeg|aac|wav/.test(t) ? 'maybe' : '');
+  const c = 'canal/auteur/x';
+  assert.equal(planLecture(`${c}.mp3`, safari, true), 'direct');
+  assert.equal(planLecture(`${c}.m4a`, safari, true), 'direct');
+  assert.equal(planLecture(`${c}.aac`, safari, true), 'direct');
+  assert.equal(planLecture(`${c}.webm`, safari, true), 'convertir');
+  assert.equal(planLecture(`${c}.webm`, chrome, true), 'convertir');      // Safari dit parfois « maybe » : on ne le croit pas
+  assert.equal(planLecture(`${c}.ogg`, safari, true), 'convertir');
+  assert.equal(planLecture(`${c}.webm`, chrome, false), 'direct');        // Samsung, Chrome, ordinateur
+  assert.equal(planLecture(`${c}.mp3`, chrome, false), 'direct');
+  assert.equal(planLecture(`${c}.bin`, chrome, false), 'convertir');
+  assert.equal(planLecture(null, chrome, false), 'convertir');
+  assert.equal(conteneurDuChemin('a.M4A'), 'mp4');
+});
+
+test('erreurs de lien et de téléchargement : jamais « plus disponible » pour une coupure ou un lien expiré', () => {
+  assert.equal(raisonLien({ message: 'Object not found', statusCode: '404' }), 'absent');
+  assert.equal(raisonLien({ message: 'Object not found', status: 400 }), 'absent');
+  assert.equal(raisonLien({ message: 'Failed to fetch', name: 'StorageUnknownError' }), 'reseau');
+  assert.equal(raisonLien({ message: 'jwt expired', status: 400 }), 'reseau');
+  assert.equal(raisonLien(null), 'reseau');
+  assert.equal(raisonTelechargement(200), 'ok'); assert.equal(raisonTelechargement(206), 'ok');
+  assert.equal(raisonTelechargement(400), 'expire'); assert.equal(raisonTelechargement(403), 'expire');
+  assert.equal(raisonTelechargement(404), 'absent'); assert.equal(raisonTelechargement(502), 'reseau');
 });

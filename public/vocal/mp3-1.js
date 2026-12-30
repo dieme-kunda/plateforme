@@ -1,9 +1,9 @@
 /* Conversion d'un vocal en MP3, hors du fil principal (l'écran ne fige pas). Reçoit { pcm: Int16Array, frequence, kbps },
- * renvoie { ok: true, mp3: ArrayBuffer } ou { ok: false, erreur }. Encodeur : lamejs (LGPL, /vocal/lame.min.js, liée à part).
+ * renvoie { ok: true, mp3: ArrayBuffer } ou { ok: false, erreur }. Encodeur : lamejs (LGPL, /vocal/lame-1.2.7.min.js, liée à part).
  * Même boucle que encoderMp3() de lib/vocal.ts (testée). */
 self.onmessage = function (e) {
   try {
-    if (!self.lamejs) importScripts('/vocal/lame.min.js');
+    if (!self.lamejs) importScripts('/vocal/lame-1.2.7.min.js');
     var d = e.data, pcm = d.pcm, bloc = 1152 * 8;
     var enc = new self.lamejs.Mp3Encoder(1, d.frequence, d.kbps);
     var morceaux = [], total = 0;

@@ -43,7 +43,9 @@ type Envoi = { genre: 'vocal' | 'photo' | 'video' | 'document'; blob: Blob; type
   /** Lot M : chemin du fichier choisi au premier essai et gardé pour « Réessayer » (le même fichier, jamais un second) */
   base?: string;
   /** Vocal converti en MP3 : l'enregistrement d'origine, déposé à la place si la base refuse encore le MP3 */
-  secours?: { blob: Blob; type: string; ext: string } };
+  secours?: { blob: Blob; type: string; ext: string };
+  /** Le MP3 a été refusé et l'original est essayé : s'il passe, c'est la base qui refuse le MP3 (et pas une limite) */
+  mp3Refuse?: boolean };
 
 const MOTIFS: [string, string][] = [
   ['blessant', 'Blessant ou insultant'], ['faux', 'Faux ou trompeur'], ['prive', 'Dévoile la vie privée de quelqu’un'],
@@ -350,11 +352,13 @@ function Fil({ p, conv, valide, aller, fermer, recharger, presence }: { p: R; co
     const chemin = `${base}.${x.ext}`;
     let { error: e1 } = await sb.storage.from(bucket).upload(chemin, x.blob, { contentType: x.type, upsert: false });
     if (e1 && !dejaDepose(e1) && x.secours && !/Failed to fetch|NetworkError|network|fetch failed/i.test(String(e1.message ?? ''))) {
-      // MP3 refusé (base pas encore à jour) : l'enregistrement d'origine part à la place, et les suivants aussi
-      marquerMp3Refuse();
-      Object.assign(x, x.secours); x.secours = undefined;
+      // MP3 refusé : l'enregistrement d'origine est essayé à la place. S'il passe, la base n'accepte pas encore le MP3
+      // (SQL pas passé) : les suivants partent directement en original. S'il est refusé aussi (limite de 40 fichiers,
+      // session expirée…), la conversion reste active.
+      Object.assign(x, x.secours); x.secours = undefined; x.mp3Refuse = true;
       return envoyerPiece(x, id);
     }
+    if (!e1 && x.mp3Refuse) marquerMp3Refuse();
     if (e1 && !dejaDepose(e1)) { echec(/exceeded|too large|413/i.test(e1.message) ? 'Fichier trop lourd pour être envoyé.' : 'Le fichier n’est pas parti : la connexion a dû couper. Touchez « Réessayer ».'); return; }
     let mini: string | null = null;
     if (x.genre === 'video' && x.mini) {

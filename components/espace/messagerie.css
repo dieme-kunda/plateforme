@@ -164,3 +164,14 @@
 .voc-vitesse { min-width: 44px; min-height: 32px; padding: 2px 8px; border-radius: 16px; border: 0; background: var(--trait, rgba(0,0,0,.08)); color: inherit; font: 600 var(--t-meta)/1 var(--f-texte); font-variant-numeric: tabular-nums; cursor: pointer; }
 .msg-bulle.moi .voc-vitesse { background: rgba(255,255,255,.18); }
 .voc-err .lien { margin-left: 6px; font-weight: 600; color: inherit; text-decoration: underline; min-height: 32px; }
+/* Vocaux (30/12, vérif.) : chargement visible sur ▶ et sur Envoyer (rond qui tourne), « Préparation du vocal… » */
+.voc-lire, .voc-apercu .msg-envoyer { position: relative; }
+.voc-lire[aria-busy="true"]::after, .voc-apercu .msg-envoyer[aria-busy="true"]::after {
+  content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid transparent; border-top-color: currentColor; border-right-color: currentColor;
+  animation: voc-tourne .9s linear infinite; pointer-events: none; }
+.voc-lire[aria-busy="true"] .ic, .voc-apercu .msg-envoyer[aria-busy="true"] .ic { opacity: .45; }
+@keyframes voc-tourne { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .voc-lire[aria-busy="true"]::after, .voc-apercu .msg-envoyer[aria-busy="true"]::after { animation-duration: 2.4s; } }
+.voc-lecteur.charge .voc-duree { font-style: italic; }
+.voc-prep { flex-basis: 100%; font-size: var(--t-meta); color: var(--encre-2); }
+.voc-apercu { flex-wrap: wrap; }

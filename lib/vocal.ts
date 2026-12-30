@@ -117,6 +117,34 @@ export function lectureNative(c: Conteneur, peut: (t: string) => string, webkit:
   return essais[c].some((t) => { try { return !!peut(t); } catch { return false; } });
 }
 
+/** Conteneur annoncé par l'extension du fichier déposé (le dépôt garde l'extension du format réel). */
+const EXT_CONTENEUR: Record<string, Conteneur> = { webm: 'webm', ogg: 'ogg', m4a: 'mp4', mp4: 'mp4', aac: 'aac', mp3: 'mp3', wav: 'wav' };
+export const conteneurDuChemin = (chemin?: string | null): Conteneur =>
+  EXT_CONTENEUR[String(chemin ?? '').split('?')[0].split('.').pop()?.toLowerCase() ?? ''] ?? 'inconnu';
+
+/**
+ * Comment lire un vocal reçu : « direct » = l'élément audio lit le lien signé en continu (le son part dès les premiers
+ * octets, même sur réseau lent) ; « convertir » = télécharger puis rejouer en WAV (WebM/Ogg sur iPhone, format inconnu).
+ */
+export function planLecture(chemin: string | null | undefined, peut: (t: string) => string, webkit: boolean): 'direct' | 'convertir' {
+  return lectureNative(conteneurDuChemin(chemin), peut, webkit) ? 'direct' : 'convertir';
+}
+
+/** Erreur du stockage à la demande d'un lien : le fichier n'existe plus (« absent »), ou la connexion a coupé (« reseau »). */
+export function raisonLien(e: { message?: string; statusCode?: string | number; status?: number; name?: string } | null | undefined): 'absent' | 'reseau' {
+  if (!e) return 'reseau';
+  const m = String(e.message ?? ''); const code = String(e.statusCode ?? e.status ?? '');
+  if (/not.?found|introuvable|does not exist/i.test(m) || code === '404') return 'absent';
+  return 'reseau';
+}
+/** Réponse HTTP au téléchargement d'un lien signé : lien expiré (en redemander un), fichier absent, ou coupure. */
+export function raisonTelechargement(statut: number): 'ok' | 'expire' | 'absent' | 'reseau' {
+  if (statut >= 200 && statut < 300) return 'ok';
+  if (statut === 404) return 'absent';
+  if (statut === 400 || statut === 401 || statut === 403) return 'expire';
+  return 'reseau';
+}
+
 /* ---------------------------------------------------------------- Calcul du son (mono, rééchantillonnage, 16 bits) */
 export const dureeMs = (echantillons: number, frequence: number) => Math.round((echantillons / frequence) * 1000);
 /** Moyenne des canaux. */
@@ -169,7 +197,7 @@ export const vitesseLue = (v: number) => `${String(v).replace('.', ',')}×`;
 export const MP3 = { frequence: 16000, kbps: 32 } as const;
 export const WAV_LECTURE_HZ = 16000;
 
-/** Encodeur MP3 (lamejs, servi à part dans /vocal/lame.min.js, LGPL) : interface minimale pour les tests. */
+/** Encodeur MP3 (lamejs, servi à part dans /vocal/lame-1.2.7.min.js, LGPL) : interface minimale pour les tests. */
 export type EncodeurMp3 = { encodeBuffer(g: Int16Array): Uint8Array | Int8Array; flush(): Uint8Array | Int8Array };
 export function encoderMp3(pcm: Int16Array, fabrique: () => EncodeurMp3, bloc = 1152 * 8): Uint8Array {
   const enc = fabrique(); const morceaux: Uint8Array[] = []; let total = 0;
