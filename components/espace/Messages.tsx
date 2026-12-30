@@ -179,7 +179,6 @@ export function Messages({ p, valide, aller, canalInitial }: { p: R; valide: boo
   const tous = liste ?? [];
   const cherches = tous.filter((c) => !q || c.nom.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q));
   // Premier affichage : « Personnes », ou le premier filtre qui contient quelque chose ; ensuite, le dernier choix (appareil)
-  // Premier affichage : « Personnes », ou le premier filtre qui contient quelque chose ; ensuite, le dernier choix (appareil)
   const filtre: FiltreConv = filtreChoisi ?? (FILTRES_CONV.find(([k]) => k !== 'tout' && tous.some((c) => dansFiltre(c, k)))?.[0] ?? 'tout');
   // Annonces épinglées en tête de « Pôles » seulement ; ailleurs, l'ordre du dernier message (ordre de la base)
   const ranges = filtre === 'pole' ? [...cherches.filter((c) => c.section === 'annonces'), ...cherches.filter((c) => c.section !== 'annonces')] : cherches;
