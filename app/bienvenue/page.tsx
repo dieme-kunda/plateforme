@@ -207,6 +207,7 @@ export default function Bienvenue() {
         const e: Record<string, string> = {};
         if (!t('prenom')) e.prenom = 'Il nous manque votre prénom.';
         if (!t('nom')) e.nom = 'Il nous manque votre nom.';
+        if (sexe !== 'F' && sexe !== 'M') e.sexe = 'Touchez « Une femme » ou « Un homme » : c’est ce qui fait « père » ou « mère » dans le fromager.';
         if (!p.date_naissance) e.date_naissance = 'Choisissez le jour, le mois et l’année.';
         else if (new Date(p.date_naissance) > new Date()) e.date_naissance = 'Cette date est dans le futur.';
         { const et = telErreur(t('telephone'), { requis: true, pays: paysProbable(p) }); if (et) e.telephone = t('telephone') ? et : 'Il nous manque votre numéro de téléphone.'; }
@@ -435,9 +436,10 @@ export default function Bienvenue() {
               <Champ id="prenom" label="Prénom" erreur={errs.prenom}><input className="input" aria-labelledby="prenom-l" autoComplete="given-name" value={p.prenom ?? ''} aria-invalid={!!errs.prenom || undefined} onChange={(e) => maj('prenom', e.target.value)} /></Champ>
               <Champ id="nom" label={sexe === 'F' ? 'Nom de naissance (jeune fille)' : 'Nom'} erreur={errs.nom}><input className="input" aria-labelledby="nom-l" autoComplete="family-name" value={p.nom ?? ''} aria-invalid={!!errs.nom || undefined} onChange={(e) => maj('nom', e.target.value)} /></Champ>
             </div>
-            <Champ label="Je suis" facultatif aide="Pour le fromager de la famille : « père » ou « mère », « fils » ou « fille ».">
-              <Tuiles petites label="Je suis" valeur={sexe || 'nr'} onChange={(v) => { setSexe(v === 'nr' ? '' : v); setEnregistre(false); }}
-                options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }, { v: 'nr', t: 'Je préfère ne pas répondre' }]} />
+            {/* Décision du président (30/12) : « Homme » ou « Femme », obligatoire ; plus de « Je préfère ne pas répondre » */}
+            <Champ id="sexe" label="Je suis" erreur={errs.sexe} aide="Pour le fromager de la famille : « père » ou « mère », « fils » ou « fille ».">
+              <Tuiles petites label="Je suis" valeur={sexe} onChange={(v) => { setSexe(v); setEnregistre(false); setErrs((x) => ({ ...x, sexe: '' })); }}
+                options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} />
             </Champ>
             {sexe === 'F' && (
               <Champ id="nom_usage" label="Nom d’épouse (si vous êtes mariée)" facultatif aide="Votre nom de naissance reste votre nom dans la maison : il dit votre famille.">

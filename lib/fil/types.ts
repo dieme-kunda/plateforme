@@ -44,6 +44,8 @@ export type ActionPerso = {
   icone?: string;
   /** qui_fait_quoi : l'étiquette au-dessus du titre (« Nous nous en occupons », « Personne ne l'a encore prise ») ; défaut « À vous de jouer ». */
   lab?: string;
+  /** Vague 5 (P27-1) : un second geste sur place (« Refuser » à côté de « Confirmer »). */
+  bouton2?: string;
 };
 
 export type ElementFil = {

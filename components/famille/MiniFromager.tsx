@@ -55,7 +55,9 @@ export function calculerPlan(d: Donnees) {
   const enfants = [...new Set(liens.filter((l) => l.type === 'parent' && l.de === R && tous.has(l.vers)).map((l) => l.vers))];
   const noeuds: Noeud[] = []; const traits: Trait[] = []; const jonctions: [number, number][] = [];
   const pose = (id: string, x: number, y: number, rel: string) => { const p = tous.get(id)!; noeuds.push({ p, x, y, rel: p.decede ? `${rel}, ${genre(p, 'décédée', 'décédé', 'décédé')}` : rel }); };
-  const relFratrie = (id: string, demi: boolean) => { const p = tous.get(id)!; return demi ? genre(p, 'Demi-sœur', 'Demi-frère', 'Demi-frère ou demi-sœur') : genre(p, 'Sœur', 'Frère', 'Frère ou sœur'); };
+  // Vague 5 (P17-4) : la demi-fratrie se dit partout pareil, avec le parent en commun : « Demi-sœur (par Famara) »
+  const parQui = (id: string) => { const c = parentsDe(id).filter((x) => parents.includes(x)).map((x) => beau(tous.get(x)?.prenom)).filter(Boolean); return c.length ? ` (par ${c.join(' et ')})` : ''; };
+  const relFratrie = (id: string, demi: boolean) => { const p = tous.get(id)!; return demi ? genre(p, 'Demi-sœur', 'Demi-frère', 'Demi-frère ou demi-sœur') + parQui(id) : genre(p, 'Sœur', 'Frère', 'Frère ou sœur'); };
   const relConj = (c: { id: string; q?: string | null }) => { const p = tous.get(c.id)!; return passee(c.q) ? genre(p, 'Ancienne conjointe', 'Ancien conjoint', 'Ancien conjoint') : genre(p, 'Épouse', 'Époux', 'Conjoint'); };
   const mid = (x: number) => x + NW / 2;
   const couple = (xg: number, y: number, q?: string | null) => {

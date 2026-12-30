@@ -16,10 +16,12 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ChoixVillage from '@/components/ChoixVillage';
 import type { Lieu } from '@/components/saisie/Recherche';
-import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, initiales, messageErreur, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
+import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, initiales, messageErreur, placerParents, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
 import { AvisDoublon, chercherDoublons, joli, signalerChangementFamille, useChangementFamille, type Doublon } from './Doublons';
 import { Avatar, ChoixPhoto } from './Photo';
-import MiniFromager from './MiniFromager';
+import dynamic from 'next/dynamic';
+// Vague 5 (P17-5) : le mini-fromager d'une fiche est chargé à l'ouverture de la fiche
+const MiniFromager = dynamic(() => import('./MiniFromager'), { ssr: false });
 
 /* ---------- Types renvoyés par fiche_proche() ---------- */
 export type Desaccord = {
@@ -80,7 +82,7 @@ export function Feuille({ titre, fermer, children, large }: { titre: string; fer
 /* =====================================================================
    AJOUTER UN PROCHE : 3 étapes au plus
    ===================================================================== */
-type Choix = { lien: LienProche | 'neveu' | 'petit'; depuis: string | null; avec?: string | null };
+type Choix = { lien: LienProche | 'neveu' | 'petit'; depuis: string | null; avec?: string | null; confirme?: boolean };
 type Saisie = {
   prenom: string; nom: string; sexe: '' | 'F' | 'M'; naissance: 'annee' | 'date' | 'inconnue'; annee: number | null; date: string;
   mineur: boolean | null; decede: boolean; anneeDeces: number | null; villageNom: string; village: number | null; lieu?: Lieu | null;
@@ -127,17 +129,21 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
   useEffect(() => { haut.current?.scrollIntoView({ block: 'nearest' }); }, [etape]);
 
   const qui = moiMeme ? 'vous' : (nomDepuis || nomDe(autour) || 'cette personne');
-  const pere = autour?.parents.find((p) => p.sexe === 'M');
-  const mere = autour?.parents.find((p) => p.sexe === 'F');
+  // Vague 5 (P17-2) : parents par les liens ; un parent sans sexe compte (fratrie ouverte, pas de 3e parent proposé)
+  const pl = placerParents(autour?.parents as Personne[] | undefined);
+  const { pere, mere } = pl;
+  const prenoms = pl.tous.map((x) => beau(x.prenom)).filter(Boolean).join(' et ');
+  // Un seul parent relié, sans sexe : on demande d'abord qui c'est (« Famara est-il votre père ? »), sans proposer un 2e père
+  const neutreSeul = !pl.complet && !pere && !mere && pl.neutres.length === 1 ? pl.neutres[0] : null;
   const fratrie = (famille?.fratrie ?? []).filter((x) => x.niveau !== 'masque' && !x.masque);
   const enfants = (famille?.enfants ?? []).filter((x) => x.niveau !== 'masque' && !x.masque && x.qualite !== 'alliance');
   const S = (m: string, f2: string, n: string) => (moiMeme ? m : f2 || n);
 
   const options: OptionTuile[] = [
-    { v: 'pere', t: moiMeme ? 'Mon père' : 'Son père', off: !!pere, d: pere ? 'Déjà dans le fromager' : undefined },
-    { v: 'mere', t: moiMeme ? 'Ma mère' : 'Sa mère', off: !!mere, d: mere ? 'Déjà dans le fromager' : undefined },
-    { v: 'frere_soeur', t: 'Un frère ou une sœur', d: !pere && !mere ? 'Ajoutez d’abord le père ou la mère' : undefined, off: !pere && !mere },
-    { v: 'demi_frere_soeur', t: 'Un demi-frère ou une demi-sœur', d: 'Un seul parent en commun', off: !pere && !mere },
+    { v: 'pere', t: moiMeme ? 'Mon père' : 'Son père', off: !pl.peutAjouterPere, d: pere ? 'Déjà dans le fromager' : pl.complet ? `Deux parents déjà reliés : ${prenoms}` : undefined },
+    { v: 'mere', t: moiMeme ? 'Ma mère' : 'Sa mère', off: !pl.peutAjouterMere, d: mere ? 'Déjà dans le fromager' : pl.complet ? `Deux parents déjà reliés : ${prenoms}` : undefined },
+    { v: 'frere_soeur', t: 'Un frère ou une sœur', d: !pl.aUnParent ? 'Ajoutez d’abord le père ou la mère' : `Mêmes parents : ${prenoms}`, off: !pl.aUnParent },
+    { v: 'demi_frere_soeur', t: 'Un demi-frère ou une demi-sœur', d: !pl.aUnParent ? 'Ajoutez d’abord le père ou la mère' : 'Un seul parent en commun', off: !pl.aUnParent },
     { v: 'conjoint', t: S('Mon conjoint ou ma conjointe', 'Son conjoint ou sa conjointe', '') },
     { v: 'enfant', t: S('Mon enfant', 'Son enfant', '') },
     ...(moiMeme ? [
@@ -174,11 +180,13 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
     if (!choix.lien) e.lien = 'Touchez qui vous ajoutez.';
     if ((choix.lien === 'neveu' || choix.lien === 'petit') && !choix.depuis) e.ancre = choix.lien === 'neveu' ? 'De quel frère ou de quelle sœur ?' : 'De quel enfant ?';
     if (choix.lien === 'demi_frere_soeur' && !choix.avec) e.avec = 'Touchez le parent en commun.';
+    if (neutreSeul && (choix.lien === 'pere' || choix.lien === 'mere') && !choix.confirme) e.lien = `Dites-nous d’abord si ${beau(neutreSeul.prenom) || 'ce parent'} est ${choix.lien === 'pere' ? 'le père' : 'la mère'}.`;
     setErrs(e); if (!Object.keys(e).length) setEtape(2);
   };
   const valider2 = () => {
     const e: Record<string, string> = {};
     if (!f.prenom.trim()) e.prenom = 'Il nous manque le prénom.';
+    if (!estParent && f.sexe !== 'F' && f.sexe !== 'M') e.sexe = 'Touchez « Une femme » ou « Un homme » : c’est ce qui fait « fils » ou « fille », « frère » ou « sœur » dans le fromager.';
     if (demanderMineur && f.mineur === null) e.mineur = 'Répondez Oui ou Non : sans date de naissance, c’est ce qui protège les mineurs.';
     if (f.decede && f.anneeDeces && f.annee && f.anneeDeces < f.annee) e.anneeDeces = 'L’année du décès est avant l’année de naissance.';
     setErrs(e);
@@ -239,11 +247,20 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
               onChange={(v) => { setChoix((c) => ({ ...c, depuis: v })); setErrs({}); }} />
             {errs.ancre && <p className="erreur" role="alert">{errs.ancre}</p>}
           </div>)}
+        {neutreSeul && (choix.lien === 'pere' || choix.lien === 'mere') && (
+          <div className="pr-info" role="status">
+            <p style={{ margin: 0 }}>{beau(neutreSeul.prenom) || 'Un parent'} est déjà relié{moiMeme ? ' à vous' : ''} comme parent. Est-ce {moiMeme ? 'votre' : 'son'} {choix.lien === 'pere' ? 'père' : 'mère'} ?</p>
+            <div className="pr-actions">
+              <button type="button" className="btn o sm" onClick={() => { setChoix({ lien: choix.lien === 'pere' ? 'mere' : 'pere', depuis, avec: null }); setErrs({}); }}>
+                Oui : j’ajoute {moiMeme ? 'mon autre parent' : 'son autre parent'}</button>
+              <button type="button" className="lien" onClick={() => setChoix((c) => ({ ...c, confirme: true }))}>Non, c’est {choix.lien === 'pere' ? 'sa mère' : 'son père'}</button>
+            </div>
+          </div>)}
         {choix.lien === 'demi_frere_soeur' && (
           <div className={errs.avec ? 'fa-en-erreur' : undefined}>
             <p className="pr-sous">Le parent en commun</p>
             <Tuiles petites label="Le parent en commun" valeur={choix.avec ?? ''}
-              options={(autour?.parents ?? []).map((x) => ({ v: x.id, t: `${x.sexe === 'F' ? 'La mère' : 'Le père'}${x.prenom ? ` : ${x.prenom}` : ''}` }))}
+              options={pl.tous.map((x) => ({ v: x.id, t: `${x.sexe === 'F' ? 'La mère' : x.sexe === 'M' ? 'Le père' : moiMeme ? 'Mon parent' : 'Son parent'}${x.prenom ? ` : ${beau(x.prenom)}` : ''}` }))}
               onChange={(v) => { setChoix((c) => ({ ...c, avec: v })); setErrs({}); }} />
             {errs.avec && <p className="erreur" role="alert">{errs.avec}</p>}
           </div>)}
@@ -269,10 +286,12 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
           <label className="champ"><span>Nom <small className="muted">(facultatif)</small></span>
             <input className="input" value={f.nom} maxLength={80} autoComplete="off" onChange={(e) => maj('nom', e.target.value)} /></label>
         </div>
+        {/* Décision du président (30/12) : « Une femme » ou « Un homme », obligatoire pour toute fiche ajoutée */}
         {!estParent && (
-          <div className="champ"><span>Une femme ou un homme <small className="muted">(facultatif)</small></span>
-            <Tuiles petites label="Une femme ou un homme" valeur={f.sexe} onChange={(v) => maj('sexe', f.sexe === v ? '' : v)}
-              options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} /></div>)}
+          <div className={`champ${errs.sexe ? ' fa-en-erreur' : ''}`}><span>Une femme ou un homme</span>
+            <Tuiles petites label="Une femme ou un homme" valeur={f.sexe} onChange={(v) => maj('sexe', v)}
+              options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} />
+            {errs.sexe && <p className="erreur" role="alert">{errs.sexe}</p>}</div>)}
         <div className="champ"><span>En vie ?</span>
           <Tuiles petites label="En vie ou décédé" valeur={f.decede ? 'decede' : 'vivant'} onChange={(v) => maj('decede', v === 'decede')}
             options={[{ v: 'vivant', t: 'En vie' }, { v: 'decede', t: sexeFinal === 'F' ? 'Décédée' : sexeFinal === 'M' ? 'Décédé' : 'Décédé(e)' }]} /></div>
@@ -472,7 +491,7 @@ function Completer({ p, onFini, onAnnuler }: { p: FicheProcheT; onFini: (msg: st
       {f.sexe === 'F' && !p.mineur && <label className="champ"><span>Nom d’épouse <small className="muted">(facultatif)</small></span>
         <input className="input" value={f.nomUsage} maxLength={80} onChange={(e) => setF({ ...f, nomUsage: e.target.value })} /></label>}
       <div className="champ"><span>Une femme ou un homme</span>
-        <Tuiles petites label="Une femme ou un homme" valeur={f.sexe} onChange={(v) => setF({ ...f, sexe: f.sexe === v ? '' : v })} options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} /></div>
+        <Tuiles petites label="Une femme ou un homme" valeur={f.sexe} onChange={(v) => setF({ ...f, sexe: v || f.sexe })} options={[{ v: 'F', t: 'Une femme' }, { v: 'M', t: 'Un homme' }]} /></div>
       <div className="champ"><span>Naissance</span>
         <Tuiles petites label="Naissance" valeur={f.naissance} onChange={(v) => setF({ ...f, naissance: v })} options={[{ v: 'annee', t: 'L’année' }, { v: 'date', t: 'La date exacte' }]} />
         {f.naissance === 'annee' ? <ChoixAnnee label="Année de naissance" valeur={f.annee} onChange={(v) => setF({ ...f, annee: v })} min={1880} />
@@ -497,7 +516,7 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
   const sb = sbClient();
   const [p, setP] = useState<FicheProcheT | null>(null);
   const [err, setErr] = useState('');
-  const [mode, setMode] = useState<'voir' | 'completer' | { ajout: LienProche } | 'deces'>('voir');
+  const [mode, setMode] = useState<'voir' | 'completer' | { ajout: LienProche | undefined } | 'deces'>('voir');
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   const [deces, setDeces] = useState({ date: '', message: '' });
   const [occupe, setOccupe] = useState(false);
@@ -523,10 +542,26 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
     setMode('voir'); setMsg({ t: 'C’est transmis. La maison vous appelle très vite.', ok: true });
   };
 
-  const pere = p?.parents.find((x) => x.sexe === 'M'); const mere = p?.parents.find((x) => x.sexe === 'F');
-  const a = (l: LienProche) => () => { setMsg(null); setMode({ ajout: l }); };
+  const plp = placerParents(p?.parents as Personne[] | undefined);
+  const pere = plp.pere ?? (plp.complet ? plp.neutres[0] : undefined); const mere = plp.mere ?? (plp.complet ? plp.neutres[plp.pere ? 0 : 1] : undefined);
+  // Vague 5 (P17-7) : écrire à un proche qui a son compte, comme depuis un contact (règles de la messagerie : mineurs, blocages)
+  const ecrire = async () => {
+    if (!p) return;
+    setMsg(null); setOccupe(true);
+    const { data, error } = await sb.rpc('ecrire_a_personne', { p_personne: p.id });
+    setOccupe(false);
+    if (error || !data) {
+      const m = String(error?.message ?? '');
+      return setMsg({ ok: false, t: /porteurs de la carte/i.test(m) ? 'La messagerie est réservée aux porteurs de la carte : votre carte doit être active pour écrire.'
+        : /Charte/i.test(m) ? 'Signez d’abord la charte dans votre espace pour utiliser la messagerie.'
+        : /^Conversation impossible/.test(m) ? 'La messagerie ne relie pas un adulte et un mineur. Écrivez plutôt à son parent.' : messageErreur(error) });
+    }
+    onFermer();
+    window.dispatchEvent(new CustomEvent('dk:conversation', { detail: { canal: data, avec: nom } }));
+  };
+  const a = (l: LienProche | undefined) => () => { setMsg(null); setMode({ ajout: l }); };
   // « Notre enfant » : l'enfant de mon conjoint, mot réservé à ses parents (fiche_proche ne le dit qu'à eux)
-  const sous = p ? [p.notre_enfant ? 'Notre enfant' : null, lien, p.decede ? null : p.annee_naissance ? `né${e_(p)} en ${p.annee_naissance}` : null, p.village].filter(Boolean).join(' · ') : '';
+  const sous = p ? [p.notre_enfant ? 'Notre enfant' : null, lien, p.decede ? null : p.annee_naissance ? `${p.sexe === 'F' ? 'née' : p.sexe === 'M' ? 'né' : 'né(e)'} en ${p.annee_naissance}` : null, p.village].filter(Boolean).join(' · ') : '';
   return (
     <Feuille titre={titre} fermer={onFermer}>
       {err && <p className="erreur" role="alert">{err}</p>}
@@ -564,16 +599,18 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
             </div>
           ) : (<>
             <Faits p={p} />
-            {p.compte && !p.moi && <p className="pr-note">{beau(p.prenom)} a son compte : {p.sexe === 'F' ? 'elle tient' : 'il tient'} {p.sexe === 'F' ? 'elle' : 'lui'}-même sa fiche.</p>}
+            {p.compte && !p.moi && <p className="pr-note">{beau(p.prenom)} a son compte : {p.sexe === 'F' ? 'elle tient elle-même sa fiche' : p.sexe === 'M' ? 'il tient lui-même sa fiche' : `c’est ${beau(p.prenom) || 'cette personne'} qui tient sa fiche`}.</p>}
+            {p.compte && !p.moi && p.niveau !== 'mineur' && !p.mineur && !p.decede && (
+              <button type="button" className="btn pr-ecrire" disabled={occupe} onClick={ecrire}>Écrire à {beau(p.prenom) || nom}</button>)}
             {(p.droits.completer || p.droits.ajouter || onVoirFromager || p.droits.signaler_deces) && (
               <ul className="pr-gestes">
                 {p.droits.completer && <li><button type="button" onClick={() => { setMsg(null); setMode('completer'); }}>
                   <Ico d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4" /><span>Compléter ou corriger<small>Ce que quelqu’un a déjà noté ne se remplace pas en silence.</small></span></button></li>}
                 {p.droits.ajouter && <li><button type="button" onClick={a('enfant')}><Ico d="M12 5v14M5 12h14" /><span>Ajouter {p.moi ? 'mon' : 'son'} enfant</span></button></li>}
-                {p.droits.ajouter && (!pere || !mere) && <li><button type="button" onClick={a(!pere ? 'pere' : 'mere')}><Ico d="M12 19V9M8 12l4-4 4 4M5 5h14" />
-                  <span>Ajouter {p.moi ? 'mes' : 'ses'} parents<small>{!pere && !mere ? 'Son père, puis sa mère' : !pere ? 'Son père' : 'Sa mère'}</small></span></button></li>}
+                {p.droits.ajouter && !plp.complet && <li><button type="button" onClick={a(plp.neutres.length ? undefined : !pere ? 'pere' : 'mere')}><Ico d="M12 19V9M8 12l4-4 4 4M5 5h14" />
+                  <span>Ajouter {p.moi ? 'mes' : 'ses'} parents<small>{plp.neutres.length ? `Son autre parent (${beau(plp.neutres[0].prenom) || 'un parent'} est déjà relié)` : !pere && !mere ? 'Son père, puis sa mère' : !pere ? 'Son père' : 'Sa mère'}</small></span></button></li>}
                 {p.droits.ajouter && <li><button type="button" onClick={a('conjoint')}><Ico d="M8 12a4 4 0 1 0 0 .1M16 12a4 4 0 1 0 0 .1" /><span>Ajouter {p.moi ? 'mon' : 'son'} conjoint</span></button></li>}
-                {p.droits.ajouter && (pere || mere) && <li><button type="button" onClick={a('frere_soeur')}><Ico d="M7 20v-6M17 20v-6M4 10h16M12 10V4" /><span>Ajouter un frère ou une sœur</span></button></li>}
+                {p.droits.ajouter && plp.aUnParent && <li><button type="button" onClick={a('frere_soeur')}><Ico d="M7 20v-6M17 20v-6M4 10h16M12 10V4" /><span>Ajouter un frère ou une sœur</span></button></li>}
                 {onVoirFromager && !p.moi && <li><button type="button" onClick={() => { onFermer(); onVoirFromager({ id: p.id, nom }); }}><Ico d="M3.5 9.2C3.5 6.6 7.3 4.5 12 4.5s8.5 2.1 8.5 4.7c0 1-.9 1.6-2.4 1.6H5.9c-1.5 0-2.4-.6-2.4-1.6zM12 10.8v8" /><span>Voir son fromager</span></button></li>}
                 {p.droits.signaler_deces && <li><button type="button" onClick={() => { setMsg(null); setMode('deces'); }}><Ico d="M12 4v16M7 9h10" /><span>Signaler un décès<small>La maison appelle la famille, puis l’inscrit.</small></span></button></li>}
               </ul>)}

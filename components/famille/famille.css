@@ -170,7 +170,13 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .fa-noeud-ouvrir { display: grid; gap: 4px; align-content: start; padding: 0; margin: 0; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .fa-noeud .fa-voir-arbre { justify-self: start; min-height: 40px; padding: 6px 0 0; font: 600 var(--t-meta) var(--f-texte); }
 .fa-arbre-scroll.reduit { overflow-x: hidden; }
-.fa-arbre-scroll.reduit .fa-noeud, .fa-arbre-scroll.reduit .fa-noeud * { cursor: zoom-in; }
+.fa-arbre-scroll.reduit .fa-noeud, .fa-arbre-scroll.reduit .fa-noeud * { cursor: pointer; }
+/* Vague 5 : « Agrandir » posé sur le fromager (bien visible, 48 px), double toucher sans zoom du navigateur */
+.fa-arbre-cadre { position: relative; }
+.fa-arbre-cadre .fa-arbre-scroll { touch-action: manipulation; padding-top: 64px; }
+.fa-agrandir { position: absolute; top: 8px; right: 8px; z-index: 3; min-height: 48px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px;
+  border-radius: 999px; border: 0; background: var(--anthracite, #1B283B); color: #fff; font: 600 16px/1 inherit; box-shadow: 0 4px 14px rgba(27,40,59,.25); cursor: pointer; }
+.fa-agrandir svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .fa-arbre-scroll.reduit .fa-gen > span { position: static; }
 .fa-arbre-centre { margin: 0; padding: 10px 14px; border-radius: var(--r-champ); background: var(--kapok); border: 1px solid var(--bronze-l); }
 .fa-arbre-legende i.c { border-top-width: 5px; }

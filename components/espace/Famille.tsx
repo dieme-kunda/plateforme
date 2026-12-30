@@ -4,7 +4,9 @@ import { paysProbable, telLisible } from '@/lib/telephone';
 import { useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import Famille from '@/components/famille/Famille';
-import Arbre from '@/components/famille/Arbre';
+import dynamic from 'next/dynamic';
+// Vague 5 (P17-5) : le fromager (Arbre et ses modules) n'est chargé qu'au toucher de « Fromager », pas avec la liste
+const Arbre = dynamic(() => import('@/components/famille/Arbre'), { ssr: false, loading: () => <p className="muted" role="status">Nous dessinons votre fromager…</p> });
 import Repertoire from '@/components/famille/Repertoire';
 import ChoixVillage from '@/components/ChoixVillage';
 import RechercheSaisie, { fonctionAbsente, noterSiHorsListe, proposerVillage, type Lieu } from '@/components/saisie/Recherche';
