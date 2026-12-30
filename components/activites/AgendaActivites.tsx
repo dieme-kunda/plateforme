@@ -57,10 +57,11 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
       });
       setRoles(m);
     });
-    // M10 : une sortie dont l'encadrement est complet ne propose plus « Je veux accompagner » (comme « Accompagner des sorties »)
-    sb.rpc('sorties_a_accompagner').then(({ data, error }) => {
+    // M10 (corr2, A-1) : une sortie dont l'encadrement est complet ne propose plus « Je veux accompagner », pour TOUT membre
+    // (encadrement_sorties : des nombres seulement, sans condition de profil d'accompagnateur)
+    sb.rpc('encadrement_sorties').then(({ data, error }) => {
       if (error) return;
-      setCompletes(new Set(((data as { id: string; requis: number; retenus: number }[]) ?? []).filter((x) => x.retenus >= x.requis).map((x) => x.id)));
+      setCompletes(new Set(((data as { evenement_id: string; complet: boolean }[]) ?? []).filter((x) => x.complet).map((x) => x.evenement_id)));
     }, () => {});
   }, [sb]);
   const valide = carteValable(p);
