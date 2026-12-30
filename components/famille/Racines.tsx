@@ -18,6 +18,9 @@ const VISIBILITE = [
 const EN_TETE = ['Sénégal', 'France', 'Gambie', 'Guinée-Bissau'];
 /** Texte d'accord : à valider par Maître Afula (avocate de la maison). */
 export const TEXTE_ACCORD_RACINES = 'Ces informations sont facultatives. Je choisis qui les voit, et je peux les effacer à tout moment. Elles servent aussi, sans aucun nom, aux chiffres de la maison (« Les pays de la famille »). Elles ne disent rien de mes papiers ni de ma nationalité.';
+/** Pour un enfant, c'est le parent qui coche (vérification RV-P43-01) : « En tant que parent, j'accepte… » ; aucune mention de pièces d'identité. */
+export const texteAccordRacinesEnfant = (prenom?: string | null) =>
+  `En tant que parent, j’accepte que ces informations sur ${prenom || 'mon enfant'} soient enregistrées. Elles sont facultatives : je choisis qui les voit, et je peux les effacer à tout moment. Elles servent aussi, sans aucun nom, aux chiffres de la maison (« Les pays de la famille »). Elles ne disent rien de sa nationalité.`;
 
 export default function Racines({ personneId, prenom, sexe, moi, titre = true, mineur }: {
   /** null = moi */ personneId: string | null; prenom?: string | null; sexe?: string | null; moi?: boolean; titre?: boolean;
@@ -93,7 +96,7 @@ export default function Racines({ personneId, prenom, sexe, moi, titre = true, m
           <div className="champ"><span>Qui voit ces informations ?</span>
             <Tuiles petites label="Qui voit ces informations ?" valeur={f.visibilite} onChange={(v) => setF({ ...f, visibilite: v || f.visibilite })} options={choixVoit} /></div>
           <label className="coche"><input type="checkbox" checked={f.accord} onChange={(e) => setF({ ...f, accord: e.target.checked })} />
-            <span>{moi ? '' : `${prenom || 'Cette personne'} est d’accord. `}{TEXTE_ACCORD_RACINES}</span></label>
+            <span>{!moi && mineur ? texteAccordRacinesEnfant(prenom) : <>{moi ? '' : `${prenom || 'Cette personne'} est d’accord. `}{TEXTE_ACCORD_RACINES}</>}</span></label>
           <div className="fa-boutons">
             <button type="button" className="btn sm" disabled={envoi} onClick={enregistrer}>{envoi ? 'Envoi…' : 'Enregistrer'}</button>
             <button type="button" className="lien" onClick={() => { setEdition(false); setErr(''); }}>Annuler</button>
