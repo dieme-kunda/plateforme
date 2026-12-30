@@ -232,6 +232,8 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
     const gp = new Set(mesParents.flatMap((p) => parentsDe.get(p) ?? []));
     const oncles = new Set([...gp].flatMap((g) => enfantsDe.get(g) ?? []).filter((x) => !mesParents.includes(x)));
     const neveux = new Set([...freres].flatMap((s) => enfantsDe.get(s) ?? []));
+    // Vague 5 (P02/P07) : l'enfant d'un oncle ou d'une tante
+    const cousins = new Set([...oncles].flatMap((o) => enfantsDe.get(o) ?? []).filter((x) => x !== R && !freres.has(x)));
     const beaux = new Set([...freres].flatMap((s) => conjointsDe.get(s) ?? []).filter((x) => x !== R));
     // Le conjoint de mon enfant : « Belle-fille » / « Gendre » (avant : « Famille »)
     const beauxEnfants = new Set([...enf].flatMap((e) => conjointsDe.get(e) ?? []).filter((x) => x !== R && !enf.has(x)));
@@ -264,7 +266,7 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
           : enf.has(id) ? f(n, 'Mon fils', 'Ma fille', 'Mon enfant')
           : enfantDuConjoint(id) ? `Enfant de ${deQui(parentsBruts(id))}`
           : pEnf.has(id) ? f(n, 'Petit-fils', 'Petite-fille', 'Petit-enfant') : gp.has(id) ? f(n, 'Grand-père', 'Grand-mère', 'Grand-parent') : oncles.has(id) ? f(n, 'Oncle', 'Tante')
-            : neveux.has(id) ? f(n, 'Neveu', 'Nièce') : beaux.has(id) || beauxFreres.has(id) ? f(n, 'Beau-frère', 'Belle-sœur')
+            : neveux.has(id) ? f(n, 'Neveu', 'Nièce') : cousins.has(id) ? f(n, 'Cousin', 'Cousine') : beaux.has(id) || beauxFreres.has(id) ? f(n, 'Beau-frère', 'Belle-sœur')
             : beauxEnfants.has(id) ? f(n, 'Gendre', 'Belle-fille', 'Conjoint de mon enfant')
             : beauxParents.has(id) ? f(n, 'Beau-père', 'Belle-mère', 'Beau-parent')
             : autresParents.has(id) ? f(n, `Père de ${deQui(autresParents.get(id)!)}`, `Mère de ${deQui(autresParents.get(id)!)}`, `Parent de ${deQui(autresParents.get(id)!)}`)

@@ -145,7 +145,7 @@ export function AvisDoublon({ doublons, choisir, occupe, sexe }: { doublons: Dou
         <div key={d.id} style={{ display: 'grid', gap: 8 }}>
           <p>« <b>{d.nom}</b>{nee(d.annee, femme)} »{d.membre ? ', membre de la maison' : d.a_moi && !d.ajoute_par ? ', déjà dans votre famille' : d.ajoute_par ? `, ajouté${e}${d.comme ? ` comme ${d.comme}` : ''} par ${joli(d.ajoute_par)}` : ''}.</p>
           <button className="btn sm" style={{ justifySelf: 'start' }} disabled={occupe} onClick={() => choisir(d.id)}>
-            {d.membre ? 'C’est ce membre : il confirmera depuis son espace' : 'C’est la même personne'}</button>
+            {d.membre ? `C’est ce membre : ${femme === true ? 'elle' : femme === false ? 'il' : 'la personne'} confirmera depuis son espace` : 'C’est la même personne'}</button>
         </div>))}
       <p className="small">Une année un peu différente n’empêche pas : on se trompe souvent. {doublons.some((d) => !d.a_moi && !d.membre) ? 'Si c’est la même personne, celui qui l’a ajoutée confirmera depuis son espace.' : ''}</p>
       <button className="btn o sm" style={{ justifySelf: 'start' }} disabled={occupe} onClick={() => choisir(null)}>Non, c’est quelqu’un d’autre</button>

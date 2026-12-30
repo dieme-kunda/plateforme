@@ -16,7 +16,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ChoixVillage from '@/components/ChoixVillage';
 import type { Lieu } from '@/components/saisie/Recherche';
-import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, confirmationMajorite, initiales, messageErreur, placerParents, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
+import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, confirmationMajorite, g, initiales, messageErreur, placerParents, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
 import { AvisDoublon, chercherDoublons, joli, signalerChangementFamille, useChangementFamille, type Doublon } from './Doublons';
 import { Avatar, ChoixPhoto } from './Photo';
 import Racines from './Racines';
@@ -36,7 +36,7 @@ export type FicheProcheT = Personne & {
   droits: { completer: boolean; ajouter: boolean; signaler_deces: boolean; trancher: boolean };
   historique: Ligne[]; desaccords: Desaccord[]; a_verifier: boolean; parents: Petit[]; conjoints: Petit[];
 };
-export type LienProche = 'pere' | 'mere' | 'enfant' | 'conjoint' | 'frere_soeur' | 'demi_frere_soeur';
+export type LienProche = 'pere' | 'mere' | 'enfant' | 'conjoint' | 'frere_soeur' | 'demi_frere_soeur' | 'grand_parent' | 'oncle_tante' | 'cousin';
 
 /** Le SQL famille_proches n'est pas encore en base : on n'affiche rien de neuf. */
 const absente = (e: any) => /Could not find the function|PGRST202|42883|does not exist/i.test(`${e?.code ?? ''} ${e?.message ?? ''}`);
@@ -90,8 +90,9 @@ type Saisie = {
 };
 const SAISIE_VIDE: Saisie = { prenom: '', nom: '', sexe: '', naissance: 'annee', annee: null, date: '', mineur: null, decede: false, anneeDeces: null, villageNom: '', village: null };
 
-export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onFermer, dansFeuille = true }: {
+export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onFermer, dansFeuille = true, prefill }: {
   /** null = moi */ depuis: string | null; nomDepuis?: string; lien?: LienProche | null;
+  /** inscription : ce que la personne avait noté (« Famara Diémé ») */ prefill?: { prenom?: string; nom?: string };
   onFini?: (id: string) => void; onFermer: () => void; dansFeuille?: boolean;
 }) {
   const sb = sbClient();
@@ -100,7 +101,12 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
   const [famille, setFamille] = useState<Fiche | null>(null);
   const [etape, setEtape] = useState<1 | 2 | 3 | 4>(lienImpose ? 2 : 1);
   const [choix, setChoix] = useState<Choix>({ lien: lienImpose ?? ('' as any), depuis });
-  const [f, setF] = useState<Saisie>(SAISIE_VIDE);
+  const [f, setF] = useState<Saisie>({ ...SAISIE_VIDE, prenom: prefill?.prenom ?? '', nom: prefill?.nom ?? '' });
+  // « Qui voit » (vague 5, P02/P07) : « foyer » = ma famille (foyer et famille proche, dans le fromager) ; « membres » = registre de la famille
+  const [voit, setVoit] = useState<'' | 'foyer' | 'membres'>('');
+  const [accordRegistre, setAccordRegistre] = useState(false);
+  // Oncles et tantes déjà dans le fromager (pour « Un cousin ou une cousine »)
+  const [oncles, setOncles] = useState<Personne[]>([]);
   const [errs, setErrs] = useState<Record<string, string>>({});
   const [errG, setErrG] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -128,6 +134,20 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
     return () => { vif = false; };
   }, [sb, depuis]);
   useEffect(() => { haut.current?.scrollIntoView({ block: 'nearest' }); }, [etape]);
+  useEffect(() => {
+    if (choix.lien !== 'cousin' || !moiMeme) return;
+    let vif = true;
+    sb.rpc('arbre', { p_personne: null, p_generations: 2, p_collateraux: true }).then(({ data }) => {
+      if (!vif || !data) return;
+      const a = data as { racine: string; noeuds: Personne[] | null; liens: { de: string; vers: string; type: string; qualite?: string | null }[] };
+      const naissance = (l: { type: string; qualite?: string | null }) => l.type === 'parent' && l.qualite !== 'conjoint' && l.qualite !== 'alliance';
+      const mesP = a.liens.filter((l) => naissance(l) && l.vers === a.racine).map((l) => l.de);
+      const gps = a.liens.filter((l) => naissance(l) && mesP.includes(l.vers)).map((l) => l.de);
+      const ids = new Set(a.liens.filter((l) => naissance(l) && gps.includes(l.de) && !mesP.includes(l.vers) && l.vers !== a.racine).map((l) => l.vers));
+      setOncles((a.noeuds ?? []).filter((n) => ids.has(n.id) && n.niveau !== 'masque' && !n.masque));
+    }, () => {});
+    return () => { vif = false; };
+  }, [sb, choix.lien, moiMeme]);
 
   const qui = moiMeme ? 'vous' : (nomDepuis || nomDe(autour) || 'cette personne');
   // Vague 5 (P17-2) : parents par les liens ; un parent sans sexe compte (fratrie ouverte, pas de 3e parent proposé)
@@ -150,12 +170,16 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
     ...(moiMeme ? [
       { v: 'neveu', t: 'Un neveu ou une nièce', d: fratrie.length ? 'L’enfant d’un frère ou d’une sœur' : 'Ajoutez d’abord ce frère ou cette sœur', off: !fratrie.length },
       { v: 'petit', t: 'Un petit-enfant', d: enfants.length ? 'L’enfant de mon enfant' : 'Ajoutez d’abord votre enfant', off: !enfants.length },
+      // Vague 5 (P02/P07) : grand-parent, oncle ou tante, cousin ou cousine
+      { v: 'grand_parent', t: 'Un grand-parent', d: pl.aUnParent ? 'Le père ou la mère de mon père ou de ma mère' : 'Ajoutez d’abord votre père ou votre mère', off: !pl.aUnParent },
+      { v: 'oncle_tante', t: 'Un oncle ou une tante', d: pl.aUnParent ? 'Le frère ou la sœur de mon père ou de ma mère' : 'Ajoutez d’abord votre père ou votre mère', off: !pl.aUnParent },
+      { v: 'cousin', t: 'Un cousin ou une cousine', d: 'L’enfant d’un oncle ou d’une tante' },
     ] as OptionTuile[] : []),
   ];
   const lienFinal: LienProche | null = choix.lien === 'neveu' || choix.lien === 'petit' ? 'enfant' : (choix.lien || null) as LienProche | null;
   const estParent = lienFinal === 'pere' || lienFinal === 'mere';
   const sexeFinal = choix.lien === 'pere' ? 'M' : choix.lien === 'mere' ? 'F' : f.sexe;
-  const demanderMineur = !estParent && !f.decede && (f.naissance === 'inconnue' || (f.naissance === 'annee' && !f.annee) || (f.naissance === 'date' && !f.date));
+  const demanderMineur = !estParent && choix.lien !== 'grand_parent' && !f.decede && (f.naissance === 'inconnue' || (f.naissance === 'annee' && !f.annee) || (f.naissance === 'date' && !f.date));
   const libLien = (() => {
     const ancre = choix.lien === 'neveu' ? fratrie.find((x) => x.id === choix.depuis) : choix.lien === 'petit' ? enfants.find((x) => x.id === choix.depuis) : null;
     const de = ancre ? beau(ancre.prenom) : moiMeme ? null : beau(autour?.prenom) || qui;
@@ -169,6 +193,9 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
       case 'enfant': return de ? `${fem ? 'fille' : sexeFinal === 'M' ? 'fils' : 'enfant'} de ${de}` : fem ? 'votre fille' : sexeFinal === 'M' ? 'votre fils' : 'votre enfant';
       case 'neveu': return `${fem ? 'nièce' : 'neveu'}, ${fem ? 'fille' : sexeFinal === 'M' ? 'fils' : 'enfant'} de ${de ?? 'votre frère ou sœur'}`;
       case 'petit': return `${fem ? 'petite-fille' : 'petit-fils'}, ${fem ? 'fille' : sexeFinal === 'M' ? 'fils' : 'enfant'} de ${de ?? 'votre enfant'}`;
+      case 'grand_parent': { const par = pl.tous.find((x) => x.id === choix.avec); return `${fem ? 'grand-mère' : sexeFinal === 'M' ? 'grand-père' : 'grand-parent'}${par ? `, ${fem ? 'mère' : sexeFinal === 'M' ? 'père' : 'parent'} de ${beau(par.prenom)}` : ''}`; }
+      case 'oncle_tante': { const par = pl.tous.find((x) => x.id === choix.avec); return `${fem ? 'tante' : sexeFinal === 'M' ? 'oncle' : 'oncle ou tante'}${par ? `, ${fem ? 'sœur' : sexeFinal === 'M' ? 'frère' : 'frère ou sœur'} de ${beau(par.prenom)}` : ''}`; }
+      case 'cousin': { const o = oncles.find((x) => x.id === choix.avec); return `${fem ? 'cousine' : sexeFinal === 'M' ? 'cousin' : 'cousin ou cousine'}${o ? `, ${fem ? 'fille' : sexeFinal === 'M' ? 'fils' : 'enfant'} de ${beau(o.prenom)}` : ''}`; }
       default: return '';
     }
   })();
@@ -181,6 +208,8 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
     if (!choix.lien) e.lien = 'Touchez qui vous ajoutez.';
     if ((choix.lien === 'neveu' || choix.lien === 'petit') && !choix.depuis) e.ancre = choix.lien === 'neveu' ? 'De quel frère ou de quelle sœur ?' : 'De quel enfant ?';
     if (choix.lien === 'demi_frere_soeur' && !choix.avec) e.avec = 'Touchez le parent en commun.';
+    if ((choix.lien === 'grand_parent' || choix.lien === 'oncle_tante') && !choix.avec) e.avec = 'De quel côté : touchez votre père ou votre mère.';
+    if (choix.lien === 'cousin' && !choix.avec) e.avec = oncles.length ? 'Touchez l’oncle ou la tante dont c’est l’enfant.' : 'Ajoutez d’abord cet oncle ou cette tante.';
     if (neutreSeul && (choix.lien === 'pere' || choix.lien === 'mere') && !choix.confirme) e.lien = `Dites-nous d’abord si ${beau(neutreSeul.prenom) || 'ce parent'} est ${choix.lien === 'pere' ? 'le père' : 'la mère'}.`;
     setErrs(e); if (!Object.keys(e).length) setEtape(2);
   };
@@ -203,6 +232,7 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
     if (v.error) { setEnvoi(false); return setErrG(messageErreur(v.error)); }
     const d: Record<string, any> = { prenom: f.prenom.trim(), nom: f.nom.trim() };
     if (!estParent && f.sexe) d.sexe = f.sexe;
+    if (voit) d.visibilite = voit === 'membres' && !f.decede && !accordRegistre ? 'foyer' : voit;
     if (f.naissance === 'annee' && f.annee) d.annee_naissance = f.annee;
     if (f.naissance === 'date' && f.date) d.date_naissance = f.date;
     if (v.id) d.village_id = v.id;
@@ -256,6 +286,23 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
                 Oui : j’ajoute {moiMeme ? 'mon autre parent' : 'son autre parent'}</button>
               <button type="button" className="lien" onClick={() => setChoix((c) => ({ ...c, confirme: true }))}>Non, c’est {moiMeme ? (choix.lien === 'pere' ? 'ma mère' : 'mon père') : (choix.lien === 'pere' ? 'sa mère' : 'son père')} : j’ajoute {moiMeme ? (choix.lien === 'pere' ? 'mon père' : 'ma mère') : (choix.lien === 'pere' ? 'son père' : 'sa mère')}</button>
             </div>
+          </div>)}
+        {(choix.lien === 'grand_parent' || choix.lien === 'oncle_tante') && (
+          <div className={errs.avec ? 'fa-en-erreur' : undefined}>
+            <p className="pr-sous">{choix.lien === 'grand_parent' ? 'Le père ou la mère de qui ?' : 'Le frère ou la sœur de qui ?'}</p>
+            <Tuiles petites label="De quel côté" valeur={choix.avec ?? ''}
+              options={pl.tous.map((x) => ({ v: x.id, t: `${x.sexe === 'F' ? 'Ma mère' : x.sexe === 'M' ? 'Mon père' : 'Mon parent'}${x.prenom ? ` : ${beau(x.prenom)}` : ''}` }))}
+              onChange={(v) => { setChoix((c) => ({ ...c, avec: v })); setErrs({}); }} />
+            {errs.avec && <p className="erreur" role="alert">{errs.avec}</p>}
+          </div>)}
+        {choix.lien === 'cousin' && (
+          <div className={errs.avec ? 'fa-en-erreur' : undefined}>
+            <p className="pr-sous">L’enfant de quel oncle ou de quelle tante ?</p>
+            {oncles.length ? <Tuiles petites label="L’oncle ou la tante" valeur={choix.avec ?? ''}
+              options={oncles.map((x) => ({ v: x.id, t: nomDe(x) || 'Sans nom' }))}
+              onChange={(v) => { setChoix((c) => ({ ...c, avec: v })); setErrs({}); }} />
+              : <p className="small" style={{ margin: 0 }}>Aucun oncle ni tante dans votre fromager pour l’instant : ajoutez d’abord le parent de ce cousin (« Un oncle ou une tante »).</p>}
+            {errs.avec && <p className="erreur" role="alert">{errs.avec}</p>}
           </div>)}
         {choix.lien === 'demi_frere_soeur' && (
           <div className={errs.avec ? 'fa-en-erreur' : undefined}>
@@ -333,9 +380,21 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
               f.villageNom.trim(), f.decede ? `${sexeFinal === 'F' ? 'décédée' : 'décédé'}${f.anneeDeces ? ` en ${f.anneeDeces}` : ''}` : ''].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
+        {/* Vague 5 (P02/P07) : « Qui voit » se choisit ici, avec ce que chaque choix rend visible et à qui */}
+        <div className="champ pr-voit"><span>Qui voit sa fiche ?</span>
+          <Tuiles petites label="Qui voit sa fiche ?" valeur={voit || (f.decede ? 'membres' : 'foyer')} onChange={(v) => { setVoit(v as 'foyer' | 'membres'); setAccordRegistre(false); }}
+            options={[
+              { v: 'foyer', t: 'Ma famille', d: 'Votre foyer et votre famille proche la voient dans le fromager (nom, dates, village). Personne d’autre.' },
+              { v: 'membres', t: 'Tous les membres', d: mineurSaisi ? 'Impossible pour un mineur : il reste dans sa famille.' : 'En plus, dans le registre de la famille : son nom, ses dates, son village et sa photo, visibles de tous les membres. Jamais ses coordonnées.', off: mineurSaisi },
+            ]} />
+          {(voit || (f.decede ? 'membres' : 'foyer')) === 'membres' && !f.decede && !mineurSaisi && (
+            <label className="coche"><input type="checkbox" checked={accordRegistre} onChange={(e) => setAccordRegistre(e.target.checked)} />
+              <span>{g(sexeFinal, beau(f.prenom)).Il} est d’accord pour apparaître dans le registre de la famille. Sans cette case, la fiche reste dans votre famille.</span></label>)}
+        </div>
         <ul className="pr-promesses">
-          <li>{f.decede ? 'Sa mémoire entre dans le fromager de la famille.' : 'Il apparaît dans le fromager de la famille, pas dans le répertoire des membres.'}</li>
-          <li>Aucune coordonnée n’est demandée. S’il s’inscrit un jour, il retrouve sa fiche et la tient lui-même.</li>
+          <li>{f.decede ? 'Sa mémoire entre dans le fromager de la famille.' : `${g(sexeFinal, beau(f.prenom)).Il} apparaît dans le fromager de la famille.`}</li>
+          {f.decede ? <li>Aucune coordonnée n’est demandée.</li>
+            : <li>Aucune coordonnée n’est demandée. {g(sexeFinal, beau(f.prenom)).SIl} s’inscrit un jour, {g(sexeFinal, beau(f.prenom)).il} retrouve sa fiche et la tient {g(sexeFinal, beau(f.prenom)).lui}-même.</li>}
           <li>Sa famille proche peut compléter. Ce qui est déjà noté ne se remplace jamais en silence.</li>
         </ul>
         {doublons === null && <p className="muted" aria-live="polite">Nous regardons s’il est déjà dans le fromager…</p>}
@@ -343,6 +402,7 @@ export function AjouterProche({ depuis, nomDepuis, lien: lienImpose, onFini, onF
           ? <AvisDoublon doublons={doublons} occupe={envoi} sexe={sexeFinal} choisir={(id) => ajouter(id)} />
           : doublons && (
             <div className="pr-actions">
+              {voit === 'membres' && !f.decede && !mineurSaisi && !accordRegistre && <p className="small" style={{ margin: 0 }}>Case non cochée : la fiche restera dans votre famille.</p>}
               <button type="button" className="btn" disabled={envoi} onClick={() => ajouter(null)}>{envoi ? 'Un instant…' : 'Ajouter à la famille'}</button>
               <button type="button" className="lien" onClick={() => setEtape(2)}>Modifier</button>
             </div>)}

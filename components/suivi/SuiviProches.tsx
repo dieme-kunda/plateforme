@@ -107,7 +107,7 @@ function CarteProche({ p, recharger, aller }: { p: R; recharger: () => void; all
           </div>
           {ajout && (
             <form className="es-pile" style={{ gap: 10 }} onSubmit={async (e) => { e.preventDefault(); if (await faire(() => sb.rpc('ajouter_referent', { p_personne: p.personne_id, p_numero: num.trim(), p_nom: nom.trim() }), (d) => `${d} reçoit maintenant les rapports de ${pr}.`)) { setAjout(false); setNum(''); setNom(''); } }}>
-              <p className="small" style={{ margin: 0 }}>Il ou elle doit être membre. Le numéro est écrit sur sa carte.</p>
+              <p className="small" style={{ margin: 0 }}>Cette personne doit être membre. Le numéro est écrit sur sa carte.</p>
               <PucesFamille titre="Vos frères et sœurs déjà membres : une touche remplit le numéro et le nom" filtre={frereSoeurMajeur}
                 onChoisir={(x) => { setNum(x.numero_membre); setNom(`${x.prenom ?? ''} ${x.nom ?? ''}`.trim()); }} />
               <label className="champ"><span>Son numéro de carte</span><input className="input" value={num} onChange={(e) => setNum(e.target.value.toUpperCase())} placeholder="DK-2026-0002" autoCapitalize="characters" autoComplete="off" /></label>

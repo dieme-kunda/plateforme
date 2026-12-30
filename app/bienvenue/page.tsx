@@ -7,7 +7,7 @@
    N'écrit plus les anciens textes : pere, mere, conjoint, enfants, fratrie, langues, apport.
    ===================================================================== */
 import { DejaDansLArbre, useChangementFamille } from '@/components/famille/Doublons';
-import { ConjointInscrit } from '@/components/famille/Proches';
+import { AjouterProche, ConjointInscrit } from '@/components/famille/Proches';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { DECALOGUE, ENGAGEMENT, RUPTURES } from '@/lib/charte';
@@ -22,7 +22,7 @@ import ChoixLangues from '@/components/saisie/ChoixLangues';
 import ChoixPays from '@/components/saisie/ChoixPays';
 import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { paysProbable, telErreur } from '@/lib/telephone';
-import {
+import { placerParents,
   APPORTS, Champ, DateTrois, DEPARTEMENTS_AUTRES, DEPARTEMENTS_IDF, DEPT_HORS_FRANCE, DISPONIBILITES, Fiche, FichePersonne, Personne, PICTOS,
   Puces, QUALITES_COUPLE, RolePersonne, TEXTE_PROCHES, Tuiles, ageDe, datesTexte, estMineurDate, messageErreur, neeTexte, nomComplet, nomDepartement, sbClient, useRefs,
   decedeTexte,
@@ -292,8 +292,10 @@ export default function Bienvenue() {
 
   /* ---------- Pré-remplissage depuis les anciens textes de la fiche ---------- */
   const decoupeNom = (s?: string | null) => { const m = (s ?? '').trim().split(/\s+/); return m[0] ? { prenom: m[0], nom: m.slice(1).join(' ') } : undefined; };
-  const pere = fiche?.parents.find((x) => x.sexe === 'M');
-  const mere = fiche?.parents.find((x) => x.sexe === 'F');
+  // Vague 5 : les parents par les liens (un parent sans sexe compte ; deux parents reliés = plus rien à ajouter)
+  const plB = placerParents(fiche?.parents);
+  const pere = plB.pere ?? (plB.complet ? plB.neutres[0] : undefined);
+  const mere = plB.mere ?? (plB.complet ? plB.neutres[plB.pere ? 0 : 1] : undefined);
   const conjointsVisibles = useMemo(() => (fiche?.conjoints ?? []).filter((c) => c.niveau !== 'masque'), [fiche]);
 
   if (!p) return <><EnTete /><main className="w app-corps">{perdu ? (<div className="panneau" style={{ display: 'grid', gap: 12, maxWidth: 620 }}><h2>Votre fiche ne se charge pas</h2><p style={{ margin: 0 }}>Réessayez dans un instant. Si cela continue, écrivez à contactdiemekunda@gmail.com.</p><button className="btn" style={{ justifySelf: 'start' }} onClick={() => location.reload()}>Réessayer</button></div>) : <p className="muted" aria-live="polite">Chargement…</p>}</main></>;
@@ -553,7 +555,10 @@ export default function Bienvenue() {
                 <section key={role} className="bv-bloc">
                   <h2 className="bv-sous">{role === 'pere' ? 'Mon père' : 'Ma mère'}</h2>
                   {x ? (<div className="fa-grille">{carteFamille(x, role, role === 'pere' ? 'Mon père' : 'Ma mère')}</div>) : null}
-                  {form?.role === role ? formulaire(role, x ? undefined : decoupeNom(ancien))
+                  {/* Vague 5 : un seul formulaire pour AJOUTER un parent (celui de « Ajouter un proche », sans village prérempli) ; l'ancien sert à modifier */}
+                  {form?.role === role ? (x || form.initial ? formulaire(role)
+                    : <AjouterProche depuis={null} lien={role} dansFeuille={false} prefill={decoupeNom(ancien)}
+                        onFini={async () => { await chargerFiche(); setEnregistre(true); }} onFermer={() => { setForm(null); chargerFiche(); }} />)
                     : !x && !form && <button className="fa-ajout bv-ajout" onClick={() => setForm({ role })}>{PICTOS.plus}{role === 'pere' ? 'J’ajoute mon père' : 'J’ajoute ma mère'}</button>}
                   {!x && ancien && <p className="small">Vous aviez noté : « {ancien} ». Nous l’avons repris, vérifiez.</p>}
                 </section>);

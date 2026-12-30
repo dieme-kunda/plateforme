@@ -102,6 +102,19 @@ export const libParent = (p: Personne, moi = true) =>
   p.sexe === 'M' ? (moi ? 'Mon père' : 'Son père') : p.sexe === 'F' ? (moi ? 'Ma mère' : 'Sa mère') : (moi ? 'Mon parent' : 'Son parent');
 /** Accords : « né » / « née » / « né(e) » selon le sexe connu. */
 export const accord = (p: Partial<Personne> | null | undefined, m: string, f: string, n?: string) => (p?.sexe === 'F' ? f : p?.sexe === 'M' ? m : (n ?? m));
+/* ---------- Vague 5 (P02, P07, P27) : accords de genre, un seul endroit ----------
+   `g(sexe)` rend les mots accordés au sexe connu ; sexe inconnu : la forme neutre (« il ou elle » n'apparaît jamais). */
+export function g(sexe?: string | null, prenom?: string | null) {
+  const F = sexe === 'F', M = sexe === 'M';
+  const nom = prenom || 'cette personne';
+  return {
+    il: F ? 'elle' : M ? 'il' : nom, Il: F ? 'Elle' : M ? 'Il' : (prenom || 'Cette personne'),
+    lui: F ? 'elle' : M ? 'lui' : nom, le: F ? 'la' : M ? 'le' : '',
+    e: F ? 'e' : M ? '' : '(e)', ne: F ? 'née' : M ? 'né' : 'né(e)', decede: F ? 'décédée' : M ? 'décédé' : 'décédé(e)',
+    /** « S'il s'inscrit » / « Si elle s'inscrit » / « Si Awa s'inscrit » */
+    sIl: F ? 'si elle' : M ? 's’il' : `si ${nom}`, SIl: F ? 'Si elle' : M ? 'S’il' : `Si ${nom}`,
+  };
+}
 
 /* ---------- P43-3 : une correction de naissance qui fait passer les 18 ans n'est jamais silencieuse ---------- */
 const mineurPar = (date?: string | null, annee?: number | null) =>
@@ -821,7 +834,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
               <Tuiles petites label="Lien avec l’enfant" valeur={f.qualite} onChange={(v) => maj('qualite', v)}
                 options={Object.entries(QUALITES_ENFANT).map(([v, t]) => ({ v, t }))} />
             </Champ>)}
-          {majeur && <label className="coche"><input type="checkbox" checked={f.auFoyer} onChange={(e) => maj('auFoyer', e.target.checked)} /><span>Il ou elle vit avec moi</span></label>}
+          {majeur && <label className="coche"><input type="checkbox" checked={f.auFoyer} onChange={(e) => maj('auFoyer', e.target.checked)} /><span>{g(f.sexe, f.prenom.trim() || null).Il} vit avec moi</span></label>}
         </>)}
 
       {role === 'fratrie' && creation && (

@@ -73,7 +73,9 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
     if (t) { setEditeur({ zone: t[2], role: t[1], initial: t[0] }); return; }
     if (aOuvrir === 'pere' || aOuvrir === 'mere') {
       const x = parent(aOuvrir === 'pere' ? 'M' : 'F');
-      setEditeur({ zone: 'racines', role: aOuvrir, initial: x ?? null });
+      // Vague 5 : un seul formulaire pour AJOUTER un parent (« Ajouter un proche ») ; l'ancien ne sert plus qu'à modifier
+      if (x) setEditeur({ zone: 'racines', role: aOuvrir, initial: x });
+      else if (!pl.complet) setFeuille({ t: 'ajout', lien: aOuvrir });
     } else if (aOuvrir === 'conjoint' || aOuvrir === 'enfant') setEditeur({ zone: 'foyer', role: aOuvrir });
   }, [fiche, aOuvrir, profil?.date_naissance]);
   useEffect(() => { if (editeur) setTimeout(() => zoneEditeur.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }, [editeur]);
@@ -237,7 +239,7 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
       {!mineur && (
         <button type="button" className="pr-ajout-principal" onClick={() => setFeuille({ t: 'ajout' })}>
           <span className="rond" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
-          <span><b>Ajouter un proche</b><small>Un frère, une sœur, un demi-frère, un neveu, un petit-enfant… même s’il ne s’inscrira jamais. Un grand-parent : depuis la fiche de votre père ou de votre mère (« Ajouter ses parents »).</small></span>
+          <span><b>Ajouter un proche</b><small>Un parent, un grand-parent, un oncle, une tante, un cousin, un frère, une sœur, un neveu… même s’il ne s’inscrira jamais. Le fromager de la famille sera complet.</small></span>
         </button>)}
 
       {/* ---------- Demandes de rattachement ---------- */}
@@ -336,8 +338,8 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
                 {!mineur && p.modifiable !== false && !p.est_membre && fiche.grands_parents.filter((g) => g.enfant_id === p.id).length < 2 && (
                   <button className="lien" style={{ justifySelf: 'start' }} onClick={() => {
                     const gp = fiche.grands_parents.filter((g) => g.enfant_id === p.id);
-                    const role: RolePersonne = gp.some((g) => g.sexe === 'M') ? 'mere' : 'pere';
-                    ouvrir({ zone: 'racines', role, pour: p.id, titre: `${role === 'pere' ? 'Le père' : 'La mère'} de ${p.prenom ?? (r === 'pere' ? 'mon père' : 'ma mère')}` });
+                    const role: LienProche = gp.some((g) => g.sexe === 'M') ? 'mere' : 'pere';
+                    setFeuille({ t: 'ajout', depuis: p.id, nom: p.prenom ?? '', lien: role });
                   }}>+ Ajouter ses parents (mes grands-parents)</button>)}
               </> })
           ); })}
@@ -348,14 +350,14 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
               : <div className="fa-confirmer" role="group" aria-label="Votre autre parent">
                   <p>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est déjà relié à vous comme parent. Est-ce votre père ou votre mère ?` : 'Votre parent déjà relié est-il votre père ou votre mère ?'} Nous ouvrons ensuite la fiche de l’autre parent.</p>
                   <div className="fa-boutons">
-                    <button className="btn o sm" onClick={() => { setQuestionParent(null); ouvrir({ zone: 'racines', role: 'mere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est mon père` : 'C’est mon père'}</button>
-                    <button className="btn o sm" onClick={() => { setQuestionParent(null); ouvrir({ zone: 'racines', role: 'pere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est ma mère` : 'C’est ma mère'}</button>
+                    <button className="btn o sm" onClick={() => { setQuestionParent(null); setFeuille({ t: 'ajout', lien: 'mere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est mon père` : 'C’est mon père'}</button>
+                    <button className="btn o sm" onClick={() => { setQuestionParent(null); setFeuille({ t: 'ajout', lien: 'pere' }); }}>{pl.neutres[0].prenom ? `${pl.neutres[0].prenom} est ma mère` : 'C’est ma mère'}</button>
                     <button className="lien" onClick={() => setQuestionParent(null)}>Annuler</button>
                   </div>
                 </div>)
             : <>
-              {pl.peutAjouterPere && !pl.neutres.length && <button className="fa-ajout" onClick={() => ouvrir({ zone: 'racines', role: 'pere' })}>{PICTOS.racines}Ajouter mon père</button>}
-              {pl.peutAjouterMere && !pl.neutres.length && <button className="fa-ajout" onClick={() => ouvrir({ zone: 'racines', role: 'mere' })}>{PICTOS.racines}Ajouter ma mère</button>}
+              {pl.peutAjouterPere && !pl.neutres.length && <button className="fa-ajout" onClick={() => setFeuille({ t: 'ajout', lien: 'pere' })}>{PICTOS.racines}Ajouter mon père</button>}
+              {pl.peutAjouterMere && !pl.neutres.length && <button className="fa-ajout" onClick={() => setFeuille({ t: 'ajout', lien: 'mere' })}>{PICTOS.racines}Ajouter ma mère</button>}
             </>)}
         </div>
         {editeurDe('racines')}
@@ -400,7 +402,7 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
                   if (r === 'parent' && pl.complet) { setErrDemande((x) => ({ ...x, numero: 'Votre père et votre mère sont déjà dans vos racines : modifiez leur fiche dans « Mes racines ».' })); return; }
                   setDemande(VIDE); setErrDemande({}); ouvrir(e);
                 }} />
-              <Champ label="Un mot pour elle" facultatif>
+              <Champ label={`Un mot pour ${demande.cible ? 'cette personne' : 'accompagner la demande'}`} facultatif>
                 <textarea className="input" maxLength={300} value={demande.message} onChange={(e) => setDemande({ ...demande, message: e.target.value })} placeholder="Par exemple : « C’est Awa, ta fille aînée »" />
               </Champ>
               <div className="fa-actions">
