@@ -8,6 +8,7 @@ import ChampTelephone from '@/components/saisie/ChampTelephone';
 import { telErreur } from '@/lib/telephone';
 import { ecrireCarte, telechargerIcs, type BilletCache } from '@/app/carte/cache';
 import { fmtDate, carteValable } from '@/lib/donnees';
+import { estMineurDate } from '@/components/famille/commun';
 import BoutonCarte from '@/components/carte/BoutonCarte';
 import { COLS_EV, CarteActivite, MENTION_ESSAI, Picto, TYPES, aVenir, euros, infosActivite, nomCourt, prixDe, prochaineDate, usePlacesRestantes, usePolesCouleurs, type R } from './commun';
 import { lireEvenementsDemo, titreEssai } from '@/components/actualites/actualites';
@@ -46,6 +47,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
   const [cible, setCible] = useState<string | null>(null);
   // activites (P38-8, P41) : mon rôle dans l'activité (j'anime, j'accompagne) au lieu d'un « Je m'inscris » à payer
   const [roles, setRoles] = useState<Record<string, { role: string; statut: string | null }>>({});
+  const [completes, setCompletes] = useState<Set<string>>(new Set());
   useEffect(() => {
     sb.rpc('mes_roles_activites').then(({ data, error }) => {
       if (error) return;
@@ -55,6 +57,11 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
       });
       setRoles(m);
     });
+    // M10 : une sortie dont l'encadrement est complet ne propose plus « Je veux accompagner » (comme « Accompagner des sorties »)
+    sb.rpc('sorties_a_accompagner').then(({ data, error }) => {
+      if (error) return;
+      setCompletes(new Set(((data as { id: string; requis: number; retenus: number }[]) ?? []).filter((x) => x.retenus >= x.requis).map((x) => x.id)));
+    }, () => {});
   }, [sb]);
   const valide = carteValable(p);
 
@@ -332,7 +339,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                     : (e.age_max != null && e.age_max < 18) ? <a className="btn act-p" href={`/activites/${encodeURIComponent(e.slug)}`}>Inscrire un enfant</a>
                     : (e.age_min != null || e.age_max != null) ? <a className="btn act-p" href={`/activites/${encodeURIComponent(e.slug)}`}>{e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris'}</a>
                     : <button className="btn act-p" onClick={() => ouvrir(e)}>{e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris'}</button>}
-                  {e.type === 'sortie' && !e.demo && <button className="btn o" onClick={() => aller('accompagner')}>Je veux accompagner</button>}
+                  {e.type === 'sortie' && !e.demo && !completes.has(e.id) && !estMineurDate(p.date_naissance) && <button className="btn o" onClick={() => aller('accompagner')}>Je veux accompagner</button>}
                   <button className="btn o" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button>
                   </>)}
                 </div>

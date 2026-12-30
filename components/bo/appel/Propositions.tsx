@@ -1,7 +1,8 @@
 'use client';
 // activites (30/12) : « Proposer d'intervenir » côté direction du pôle (Ma journée). Une carte par proposition :
 // qui, quoi, pour qui, quand, bénévole ou rémunéré, l'expérience en quelques lignes. On accepte (un mot facultatif) ou on
-// décline (un mot obligatoire). Acceptée : la personne devient intervenant et apparaît en tête de « Qui anime ».
+// décline (un mot obligatoire). Acceptée : la personne devient « intervenant du pôle » (pas le drapeau général : seul le
+// gouvernement le pose) et apparaît en tête de « Qui anime » des activités du pôle.
 // Aucun papier ni casier n'est demandé. RPC : propositions_a_decider, decider_proposition_intervention.
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -57,7 +58,7 @@ function FeuilleProposition({ x, fermer, apres }: { x: Proposition | null; ferme
     const { error } = await sb.rpc('decider_proposition_intervention', { p_id: x.id, p_accepter: accepter, p_mot: mot.trim() || null });
     setEnvoi(false);
     if (error) { setErr(messageErreur(error)); return; }
-    toast(accepter ? `${x.nom} fait partie des intervenants du pôle. Vous pouvez le désigner dans « Qui anime ».` : `Réponse envoyée à ${x.nom}.`);
+    toast(accepter ? `${x.nom} est intervenant du pôle ${x.pole} : désignez-le dans « Qui anime » d’une activité du pôle.` : `Réponse envoyée à ${x.nom}.`);
     fermer(); apres();
   };
   return (
@@ -73,7 +74,7 @@ function FeuilleProposition({ x, fermer, apres }: { x: Proposition | null; ferme
         <dt>Comment</dt><dd>{x.mode === 'benevole' ? 'Bénévolement' : 'Contre rémunération (à voir avec la trésorerie)'}</dd>
         {x.experience && <><dt>Son expérience</dt><dd>{x.experience}</dd></>}
       </dl>
-      <p className="bo-meta">La maison ne demande aucun papier. Acceptée, la personne peut être désignée sur une activité du pôle ; elle fait l’appel depuis son espace, le jour même.</p>
+      <p className="bo-meta">La maison ne demande aucun papier. Acceptée, la personne devient intervenante du pôle (pas un accès au back-office) : vous pouvez lui confier une activité du pôle ; elle fait l’appel depuis son espace, le jour même.</p>
       <label htmlFor={id} className="bo-j-label">Un mot pour {x.nom.split(' ')[0]} (obligatoire pour décliner)</label>
       <textarea id={id} className="bo-j-champ" rows={3} maxLength={300} value={mot} onChange={(e) => setMot(e.target.value)}
         placeholder="Ex. Bienvenue ! On vous appelle pour la rentrée de janvier." />

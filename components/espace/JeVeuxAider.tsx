@@ -5,6 +5,7 @@
 //  2. Un coup de main ponctuel : accompagner une sortie, être bénévole (accueil, postes du forum : proposer_mon_aide, poste « benevole »).
 //  3. Proposer d'intervenir : quoi, pour qui, quand, bénévole ou rémunéré, l'expérience en quelques lignes. Majeurs seulement.
 //     La direction du pôle répond dans Ma journée (accepte ou décline avec un mot). Aucun papier, aucun casier demandé.
+//     Acceptée : « intervenant du pôle X » (désignable sur ses activités), sans le drapeau général ni le back-office (R-A3).
 //  4. Rejoindre un pôle : l'organigramme (« Rejoindre l'équipe », chemin existant).
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -15,7 +16,7 @@ import { type Aller, Picto, type R, RUB } from './base';
 
 type Pole = { id: string; nom: string };
 type Ma = { id: string; pole: string; quoi: string; statut: 'en_attente' | 'acceptee' | 'declinee'; mot: string | null; cree_le: string; decide_le: string | null };
-const ETAT: Record<Ma['statut'], [string, string]> = { en_attente: ['att', 'En attente de réponse'], acceptee: ['ok', 'Acceptée'], declinee: ['', 'Pas pour le moment'] };
+const ETAT: Record<Ma['statut'], [string, string]> = { en_attente: ['att', 'En attente de réponse'], acceptee: ['ok', 'Acceptée : intervenant du pôle'], declinee: ['', 'Pas pour le moment'] };
 
 function Porte({ n, t, d, f }: { n: string; t: string; d: string; f: () => void }) {
   return <li><button type="button" onClick={f}><Picto n={n} /><span><b>{t}</b><small>{d}</small></span><Picto n="chevron" className="chev" /></button></li>;
@@ -75,12 +76,13 @@ export function EcranAider({ p, aller }: { p: R; aller: Aller }) {
       <ul className="moi-liste">
         <Porte n="famille" t="Un coup de main à un membre" d={talents ? 'Bricolage, plats, garde d’enfants, cours : dites ce que vous savez faire' : 'Dites ce que vous savez faire, dans « Mes informations »'}
           f={() => aller(talents ? 'talents' : 'fiche')} />
-        <Porte n="accompagner" t="Un coup de main ponctuel" d="Accompagner une sortie, accueillir la famille, tenir un poste au forum" f={() => { setErr(''); setOuvert(ouvert === 'benevole' ? null : 'benevole'); }} />
+        {/* R-A6 : accompagner une sortie et tenir un poste sont réservés aux adultes */}
+        {!mineur && <Porte n="accompagner" t="Un coup de main ponctuel" d="Accompagner une sortie, accueillir la famille, tenir un poste au forum" f={() => { setErr(''); setOuvert(ouvert === 'benevole' ? null : 'benevole'); }} />}
         {!mineur && <Porte n="agenda" t="Proposer d’intervenir" d="Un atelier, un cours, une permanence : votre pôle vous répond" f={() => { setErr(''); setOuvert(ouvert === 'intervenir' ? null : 'intervenir'); }} />}
         <Porte n="organigramme" t="Rejoindre un pôle" d="L’organigramme montre les places à prendre : « Rejoindre l’équipe »" f={() => aller('organigramme')} />
       </ul>
 
-      {ouvert === 'benevole' && (
+      {ouvert === 'benevole' && !mineur && (
         <div className="panneau moi-texte">
           <p><b>Accompagner une sortie.</b> Votre profil (permis, voiture), puis vous vous positionnez sur une date.</p>
           <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('accompagner')}>Accompagner des sorties</button>
@@ -93,7 +95,7 @@ export function EcranAider({ p, aller }: { p: R; aller: Aller }) {
 
       {ouvert === 'intervenir' && !mineur && (
         <div className="panneau moi-texte">
-          <p>Votre proposition arrive à la direction du pôle choisi. Elle vous répond, avec un mot. Acceptée, vous pouvez être désigné sur une activité : l’appel se fait alors depuis votre espace.</p>
+          <p>Votre proposition arrive à la direction du pôle choisi. Elle vous répond, avec un mot. Acceptée, vous devenez intervenant du pôle : il peut vous confier une de ses activités, et l’appel se fait alors depuis votre espace.</p>
           <label className="champ"><span>Quel pôle ?</span>
             <select className="input" value={f.pole} onChange={(e) => maj('pole', e.target.value)}>
               <option value="">Choisir…</option>{poles.map((x) => <option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>
