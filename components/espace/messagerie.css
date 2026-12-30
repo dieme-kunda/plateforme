@@ -167,11 +167,14 @@
 /* Vocaux (30/12, vérif.) : chargement visible sur ▶ et sur Envoyer (rond qui tourne), « Préparation du vocal… » */
 .voc-lire, .voc-apercu .msg-envoyer { position: relative; }
 .voc-lire[aria-busy="true"]::after, .voc-apercu .msg-envoyer[aria-busy="true"]::after {
-  content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 3px solid transparent; border-top-color: currentColor; border-right-color: currentColor;
+  content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--voc-anneau); border-right-color: var(--voc-anneau);
   animation: voc-tourne .9s linear infinite; pointer-events: none; }
 .voc-lire[aria-busy="true"] .ic, .voc-apercu .msg-envoyer[aria-busy="true"] .ic { opacity: .45; }
 @keyframes voc-tourne { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .voc-lire[aria-busy="true"]::after, .voc-apercu .msg-envoyer[aria-busy="true"]::after { animation-duration: 2.4s; } }
 .voc-lecteur.charge .voc-duree { font-style: italic; }
-.voc-prep { flex-basis: 100%; font-size: var(--t-meta); color: var(--encre-2); }
+.voc-prep { order: 10; flex-basis: 100%; text-align: right; font-size: var(--t-meta); color: var(--encre-2); }   /* sous la ligne : Envoyer ne bouge pas */
+/* Anneau du chargement : dessiné autour du bouton, sur le fond de la bulle → couleur qui s'en détache */
+.voc-lire, .voc-apercu .msg-envoyer { --voc-anneau: var(--riziere); }
+.msg-bulle.moi .voc-lire { --voc-anneau: var(--encre-sur-nuit); }
 .voc-apercu { flex-wrap: wrap; }
