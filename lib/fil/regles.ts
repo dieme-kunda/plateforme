@@ -262,11 +262,13 @@ export function choisirUneChose(fil: ElementFil[], actions: ActionPerso[], now: 
   const une = fil.filter((x) => x.une && x.type === 'activite' && x.date && x.date >= now && x.date - now <= DUREES.datesProches && !x.inscrit).sort(triUne)[0];
   if (une) return { genre: 'element', el: une };
   // Conseil produit (30/12) : « Créer mon mot de passe » n'est jamais « la chose du jour » (il reste dans « Aussi pour vous ») ;
-  // à défaut d'une vraie chose à faire, on met en avant la prochaine date (le forum…), puis les petites étapes (fiche, famille).
+  // à défaut d'une vraie chose à faire, on met en avant mon prochain rendez-vous (où je suis inscrit), sinon ce que la maison met à la une
+  // (le forum…), sinon la prochaine activité ; puis les petites étapes (fiche, famille).
   if (act[0] && !SECONDAIRES_UNE.has(act[0].cle)) return { genre: 'action', a: act[0] };
   const reste = act.filter((a) => !SECONDAIRES_UNE.has(a.cle));
   if (reste[0] && reste[0].priorite <= 5) return { genre: 'action', a: reste[0] };
-  const prochaine = fil.filter((x) => x.type === 'activite' && x.date && x.date >= now && x.date - now <= DUREES.datesProches).sort((a, b) => (a.date ?? 0) - (b.date ?? 0))[0];
+  const prochaine = fil.filter((x) => x.type === 'activite' && x.date && x.date >= now && x.date - now <= DUREES.datesProches)
+    .sort((a, b) => Number(!a.inscrit) - Number(!b.inscrit) || Number(!a.une) - Number(!b.une) || (a.date ?? 0) - (b.date ?? 0))[0];
   if (prochaine) return { genre: 'element', el: prochaine };
   return reste[0] ? { genre: 'action', a: reste[0] } : null;
 }
