@@ -23,13 +23,13 @@ import { confirmer } from '@/components/Confirmer';
 import { messageErreur } from '@/components/famille/commun';
 import { type Aller, initialesDe, Picto, type R, teinteDe } from './base';
 import { BandeauCarte } from './Paiements';
+import EcrireAProche from './EcrireAProche';
 import BoutonCarte from '@/components/carte/BoutonCarte';
 import { bucketDe, presenceLisible, type Presence, useAccuses, useEcrit, usePresences, useReglagesMessagerie, uuid, type EtatCoche } from './messagerie';
 import { ApercuVocal, BarreEnregistrement, Ic, LecteurVocal, useEnregistreur } from './Vocal';
 import { ApercuPiece, type Brouillon, MediasConversation, MenuPieces, PieceBulle, preparer, VuePiece } from './Pieces';
 import { TexteLie } from './TexteLie';
 import { recompterNotifications } from '@/components/Notifications';
-import EcrireAProche from './EcrireAProche';
 import './messages.css';
 import './messagerie.css';
 
