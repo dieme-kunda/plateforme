@@ -1,6 +1,6 @@
 'use client';
 /** Demandes : liste, nouvelle demande (guide de questions), détail et suivi, actions de la famille. */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import QuestionsGuide, { reponsesConnues } from '@/components/guides/QuestionsGuide';
 import { valeursConnues } from '@/components/guides/connus';
@@ -38,7 +38,8 @@ import { recompterNotifications } from '@/components/Notifications';
 import { estMineurDate } from '@/components/famille/commun';
 import { ObjetsDuMessage } from '@/components/demandes/ObjetsJoints';
 import { REPONSES_RAPIDES } from '@/lib/bo/lexique';
-import type { ObjetJoint } from '@/lib/bo/types';
+import type { ObjetJoint, QuiAgit } from '@/lib/bo/types';
+import { quiAgitDemande } from '@/lib/bo/api';
 
 const MODES = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)'], ['email', 'Par e-mail']];
 const CRENEAUX = ['Le matin', 'L’après-midi', 'Le soir', 'Le week-end'];
@@ -178,7 +179,10 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
     </div>
   );
 
-  if (vue === 'rappel') return <EtreRappele p={p} services={services} fermer={versListe} fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
+  if (vue === 'rappel') return <RappelPourUneDemande ouvertes={(liste ?? []).filter((x) => OUVERTE(x.statut))}
+    ouvrir={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }}>
+    <EtreRappele p={p} services={services} fermer={versListe} fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />
+  </RappelPourUneDemande>;
   if (vue === 'nouvelle') return <NouvelleDemande key={`${depart.service}-${depart.motif}-${depart.deces ? 'd' : ''}`} p={p} services={services} depart={depart.service} motifDepart={depart.motif} offre={depart.offre} pour={extra.pour}
     deces={!!depart.deces} etapeDepart={depart.etape} annuler={versListe} avocate={avocate} versJuridique={() => { effacerBrouillon(); setVue('liste'); ouvrirAv('juridique', true); }}
     fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
@@ -595,6 +599,44 @@ function NouvelleDemande({ p, services, depart, motifDepart, offre, pour, deces,
   );
 }
 
+/** qui_fait_quoi : « Être rappelé » quand une demande est déjà ouverte : c'est pour elle (le message « Appelez-moi plutôt » part
+ *  dans SES échanges, la personne qui la suit est prévenue), ou pour autre chose (nouvelle demande). Plus de doublon sans lien. */
+function RappelPourUneDemande({ ouvertes, ouvrir, children }: { ouvertes: R[]; ouvrir: (id: string) => void; children: ReactNode }) {
+  const sb = createClient();
+  const [choix, setChoix] = useState<string | null>(ouvertes.length ? null : 'autre');
+  const [creneau, setCreneau] = useState('');
+  const [envoi, setEnvoi] = useState(false); const [err, setErr] = useState('');
+  if (choix === 'autre' || !ouvertes.length) return <>{children}</>;
+  const d = ouvertes.find((x) => x.id === choix);
+  const envoyer = async () => {
+    if (!d) return;
+    setEnvoi(true); setErr('');
+    const { error } = await sb.from('demande_messages').insert({ id: uuid(), demande_id: d.id, contenu: `Appelez-moi plutôt, s’il vous plaît.${creneau ? ` De préférence ${creneau.toLowerCase()}.` : ''}` });
+    setEnvoi(false);
+    if (error) { setErr(error.hint === 'dk_message_interdit' && error.message ? error.message : 'Le message n’est pas parti. Réessayez.'); return; }
+    toast('C’est noté : la personne qui suit votre demande vous appelle.');
+    ouvrir(d.id);
+  };
+  return (
+    <div className="es-pile es-rappel" role="group" aria-labelledby="t-rappel-d">
+      <div className="es-titre"><h2 id="t-rappel-d" tabIndex={-1}>Être rappelé par la maison</h2><p>C’est pour une demande déjà envoyée ?</p></div>
+      <div className="es-rappel-tuiles" role="radiogroup" aria-label="La demande">
+        {ouvertes.map((x) => (
+          <button key={x.id} type="button" role="radio" aria-checked={choix === x.id} className="tuile es-service" onClick={() => setChoix(x.id)}>
+            <Picto n={pictoService(x.service_id)} /><b>{x.objet}</b><span>{x.numero ? `${x.numero}, ` : ''}envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}</span></button>))}
+        <button type="button" role="radio" aria-checked={false} className="tuile es-service" onClick={() => setChoix('autre')}>
+          <Picto n="aide" /><b>Pour autre chose</b><span>Une nouvelle demande</span></button>
+      </div>
+      {d && <div className="champ"><span>Plutôt (facultatif)</span>
+        <div className="puces">{['Le matin', 'L’après-midi'].map((c) => <button key={c} type="button" className="puce-choix" aria-pressed={creneau === c} onClick={() => setCreneau(creneau === c ? '' : c)}>{c}</button>)}</div></div>}
+      <div className="es-pied colle">
+        <p className="erreur" role="alert">{err}</p>
+        <button className="btn" disabled={!d || envoi} onClick={envoyer}>{envoi ? 'Envoi…' : 'Oui, appelez-moi pour cette demande'}</button>
+      </div>
+    </div>
+  );
+}
+
 /** « Être rappelé par la maison » (aînés) : 3 touchers, aucun texte à écrire. Aussi pour l'accueil (lot L6). */
 export function EtreRappele({ p, services, fermer, fini }: { p: R; services?: R[]; fermer: () => void; fini?: (id: string) => void }) {
   const sb = createClient();
@@ -658,8 +700,22 @@ type Suivi = { referent_prenom: string | null; pole_nom: string | null; statut: 
   numero?: string | null; echeance_le?: string | null; attendu_de?: string | null };
 const OUVERTE = (statut?: string) => statut === 'nouvelle' || statut === 'prise_en_charge' || statut === 'en_cours';
 
-/** Bandeau « [Prénom] (pôle X) suit votre demande · réponse sous … » (suivi_demande). */
-function BandeauSuivi({ s, statut }: { s: Suivi; statut: string }) {
+/** Bandeau « [Prénom] (pôle X) suit votre demande · réponse sous … » (suivi_demande).
+ *  qui_fait_quoi : avec `qa` (qui_agit_demande), les mots de LA règle : « Personne ne l'a encore prise (depuis 2 j) », le vrai rôle. */
+function BandeauSuivi({ s, statut, qa }: { s: Suivi; statut: string; qa?: QuiAgit | null }) {
+  if (qa?.cote && OUVERTE(statut)) {
+    const fam = qa.cote === 'famille';
+    return (
+      <div className={`dm-suivi${fam ? ' main-famille' : qa.cote === 'personne' || qa.en_retard ? ' retard' : ' main-maison'}`} role="status">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        <div style={{ display: 'grid', gap: 4 }}>
+          <b className="dm-main">{qa.famille}</b>
+          {qa.accompagnant && <p><b>{qa.accompagnant}</b> ({qa.role ?? 'la maison'}) suit votre demande.</p>}
+          {qa.detail && <p>{qa.detail}</p>}
+        </div>
+      </div>
+    );
+  }
   const pole = s.pole_nom ? (/^p[ôo]le\b/i.test(s.pole_nom) ? s.pole_nom.replace(/^P/, 'p') : `pôle ${s.pole_nom}`) : 'pôle concerné';
   // Délai réel (échéance du parcours) : « avant 23 h 10 », « d'ici jeudi » ; sinon le texte de la base
   const reel = echeanceLisible(s.echeance_le);
@@ -683,12 +739,12 @@ function BandeauSuivi({ s, statut }: { s: Suivi; statut: string }) {
 
 const ACTIONS_FAMILLE: Record<'reglee' | 'relancer' | 'annuler', { bouton: string; question: string; oui: string; fait: string }> = {
   reglee: { bouton: 'C’est réglé', question: 'Votre souci est réglé ? La demande sera marquée comme terminée et l’équipe en sera prévenue.', oui: 'Oui, c’est réglé', fait: 'Merci ! Votre demande est marquée comme réglée. L’équipe est prévenue.' },
-  relancer: { bouton: 'Relancer', question: 'L’équipe reçoit un rappel pour votre demande. Vous pouvez relancer une fois tous les deux jours.', oui: 'Envoyer la relance', fait: 'Votre relance est partie : l’équipe est prévenue.' },
+  relancer: { bouton: 'Relancer', question: 'La personne qui suit votre demande (ou le pôle) et la direction du pôle reçoivent un rappel. Vous pouvez relancer une fois par jour.', oui: 'Envoyer la relance', fait: 'Votre relance est partie : le pôle et sa direction sont prévenus.' },
   annuler: { bouton: 'Annuler ma demande', question: 'Vous n’avez plus besoin de cette aide ? La demande sera fermée et l’équipe prévenue. Vous pourrez en faire une nouvelle à tout moment.', oui: 'Oui, annuler la demande', fait: 'Votre demande est annulée. L’équipe est prévenue.' },
 };
 
 /** Boutons de la famille : C'est réglé, Relancer, Annuler (famille_demande), avec une confirmation douce. */
-function ActionsFamille({ d, fait, enRetard, deuilRecent }: { d: R; fait: (message: string) => void; enRetard: boolean; deuilRecent: boolean }) {
+function ActionsFamille({ d, fait, enRetard, deuilRecent, relanceDes }: { d: R; fait: (message: string) => void; enRetard: boolean; deuilRecent: boolean; relanceDes?: string }) {
   const sb = createClient();
   const [action, setAction] = useState<keyof typeof ACTIONS_FAMILLE | null>(null);
   const [mot, setMot] = useState('');
@@ -700,8 +756,9 @@ function ActionsFamille({ d, fait, enRetard, deuilRecent }: { d: R; fait: (messa
     const { error } = await sb.rpc('famille_demande', { p_id: d.id, p_action: action, p_message: mot.trim() || null });
     setEnvoi(false);
     if (error) {
-      setErr(action === 'relancer' && /48|déjà|deja|trop t[ôo]t|attend/i.test(error.message ?? '')
-        ? 'Vous avez déjà relancé il y a moins de deux jours. L’équipe a bien votre rappel ; vous pourrez relancer de nouveau ensuite.'
+      setErr(action === 'relancer' && error.hint === 'dk_relance_tot' && error.message ? error.message
+        : action === 'relancer' && /48|24 h|déjà|deja|trop t[ôo]t|attend/i.test(error.message ?? '')
+        ? 'Vous avez déjà relancé il y a moins de 24 h. L’équipe a bien votre rappel ; vous pourrez relancer de nouveau ensuite.'
         : messageErreur(error));
       return;
     }
@@ -715,9 +772,10 @@ function ActionsFamille({ d, fait, enRetard, deuilRecent }: { d: R; fait: (messa
       {!action ? (
         <div className="es-actions" style={{ marginTop: 0 }}>
           {!deuilRecent && <button type="button" className="btn o sm" onClick={() => setAction('reglee')}>{ACTIONS_FAMILLE.reglee.bouton}</button>}
-          {/* « Relancer » seulement quand l'échéance est passée (C3) */}
+          {/* « Relancer » dès que le délai est passé (qui_fait_quoi : sans référent, 24 h au plus) */}
           {enRetard && <button type="button" className="btn o sm" onClick={() => setAction('relancer')}>{ACTIONS_FAMILLE.relancer.bouton}</button>}
           <button type="button" className="lien" onClick={() => setAction('annuler')}>{ACTIONS_FAMILLE.annuler.bouton}</button>
+          {!enRetard && relanceDes && <p className="small" style={{ margin: 0, flexBasis: '100%' }}>Si rien ne bouge, vous pourrez relancer {relanceDes}.</p>}
         </div>
       ) : (
         <div className="dm-confirme" role="group" aria-label={ACTIONS_FAMILLE[action].bouton}>
@@ -795,12 +853,16 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
   const sb = createClient();
   // Qui suit la demande, le délai de réponse annoncé, le retard (suivi_demande) ; sans réponse de la base : pas de bandeau
   const [suivi, setSuivi] = useState<Suivi | null>(null);
+  // qui_fait_quoi : qui doit agir (la même règle que l'équipe), la relance possible, depuis quand elle attend
+  const [qa, setQa] = useState<QuiAgit | null>(null);
   const chargerSuivi = useCallback(() => {
     sb.rpc('suivi_demande', { p_id: d.id }).then(({ data, error }) => {
       if (error || !data) { setSuivi(null); return; }
       setSuivi(((Array.isArray(data) ? data[0] : data) as Suivi | undefined) ?? null);
     });
+    quiAgitDemande(sb, d.id).then(({ data, error }) => setQa(error ? null : data ?? null));
   }, [sb, d.id]);
+  const [accuse, setAccuse] = useState('');
   useEffect(() => { chargerSuivi(); }, [chargerSuivi, d.statut, d.referent_id]);
   const [resultat, setResultat] = useState('');
   const [msgs, setMsgs] = useState<R[]>([]);
@@ -882,6 +944,10 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
     if (error) { setErr(error.hint === 'dk_message_interdit' && error.message ? error.message : 'Le message n’est pas parti. Réessayez.'); return false; }
     enAttente.current = null;
     if (data) setMsgs((m) => (m.some((x) => x.id === data.id) ? m : [...m, data]));
+    // qui_fait_quoi : accusé de réception (qui est prévenu, et quand si c'est la nuit)
+    const h = Number(new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+    const qui = qa?.accompagnant ? `${qa.accompagnant} est prévenu` : `Le pôle ${nomPole(d.pole_id ?? s?.pole_id)} est prévenu`;
+    setAccuse(`Message reçu. ${qui}${h >= 21 || h < 8 ? ' : la notification part à 8 h, pour ne réveiller personne' : ''}.`);
     return true;
   };
   const referent = d.referent_id ? (msgs.find((m) => m.auteur_id === d.referent_id)?.auteur_nom ?? suivi?.referent_prenom ?? null) : null;
@@ -911,7 +977,7 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
       </div>
       {d.sante && <div className="es-conf"><Picto n="cadenas" />{deuil ? 'Seul le pôle Solidarité lit votre demande. Rien n’est annoncé aux membres sans votre accord.' : 'Cette demande est confidentielle. Seules les personnes du pôle Solidarité qui suivent votre demande la lisent.'}</div>}
       {deuil && OUVERTE(d.statut) && <p style={{ margin: 0 }}>Si personne ne vous a encore rappelé, appelez le <a href={URGENCE_TEL}>{URGENCE}</a>, même la nuit.</p>}
-      {suivi && OUVERTE(d.statut) && !socle.besoins && <BandeauSuivi s={suivi} statut={d.statut} />}
+      {suivi && OUVERTE(d.statut) && !socle.bandeau && <BandeauSuivi s={suivi} statut={d.statut} qa={qa} />}
       {/* Refonte (D) : l'espace de la famille (rien si la base n'a pas le socle ou si la demande n'a pas de démarches) */}
       <EspaceDemande demande={d.id} ouverte={OUVERTE(d.statut)} sante={!!d.sante} mineur={estMineurDate(p.date_naissance)} ecrire={ecrire} surSocle={setSocle} repli={null} />
       {/* Parcours de réponse : « Nous nous en occupons », « Ce que vous devez faire », fiches et services (rien si la base n'est pas à jour) */}
@@ -937,7 +1003,8 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
       {(d.description || modifiable) && <CeQueVousAvezEcrit d={d} modifiable={modifiable} fait={() => { setResultat('Votre demande est à jour.'); actualiser(); }}
         messages={msgs.filter((m) => m.auteur_id === p.id).map((m) => ({ id: m.id, libelle: `Mon message du ${fmtDate(m.created_at, { day: 'numeric', month: 'short' })} : ${String(m.contenu ?? '').slice(0, 50)}…` }))} />}
       {resultat && <p className="succes" role="status">{resultat}</p>}
-      {OUVERTE(d.statut) && <ActionsFamille d={d} enRetard={!!suivi?.en_retard && suivi?.attendu_de !== 'famille'} deuilRecent={deuilRecent} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}
+      {OUVERTE(d.statut) && <ActionsFamille d={d} enRetard={qa?.relance ? qa.relance.possible : !!suivi?.en_retard && suivi?.attendu_de !== 'famille'}
+        relanceDes={qa?.relance?.des_mots} deuilRecent={deuilRecent} fait={(m) => { setResultat(m); actualiser(); chargerSuivi(); }} />}
       {vosReponses.length > 0 && <div className="panneau"><p className="es-lab">Vos réponses{d.motif ? ` · ${d.motif}` : ''}</p><ul className="gd-recap">{vosReponses.map(([q, r]) => <li key={q}><span>{q}</span><b>{r}</b></li>)}</ul></div>}
       {/* Pièces : rien par défaut ; « La maison vous demande » quand le pôle a demandé un document ; lien discret si le motif le permet */}
       {(d.recherche || estRechercheEmploi(d.service_id, d.motif)) ? <SuiviEmploi d={d} prenom={prenomPour || undefined} /> : (
@@ -967,6 +1034,7 @@ function DetailDemande({ p, d, services, retour, actualiser, aller }: { p: R; d:
             <button className="btn" disabled={envoi || !texte.trim()}>Envoyer</button>
           </form>)}
         {d.statut !== 'close' && <AvisTexte texte={texte} sante={!!d.sante} />}
+        {accuse && !err && <p className="succes" role="status">{accuse}</p>}
         <p className="erreur" role="alert">{err}</p>
       </section>
     </div>

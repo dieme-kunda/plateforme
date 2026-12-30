@@ -43,9 +43,10 @@ export const ACCROCHE = false;
 type Bloc = { cle: string; titre: string; aide?: string; compteur: 'lat' | 'neutre' | 'vert';
   cartes: ({ k: 'ligne'; l: LigneDemande } | { k: 'element'; e: ElementJournee } | { k: 'ancienne'; l: LigneATraiter } | { k: 'deces'; d: R } | { k: 'suppression'; s: R })[] };
 
-const COMPTEUR: Record<string, Bloc['compteur']> = { urgent: 'lat', bloquees: 'lat', heure_fixe: 'neutre', pour_la_maison: 'neutre', a_prendre: 'neutre', relais_recus: 'neutre' };
+const COMPTEUR: Record<string, Bloc['compteur']> = { urgent: 'lat', sans_referent: 'lat', bloquees: 'lat', heure_fixe: 'neutre', pour_la_maison: 'neutre', a_prendre: 'neutre', relais_recus: 'neutre' };
 /** Aide courte sous le titre, comme la maquette (la base donne la sienne pour la liste ; ici, plus court). */
-const AIDE: Record<string, string> = { points_du_jour: '« Où en êtes-vous ? »', bloquees: 'une aide à donner', ont_avance: 'depuis le dernier point', a_prendre: 'personne ne les suit encore' };
+const AIDE: Record<string, string> = { points_du_jour: '« Où en êtes-vous ? »', bloquees: 'une aide à donner', ont_avance: 'depuis le dernier point', a_prendre: 'personne ne les suit encore',
+  sans_referent: 'sans référent depuis plus de 24 h : la prendre ou la confier' };
 
 const majuscule = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const moisEnCours = () => new Date().toLocaleDateString('fr-FR', { month: 'long', timeZone: 'Europe/Paris' });
@@ -143,6 +144,12 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
       <div className="bo-j-grille">
         <div className="bo-j-liste">
           <Legende className="bo-j-legende-tel" />
+          {/* qui_fait_quoi : les demandes que personne n'a prises depuis 24 h, en tête (plus sous « Plus tard cette semaine ») */}
+          {!!j.bureau?.sans_referent_24h && !blocs.some((b) => b.cle === 'sans_referent' && b.cartes.length) && (
+            <button type="button" className="bo-j-alerte-tete" onClick={() => aller('demandes', 'toutes')}>
+              <Icone n="alerte" /><span><b>{j.bureau.sans_referent_24h} demande{j.bureau.sans_referent_24h > 1 ? 's' : ''} sans référent depuis plus de 24 h</b>
+                <small>Personne ne les a prises : nommez quelqu’un ou réorientez.</small></span><Icone n="chevron" />
+            </button>)}
           {!total && (
             <div className="bo-j-vide">
               <span className="rond" aria-hidden="true"><Icone n="coche" taille={28} /></span>
@@ -161,7 +168,7 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
                 {b.cartes.map((c) => {
                   n += 1;
                   if (c.k === 'ligne') return <CarteLigne key={`l-${c.l.demande_id}`} l={c.l} n={n} moi={moi.id} principale={c === premiere}
-                    agir={agir} enCours={enCours === c.l.demande_id} aPrendre={b.cle === 'a_prendre'} />;
+                    agir={agir} enCours={enCours === c.l.demande_id} aPrendre={b.cle === 'a_prendre' || b.cle === 'sans_referent'} />;
                   if (c.k === 'element') return <CarteElement key={`e-${c.e.genre ?? 'rdv'}-${c.e.accompagnement_id ?? c.e.annonce_id}`} e={c.e} n={n}
                     relais={{ accepter, pasPossible: (e) => setRelaisF({ e, mode: 'pas_possible' }), repondre: (e) => setRelaisF({ e, mode: 'fait' }), enCours: relaisEnCours }} />;
                   if (c.k === 'ancienne') return <CarteAncienne key={`a-${c.l.type}-${c.l.url}-${n}`} l={c.l} n={n} ouvrir={ouvrirAncienne} />;

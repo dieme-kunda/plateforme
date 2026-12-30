@@ -75,7 +75,8 @@ export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: 
 
   return (
     <section className="panneau sp" aria-labelledby="t-sp">
-      {s.etape && <p className="es-lab" id="t-sp" style={{ margin: 0 }}>{s.etape}{s.attendu_de === 'famille' && ouverte && !deuilRecent ? ' · à vous de jouer' : ''}</p>}
+      {/* qui_fait_quoi : « qui doit agir » est dit une seule fois, dans le bandeau du haut (même règle que l'équipe) */}
+      {s.etape && <p className="es-lab" id="t-sp" style={{ margin: 0 }}>{s.etape}</p>}
 
       {taches.length > 0 && (
         <div className="sp-bloc">
@@ -154,7 +155,7 @@ export default function SuiviParcours({ demande, ouverte, onAgi, deuilRecent }: 
 
       {nous.length > 0 && (
         <div className="sp-bloc">
-          <h3>Nous nous en occupons</h3>
+          <h3>De notre côté</h3>
           <ul className="sp-nous">{nous.map((n, i) => (
             <li key={i} className={n.etat === 'fait' ? 'fait' : ''}><span className="sp-pic" aria-hidden="true">{n.etat === 'fait' ? <svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg> : <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></svg>}</span>
               <span>{n.libelle}{n.etat === 'fait' ? <small> · fait{n.fait_le ? ` le ${fmtDate(n.fait_le, { day: 'numeric', month: 'long' })}` : ''}</small> : <small> · en cours</small>}</span></li>))}

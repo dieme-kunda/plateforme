@@ -3,7 +3,7 @@
 // messages, relais). La fiche en donne les 3 derniers faits ; « Tout voir » charge le reste, avec les filtres Tout / Avec la famille / L'équipe.
 // Un rond blanc marque un échange avec la famille. Plus bas : les notes de l'équipe, que la famille ne voit pas.
 import { useCallback, useEffect, useState } from 'react';
-import type { LigneChronologie } from '@/lib/bo/types';
+import type { Accompagnement, LigneChronologie } from '@/lib/bo/types';
 import { chronologie } from '@/lib/bo/api';
 import Icone from '@/components/bo/commun/Icone';
 import { useFiche } from './contexte';
@@ -13,14 +13,23 @@ const ECHANGE = new Set(['message_envoye', 'reponse_famille', 'point', 'point_ma
 const avecFamille = (l: LigneChronologie) => l.acteur === 'famille' || ECHANGE.has(l.type);
 type Filtre = 'tout' | 'famille' | 'equipe';
 
-export function Fil({ lignes }: { lignes: LigneChronologie[] }) {
+/** qui_fait_quoi : les tâches de la fiche, pour lire sous « … : fait » le compte rendu et la durée d'une visite ou d'un point. */
+const tachesDe = (f: { besoins: { accompagnement: Accompagnement[] }[]; hors_besoin: Accompagnement[] }) =>
+  new Map(f.besoins.flatMap((b) => b.accompagnement).concat(f.hors_besoin).map((a) => [a.id, a]));
+const dureeCourte = (m?: number) => (!m ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
+
+export function Fil({ lignes, taches }: { lignes: LigneChronologie[]; taches?: Map<string, Accompagnement> }) {
   if (!lignes.length) return <p className="bo-meta">Rien pour l’instant.</p>;
   return (
     <ol className="fd-chrono">
       {lignes.map((l, i) => (
         <li key={`${l.le}-${i}`} className={avecFamille(l) ? 'famille' : ''}>
           <span className="q">{jourCourt(l.le, true)}{avecFamille(l) && <span className="bo-sr"> (échange avec la famille)</span>}</span>
-          <span>{l.resume}{l.qui && l.acteur === 'equipe' && !l.resume.includes(l.qui) ? ` (${l.qui})` : ''}</span>
+          <span>{l.resume}{l.qui && l.acteur === 'equipe' && !l.resume.includes(l.qui) ? ` (${l.qui})` : ''}
+            {(() => { const a = l.objet_id ? taches?.get(l.objet_id) : undefined;
+              return a && a.etat === 'fait' && (a.compte_rendu || a.duree_min)
+                ? <span className="fd-acc-cr">{[a.duree_min ? `Durée : ${dureeCourte(a.duree_min)}` : '', a.compte_rendu ? `Compte rendu : ${a.compte_rendu}` : ''].filter(Boolean).join('. ')}</span> : null; })()}
+          </span>
         </li>
       ))}
     </ol>
@@ -47,7 +56,7 @@ export function ChronoComplete({ autoCharger = false }: { autoCharger?: boolean 
           ))}
         </div>
       )}
-      <Fil lignes={lignes} />
+      <Fil lignes={lignes} taches={tachesDe(fiche)} />
       {!tout && !autoCharger && <button type="button" className="bo-lien" onClick={charger}>Tout voir</button>}
       {msg && <p className="fd-erreur" role="alert">{msg}</p>}
       <p className="bo-meta fd-chrono-pied">Tout s’écrit ici tout seul : points de suivi, étapes cochées, messages, relais. Un rond blanc marque un échange avec la famille.</p>
@@ -95,7 +104,7 @@ export default function Chronologie() {
         <h2 id="fd-chrono-titre" className="fd-sec-titre petit">Ce qui s’est passé</h2>
         {!tout && <button type="button" className="bo-lien" onClick={() => setTout(true)}>Tout voir</button>}
       </div>
-      {tout ? <ChronoComplete autoCharger /> : <Fil lignes={fiche.chronologie} />}
+      {tout ? <ChronoComplete autoCharger /> : <Fil lignes={fiche.chronologie} taches={tachesDe(fiche)} />}
       <Notes />
     </section>
   );

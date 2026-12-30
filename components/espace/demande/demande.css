@@ -231,3 +231,10 @@ textarea.ed-champ { min-height: 88px; resize: vertical; }
 .ed-bn-felic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; }
 .ed-bn-felic .ed-btn { min-height: 44px; }
 .ed-bn-felic .ed-sous { margin: 0; font-size: var(--t-meta); color: var(--encre-2); }
+
+/* qui_fait_quoi : qui doit agir (personne ne l'a prise), le détail sous le bandeau, les rendez-vous */
+.ed-cesta.attente { background: var(--laterite-fond); color: var(--laterite); }
+.ed-qui-detail { margin: 0; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.45; }
+.ed-rdvs li b { font-size: var(--t-texte); }
+.ed-rdv-actions { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 4px; }
+.ed-rdv-actions .ed-lien .ed-i { width: 18px; height: 18px; }
