@@ -18,9 +18,15 @@ export function ChoixLien({ valeur, changer, id }: { valeur: string; changer: (v
   );
 }
 
-export default function Accompagnants({ liste, changer, max = 19, enfants = [], avecAge = false, libelle = 'Personne' }: {
+export type Ailleurs = { titre: string; slug: string; age_min: number | null; age_max: number | null };
+
+export default function Accompagnants({ liste, changer, max = 19, enfants = [], avecAge = false, libelle = 'Personne', ageMin, ageMax, ailleurs = [] }: {
   liste: Personne[]; changer: (l: Personne[]) => void; max?: number; enfants?: Enfant[]; avecAge?: boolean; libelle?: string;
+  /** activites (P16) : tranche d'âge de l'activité ; un enfant hors tranche est grisé, avec l'activité qui lui va (ailleurs). */
+  ageMin?: number | null; ageMax?: number | null; ailleurs?: Ailleurs[];
 }) {
+  const hors = (a: number | null) => a != null && ((ageMin != null && a < ageMin) || (ageMax != null && ageMax < 18 && a > ageMax));
+  const pourLui = (a: number) => ailleurs.find((x) => (x.age_min == null || a >= x.age_min) && (x.age_max == null || a <= x.age_max));
   const maj = (k: number, champ: keyof Personne, v: string) => changer(liste.map((p, i) => (i === k ? { ...p, [champ]: v } : p)));
   return (
     <div className="acc-liste">
@@ -37,7 +43,11 @@ export default function Accompagnants({ liste, changer, max = 19, enfants = [], 
       ))}
       {enfants.filter((x) => !liste.some((p) => p.personne_id === x.id)).length > 0 && liste.length < max && (
         <div className="acc-enfants"><span className="small">Mes enfants :</span>
-          {enfants.filter((x) => !liste.some((p) => p.personne_id === x.id)).map((x) => (
+          {enfants.filter((x) => !liste.some((p) => p.personne_id === x.id)).map((x) => hors(x.age) ? (
+            <span key={x.id} className="acc-hors">
+              <button type="button" className="btn o sm" disabled aria-describedby={`hors-${x.id}`}>{x.prenom} ({x.age} ans)</button>
+              <small id={`hors-${x.id}`} className="muted">Pas dans la tranche d’âge.{(() => { const a = pourLui(x.age as number); return a ? <> Pour {x.prenom} : <a className="lien" href={`/activites/${encodeURIComponent(a.slug)}`}>{a.titre}</a></> : null; })()}</small>
+            </span>) : (
             <button key={x.id} type="button" className="btn o sm" onClick={() => changer([...liste, { prenom: x.prenom, nom: x.nom ?? '', telephone: '', lien: 'dieme', age: x.age != null ? String(x.age) : '', personne_id: x.id }])}>
               + {x.prenom}{x.age != null ? ` (${x.age} ans)` : ''}</button>))}
         </div>

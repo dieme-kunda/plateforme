@@ -10,6 +10,7 @@ import { type Acces, type Aller, ETAPES_ACCOMP, FONCTION_POLE, Picto, type R } f
 import { Urgence } from './commun';
 import { BandeauCarte } from './Paiements';
 import { MesCreneaux, PostesAPourvoir } from '@/components/benevolat/Planning';
+import MesMissions from './MesMissions';
 
 /* ================================================================ Le forum, pour L'équipe des événements (lot L1) */
 // Visible 7 jours avant le forum et jusqu'à la fin de la journée (heure de Paris). Consignes, billet d'essai, scanner en mode essai.
@@ -126,6 +127,9 @@ export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | n
       </div>
 
       {peutScanner && <BilletEssai />}
+
+      {/* activites (P40, P41-1, P38) : sorties, séances, heures et frais en un seul bloc (les postes du jour J sont dans « Mes postes ») */}
+      {!mineur && <MesMissions acces={acces} />}
 
       {accompagne && <RapportBenevole />}
 

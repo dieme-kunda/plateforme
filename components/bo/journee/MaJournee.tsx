@@ -35,6 +35,8 @@ import { ancienneGardee, rechargerJournee, useMaJournee } from './donnees';
 import { cartesJournee, useDiffusion } from '@/components/bo/diffusion/donnees';
 import { CartesDiffusion } from '@/components/bo/diffusion/Diffusion';
 import '@/components/bo/diffusion/diffusion.css';
+// activites : l'appel du jour et les bilans du mois de l'intervenant (ou de l'accompagnateur retenu)
+import { CartesSeances, EncartSeances, useMesSeances } from '@/components/bo/appel/MesSeances';
 import './journee.css';
 
 export const ACCROCHE = false;
@@ -85,9 +87,11 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
   const communication = poles.some((p) => p.id === 'communication' && p.fonction !== 'jeune_releve');
   const { data: diff } = useDiffusion(socle === 'oui' && (communication || bureau));
   const cartesDiff = cartesJournee(diff, { communication, bureau }, j);
+  const { seances, animees, recharger: rechargerSeances } = useMesSeances();
+  const nSeancesJour = seances.filter((s) => s.aujourdhui).length;
   const blocs = useMemo(() => construire(j, anciennes ?? [], deces ?? [], suppr), [j, anciennes, deces, suppr]);
   const totalBlocs = blocs.reduce((n, b) => n + b.cartes.length, 0);
-  const total = totalBlocs + cartesDiff.length;
+  const total = totalBlocs + cartesDiff.length + nSeancesJour;
   const inscrits = (anciennes ?? []).filter((l) => l.type === 'nouvel_inscrit');
 
   if (socle === 'non' || socle === 'hors') return <>{repli}</>;
@@ -150,6 +154,7 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
               <Icone n="alerte" /><span><b>{j.bureau.sans_referent_24h} demande{j.bureau.sans_referent_24h > 1 ? 's' : ''} sans référent depuis plus de 24 h</b>
                 <small>Personne ne les a prises : nommez quelqu’un ou réorientez.</small></span><Icone n="chevron" />
             </button>)}
+          <CartesSeances seances={seances} depart={0} recharger={rechargerSeances} />
           {!total && (
             <div className="bo-j-vide">
               <span className="rond" aria-hidden="true"><Icone n="coche" taille={28} /></span>
@@ -167,6 +172,7 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
               <div className="bo-j-cartes">
                 {b.cartes.map((c) => {
                   n += 1;
+                  if (n === 1 && nSeancesJour) n += nSeancesJour;
                   if (c.k === 'ligne') return <CarteLigne key={`l-${c.l.demande_id}`} l={c.l} n={n} moi={moi.id} principale={c === premiere}
                     agir={agir} enCours={enCours === c.l.demande_id} aPrendre={b.cle === 'a_prendre' || b.cle === 'sans_referent'} />;
                   if (c.k === 'element') return <CarteElement key={`e-${c.e.genre ?? 'rdv'}-${c.e.accompagnement_id ?? c.e.annonce_id}`} e={c.e} n={n}
@@ -194,6 +200,7 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
 
         <aside className="bo-j-cote" aria-label="À côté de ma journée">
           <Legende ouverte className="bo-j-legende-ordi" />
+          <EncartSeances seances={seances} animees={animees} />
           <Engagement e={j.engagement} ouvrir={() => aller('engagement')} />
           <PlusTard j={j} />
           <Replis j={j} inscrits={inscrits} ouvrirInscrits={() => setInscritsOuverts(true)} />

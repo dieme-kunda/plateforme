@@ -256,6 +256,8 @@ function lireHash(ok: (v: VueBo) => boolean, depart: VueBo): [VueBo, string | un
     return n && ok('demande') ? ['demande', [n, ...reste.slice(1)].join('/'), undefined] : [depart, undefined, ok('demande') ? undefined : 'demande'];
   }
   if (v === 'finances' && reste[0] === 'benevolat') { v = 'benevolat'; reste.shift(); }   // anciens liens des notifications de frais
+  // (bureau_releve) notification « Des heures à valider » (/admin#benevolat) ouverte par le secrétariat ou une direction de pôle sans les finances
+  if (v === 'benevolat' && !ok('benevolat') && ok('heures')) v = 'heures';
   if (v === 'caisse') { v = 'finances'; if (reste[0] === 'depot' || reste[0] === 'cloture') reste[0] = 'depots'; } // anciens liens « Caisse »
   if (v === 'tableau' && !ok('tableau')) v = ok('bilan') ? 'bilan' : 'journee';                                  // tableau de bord : gouvernement seulement
   if (v === 'pole' && !ok('pole') && ok('poles')) v = 'poles';                           // lien « Mes pôles » de l'espace, ouvert par le bureau

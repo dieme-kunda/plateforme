@@ -162,8 +162,9 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
       </section>
 
       {benevole && (
-        <section aria-labelledby="moi-engage"><p className="es-lab" id="moi-engage">Mon engagement</p>
-          <ul className="moi-liste"><Ligne n="benevole" t="Espace bénévole" d="Mon rôle, mes disponibilités, mes pôles" f={() => aller('benevole')} /></ul>
+        <section aria-labelledby="moi-engage"><p className="es-lab" id="moi-engage">Bénévolat</p>
+          <ul className="moi-liste"><Ligne n="benevole" t="Espace bénévole" d="Mes missions (sorties à accompagner, séances), mes disponibilités, mes pôles" f={() => aller('benevole')} />
+            <Ligne n="accompagner" t="Accompagner des sorties" d="Mon profil d’accompagnateur, les sorties qui cherchent du monde" f={() => aller('accompagner')} /></ul>
         </section>)}
 
       <section aria-labelledby="moi-aide"><p className="es-lab" id="moi-aide">Aide</p>

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { Chargement, messageErreur, useAdmin, type R } from './outils';
 
-const NATURE: Record<string, string> = { bureau: 'Bureau', forum: 'Forum et événements', permanence: 'Permanence', autre: 'Autre', accompagnement: 'Accompagnement', cours: 'Cours' };
+const NATURE: Record<string, string> = { bureau: 'Bureau', forum: 'Forum et événements', permanence: 'Permanence', autre: 'Autre', accompagnement: 'Accompagnement', cours: 'Cours ou atelier animé', sortie: 'Accompagnement de sortie', permanence_deces: 'Permanence (deuil)', reponse_ecrite: 'Réponse écrite' };
 const duree = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`;
 
 export default function Heures() {

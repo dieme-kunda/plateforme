@@ -44,6 +44,18 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
   const [fait, setFait] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   const [cible, setCible] = useState<string | null>(null);
+  // activites (P38-8, P41) : mon rôle dans l'activité (j'anime, j'accompagne) au lieu d'un « Je m'inscris » à payer
+  const [roles, setRoles] = useState<Record<string, { role: string; statut: string | null }>>({});
+  useEffect(() => {
+    sb.rpc('mes_roles_activites').then(({ data, error }) => {
+      if (error) return;
+      const m: Record<string, { role: string; statut: string | null }> = {};
+      ((data as { evenement_id: string; role: string; statut: string | null }[]) ?? []).forEach((r) => {
+        if (r.role === 'intervenant' || (r.statut === 'retenu' || r.statut === 'volontaire')) m[r.evenement_id] = { role: r.role, statut: r.statut };
+      });
+      setRoles(m);
+    });
+  }, [sb]);
   const valide = carteValable(p);
 
   const charger = useCallback(async () => {
@@ -307,10 +319,22 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                 </div>
               ) : (
                 <div className="es-actions">
+                  {roles[e.id]?.role === 'intervenant' ? (<>
+                    <span className="pastille ok">Vous animez cette activité</span>
+                    <a className="btn o" href="/admin">L’appel, le jour de la séance</a>
+                  </>) : roles[e.id]?.role === 'accompagnateur' ? (<>
+                    <span className="pastille ok">{roles[e.id].statut === 'retenu' ? 'Vous accompagnez cette sortie : rien à payer' : 'Vous vous êtes proposé pour accompagner'}</span>
+                    <button className="btn o" onClick={() => aller('accompagner')}>Ma feuille de route</button>
+                  </>) : (<>
                   {/* Entrée libre (le forum) : l'inscription se fait sur la fiche, qui nomme chaque enfant et donne un billet à chacun */}
+                  {/* activites (P16-1) : une activité avec un âge (enfants, ados) s'inscrit sur la fiche, qui contrôle l'âge de chacun */}
                   {entreeLibre(e) ? <a className="btn act-p" href={`/activites/${encodeURIComponent(e.slug)}`}>{e.demo ? 'Je m’inscris, avec ma famille (essai)' : 'Je m’inscris (et ma famille)'}</a>
+                    : (e.age_max != null && e.age_max < 18) ? <a className="btn act-p" href={`/activites/${encodeURIComponent(e.slug)}`}>Inscrire un enfant</a>
+                    : (e.age_min != null || e.age_max != null) ? <a className="btn act-p" href={`/activites/${encodeURIComponent(e.slug)}`}>{e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris'}</a>
                     : <button className="btn act-p" onClick={() => ouvrir(e)}>{e.demo ? 'Je m’inscris (essai)' : 'Je m’inscris'}</button>}
+                  {e.type === 'sortie' && !e.demo && <button className="btn o" onClick={() => aller('accompagner')}>Je veux accompagner</button>}
                   <button className="btn o" onClick={() => calendrier(e)}>Ajouter à mon calendrier</button>
+                  </>)}
                 </div>
               )}
             </CarteActivite>

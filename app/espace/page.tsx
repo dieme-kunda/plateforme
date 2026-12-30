@@ -191,7 +191,8 @@ export default function Espace() {
   const valide = carteValable(p);
   const gouv = p.role === 'gouvernement' || p.role === 'admin';
   const aDesPoles = !!acces?.poles?.length;
-  const benevole = !!(acces?.benevole ?? p.benevole) || aDesPoles;
+  // activites (P38-3, P39-4) : l'intervenant a aussi l'espace bénévole (ses séances, les sorties à accompagner)
+  const benevole = !!(acces?.benevole ?? p.benevole) || !!(acces?.intervenant ?? p.intervenant) || aDesPoles;
   const backOffice = gouv || benevole;
   const rubs = RUB.filter((r) => (r.k !== 'benevole' || benevole) && (!['accompagner', 'projet'].includes(r.k) || !estMineurDate(p.date_naissance)));
   const visibles = new Set(rubs.map((r) => r.k));
@@ -246,7 +247,7 @@ export default function Espace() {
             {onglet === 'organigramme' && <Organigramme aller={aller} personne={extra.personne} />}
             {onglet === 'repertoire' && <OngletRepertoire valide={valide} aller={aller} personne={extra.personne} />}
             {onglet === 'fiche' && <Fiche p={p} lignee={lignee} recharger={async () => { await charger(); }} completer={!!extra.completer} partage={!!extra.partage} />}
-            {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles et aux membres des pôles.</p>)}
+            {onglet === 'benevole' && (benevole ? <EspaceBenevole p={p} acces={acces} recharger={async () => { await charger(); }} /> : <p className="muted">Cette rubrique est réservée aux bénévoles, aux intervenants et aux membres des pôles.</p>)}
             {onglet === 'accompagne' && <Accompagne aller={aller} valide={valide} />}
             {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
             {onglet === 'deuil' && <EspaceDeuil id={extra.deuil} aller={aller} />}

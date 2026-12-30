@@ -34,7 +34,14 @@ export async function deposerTicket(sb: ReturnType<typeof createClient>, fichier
   const ext = corps.type === 'application/pdf' ? 'pdf' : corps.type === 'image/png' ? 'png' : corps.type === 'image/webp' ? 'webp' : 'jpg';
   const chemin = `${u.user.id}/frais/${le}-${Date.now().toString(36)}.${ext}`;
   const { error: eu } = await sb.storage.from('justificatifs').upload(chemin, corps, { contentType: corps.type || 'image/jpeg', upsert: false });
-  if (eu) throw new Error('La photo du ticket n’est pas partie. Vérifiez le réseau et réessayez.');
+  // activites (P40/P77) : le bon message. Un refus de droits n'est pas un souci de réseau.
+  if (eu) {
+    const m = `${(eu as { message?: string }).message ?? ''} ${(eu as { statusCode?: string }).statusCode ?? ''}`;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) throw new Error('Pas de réseau pour le moment : la photo du ticket n’est pas partie. Réessayez dans un instant.');
+    if (/row-level|security|policy|403|401|unauthori[sz]ed|not allowed/i.test(m)) throw new Error('Le dépôt de la photo vous est refusé. Déclarez le frais sans la photo et remettez le ticket à la trésorerie ; signalez-le-lui.');
+    if (/size|too large|413/i.test(m)) throw new Error('La photo est trop lourde. Reprenez-la de plus loin, ou choisissez un PDF plus léger.');
+    throw new Error('La photo du ticket n’est pas partie. Réessayez dans un instant.');
+  }
   return chemin;
 }
 
