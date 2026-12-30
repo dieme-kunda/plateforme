@@ -1,0 +1,613 @@
+[
+ {
+  "nom": "01-declaration-de-liens",
+  "nature": "declaration_liens",
+  "donnees": {
+   "liens": [],
+   "motif": null,
+   "texte": "Déclaration de liens et engagement de confidentialité — dossier AV-2027-002\nJe fais partie de la commission du Fonds d’avenir. Avant d’étudier ce dossier, je déclare honnêtement mes liens avec la personne qui le dépose et avec la personne pour qui il est fait.\nJe me retire (je ne participe ni à l’audition, ni au vote, ni à la signature de la décision) si je suis : la personne elle-même, son conjoint, son parent ou son enfant, son frère ou sa sœur, son grand-parent ou son petit-enfant, une personne de son foyer, son associé ou son employeur, ou si j’ai aidé à préparer ce dossier. Pour un oncle, une tante, un neveu, une nièce ou un cousin, je le déclare et je suis la règle fixée par le bureau.\nSi un lien apparaît après cette déclaration, je le signale tout de suite et je me retire.\nJe garde pour moi tout ce que j’apprends de ce dossier — la situation de la famille, les montants, les échanges — pendant et après ma présence dans la commission. Je n’en parle à personne en dehors de la commission. Je ne copie ni ne transmets les pièces.\nJe signe cette déclaration dans l’application : la date, l’heure et la version du texte sont conservées.",
+   "deport": false,
+   "membre": "Ibou Fictif",
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "dossier": "AV-2027-002",
+   "version": "liens-v1-2026-12-29",
+   "signe_le": "2027-01-06T20:01:00+01:00",
+   "empreinte": "7f7d93a555b5d175af9c09e737c2f80bcc6e77df5b090cd16f6e9c0470947c12",
+   "precision": null,
+   "aucun_lien": true
+  },
+  "titre": "Déclaration de liens (exemple fictif)"
+ },
+ {
+  "nom": "02-proces-verbal-commission",
+  "nature": "pv",
+  "donnees": {
+   "lieu": "Deuil-la-Barre (salle de la maison)",
+   "pour": 4,
+   "type": "permis",
+   "refus": 0,
+   "titre": "Permis B pour aller travailler",
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "motifs": "Besoin réel, devis vérifié, projet qui débloque un emploi.",
+   "quorum": 3,
+   "report": 0,
+   "dossier": "AV-2027-002",
+   "moyenne": 80,
+   "votants": [
+    {
+     "nom": "Abdou Fictif",
+     "avis": "accord_partiel",
+     "total": 80
+    },
+    {
+     "nom": "Ibou Fictif",
+     "avis": "accord",
+     "total": 80
+    },
+    {
+     "nom": "Fatou Fictive",
+     "avis": "accord",
+     "total": 80
+    },
+    {
+     "nom": "Aminata Fictive",
+     "avis": "accord",
+     "total": 80
+    }
+   ],
+   "decision": "accorde",
+   "deportes": [
+    {
+     "nom": "Lamine Fictif",
+     "motif": "parent ou enfant"
+    }
+   ],
+   "decide_le": "2027-01-15T20:30:00+01:00",
+   "demandeur": "Moussa Exemple",
+   "dirigeant": false,
+   "conditions": "Facture de l’auto-école avant chaque versement.",
+   "duree_mois": 12,
+   "secretaire": "Abdou Fictif",
+   "audition_le": "2027-01-14T18:00:00+01:00",
+   "chronologie": [
+    {
+     "le": "2027-01-04T10:00:00+01:00",
+     "par": "Lamine Fictif",
+     "action": "avenir_deport"
+    },
+    {
+     "le": "2027-01-05T09:10:00+01:00",
+     "par": "Ibou Fictif",
+     "action": "avenir_etape"
+    },
+    {
+     "le": "2027-01-06T20:01:00+01:00",
+     "par": "Ibou Fictif",
+     "action": "avenir_declaration_liens"
+    },
+    {
+     "le": "2027-01-06T20:15:00+01:00",
+     "par": "Fatou Fictive",
+     "action": "avenir_declaration_liens"
+    },
+    {
+     "le": "2027-01-07T08:45:00+01:00",
+     "par": "Aminata Fictive",
+     "action": "avenir_declaration_liens"
+    },
+    {
+     "le": "2027-01-07T12:30:00+01:00",
+     "par": "Abdou Fictif",
+     "action": "avenir_declaration_liens"
+    },
+    {
+     "le": "2027-01-10T10:00:00+01:00",
+     "par": "Ibou Fictif",
+     "action": "avenir_audition_fixee"
+    },
+    {
+     "le": "2027-01-14T18:25:00+01:00",
+     "par": "Ibou Fictif",
+     "action": "avenir_audition_tenue"
+    },
+    {
+     "le": "2027-01-14T20:40:00+01:00",
+     "par": "Ibou Fictif",
+     "action": "avenir_vote"
+    },
+    {
+     "le": "2027-01-14T20:55:00+01:00",
+     "par": "Fatou Fictive",
+     "action": "avenir_vote"
+    },
+    {
+     "le": "2027-01-14T21:05:00+01:00",
+     "par": "Aminata Fictive",
+     "action": "avenir_vote"
+    },
+    {
+     "le": "2027-01-15T08:30:00+01:00",
+     "par": "Abdou Fictif",
+     "action": "avenir_vote"
+    },
+    {
+     "le": "2027-01-15T20:30:00+01:00",
+     "par": "Aminata Fictive",
+     "action": "avenir_decision"
+    }
+   ],
+   "motif_ecart": null,
+   "confidentiel": true,
+   "differe_mois": 1,
+   "montant_aide": 400.0,
+   "montant_pret": 800.0,
+   "observations": "Audition en visio.",
+   "audition_mode": "famille",
+   "deports_leves": [],
+   "contre_majorite": false,
+   "numero_document": "AV-PV-2027-001",
+   "audition_presents": "Moussa, Ibou, Fatou, Aminata, Abdou (visio)",
+   "audition_tenue_le": "2027-01-14T18:25:00+01:00",
+   "sans_audition_motif": null,
+   "signataire_decision": "Aminata Fictive",
+   "conditions_suspensives": "Attestation d’inscription de l’auto-école"
+  }
+ },
+ {
+  "nom": "02b-decision-motivee-accord",
+  "nature": "decision",
+  "donnees": {
+   "pour": 4,
+   "type": "permis",
+   "refus": 0,
+   "titre": "Permis B pour aller travailler",
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "motifs": "Besoin réel, devis vérifié, projet qui débloque un emploi.",
+   "report": 0,
+   "dossier": "AV-2027-002",
+   "qualite": "pour la trésorerie",
+   "votants": [
+    {
+     "nom": "Abdou Fictif",
+     "avis": "accord_partiel",
+     "total": 80
+    },
+    {
+     "nom": "Ibou Fictif",
+     "avis": "accord",
+     "total": 80
+    },
+    {
+     "nom": "Fatou Fictive",
+     "avis": "accord",
+     "total": 80
+    },
+    {
+     "nom": "Aminata Fictive",
+     "avis": "accord",
+     "total": 80
+    }
+   ],
+   "decision": "accorde",
+   "deportes": [
+    {
+     "nom": "Lamine Fictif",
+     "motif": "parent ou enfant"
+    }
+   ],
+   "decide_le": "2027-01-15T20:30:00+01:00",
+   "demandeur": "Moussa Exemple",
+   "depose_le": "2027-01-04T10:00:00+01:00",
+   "conditions": "Facture de l’auto-école avant chaque versement.",
+   "cout_total": 1600.0,
+   "duree_mois": 12,
+   "mensualite": 67,
+   "signataire": "Aminata Fictive",
+   "audition_le": "2027-01-14T18:00:00+01:00",
+   "beneficiaire": null,
+   "differe_mois": 1,
+   "montant_aide": 400.0,
+   "montant_pret": 800.0,
+   "deports_leves": 0,
+   "contre_majorite": false,
+   "montant_demande": 1200.0,
+   "numero_document": "AV-D-2027-001",
+   "conditions_avant": "2027-07-15",
+   "conditions_suspensives": "Attestation d’inscription de l’auto-école"
+  }
+ },
+ {
+  "nom": "02c-decision-motivee-refus",
+  "nature": "decision",
+  "donnees": {
+   "pour": 1,
+   "type": "outil",
+   "refus": 2,
+   "titre": "Outillage de plaquiste",
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "motifs": "Le projet n’a pas encore de clients ; l’Adie est mieux placée.",
+   "report": 0,
+   "dossier": "AV-2027-003",
+   "qualite": "pour la présidence",
+   "votants": [
+    {
+     "nom": "Ibou Fictif",
+     "avis": "accord",
+     "total": 80
+    },
+    {
+     "nom": "Fatou Fictive",
+     "avis": "refuse",
+     "total": 80
+    },
+    {
+     "nom": "Aminata Fictive",
+     "avis": "refuse",
+     "total": 80
+    }
+   ],
+   "decision": "refuse",
+   "deportes": [],
+   "decide_le": "2027-01-15T20:45:00+01:00",
+   "demandeur": "Paul Exemple",
+   "depose_le": "2027-01-05T11:00:00+01:00",
+   "conditions": "Revenez avec un premier chantier signé.",
+   "cout_total": 900.0,
+   "duree_mois": 0,
+   "mensualite": 0,
+   "signataire": "Ibou Fictif",
+   "audition_le": null,
+   "beneficiaire": null,
+   "differe_mois": 0,
+   "montant_aide": 0.0,
+   "montant_pret": 0.0,
+   "deports_leves": 0,
+   "contre_majorite": false,
+   "montant_demande": 700.0,
+   "numero_document": "AV-D-2027-003",
+   "conditions_avant": null,
+   "conditions_suspensives": null
+  }
+ },
+ {
+  "nom": "03-contrat-pret-signe",
+  "nature": "contrat",
+  "donnees": {
+   "id": "7dcbd7e6-18d5-4f95-85e5-0fb3866d2aa8",
+   "texte": "# Contrat de prêt sans intérêt\nFonds d’avenir · dossier AV-2027-002 · contrat-v2-2026-12-29\n> Modèle à faire valider par Maître Afula, avocate de l’association.\n## Entre\nDiémé Kunda, association régie par la loi du 1er juillet 1901 (organisation familiale), déclarée sous le numéro RNA W952016533, dont le siège est à Deuil-la-Barre (Val-d’Oise), représentée par sa présidence, ci-après « la maison » ;\n## Et\nMoussa Exemple, membre n° DK-2026-0027, demeurant 12 rue de l’Exemple, 95170 Ville-Exemple, ci-après « l’emprunteur ».\n## 1. L’objet du prêt\nPar décision de la commission du Fonds d’avenir du 30/12/2026, la maison soutient le projet « Permis B pour aller travailler » (permis de conduire). Une part de 400 € est donnée : elle ne se rembourse pas. Une part de 800 € (huit cents euros) est prêtée : c’est l’objet de ce contrat.\n## 2. L’argent est versé au prestataire\nLa maison verse la somme directement à Auto-école des Tilleuls (fictive), sur facture ou devis, en une ou deux fois. Aucune somme n’est remise en espèces à l’emprunteur. Chaque versement donne lieu à une attestation, visible dans l’espace de l’emprunteur. L’emprunteur ne doit que ce qui a été réellement versé.\n## 3. Sans intérêt, sans frais, sans pénalité\nLe prêt est gratuit : aucun intérêt (taux de 0 %), aucun frais de dossier, aucune pénalité de retard, aucune caution ni garantie n’est demandée.\n## 4. Le remboursement\nL’emprunteur rembourse 800 € en 12 mensualités : 11 de 67 € et une dernière de 63 €. La première mensualité est due le 5 du 2e mois qui suit le versement complet du prêt (différé de 1 mois). Un échéancier daté est alors remis dans l’espace de l’emprunteur : il fait partie du contrat. La durée du remboursement ne dépasse jamais 48 mois.\n- Par virement, de préférence un virement permanent, sur le compte de la maison dont les coordonnées figurent dans l’espace membre ; ou par tout autre moyen accepté par la trésorerie.\n- Chaque remboursement reçu donne lieu à une quittance, visible dans l’espace de l’emprunteur.\n- Le prêt ne se rembourse jamais en heures de bénévolat. Si l’emprunteur reçoit un salaire ou un paiement de la maison, une retenue n’est possible qu’avec son accord écrit séparé (et, sur un salaire, dans la limite d’un dixième).\n## 5. Rembourser plus tôt\nL’emprunteur peut rembourser tout ou partie du prêt à tout moment, sans frais. Une somme versée en avance compte pour les mensualités suivantes.\n## 6. En cas de difficulté\nPerte d’emploi, maladie, coup dur : l’emprunteur prévient la trésorerie depuis son espace. Sur sa demande, la commission peut suspendre les mensualités (jusqu’à 12 mois à la fois) ou allonger la durée, sans frais, par une réponse écrite. Ces échanges restent confidentiels.\n## 7. Si une mensualité n’est pas payée\n- 15 jours après l’échéance : un rappel bienveillant dans l’espace de l’emprunteur.\n- Après un mois : un appel d’un membre de la trésorerie, pour comprendre et trouver une solution.\n- Après trois mois : une médiation familiale, avec un aîné choisi d’un commun accord.\n- Après six mois sans solution : le président peut adresser une mise en demeure. Le bureau décide ensuite de renoncer au reste dû ou d’en demander le paiement par les voies légales (injonction de payer).\nAucune pénalité n’est jamais ajoutée. Le nom de l’emprunteur n’est jamais affiché ni communiqué en dehors de la commission et du bureau.\n## 8. Si la situation change\nSi le projet s’arrête, l’emprunteur prévient la commission : ce qui n’a pas été versé ne l’est pas, et ce que le prestataire rembourse revient au fonds. Si l’emprunteur quitte la maison, le prêt reste dû selon l’échéancier. En cas de décès de l’emprunteur, le bureau examine la situation avec la famille et peut renoncer au reste dû.\n## 9. Données personnelles\nLa maison utilise les informations de ce contrat (identité, adresse, montants, échéancier, remboursements) pour gérer le prêt, et pour rien d’autre. Seuls la commission du Fonds d’avenir, la trésorerie et, en cas de difficulté, le bureau et l’avocate de la maison y ont accès. Elles sont conservées jusqu’à cinq ans après le dernier remboursement, puis effacées. L’emprunteur peut y accéder, les faire corriger, et poser toute question à contactdiemekunda@gmail.com ; il peut aussi s’adresser à la CNIL.\n## 10. Signature\nLe contrat est signé par l’emprunteur, qui écrit lui-même la mention ci-dessous, puis par la présidence : soit dans l’application de la maison, soit à la main sur deux exemplaires papier. Signé dans l’application, la maison conserve le texte signé, sa version, son empreinte numérique (SHA-256), la date et l’heure de chaque signature ; les deux parties conviennent que ces éléments font preuve entre elles (article 1368 du Code civil).\n## 11. En cas de désaccord\nLes parties cherchent d’abord un accord amiable, par la médiation familiale. À défaut, le tribunal compétent est saisi. Le contrat est soumis à la loi française.\n## Mention écrite par l’emprunteur\n> Bon pour reconnaissance de dette de la somme de huit cents euros (800 €).\n# Charte d’engagement du Fonds d’avenir\nCes engagements sont moraux : ils disent comment la famille s’entraide. Ils ne créent pas de dette.\n- J’utilise l’aide de la maison pour le projet que j’ai présenté, et pour rien d’autre.\n- Je donne des nouvelles à la commission : où j’en suis à mi-parcours, et le résultat (permis obtenu, diplôme, logement, activité lancée).\n- Je préviens tout de suite si le projet change, s’arrête ou prend du retard.\n- Je rembourse ce qui m’a été prêté, à mon rythme convenu : chaque euro rendu aide le suivant.\n- Je garde la discrétion sur les aides des autres, comme la maison garde la discrétion sur la mienne.\n- Si je le peux un jour, je donne à mon tour de mon temps ou de mon expérience à un plus jeune.\n",
+   "nature": "pret",
+   "dossier": "AV-2027-002",
+   "mention": "Bon pour reconnaissance de dette de la somme de huit cents euros (800 €).",
+   "version": "contrat-v2-2026-12-29",
+   "signe_le": "2027-01-18T21:04:00+01:00",
+   "empreinte": "c0a1adf81a451cede482c9ff9b9b2f2d2062c01a7348ba3db0f4be4ac6259e5e",
+   "signe_par": "Moussa Exemple",
+   "duree_mois": 12,
+   "emprunteur": "Moussa Exemple",
+   "mensualite": 67.0,
+   "prepare_le": "2026-12-30T00:22:01.446196+01:00",
+   "differe_mois": 1,
+   "montant_aide": 400.0,
+   "montant_pret": 800.0,
+   "contresigne_le": "2027-01-19T09:15:00+01:00",
+   "contresigne_par": "Ibou Fictif",
+   "signature_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAbgAAACMCAYAAAAOVry8AAAHMklEQVR4Xu3d7ZHjuBGA4V3XhnEJOAeH7xwugctjXCxbZe2cRJAiQHQ3nuf3lj4oNF+Qmpn9+fX19QMAqvlHtTcEABuBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBA6AkgQOgJIEDoCSBgxP++Oe/vk78c2Cin19f5hVeORqzv/78909HEOIROPjmaNj2iB7MJ3DwPz3C9kzkYC6Bgx8/duO2F6ojURQ6mEPgWNpeoM6GqedjQXXbvJydsbP8FCXL6h2kq1d6sIrH7B25A3KFKziW1Dtu3717/NE7Voju1WyMmguBYzl3xeeu54Es7ozbRuBYyozo3D3UENGMORA4ljFjwB5mPjfMNmv9+yETljBrwB5efccw+gt2iGDm7Akc5c0csGcix2pmz55blJQ2e8BemfE9INwpyhoXOEqKMmDvRH998KlIa9stSsqJNGDvjPq9H4ho1noXOErJELcH38lRTbSvBASO8mbtHj/lpyvJKOK6FTjKiLZ7PCJbfOGM2etb4Cgh4u7xKLcqyS7q5lLgKGv27vGqzNFmHZHXqcCRXtTd4xnZY8yaov9Ql8CRWoW4PbhVSQWRNmsCR0pb2CrFbU/kW0CsK8P8CRzpRL8tckWk3S+8k2XTJXCkUjlublWSQaYZFDjSq37VU/39kUemuG0EjjQy3PPv5Tlqj/ed5bYQa4m8Afu11keRz0on9T0rnty3E8eK75uYMp6LBC6QoyezjAtthMg7x1G2z37F981cR89N0fj/4ALouXgqnvxWD/r391/xMyaubN+7PRO4iXqG7bsqJ8HV47ZxDJglc9w2AjdBK2xn4tTzsaJxYv8/x4IZsq87gbvRyBiNfOwZsg9Wb9l30lm05mhzZgOaWYUZFLib7A1Oz4FpDWjP5xqlwmCN4Lj01ZqVMzLM1RlVNlQCd4MZi6U1vFEH0kl8n+NzXWs2rog6V2dVWWcCN9jshdIa5kgDOftYZTBjs1RFaxZ6ijRXZ1WaQ4EbKNJCaQ337IGMdKyic6zOGbn2Rz72DNXWlsANEnWhRBtIVySfibq+Irlzrd/5XKNUXFP+FuUAkRfKdqW2d7W2vfbWsPZy1/NUN/vqO6K9tdWagU+0HjP6Wo98zrrCFVxn2RZKa/BGnTxbJ6DOH0tJ2dbaHaKsqyiv44jK60jgOsq8UO4KXabBz+D78Ry1Ickg2tqK9npeyXzOOkLgOqmyUPaGcnPlBJph4LOpsu6uirq2Rs7TVSusHYHroOJC6TWYrce5Gk3+/rcqr2xCMnq3xiIdh9Yc3P1aK56zXhG4i6ovlNZgXnH3UFdVfQ3uyRC3hyOzNHomMh2vHgTuQ6stlCPDecboQV7NipHL/J5b8zRiPqLexh1J4D6wWtyetQbzlRHDyu9WW5OZ43ZmnnrMTmtmezxHVAJ30monkpYqJ5oKVvksKr7PEREa8ZjZDAvcdnAr7gwqDhd1VF+fK76/71rn1VbYNq3HqGJI4J4PcKUDWX24yK/yHYaV5u/d53hFpXPxUb+O/sMjRnwoUVR+b9SxncQqrtWV4vZ8hdXjs1wxbA/dr+AqLsTKu2JqqjSHld7LVWeCt3LYbg3c844kG3EjoyrrVtz2OT77ul/BbSod9ErvhbVkjlzm104cQ/67nFeXxmcuraMQNzLLeotK3OhlSODeyRS5TK8V3sm22RQ3ehoWuKy7xz0V3xNryrSBM3d8aljgNtl2jw9uTVLJu0BEi5y5o7ehgXsn2mA9M2RUFD1ykc8J5DU8cJluL4gblWWaxXd3gOCMIb8m8Er0eER/fdBLpLXuh0oYafgV3J4otyUiDTzMMGMWZzwna7ktcFG/AxA3VhPhVuVe3CK8Pmq4LXCbaAtX3FjVzJ9w3rstGe0cQW63Bu5d5GbcqhA3Vjcjcr5z4063B+6dOyMnbvBfd0bu3dy5amOUKYGbuaDFDX43OnLbzJk7Zrjt1wReuXvR3/18kEnv24d+kITZplzBPYzeOT4TN/jM2a8P3l2x7c09jDD1Cu5hZHx670qhsiMx+/RXfmZ+NcGaQgRuMyJEbpHAZ46E7ihhY5YwgduL3ObMkLSG88xjwapac9RizpgtVOBakWuFrjWQBg6uac1Ya0bhTuEC93BkkM4QN+hvm1OzRVRhA9cjdAYPYF3hA/dJ6IQNgDSB2wudoAHwXbrAAcARU/+SCQCMInAAlCRwAJQkcACUJHAAlCRwAJQkcACUJHAAlCRwAJQkcACUJHAAlCRwAJQkcACUJHAAlCRwAJQkcACUJHAAlCRwAJQkcACUJHAAlCRwAJQkcACUJHAAlCRwAJQkcACUJHAAlCRwAJQkcACUJHAAlCRwAJT0H9Eh9Sd++iYBAAAAAElFTkSuQmCC",
+   "mention_attendue": "Bon pour reconnaissance de dette de la somme de huit cents euros (800 €).",
+   "moi_beneficiaire": false,
+   "peut_contresigner": false,
+   "contresignature_image": "data:image/png;base64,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"
+  },
+  "titre": "Contrat de prêt sans intérêt (exemple fictif)"
+ },
+ {
+  "nom": "03b-contrat-pret-a-signer-sur-papier",
+  "nature": "contrat",
+  "donnees": {
+   "id": "7dcbd7e6-18d5-4f95-85e5-0fb3866d2aa8",
+   "texte": "# Contrat de prêt sans intérêt\nFonds d’avenir · dossier AV-2027-002 · contrat-v2-2026-12-29\n> Modèle à faire valider par Maître Afula, avocate de l’association.\n## Entre\nDiémé Kunda, association régie par la loi du 1er juillet 1901 (organisation familiale), déclarée sous le numéro RNA W952016533, dont le siège est à Deuil-la-Barre (Val-d’Oise), représentée par sa présidence, ci-après « la maison » ;\n## Et\nMoussa Exemple, membre n° DK-2026-0027, demeurant 12 rue de l’Exemple, 95170 Ville-Exemple, ci-après « l’emprunteur ».\n## 1. L’objet du prêt\nPar décision de la commission du Fonds d’avenir du 30/12/2026, la maison soutient le projet « Permis B pour aller travailler » (permis de conduire). Une part de 400 € est donnée : elle ne se rembourse pas. Une part de 800 € (huit cents euros) est prêtée : c’est l’objet de ce contrat.\n## 2. L’argent est versé au prestataire\nLa maison verse la somme directement à Auto-école des Tilleuls (fictive), sur facture ou devis, en une ou deux fois. Aucune somme n’est remise en espèces à l’emprunteur. Chaque versement donne lieu à une attestation, visible dans l’espace de l’emprunteur. L’emprunteur ne doit que ce qui a été réellement versé.\n## 3. Sans intérêt, sans frais, sans pénalité\nLe prêt est gratuit : aucun intérêt (taux de 0 %), aucun frais de dossier, aucune pénalité de retard, aucune caution ni garantie n’est demandée.\n## 4. Le remboursement\nL’emprunteur rembourse 800 € en 12 mensualités : 11 de 67 € et une dernière de 63 €. La première mensualité est due le 5 du 2e mois qui suit le versement complet du prêt (différé de 1 mois). Un échéancier daté est alors remis dans l’espace de l’emprunteur : il fait partie du contrat. La durée du remboursement ne dépasse jamais 48 mois.\n- Par virement, de préférence un virement permanent, sur le compte de la maison dont les coordonnées figurent dans l’espace membre ; ou par tout autre moyen accepté par la trésorerie.\n- Chaque remboursement reçu donne lieu à une quittance, visible dans l’espace de l’emprunteur.\n- Le prêt ne se rembourse jamais en heures de bénévolat. Si l’emprunteur reçoit un salaire ou un paiement de la maison, une retenue n’est possible qu’avec son accord écrit séparé (et, sur un salaire, dans la limite d’un dixième).\n## 5. Rembourser plus tôt\nL’emprunteur peut rembourser tout ou partie du prêt à tout moment, sans frais. Une somme versée en avance compte pour les mensualités suivantes.\n## 6. En cas de difficulté\nPerte d’emploi, maladie, coup dur : l’emprunteur prévient la trésorerie depuis son espace. Sur sa demande, la commission peut suspendre les mensualités (jusqu’à 12 mois à la fois) ou allonger la durée, sans frais, par une réponse écrite. Ces échanges restent confidentiels.\n## 7. Si une mensualité n’est pas payée\n- 15 jours après l’échéance : un rappel bienveillant dans l’espace de l’emprunteur.\n- Après un mois : un appel d’un membre de la trésorerie, pour comprendre et trouver une solution.\n- Après trois mois : une médiation familiale, avec un aîné choisi d’un commun accord.\n- Après six mois sans solution : le président peut adresser une mise en demeure. Le bureau décide ensuite de renoncer au reste dû ou d’en demander le paiement par les voies légales (injonction de payer).\nAucune pénalité n’est jamais ajoutée. Le nom de l’emprunteur n’est jamais affiché ni communiqué en dehors de la commission et du bureau.\n## 8. Si la situation change\nSi le projet s’arrête, l’emprunteur prévient la commission : ce qui n’a pas été versé ne l’est pas, et ce que le prestataire rembourse revient au fonds. Si l’emprunteur quitte la maison, le prêt reste dû selon l’échéancier. En cas de décès de l’emprunteur, le bureau examine la situation avec la famille et peut renoncer au reste dû.\n## 9. Données personnelles\nLa maison utilise les informations de ce contrat (identité, adresse, montants, échéancier, remboursements) pour gérer le prêt, et pour rien d’autre. Seuls la commission du Fonds d’avenir, la trésorerie et, en cas de difficulté, le bureau et l’avocate de la maison y ont accès. Elles sont conservées jusqu’à cinq ans après le dernier remboursement, puis effacées. L’emprunteur peut y accéder, les faire corriger, et poser toute question à contactdiemekunda@gmail.com ; il peut aussi s’adresser à la CNIL.\n## 10. Signature\nLe contrat est signé par l’emprunteur, qui écrit lui-même la mention ci-dessous, puis par la présidence : soit dans l’application de la maison, soit à la main sur deux exemplaires papier. Signé dans l’application, la maison conserve le texte signé, sa version, son empreinte numérique (SHA-256), la date et l’heure de chaque signature ; les deux parties conviennent que ces éléments font preuve entre elles (article 1368 du Code civil).\n## 11. En cas de désaccord\nLes parties cherchent d’abord un accord amiable, par la médiation familiale. À défaut, le tribunal compétent est saisi. Le contrat est soumis à la loi française.\n## Mention écrite par l’emprunteur\n> Bon pour reconnaissance de dette de la somme de huit cents euros (800 €).\n# Charte d’engagement du Fonds d’avenir\nCes engagements sont moraux : ils disent comment la famille s’entraide. Ils ne créent pas de dette.\n- J’utilise l’aide de la maison pour le projet que j’ai présenté, et pour rien d’autre.\n- Je donne des nouvelles à la commission : où j’en suis à mi-parcours, et le résultat (permis obtenu, diplôme, logement, activité lancée).\n- Je préviens tout de suite si le projet change, s’arrête ou prend du retard.\n- Je rembourse ce qui m’a été prêté, à mon rythme convenu : chaque euro rendu aide le suivant.\n- Je garde la discrétion sur les aides des autres, comme la maison garde la discrétion sur la mienne.\n- Si je le peux un jour, je donne à mon tour de mon temps ou de mon expérience à un plus jeune.\n",
+   "nature": "pret",
+   "dossier": "AV-2027-002",
+   "mention": null,
+   "version": "contrat-v2-2026-12-29",
+   "signe_le": null,
+   "empreinte": "c0a1adf81a451cede482c9ff9b9b2f2d2062c01a7348ba3db0f4be4ac6259e5e",
+   "signe_par": "Moussa Exemple",
+   "duree_mois": 12,
+   "emprunteur": "Moussa Exemple",
+   "mensualite": 67.0,
+   "prepare_le": "2026-12-30T00:22:01.446196+01:00",
+   "differe_mois": 1,
+   "montant_aide": 400.0,
+   "montant_pret": 800.0,
+   "contresigne_le": null,
+   "contresigne_par": null,
+   "signature_image": null,
+   "mention_attendue": "Bon pour reconnaissance de dette de la somme de huit cents euros (800 €).",
+   "moi_beneficiaire": false,
+   "peut_contresigner": false,
+   "contresignature_image": null
+  },
+  "titre": "Contrat de prêt à signer sur papier (exemple fictif)"
+ },
+ {
+  "nom": "04-attestation-versement-prestataire",
+  "nature": "attestation_versement",
+  "donnees": {
+   "part": "pret",
+   "pour": null,
+   "titre": "Permis B pour aller travailler",
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "dossier": "AV-2027-002",
+   "montant": 300.0,
+   "reference": "Facture F-2027-003",
+   "valide_le": "2027-02-10T11:20:00+01:00",
+   "valide_par": "Ibou Fictif",
+   "prepare_par": "Aminata Fictive",
+   "prestataire": "Auto-école des Tilleuls",
+   "montant_aide": 400.0,
+   "montant_pret": 800.0,
+   "numero_document": "AV-V-2027-003",
+   "beneficiaire_nom": "Moussa Exemple",
+   "total_aide_verse": 400.0,
+   "total_pret_verse": 800.0
+  }
+ },
+ {
+  "nom": "05-quittance-remboursement",
+  "nature": "quittance",
+  "donnees": {
+   "moyen": "virement",
+   "prete": 800,
+   "rendu": 67,
+   "reste": 733,
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "dossier": "AV-2027-002",
+   "montant": 67,
+   "tresorier": "Aminata Fictive",
+   "emprunteur": "Moussa Exemple",
+   "date_paiement": "2027-04-03",
+   "numero_document": "AV-Q-2027-001"
+  }
+ },
+ {
+  "nom": "06-lettre-de-rappel",
+  "nature": "rappel",
+  "donnees": {
+   "le": "2027-07-20",
+   "rang": 4,
+   "reste": 599,
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "dossier": "AV-2027-002",
+   "montant": 67,
+   "emprunteur": "Moussa Exemple",
+   "date_echeance": "2027-07-05",
+   "numero_document": "AV-R-2027-001"
+  }
+ },
+ {
+  "nom": "07-proposition-mediation",
+  "nature": "mediation",
+  "donnees": {
+   "le": "2027-10-12",
+   "aine": "Tonton Malang (aîné, exemple)",
+   "reste": 599,
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "dossier": "AV-2027-002",
+   "emprunteur": "Moussa Exemple",
+   "ouverte_par": "Ibou Fictif",
+   "jours_retard": 88,
+   "numero_document": "AV-M-2027-001"
+  }
+ },
+ {
+  "nom": "08-mise-en-demeure-modele",
+  "nature": "mise_en_demeure",
+  "donnees": {
+   "le": "2028-01-18T10:00:00+01:00",
+   "prete": 800,
+   "rendu": 201,
+   "reste": 599,
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "adresse": {
+    "adresse": "12 rue de l’Exemple",
+    "complement": null,
+    "code_postal": "95170",
+    "ville": "Ville-Exemple",
+    "pays": "France"
+   },
+   "avocate": "Maître Jessica Afula, avocate au barreau de Paris",
+   "dossier": "AV-2027-002",
+   "president": "Ibou Fictif",
+   "emprunteur": "Moussa Exemple",
+   "delai_jours": 30,
+   "echu_impaye": 469,
+   "jours_retard": 197,
+   "mediation_le": "2027-10-12",
+   "montant_pret": 800,
+   "retard_depuis": "2027-07-05",
+   "mediation_aine": "Tonton Malang (aîné, exemple)",
+   "numero_document": "AV-MD-2028-001",
+   "contrat_signe_le": "2027-01-18",
+   "decision_bureau_le": "2028-01-15"
+  }
+ },
+ {
+  "nom": "09-attestation-de-fin-solde",
+  "nature": "attestation_fin",
+  "donnees": {
+   "issue": "solde",
+   "rendu": 800,
+   "fin_le": "2028-06-10T10:00:00+02:00",
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "dossier": "AV-2027-002",
+   "abandonne": 0,
+   "emprunteur": "Moussa Exemple",
+   "montant_aide": 400.0,
+   "montant_pret": 800,
+   "numero_document": "AV-F-2028-002",
+   "premier_versement": "2026-12-30T00:22:02.51983+01:00"
+  }
+ },
+ {
+  "nom": "09b-attestation-de-cloture-abandon",
+  "nature": "attestation_fin",
+  "donnees": {
+   "issue": "abandon",
+   "rendu": 201,
+   "fin_le": "2028-03-01T10:00:00+01:00",
+   "modele": "Modèle à faire valider par Maître Afula, avocate de l’association.",
+   "dossier": "AV-2027-002",
+   "abandonne": 599,
+   "emprunteur": "Moussa Exemple",
+   "montant_aide": 400.0,
+   "montant_pret": 800,
+   "numero_document": "AV-F-2028-003",
+   "premier_versement": "2026-12-30T00:22:02.51983+01:00"
+  }
+ },
+ {
+  "nom": "10-echeancier",
+  "nature": "echeancier",
+  "donnees": {
+   "dossier": "AV-2027-002",
+   "emprunteur": "Moussa Exemple",
+   "echeances": [
+    {
+     "rang": 1,
+     "date_echeance": "2027-04-05",
+     "montant": 67,
+     "paye": 67,
+     "etat": "payee"
+    },
+    {
+     "rang": 2,
+     "date_echeance": "2027-05-05",
+     "montant": 67,
+     "paye": 67,
+     "etat": "payee"
+    },
+    {
+     "rang": 3,
+     "date_echeance": "2027-06-05",
+     "montant": 67,
+     "paye": 67,
+     "etat": "payee"
+    },
+    {
+     "rang": 4,
+     "date_echeance": "2027-07-05",
+     "montant": 67,
+     "paye": 0,
+     "etat": "en_retard"
+    },
+    {
+     "rang": 5,
+     "date_echeance": "2027-08-05",
+     "montant": 67,
+     "paye": 0,
+     "etat": "a_venir"
+    },
+    {
+     "rang": 6,
+     "date_echeance": "2027-09-05",
+     "montant": 67,
+     "paye": 0,
+     "etat": "a_venir"
+    },
+    {
+     "rang": 7,
+     "date_echeance": "2027-10-05",
+     "montant": 67,
+     "paye": 0,
+     "etat": "a_venir"
+    },
+    {
+     "rang": 8,
+     "date_echeance": "2027-11-05",
+     "montant": 67,
+     "paye": 0,
+     "etat": "a_venir"
+    },
+    {
+     "rang": 9,
+     "date_echeance": "2027-12-05",
+     "montant": 67,
+     "paye": 0,
+     "etat": "a_venir"
+    },
+    {
+     "rang": 10,
+     "date_echeance": "2028-01-05",
+     "montant": 67,
+     "paye": 0,
+     "etat": "a_venir"
+    },
+    {
+     "rang": 11,
+     "date_echeance": "2028-02-05",
+     "montant": 67,
+     "paye": 0,
+     "etat": "a_venir"
+    },
+    {
+     "rang": 12,
+     "date_echeance": "2028-03-05",
+     "montant": 63,
+     "paye": 0,
+     "etat": "a_venir"
+    }
+   ],
+   "prete": 800,
+   "rendu": 201,
+   "reste": 599,
+   "au": "2027-07-25"
+  },
+  "titre": "Échéancier (exemple fictif)"
+ },
+ {
+  "nom": "11-rapport-assemblee-generale",
+  "nature": "rapport_ag",
+  "titre": "Fonds d’avenir — rapport à l’AG (exemple fictif)",
+  "donnees": {
+   "du": "2027-01-01",
+   "au": "2027-12-31",
+   "deposes": 6,
+   "decisions": {
+    "accorde": 2,
+    "accorde_partiel": 2,
+    "refuse": 1,
+    "reporte": 1
+   },
+   "par_type": {
+    "permis": 2,
+    "logement": 1,
+    "etudes": 1
+   },
+   "aide_versee": 1650,
+   "pret_verse": 2900,
+   "rembourse": 870,
+   "dirigeants": {
+    "masque": false,
+    "nombre": 0,
+    "total": 0
+   },
+   "deports": 3,
+   "abandons": 0,
+   "edite_le": "2028-02-10"
+  }
+ },
+ {
+  "nom": "11b-rapport-AG-moins-de-3-dossiers",
+  "nature": "rapport_ag",
+  "titre": "Fonds d’avenir — rapport à l’AG, moins de 3 dossiers (exemple fictif)",
+  "donnees": {
+   "du": "2027-01-01",
+   "au": "2027-12-31",
+   "non_detaille": true,
+   "deposes": 2,
+   "decisions_nombre": 2,
+   "deports": 1,
+   "edite_le": "2028-02-10"
+  }
+ }
+]

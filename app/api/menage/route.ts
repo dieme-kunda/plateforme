@@ -40,6 +40,10 @@ export async function POST(req: Request) {
   // coffre_pieces : un fichier du coffre (raison « coffre : … ») est retiré par la famille, effacé après la démarche ou arrivé au
   // bout du délai après la clôture : ce n'est pas une durée à essayer, c'est une promesse faite à la famille. Toujours effacé.
   const aEffacer = essai ? liste.filter((f) => PIECES_MESSAGES.includes(f.bucket) || f.raison.startsWith('coffre')) : liste;
+  // avenir_documents : pièces du Fonds d'avenir retirées par le demandeur ou dont le dossier est clos depuis 30 jours (promesse
+  // faite au demandeur, toujours effacées). Sans la fonction (lot non appliqué) : rien.
+  const { data: av } = await sb.rpc('avenir_pieces_a_effacer');
+  for (const f of ((av ?? []) as { bucket: string; chemin: string; raison: string }[])) aEffacer.push(f);
   if (essai && !aEffacer.length) return NextResponse.json({ essai: true, fichiers: liste.length, inscriptions_essai: essais });
 
   const parBucket = new Map<string, string[]>();
@@ -53,5 +57,7 @@ export async function POST(req: Request) {
     }
   }
   if (effaces.length) await sb.rpc('fichiers_effaces', { p_chemins: effaces });
+  const effacesAvenir = effaces.filter((c) => ((av ?? []) as { chemin: string }[]).some((f) => f.chemin === c));
+  if (effacesAvenir.length) await sb.rpc('avenir_pieces_effacees', { p_chemins: effacesAvenir });
   return NextResponse.json({ essai, fichiers: liste.length, effaces: effaces.length, inscriptions_essai: essais });
 }

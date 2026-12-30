@@ -100,10 +100,12 @@ export function ReglagesBanque() {
     setInit({ iban: i, bic: b });
     setMsg(i ? 'Coordonnées enregistrées : les membres voient maintenant le virement permanent dans leur espace.' : 'Coordonnées retirées : le virement permanent est masqué.');
   };
+  // avenir_documents (vague 8, P24-12) : le bloc n'est montré qu'aux administrateurs (règle : pas de RIB de la maison manipulé hors administration)
+  if (!admin) return null;
   return (
     <section className="ad-reglages" aria-labelledby="t-banque">
       <h2 id="t-banque" className="ad-h2">Compte bancaire de la maison</h2>
-      <p>Ces coordonnées s’affichent dans l’espace des membres pour qu’ils mettent en place un virement permanent. Laissez vide tant que le compte n’est pas ouvert.{!admin ? ' Seul un administrateur peut les modifier.' : ''}</p>
+      <p>Ces coordonnées s’affichent dans l’espace des membres pour qu’ils mettent en place un virement permanent. Laissez vide tant que le compte n’est pas ouvert.</p>
       <div className="panneau ad-reglage-ligne">
         <label className="champ"><span>IBAN</span>
           <input className="input" value={iban} autoComplete="off" spellCheck={false} onChange={(e) => setIban(e.target.value.toUpperCase())} placeholder="FR76 …" /></label>

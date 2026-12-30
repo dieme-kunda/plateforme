@@ -318,7 +318,7 @@ function FaireUnDon() {
   return (
     <section id="don" className="panneau es-don" aria-labelledby="t-don">
       <h3 id="t-don">Faire un don au fonds d’avenir</h3>
-      <p style={{ margin: 0 }}>Il aide les jeunes de la famille : permis, formation, projet. Les aides sont attribuées sur dossier par la commission.</p>
+      <p style={{ margin: 0 }}>Il aide les jeunes de la famille : permis, formation, logement, projet. 100 % de votre don va au fonds d’avenir et augmente ce que la commission peut accorder. Les aides sont attribuées sur dossier par la commission.</p>
       <div className="es-don-choix" role="group" aria-label="Montant du don">
         {['10', '20', '50', '100'].map((v) => <button key={v} type="button" className={`btn sm ${montant === v ? '' : 'o'}`} aria-pressed={montant === v} onClick={() => setMontant(v)}>{v} €</button>)}
         <label className="es-don-autre"><span className="sr">Autre montant</span><input className="input" inputMode="decimal" value={montant} onChange={(e) => setMontant(e.target.value.replace(/[^\d,.]/g, '').slice(0, 7))} aria-label="Montant en euros" /> €</label>

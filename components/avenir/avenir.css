@@ -34,3 +34,27 @@
 .av-critere small { grid-column: 1; color: var(--soft); }
 .av-critere .input { grid-row: span 2; grid-column: 2; text-align: center; }
 .av-vote { padding: 10px 12px; border-radius: 12px; background: var(--ivoire); display: grid; gap: 2px; }
+/* avenir-documents : contrat, suivi, règles, pièces */
+.av-contrat { display: grid; gap: 10px; border: 1.5px solid var(--line); border-radius: 14px; padding: 14px; background: var(--card); }
+.av-texte { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: var(--ivoire); font-size: 15px; }
+.av-texte h1 { font-size: 20px; margin: 10px 0 4px; } .av-texte h2 { font-size: 16px; margin: 12px 0 4px; }
+.av-texte .modele { border: 2px dashed #9A3B2E; color: #7A2E24; padding: 6px 10px; border-radius: 8px; font-weight: 700; }
+.av-texte .mention-texte { border: 1.5px solid #CDBFAC; border-radius: 8px; padding: 8px 10px; font-weight: 600; }
+.av-liste { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.av-h3 { font-size: 17px; margin: 8px 0 2px; display: flex; gap: 10px; align-items: baseline; }
+.av-criteres { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.av-criteres li { display: flex; justify-content: space-between; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.av-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.av-table th, .av-table td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.av-simul { display: grid; gap: 6px; background: var(--ivoire); border-radius: 12px; padding: 10px 12px; }
+.av-piece { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.av-relecture, .av-suivi { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.av-tresor { display: grid; gap: 8px; }
+
+/* 360 px : les nombres des critères ne se coupent plus */
+.av-criteres li span { min-width: 0; }
+.av-criteres li b { white-space: nowrap; flex: none; }
+.av-critere b { overflow-wrap: normal; word-break: normal; }
+@media (max-width: 420px) { .av-critere { grid-template-columns: 1fr 72px; } }
+
+.av-etapes li::before { align-self: start; aspect-ratio: 1 / 1; min-width: 36px; flex: none; }
