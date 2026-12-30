@@ -50,7 +50,7 @@ function ForumEquipe() {
 
 /* ================================================================ Espace bénévole */
 const DISPOS_CHOIX: [string, string][] = [['soir_semaine', 'Les soirs de semaine'], ['weekend', 'Le week-end'], ['vacances', 'Pendant les vacances'], ['ponctuel', 'De temps en temps'], ['a_distance', 'À distance']];
-export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | null; recharger: () => Promise<void> }) {
+export function EspaceBenevole({ p, acces, backOffice = true, recharger }: { p: R; acces: Acces | null; backOffice?: boolean; recharger: () => Promise<void> }) {
   const sb = createClient();
   const [dispos, setDispos] = useState<string[]>(p.disponibilites_codes ?? []);
   const [envoi, setEnvoi] = useState(false);
@@ -80,7 +80,7 @@ export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | n
     <div className="es-pile">
       <div className="es-titre"><h2>Espace bénévole</h2><p>Merci de donner de votre temps à la maison. Ici, vous retrouvez votre rôle, vos disponibilités et vos pôles.</p></div>
 
-      {evtJour && evtJour.length > 0 && (
+      {backOffice && evtJour && evtJour.length > 0 && (
         <div className="panneau es-lignee" style={{ borderColor: 'var(--bronze)' }}>
           <span className="es-lab" style={{ margin: 0 }}>Aujourd’hui</span>
           {evtJour.map((e) => <p key={e.id} style={{ margin: 0 }}><b>{e.titre}</b> · {fmtHeure(e.debut)}{e.lieu ? ` · ${e.lieu}` : ''}</p>)}
@@ -95,12 +95,14 @@ export function EspaceBenevole({ p, acces, recharger }: { p: R; acces: Acces | n
         {estBenevole && <p style={{ margin: 0 }}><b>Bénévole de la maison.</b> Les jours d’événement, vous accueillez la famille à l’entrée avec L’équipe des événements.</p>}
         {acces?.intervenant && <p style={{ margin: 0 }}><b>Intervenant.</b> Vous animez un cours, un atelier ou une permanence.</p>}
         {!estBenevole && !acces?.intervenant && poles.length > 0 && <p style={{ margin: 0 }}>Vous faites partie {poles.length > 1 ? 'des pôles ci-dessous' : 'du pôle ci-dessous'}.</p>}
-        {(!evtJour || !evtJour.length) && <p className="muted" style={{ margin: 0 }}>Les jours d’événement, le scanner d’accueil s’ouvre depuis le back-office.</p>}
-        {(!evtJour || !evtJour.length) && <a className="btn o" style={{ justifySelf: 'start' }} href="/admin#forum">Scanner d’accueil</a>}
+        {/* activites (B1) : désigné pour animer ou accompagnateur, sans rôle au back-office : tout se fait ici */}
+        {!backOffice && <p style={{ margin: 0 }}>Vous animez ou accompagnez une activité de la maison : vos missions, l’appel du jour et vos heures sont ci-dessous.</p>}
+        {backOffice && (!evtJour || !evtJour.length) && <p className="muted" style={{ margin: 0 }}>Les jours d’événement, le scanner d’accueil s’ouvre depuis le back-office.</p>}
+        {backOffice && (!evtJour || !evtJour.length) && <a className="btn o" style={{ justifySelf: 'start' }} href="/admin#forum">Scanner d’accueil</a>}
       </div>
 
       {/* activites (P40, P41-1, P38) : sorties, séances, heures et frais en un seul bloc */}
-      <MesMissions acces={acces} />
+      <MesMissions acces={acces} backOffice={backOffice} />
 
       <RapportBenevole />
 

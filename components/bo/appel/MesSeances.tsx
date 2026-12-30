@@ -1,5 +1,7 @@
 'use client';
 // activites (vague 7, P38/P39/P18/P41) : Ma journée de l'intervenant et de l'accompagnateur retenu.
+// Utilisé dans Ma journée (back-office) ET dans l'espace membre (Espace bénévole → Mes missions) : un intervenant ou un
+// accompagnateur sans rôle au back-office fait l'appel depuis son espace (vérification B1).
 // - Carte « Faire l'appel » le jour de la séance : « Tous présents », puis on touche les absents, puis « Valider l'appel ».
 //   À la validation, le parent d'un enfant absent est prévenu (sauf absence prévenue ; jamais la nuit : heures calmes),
 //   et la séance de l'intervenant s'ajoute à Mon engagement (à valider).
@@ -15,12 +17,13 @@ import { toast } from '@/components/Toast';
 import CarteAction from '@/components/bo/commun/CarteAction';
 import Feuille from '@/components/bo/commun/Feuille';
 import { telNet, telVu } from '@/components/admin/outils';
+import '@/components/bo/commun/commun.css';
 import './appel.css';
 
 export type Seance = { evenement_id: string; slug: string; titre: string; type: string; format: string; seance: string; fin: string | null;
   lieu: string | null; role: 'intervenant' | 'accompagnateur'; inscrits: number; appel_fait: boolean; aujourdhui: boolean };
 type Ligne = { inscription_id: string; personne_id: string | null; nom: string; age: number | null; responsable: string | null; telephone: string | null;
-  enfant: boolean; present: boolean | null; signalement: string | null; message: string | null; urgence: string | null; reprise: string | null; transport_ok: boolean | null };
+  enfant: boolean; present: boolean | null; signalement: string | null; message: string | null; urgence: string | null; urgence_tel: string | null; reprise: string | null; transport_ok: boolean | null };
 type Adulte = { profil_id: string; nom: string; telephone: string | null; transporte_enfants: boolean; present: boolean | null };
 type Role = { evenement_id: string; role: string; statut: string | null };
 type Bilan = { personne_id: string; prenom: string; age: number | null; seances: number; presents: number; absents: number;
@@ -93,7 +96,7 @@ export function EncartSeances({ seances, animees }: { seances: Seance[]; animees
   );
 }
 
-function FeuilleAppel({ s, fermer, apres }: { s: Seance | null; fermer: () => void; apres: () => void }) {
+export function FeuilleAppel({ s, fermer, apres }: { s: Seance | null; fermer: () => void; apres: () => void }) {
   const [l, setL] = useState<Ligne[] | null>(null);
   const [adultes, setAdultes] = useState<Adulte[]>([]);
   const [err, setErr] = useState('');
@@ -147,7 +150,7 @@ function FeuilleAppel({ s, fermer, apres }: { s: Seance | null; fermer: () => vo
               <b>{x.nom}{x.age != null ? `, ${x.age} ans` : ''}</b>
               {(x.responsable || x.telephone) && <span>{x.responsable ? `Parent : ${x.responsable}` : 'Téléphone'}{x.telephone && <> · <a href={`tel:${telNet(x.telephone)}`}>{telVu(x.telephone)}</a></>}</span>}
               {x.reprise && <span>Peut reprendre l’enfant : {x.reprise}</span>}
-              {x.urgence && <span>Urgence : {x.urgence}</span>}
+              {(x.urgence || x.urgence_tel) && <span>Urgence : {x.urgence ?? ''}{x.urgence_tel && <> · <a href={`tel:${telNet(x.urgence_tel)}`}>{telVu(x.urgence_tel)}</a></>}</span>}
               {x.enfant && s.type === 'sortie' && <span>{x.transport_ok ? 'Voiture d’un accompagnateur : accord du parent' : 'Pas d’accord du parent pour la voiture'}</span>}
               {x.signalement && <span className="ap-signal">{x.signalement === 'retard' ? 'A prévenu : en retard' : 'A prévenu : absent'}{x.message ? ` · « ${x.message} »` : ''}</span>}
             </div>
@@ -173,7 +176,7 @@ function FeuilleAppel({ s, fermer, apres }: { s: Seance | null; fermer: () => vo
   );
 }
 
-function FeuilleBilans({ activite, fermer }: { activite: { id: string; titre: string } | null; fermer: () => void }) {
+export function FeuilleBilans({ activite, fermer }: { activite: { id: string; titre: string } | null; fermer: () => void }) {
   const [mois, setMois] = useState(moisDe());
   const [l, setL] = useState<Bilan[] | null>(null);
   const [err, setErr] = useState('');

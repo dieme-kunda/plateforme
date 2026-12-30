@@ -21,6 +21,12 @@ export default function IntervenantsActivite({ e, gere }: { e: R; gere: boolean 
     setL((data as Qui[]) ?? []);
   }, [sb, e.id]);
   useEffect(() => { charger(); }, [charger]);
+  // 30/12 : les intervenants acceptés par le pôle (« Proposer d'intervenir ») sont proposés en premier
+  const [proposes, setProposes] = useState<{ profil_id: string; nom: string; quoi: string; quand: string }[]>([]);
+  useEffect(() => {
+    if (!gere) return;
+    sb.rpc('intervenants_proposes', { p_ev: e.id }).then(({ data, error }) => setProposes(error ? [] : ((data as typeof proposes) ?? [])), () => {});
+  }, [sb, e.id, gere]);
   useEffect(() => {
     if (q.trim().length < 2) { setTrouves([]); return; }
     const t = setTimeout(async () => {
@@ -40,13 +46,19 @@ export default function IntervenantsActivite({ e, gere }: { e: R; gere: boolean 
   return (
     <section className="ad-pile" aria-labelledby="t-interv">
       <h2 id="t-interv" className="ad-h2">Qui anime</h2>
-      <p className="small muted" style={{ margin: 0 }}>L’intervenant fait l’appel depuis sa journée, le jour de chaque séance : il voit alors la liste, le téléphone des parents et qui peut reprendre l’enfant, et rien d’autre. Il écrit aussi le bilan du mois de chaque enfant.</p>
+      <p className="small muted" style={{ margin: 0 }}>L’intervenant fait l’appel depuis son espace (Espace bénévole, Mes missions), le jour de chaque séance : il voit alors la liste, le téléphone des parents et qui peut reprendre l’enfant, et rien d’autre. Il écrit aussi le bilan du mois de chaque enfant.</p>
       {l.length ? (
         <ul className="ad-liste">{l.map((x) => (
           <li key={x.profil_id} className="ad-item"><div className="ad-item-txt"><b>{x.nom}</b></div>
             {gere && <div className="ad-item-actions"><button className="btn o sm" onClick={() => enregistrer(l.filter((y) => y.profil_id !== x.profil_id).map((y) => y.profil_id), `${x.nom} n’anime plus cette activité.`)}>Retirer</button></div>}
           </li>))}
         </ul>) : <p className="muted" style={{ margin: 0 }}>Personne n’est désigné : seule l’équipe du pôle peut faire l’appel.</p>}
+      {gere && proposes.filter((x) => !l.some((y) => y.profil_id === x.profil_id)).length > 0 && (
+        <ul className="ad-liste" aria-label="Intervenants du pôle">{proposes.filter((x) => !l.some((y) => y.profil_id === x.profil_id)).map((x) => (
+          <li key={x.profil_id} className="ad-item"><div className="ad-item-txt"><b>{x.nom}</b><span>Intervenant du pôle : {x.quoi} · {x.quand}</span></div>
+            <div className="ad-item-actions"><button className="btn sm" onClick={() => enregistrer([...l.map((y) => y.profil_id), x.profil_id], `${x.nom} anime cette activité : il est prévenu.`)}>Désigner</button></div>
+          </li>))}
+        </ul>)}
       {gere && (
         <label className="champ" style={{ maxWidth: 420 }}><span>Ajouter un intervenant</span>
           <input className="input" value={q} onChange={(x) => setQ(x.target.value)} placeholder="Prénom ou nom" autoComplete="off" />

@@ -121,8 +121,8 @@ function CarteSortie({ s, vehicule, assurance, role, recharger }: { s: Sortie; v
         <ul className="es-a-faire">
           <li><b>Rendez-vous</b><span>{role.rendez_vous || 'L’équipe vous précise le rendez-vous.'}</span></li>
           <li><b>Contact</b><span>{role.organisateur ?? 'L’équipe de la sortie'}{role.organisateur_tel ? <> · <a href={`tel:${role.organisateur_tel.replace(/\s/g, '')}`}>{role.organisateur_tel}</a></> : ''}</span></li>
-          <li><b>Voiture</b><span>{role.transporte_enfants ? 'Vous transportez des enfants (seulement ceux dont le parent a donné son accord : liste le jour même).' : 'Vous ne transportez pas d’enfants.'}{role.km ? ` ${role.km} km retenus` : ''}{role.frais ? `, ${euros(role.frais)} ${FRAIS[role.frais_statut ?? ''] ?? ''}` : ''}</span></li>
-          <li><b>Le jour même</b><span>La liste des participants et les contacts d’urgence s’ouvrent dans « Ma journée » (back-office). Vous n’avez rien à payer : vous accompagnez, vous n’êtes pas inscrit.</span></li>
+          <li><b>Voiture</b><span>{role.transporte_enfants ? 'Vous transportez des enfants (seulement ceux dont le parent a donné son accord : liste le jour même, dans Mes missions).' : 'Vous ne transportez pas d’enfants.'}{role.km ? ` ${role.km} km retenus` : ''}{role.frais ? `, ${euros(role.frais)} ${FRAIS[role.frais_statut ?? ''] ?? ''}` : ''}</span></li>
+          <li><b>Le jour même</b><span>La liste des participants et les contacts d’urgence s’ouvrent dans votre espace : Moi, Espace bénévole, Mes missions. Vous n’avez rien à payer : vous accompagnez, vous n’êtes pas inscrit.</span></li>
         </ul>)}
       {ouvert ? (
         <div style={{ display: 'grid', gap: 8 }}>

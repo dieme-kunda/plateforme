@@ -321,7 +321,7 @@ export default function AgendaActivites({ p, aller }: { p: R; aller: Aller }) {
                 <div className="es-actions">
                   {roles[e.id]?.role === 'intervenant' ? (<>
                     <span className="pastille ok">Vous animez cette activité</span>
-                    <a className="btn o" href="/admin">L’appel, le jour de la séance</a>
+                    <button className="btn o" onClick={() => aller('benevole')}>L’appel, le jour de la séance</button>
                   </>) : roles[e.id]?.role === 'accompagnateur' ? (<>
                     <span className="pastille ok">{roles[e.id].statut === 'retenu' ? 'Vous accompagnez cette sortie : rien à payer' : 'Vous vous êtes proposé pour accompagner'}</span>
                     <button className="btn o" onClick={() => aller('accompagner')}>Ma feuille de route</button>

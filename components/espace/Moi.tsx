@@ -19,6 +19,7 @@ import { CompleterFiche } from './Famille';
 import { EcranActivites, EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSonnerie, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
 import MesBesoins from '@/components/besoins/MesBesoins';
 import { ReglagesMessagerie } from './ReglagesMessagerie';
+import { EcranAider } from './JeVeuxAider';
 
 /** Une ligne de réglage, comme dans les paramètres d'un téléphone. */
 function Ligne({ n, t, d, f, href }: { n: string; t: string; d?: string; f?: () => void; href?: string }) {
@@ -94,6 +95,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
       {ecran === 'aidant' && <EcranAidant moiPersonne={moiP?.id ?? null} />}
       {ecran === 'activites' && <EcranActivites />}
       {ecran === 'sonnerie' && <EcranSonnerie />}
+      {ecran === 'aider' && <EcranAider p={p} aller={aller} />}
     </>
   );
   return (
@@ -128,6 +130,10 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <Ligne n="agenda" t="Mes activités" d="Celles où j’étais, année par année" f={() => ouvrir('activites')} />
           <Ligne n="accompagne" t="Une personne m’aide" d="Un proche qui fait les démarches avec vous" f={() => ouvrir('aidant')} />
         </ul>
+      </section>
+
+      <section aria-labelledby="moi-aider"><p className="es-lab" id="moi-aider">Aider</p>
+        <ul className="moi-liste"><Ligne n="benevole" t="Je veux aider" d="Un coup de main, une sortie, proposer d’intervenir, rejoindre un pôle" f={() => ouvrir('aider')} /></ul>
       </section>
 
       <section aria-labelledby="moi-besoins"><p className="es-lab" id="moi-besoins">Être aidé</p>
