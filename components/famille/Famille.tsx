@@ -213,7 +213,6 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
   };
 
   const extraConjoint = (c: Personne) => (<>
-              {c.origine ? <span className="fa-detail">Origine : {c.origine === 'joola' ? 'joola' : c.origine_precision || 'autre'} (visible du foyer seulement)</span> : null}
               {!mineur && c.lien_id && !c.decede && (
                 <label className="champ fa-situation"><span>Situation du couple</span>
                   <select className="input" value={c.qualite ?? 'mariage'} disabled={occupe}

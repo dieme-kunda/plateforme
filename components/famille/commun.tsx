@@ -589,7 +589,6 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     if (demanderMineur && f.mineurDeclare === null) e.mineurDeclare = 'Répondez Oui ou Non : sans date de naissance, c’est ce qui protège les mineurs.';
     if (f.decede && f.anneeD && f.anneeN && f.anneeD < f.anneeN) e.anneeD = 'L’année du décès est avant l’année de naissance.';
     if (role === 'fratrie' && creation && !f.memePere && !f.memeMere) e.parents = 'Choisissez au moins un parent en commun.';
-    if (f.accordOrigine && !f.origine) e.origine = 'Choisissez Joola ou Autre, ou décochez l’accord.';
     if (role === 'enfant' && creation && f.filiation !== 'moi' && !f.autreParent) e.filiation = 'Touchez le conjoint concerné.';
     if (voirCoordonnees && f.accordCoord && f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = 'Cette adresse e-mail ne semble pas complète.';
     if (voirCoordonnees && f.accordCoord && f.telephone.trim()) { const et = telErreur(f.telephone); if (et) e.telephone = et; }
@@ -643,8 +642,6 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     if (f.decede) d.visibilite = f.garderPrive ? 'foyer' : 'membres';
     else { d.visibilite = f.registre ? 'membres' : 'foyer'; if (f.registre) d.consentement_personne = true; }
     if (role === 'conjoint') {
-      if (f.accordOrigine && f.origine) { d.origine = f.origine; d.origine_precision = f.origine === 'autre' ? f.originePrecision.trim() : ''; d.consentement_origine = true; }
-      else if (initial?.origine) { d.origine = ''; d.origine_precision = ''; } // accord retiré : on efface tout
     }
     setEnvoi(true);
     // Avant d'ajouter quelqu'un : une fiche presque pareille existe-t-elle déjà ?
@@ -936,18 +933,7 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
             <span>{role === 'pere' ? 'Il' : 'Elle'} n’est jamais venu{role === 'mere' ? 'e' : ''} en France</span></label>
         </Champ>)}
 
-      {role === 'conjoint' && (
-        <details className="fa-origine" open={f.accordOrigine}>
-          <summary>Son origine (facultatif)</summary>
-          <p className="small">Seulement si votre conjoint est d’accord. Cette information reste dans votre foyer : elle n’apparaît jamais dans le fromager partagé ni dans le répertoire.</p>
-          <label className="coche"><input type="checkbox" checked={f.accordOrigine} onChange={(e) => maj('accordOrigine', e.target.checked)} />
-            <span>Mon conjoint est d’accord pour que son origine soit enregistrée</span></label>
-          {f.accordOrigine && (
-            <Champ label="Son origine" erreur={errs.origine}>
-              <Tuiles petites label="Origine" valeur={f.origine} onChange={(v) => maj('origine', v)} options={[{ v: 'joola', t: 'Joola' }, { v: 'autre', t: 'Autre' }]} />
-              {f.origine === 'autre' && <input className="input" value={f.originePrecision} maxLength={60} onChange={(e) => maj('originePrecision', e.target.value)} placeholder="Pays ou communauté" aria-label="Pays ou communauté" />}
-            </Champ>)}
-        </details>)}
+      {/* Décision du président (30/12) : « Son origine : Joola / Autre » est remplacée par « Mes racines » (pays), sur la fiche de la personne */}
 
       {f.decede ? (
         <label className="coche"><input type="checkbox" checked={f.garderPrive} onChange={(e) => maj('garderPrive', e.target.checked)} />

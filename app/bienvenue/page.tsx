@@ -32,6 +32,7 @@ import './bienvenue.css';
 import { peutEtreSenior, useReglagesTarifs } from '@/lib/remise';
 import { FORUM_DATE, finCarte } from '@/lib/donnees';
 import { etatCarte, usePaiementEnLigne } from '@/lib/carte';
+import Racines from '@/components/famille/Racines';
 
 type Profil = Record<string, any>;
 // Les mêmes questions qu'avant, regroupées en 10 écrans (au lieu de 23) pour un parcours plus court à vivre
@@ -558,6 +559,9 @@ export default function Bienvenue() {
                 </section>);
             })}
             {!mineur && <p className="fa-note">{PICTOS.lettre}<span>{TEXTE_PROCHES}</span></p>}
+            {/* « Mes racines » (décision du président, 30/12) : facultatif, modifiable ensuite dans « Moi » */}
+            {!mineur && fiche?.moi?.id && <section className="bv-bloc"><h2 className="bv-sous">Mes racines <small className="muted">(facultatif)</small></h2>
+              <Racines personneId={null} moi titre={false} /></section>}
           </>)}
 
           {/* ===== 6. Mon foyer ===== */}

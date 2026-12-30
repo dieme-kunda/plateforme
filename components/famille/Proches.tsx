@@ -19,6 +19,7 @@ import type { Lieu } from '@/components/saisie/Recherche';
 import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, confirmationMajorite, initiales, messageErreur, placerParents, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
 import { AvisDoublon, chercherDoublons, joli, signalerChangementFamille, useChangementFamille, type Doublon } from './Doublons';
 import { Avatar, ChoixPhoto } from './Photo';
+import Racines from './Racines';
 import dynamic from 'next/dynamic';
 // Vague 5 (P17-5) : le mini-fromager d'une fiche est chargé à l'ouverture de la fiche
 const MiniFromager = dynamic(() => import('./MiniFromager'), { ssr: false });
@@ -604,6 +605,8 @@ export function FicheProche({ id, lien, onFermer, onVoirFromager }: {
             </div>
           ) : (<>
             <Faits p={p} />
+            {/* « Mes racines » (décision du président, 30/12) : pays, jamais les papiers ; visibilité au choix */}
+            <Racines personneId={p.moi ? null : p.id} moi={!!p.moi} prenom={beau(p.prenom)} sexe={p.sexe} />
             {p.compte && !p.moi && <p className="pr-note">{beau(p.prenom)} a son compte : {p.sexe === 'F' ? 'elle tient elle-même sa fiche' : p.sexe === 'M' ? 'il tient lui-même sa fiche' : `c’est ${beau(p.prenom) || 'cette personne'} qui tient sa fiche`}.</p>}
             {p.compte && !p.moi && p.niveau !== 'mineur' && !p.mineur && !p.decede && (
               <button type="button" className="btn pr-ecrire" disabled={occupe} onClick={ecrire}>Écrire à {beau(p.prenom) || nom}</button>)}

@@ -460,3 +460,6 @@ button.fa-noeud.vide svg { width: 30px; height: 30px; stroke: var(--bronze); fil
 .f-foyer { stroke: var(--fil-couple-foyer, var(--bronze)); stroke-width: 3; stroke-dasharray: 7 5; }
 .fa-arbre-svg path.foyer { stroke-dasharray: .035 .025; stroke-dashoffset: 0; stroke-width: 3; animation: apparait .6s both .3s; }
 @media (prefers-reduced-motion: reduce) { .pr-attente i { animation: none; } }
+/* « Mes racines » (30/12) */
+.fa-racines { display: grid; gap: 10px; }
+.fa-racines-form { display: grid; gap: 14px; }

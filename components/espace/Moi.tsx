@@ -19,6 +19,7 @@ import { CompleterFiche } from './Famille';
 import { EcranActivites, EcranAidant, EcranDonnees, EcranNotifications, EcranSecurite, EcranSonnerie, EcranSupprimer, type EcranMoi, ECRANS_MOI } from './MoiEcrans';
 import MesBesoins from '@/components/besoins/MesBesoins';
 import { ReglagesMessagerie } from './ReglagesMessagerie';
+import Racines from '@/components/famille/Racines';
 
 /** Une ligne de réglage, comme dans les paramètres d'un téléphone. */
 function Ligne({ n, t, d, f, href }: { n: string; t: string; d?: string; f?: () => void; href?: string }) {
@@ -146,6 +147,9 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <ReglagesMessagerie />
         </ul>
       </section>
+
+      <section aria-labelledby="moi-racines"><p className="es-lab" id="moi-racines">Mes racines</p>
+        <Racines personneId={null} moi titre={false} /></section>
 
       <section aria-labelledby="moi-reglages"><p className="es-lab" id="moi-reglages">Réglages</p>
         <ul className="moi-liste">
