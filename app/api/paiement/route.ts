@@ -45,7 +45,8 @@ export async function POST(req: Request) {
   const ref = p.id as string;
   try {
     const intention = await creerCheckout({
-      montantCents: Math.round(Number(p.montant) * 100), libelle: Number(p.echeances) > 1 ? `${p.libelle} (${p.echeances} mois, jusqu’en décembre)` : p.libelle,
+      // carte_renouvellement : en décembre l'échéancier couvre l'année suivante (12 mois) : la base donne le libellé exact
+      montantCents: Math.round(Number(p.montant) * 100), libelle: Number(p.echeances) > 1 ? (p.libelle_echeancier ?? `${p.libelle} (${p.echeances} mois)`) : p.libelle,
       don: corps.objet === 'don' || cagnotte, ref, echeances: Number(p.echeances ?? 1),
       retour: `${origine}/paiement/retour?ref=${ref}${slugCagnotte ? `&c=${slugCagnotte}` : ''}`,
       erreur: `${origine}/paiement/retour?ref=${ref}&echec=1${slugCagnotte ? `&c=${slugCagnotte}` : ''}`,

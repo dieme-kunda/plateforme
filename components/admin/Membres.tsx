@@ -16,6 +16,7 @@ import DesaccordsFiches from './DesaccordsFiches';
 import { toast } from '@/components/Toast';
 import { confirmer } from '@/components/Confirmer';
 import { CarteSuppression, resumeDeces } from './DecesSignales';
+import FeuilleNaissance, { BUREAU_NAISSANCE } from './FeuilleNaissance';
 import MembreSansEmail from './MembreSansEmail';
 
 type Filtre = 'tous' | 'sans_carte' | 'active' | 'expiree' | 'suspendue' | 'cotisants' | 'seniors' | 'echeance' | 'benevoles' | 'intervenants' | 'gouvernement' | 'reprendre' | 'inacheves';
@@ -136,7 +137,7 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
   const { membres, encaisser, admin, rechargerMembres, moi, finances, aller, gouv, tresorerie } = useAdmin();
   const m = membres.find((x) => x.id === id)!;
   const [onglet, setOnglet] = useState<OngletFiche>('resume');
-  const [feuille, setFeuille] = useState<'' | 'roles' | 'suspendre' | 'lever' | 'sortie'>('');
+  const [feuille, setFeuille] = useState<'' | 'roles' | 'suspendre' | 'lever' | 'sortie' | 'naissance'>('');
   const [compte, setCompte] = useState<R | null>(null);
   const lireCompte = useCallback(async () => {
     const { data, error } = await sb.rpc('etat_compte_bo', { p_profil: id });
@@ -179,6 +180,7 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
         {gouv && (c.cle === 'suspendue' ? <button className="btn o" onClick={() => setFeuille('lever')}>Lever la suspension</button>
           : c.cle !== 'sans_carte' && <button className="btn o ad-danger-o" onClick={() => setFeuille('suspendre')}>Suspendre la carte</button>)}
         {compte && <button className="btn o" onClick={() => setFeuille('sortie')}>Sortie et fin de compte</button>}
+        {BUREAU_NAISSANCE.includes(moi?.fonction_bureau) && m.id !== moi?.id && <button className="btn o" onClick={() => setFeuille('naissance')}>Corriger la date de naissance</button>}
       </div>
       <Puces<OngletFiche> label="Rubriques de la fiche" valeur={onglet} changer={setOnglet}
         options={[['resume', 'Résumé'], ['famille', 'Famille'], ...(finances ? [['paiements', 'Paiements'] as [OngletFiche, string]] : []), ['demandes', 'Demandes'], ['journal', 'Journal']]} />
@@ -191,6 +193,7 @@ function FicheMembre({ id, retour }: { id: string; retour: () => void }) {
       <FeuilleRoles ouverte={feuille === 'roles'} m={m} admin={admin} fermer={() => setFeuille('')} recharger={rechargerMembres} />
       <FeuilleSuspension ouverte={feuille === 'suspendre' || feuille === 'lever'} lever={feuille === 'lever'} m={m} parQui={nomDe(moi)}
         fermer={() => setFeuille('')} recharger={rechargerMembres} sb={sb} />
+      <FeuilleNaissance ouverte={feuille === 'naissance'} m={m} fermer={() => setFeuille('')} recharger={rechargerMembres} />
       {compte && <FeuilleSortie ouverte={feuille === 'sortie'} m={m} compte={compte} gouv={gouv} moiId={moi.id}
         fermer={() => setFeuille('')} recharger={async () => { await Promise.all([rechargerMembres(), lireCompte()]); }} />}
     </div>
@@ -637,3 +640,4 @@ function FeuilleSortie({ ouverte, m, compte, gouv, moiId, fermer, recharger }: {
     </Feuille>
   );
 }
+

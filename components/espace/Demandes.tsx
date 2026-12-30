@@ -23,6 +23,8 @@ import { toast } from '@/components/Toast';
 import { type Aller, ETAPES_ACCOMP, lireMesDemandes, MOTIFS, Picto, pictoService, type R, URGENCE, URGENCE_TEL } from './base';
 import { FeuilleService, Urgence } from './commun';
 import { BandeauCarte, CommentPayer } from './Paiements';
+import RappelCarte from './RappelCarte';
+import { useEtatCarte } from '@/lib/carte';
 import { type Avocate, type DemandeAvocat, lireAvocate, nomCourt, ouverte as avOuverte } from '@/components/avocate/commun';
 import { InclusPrestation, PhotoAvocate } from '@/components/avocate/CarteAvocate';
 import PageJuridique from '@/components/avocate/PageJuridique';
@@ -90,7 +92,9 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
   const versListe = () => { if (history.state?.dk === 'demandes' && !history.state?.fin) history.back(); else { if (location.hash.startsWith('#demandes/')) history.replaceState(null, '', '#demandes'); setAv(''); setVue('liste'); charger(); } };
   const ouvrirAv = (h: string, remplacer = false) => { const u = `#demandes/${h}`; if (location.hash !== u) (remplacer ? history.replaceState : history.pushState).call(history, { dk: 'demandes', fin: remplacer || undefined }, '', u); setAv(h); window.scrollTo({ top: 0 }); };
   // Sans carte : le service demandé (tuile de l'accueil, lien du site public) s'ouvre en feuille explicative
-  const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
+  const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service && extra.service !== 'adhesion' ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
+  const [rappelCarte, setRappelCarte] = useState(false);
+  const boutonCarte = useEtatCarte()?.bouton ?? 'Ma carte · 30 €';
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
     lireMesDemandes(sb, p.id, 'id,numero,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id,auteur_id')
@@ -134,24 +138,43 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
     </>
   );
 
+  // Sans carte valable (P59-5) : « Adhésion & carte » reste ouvert (écrire, être rappelé) ; c'est là qu'on règle sa carte
+  const ouvertSansCarte = (s: R) => !!s.ouvert_sans_carte || s.id === 'adhesion';
+  if (!valide && rappelCarte) return <RappelCarte p={p} fermer={() => setRappelCarte(false)} voir={(id) => { setRappelCarte(false); charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
+  if (!valide && vue === 'nouvelle' && depart.service === 'adhesion') return <NouvelleDemande key="adhesion-sans-carte" p={p} services={services.filter((x) => x.id === 'adhesion')} depart="adhesion" motifDepart={depart.motif}
+    offre={undefined} pour={undefined} deces={false} etapeDepart={depart.etape} annuler={versListe} avocate={avocate} versJuridique={() => { effacerBrouillon(); setVue('liste'); ouvrirAv('juridique', true); }}
+    fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
+  const dSansCarte = !valide && vue === 'detail' ? liste?.find((x) => x.id === voir && ouvertSansCarte({ id: x.service_id })) : undefined;
+  if (dSansCarte) return <DetailDemande p={p} d={dSansCarte} services={services} actualiser={charger} aller={aller} retour={versListe} />;
   if (!valide) return (
     <div className="es-pile">
       <div className="es-titre"><h2>Demandes d’accompagnement</h2></div>
       {entreeAvocate}
       <BandeauCarte aller={aller} />
+      <div className="es-actions" style={{ marginTop: 0 }}>
+        <button type="button" className="btn o" onClick={() => setRappelCarte(true)}><Picto n="tel" style={{ width: 22, height: 22, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Être rappelé pour ma carte</button>
+      </div>
       <Urgence compact />
+      {!!liste?.length && liste.some((x) => ouvertSansCarte({ id: x.service_id }) && OUVERTE(x.statut)) && (
+        <div style={{ display: 'grid', gap: 8 }}><p className="es-lab" style={{ margin: 0 }}>Mes demandes pour ma carte</p>
+          {liste.filter((x) => ouvertSansCarte({ id: x.service_id }) && OUVERTE(x.statut)).map((x) => (
+            <button key={x.id} type="button" className="tuile es-service" onClick={() => { setVoir(x.id); ouvrir('detail', x.id); }}>
+              <Picto n={pictoService(x.service_id)} /><b>{x.objet}</b><span>{x.numero ? `${x.numero}, ` : ''}envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}</span></button>))}
+        </div>)}
       <p className="es-lab" style={{ margin: 0 }}>Touchez un service pour savoir ce qu’il fait pour vous</p>
       <div className="es-services" aria-label="Les neuf services">{tuiles(services).map((s) => (
-        <button key={s.id} type="button" className="tuile es-service verrou" aria-haspopup="dialog" onClick={() => setDecouvrir(s)}>
+        <button key={s.id} type="button" className={`tuile es-service${ouvertSansCarte(s) ? '' : ' verrou'}`} aria-haspopup="dialog" onClick={() => setDecouvrir(s)}>
           <Picto n={pictoService(s.id)} /><b>{s.nom}</b><span>{s.description}</span>
-          <span className="pastille att es-requise">Carte requise</span></button>))}</div>
+          {ouvertSansCarte(s) ? <span className="pastille ok es-requise">Ouvert à tous</span> : <span className="pastille att es-requise">Carte obligatoire</span>}</button>))}</div>
       <div className="panneau" style={{ display: 'grid', gap: 14 }}>
         <span className="es-lab" style={{ margin: 0 }}><Picto n="cadenas" style={{ width: 22, height: 22, stroke: 'var(--bronze)', fill: 'none', strokeWidth: 1.9 }} />Avec la carte</span>
         <p style={{ margin: 0 }}>Avec la carte, vous pouvez demander un accompagnement dans nos neuf services, écrire dans les salons de la maison, profiter des prix membres et retrouver la famille dans le répertoire. 30 € par an.</p>
         <CommentPayer />
-        <div className="es-actions"><button className="btn" onClick={() => aller('paiements')}>Activer ma carte</button><button className="btn o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></div>
+        <div className="es-actions"><button className="btn" onClick={() => aller('paiements')}>{boutonCarte}</button><button className="btn o" onClick={() => aller('accompagne')}>Comment on vous accompagne</button></div>
       </div>
-      {decouvrir && <FeuilleService s={decouvrir} aller={aller} fermer={() => setDecouvrir(null)} />}
+      {decouvrir && <FeuilleService s={decouvrir} aller={aller} fermer={() => setDecouvrir(null)}
+        rappelCarte={ouvertSansCarte(decouvrir) ? () => setRappelCarte(true) : undefined}
+        ecrire={ouvertSansCarte(decouvrir) ? () => { setDepart({ service: 'adhesion' }); ouvrir('nouvelle', 'nouvelle'); } : undefined} />}
     </div>
   );
 

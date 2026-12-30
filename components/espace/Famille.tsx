@@ -12,6 +12,7 @@ import { ChampAdresse } from '@/components/saisie/Suggestions';
 import ChoixPays from '@/components/saisie/ChoixPays';
 import { ACTIVITES, Champ, LOGEMENTS, Tuiles, estMineurDate, messageErreur, type Fiche as FicheFamille, type Personne } from '@/components/famille/commun';
 import { lienAffiche, fmtDate } from '@/lib/donnees';
+import BoutonCarte from '@/components/carte/BoutonCarte';
 import type { Aller, Lignee, R } from './base';
 
 /* ================================================================ Ma famille, répertoire */
@@ -38,7 +39,7 @@ export function OngletRepertoire({ valide, aller, personne }: { valide: boolean;
       <div className="es-titre"><h2>Répertoire de la famille</h2>
         <p>Les membres qui ont accepté d’être retrouvés. Touchez un nom pour voir sa fiche, son fromager et lui écrire.</p></div>
       <Repertoire porteCarte={valide} ouvrirPersonne={personne ?? null} />
-      {!valide && <div className="es-actions"><button className="btn" onClick={() => aller('paiements')}>Activer ma carte</button></div>}
+      {!valide && <div className="es-actions"><BoutonCarte aller={aller} /></div>}
     </div>
   );
 }
@@ -140,7 +141,7 @@ export function OngletOncles({ valide, aller }: { valide: boolean; aller: Aller 
       ) : !valide ? (
         <div className="panneau" style={{ display: 'grid', gap: 12 }}>
           <p style={{ margin: 0 }}>La liste des {nom} membres de la maison s’ouvre avec la carte (30 € par an), comme le répertoire.</p>
-          <button className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('paiements')}>Activer ma carte</button>
+          <BoutonCarte aller={aller} className="btn o" style={{ justifySelf: 'start' }} />
         </div>
       ) : (<>
         {info && <p className="succes" role="status">{info}</p>}

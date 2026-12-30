@@ -12,6 +12,7 @@ import { AvatarV9 } from './ui';
 import { estMineurDate, messageErreur, type Fiche as FicheFamille } from '@/components/famille/commun';
 import { toast } from '@/components/Toast';
 import { fmtDate, carteValable } from '@/lib/donnees';
+import { etatCarte } from '@/lib/carte';
 import { type Aller, initialesDe, type Lignee, Picto, type R, texteLignee, URGENCE, URGENCE_TEL } from './base';
 import { Installer } from './Accueil';
 import { CompleterFiche } from './Famille';
@@ -122,7 +123,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
           <Ligne n="fiche" t="Mes informations" d="Coordonnées, situation, villages, ce que j’apporte" f={() => aller('fiche')} />
           <Ligne n="famille" t="Ma famille et mon fromager" f={() => aller('famille')} />
           <Ligne n="organigramme" t="Ma présentation dans l’organigramme" d="Ce que je fais, mes qualités, ma photo" f={() => aller('organigramme', { personne: 'moi' })} />
-          <Ligne n="carte" t="Ma carte" d={valide ? 'Prête à présenter' : 'À activer'} f={() => aller('carte')} />
+          <Ligne n="carte" t="Ma carte" d={valide ? 'Prête à présenter' : etatCarte(p).court} f={() => aller('carte')} />
           <Ligne n="paiements" t="Mes paiements et mes reçus" f={() => aller('paiements')} />
           <Ligne n="agenda" t="Mes activités" d="Celles où j’étais, année par année" f={() => ouvrir('activites')} />
           <Ligne n="accompagne" t="Une personne m’aide" d="Un proche qui fait les démarches avec vous" f={() => ouvrir('aidant')} />
