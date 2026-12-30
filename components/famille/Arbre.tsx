@@ -451,7 +451,7 @@ export default function Arbre({ depart, ancre, onMembre, vueEquipe }: { depart?:
       </div>
       {centre ? <p className="fa-arbre-centre">Vous regardez le fromager de <b>{centre.nom}</b>.</p>
         : ancre && depart && <p className="fa-arbre-centre">Vous regardez <b>votre fromager</b>.</p>}
-      <p className="small" style={{ margin: 0 }}>{toutVoir && reduit ? 'Tout le fromager tient dans l’écran. Touchez un nom pour ouvrir sa fiche ; touchez deux fois, ou « Agrandir », pour lire en grand.' : 'Faites glisser le fromager de côté avec le doigt. Touchez une personne pour ouvrir sa fiche (qui l’a remplie, compléter, ajouter son enfant…), ou « Voir son fromager » pour ouvrir sa famille.'}</p>
+      <p className="small" style={{ margin: 0 }}>{toutVoir && reduit ? 'Tout le fromager tient dans l’écran. Touchez un nom pour ouvrir sa fiche ; pour lire en grand : « Agrandir », deux touchers rapides, ou écartez deux doigts.' : 'Faites glisser le fromager de côté avec le doigt. Touchez une personne pour ouvrir sa fiche (qui l’a remplie, compléter, ajouter son enfant…), ou « Voir son fromager » pour ouvrir sa famille.'}</p>
       {msg && <p className="succes" role="status">{msg}</p>}
 
       {/* Vague 5 (décision du président : « Tout voir » par défaut ; P27-3, P13-4, P17-8) : le bouton « Agrandir » est posé sur le

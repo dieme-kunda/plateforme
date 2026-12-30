@@ -103,6 +103,19 @@ export const libParent = (p: Personne, moi = true) =>
 /** Accords : « né » / « née » / « né(e) » selon le sexe connu. */
 export const accord = (p: Partial<Personne> | null | undefined, m: string, f: string, n?: string) => (p?.sexe === 'F' ? f : p?.sexe === 'M' ? m : (n ?? m));
 
+/* ---------- P43-3 : une correction de naissance qui fait passer les 18 ans n'est jamais silencieuse ---------- */
+const mineurPar = (date?: string | null, annee?: number | null) =>
+  date ? estMineurDate(date) : annee ? annee >= new Date().getFullYear() - 18 : null;
+/** Le texte de confirmation si la correction change la majorité (sinon null). La base prévient aussi le secrétariat et l'autre parent. */
+export function confirmationMajorite(prenom: string | null | undefined, avant: { date?: string | null; annee?: number | null }, apres: { date?: string | null; annee?: number | null }) {
+  const a = mineurPar(avant.date, avant.annee), b = mineurPar(apres.date || null, apres.annee ?? null);
+  if (a === null || b === null || a === b) return null;
+  const qui = prenom || 'Cette personne';
+  return b
+    ? `Avec cette date, ${qui} aura moins de 18 ans : sa fiche sera protégée comme celle d’un mineur. Le secrétariat et l’autre parent seront prévenus. Confirmer ?`
+    : `Avec cette date, ${qui} aura 18 ans ou plus : ${qui} ne sera plus protégé(e) comme mineur(e) (photo, prix, sorties). Le secrétariat et l’autre parent seront prévenus. Confirmer ?`;
+}
+
 /* ---------- Messages d'erreur lisibles ---------- */
 export function messageErreur(e: any): string {
   const m = String(e?.message ?? e ?? '');
@@ -118,6 +131,9 @@ export function messageErreur(e: any): string {
   // jamais de jargon à l'écran. Les refus déjà rédigés en français par nos fonctions (même code 42501) restent affichés tels quels.
   if (/permission denied|row-level security|insufficient privilege/i.test(m) || (e?.code === '42501' && !/[àâçéèêëîïôûùüœ’]/i.test(m)))
     return 'Cet enregistrement n’a pas pu se faire. Réessayez ; si cela continue, écrivez à la maison (contactdiemekunda@gmail.com).';
+  // Erreurs techniques de la base : jamais en anglais à l'écran (P16-2, P02/P07)
+  if (/duplicate key|violates unique constraint|violates foreign key|null value in column|deadlock|could not serialize|syntax error|relation .* does not exist|function .* does not exist/i.test(m))
+    return 'Cet enregistrement n’a pas pu se faire, à cause d’un souci technique de notre côté. Réessayez dans un instant ; si cela continue, écrivez à la maison (contactdiemekunda@gmail.com).';
   // Contrôle brut de la base (liens_controler) : jamais tel quel (P17-3)
   if (/déjà deux parents de naissance/.test(m))
     return 'Deux parents sont déjà reliés à cette personne dans le fromager. Si l’un d’eux n’est pas le bon, ouvrez sa fiche pour le corriger, ou écrivez au secrétariat.';
@@ -588,6 +604,11 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
       requestAnimationFrame(() => boite.current?.querySelector<HTMLElement>('.fa-en-erreur')?.closest('details')?.setAttribute('open', ''));
       requestAnimationFrame(() => boite.current?.querySelector<HTMLElement>('.fa-en-erreur')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
       return;
+    }
+    if (initial) {
+      const t = confirmationMajorite(f.prenom.trim(), { date: initial.date_naissance, annee: initial.annee_naissance },
+        role === 'enfant' || role === 'conjoint' ? { date: f.dateN || null, annee: initial.annee_naissance } : { date: initial.date_naissance, annee: f.anneeN });
+      if (t && !window.confirm(t)) return;
     }
     const sb = sbClient();
     const d: Record<string, any> = { prenom: f.prenom.trim(), nom: f.nom.trim() };

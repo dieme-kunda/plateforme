@@ -238,7 +238,7 @@ export default function Famille({ profil, ouvrir: aOuvrir, voirFromager }: { pro
       {!mineur && (
         <button type="button" className="pr-ajout-principal" onClick={() => setFeuille({ t: 'ajout' })}>
           <span className="rond" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg></span>
-          <span><b>Ajouter un proche</b><small>Un frère, une sœur, un neveu, un grand-parent… même s’il ne s’inscrira jamais. Le fromager de la famille sera complet.</small></span>
+          <span><b>Ajouter un proche</b><small>Un frère, une sœur, un demi-frère, un neveu, un petit-enfant… même s’il ne s’inscrira jamais. Un grand-parent : depuis la fiche de votre père ou de votre mère (« Ajouter ses parents »).</small></span>
         </button>)}
 
       {/* ---------- Demandes de rattachement ---------- */}

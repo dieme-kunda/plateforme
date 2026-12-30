@@ -16,7 +16,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import ChoixVillage from '@/components/ChoixVillage';
 import type { Lieu } from '@/components/saisie/Recherche';
-import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, initiales, messageErreur, placerParents, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
+import { ChercherProche, ChoixAnnee, DateTrois, MOIS, Tuiles, confirmationMajorite, initiales, messageErreur, placerParents, resoudreVillage, sbClient, type Fiche, type OptionTuile, type Personne } from './commun';
 import { AvisDoublon, chercherDoublons, joli, signalerChangementFamille, useChangementFamille, type Doublon } from './Doublons';
 import { Avatar, ChoixPhoto } from './Photo';
 import dynamic from 'next/dynamic';
@@ -472,6 +472,11 @@ function Completer({ p, onFini, onAnnuler }: { p: FicheProcheT; onFini: (msg: st
     diff('village_id', v.id ?? '', p.village_id ?? '');
     if (p.decede) diff('annee_deces', f.anneeDeces ?? '', p.annee_deces ?? '');
     if (!Object.keys(d).length) { setEnvoi(false); return onFini('Rien n’a changé.', true); }
+    if ('date_naissance' in d || 'annee_naissance' in d) {
+      const t = confirmationMajorite(beau(p.prenom), { date: p.date_naissance, annee: p.annee_naissance },
+        f.naissance === 'date' ? { date: f.date || null, annee: null } : { date: null, annee: f.annee });
+      if (t && !window.confirm(t)) { setEnvoi(false); return; }
+    }
     const { data, error } = await sb.rpc('completer_proche', { p_id: p.id, p_donnees: d });
     setEnvoi(false);
     if (error) return setErr(messageErreur(error));
