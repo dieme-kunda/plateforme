@@ -72,6 +72,7 @@
 .bo-j-inscrits { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .bo-j-inscrits li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: var(--blanc); border-radius: 14px; }
 .bo-j-inscrits .txt { flex: 1 1 160px; min-width: 0; }
+.bo-j-inscrits .bo-j-mineur { display: block; color: var(--err, #a33); }
 .bo-j-inscrits small { display: block; font-size: var(--t-meta); color: var(--encre-2); }
 
 /* Téléphone : comme la maquette 04b, les cartes prennent toute la largeur */
@@ -88,4 +89,3 @@
 .bo-j-alerte-tete span { flex: 1; display: grid; gap: 2px; }
 .bo-j-alerte-tete small { color: var(--encre-2); font-size: var(--t-meta); }
 .bo-j-alerte-tete:focus-visible { outline: 3px solid var(--bo-focus); outline-offset: 2px; }
-.bo-j-inscrits .bo-j-mineur { display: block; color: var(--err, #a33); }
