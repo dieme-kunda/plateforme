@@ -24,7 +24,7 @@ export default function FicheActivite({ slug }: { slug: string }) {
   const [cotisant, setCotisant] = useState(false);
   const [enfants, setEnfants] = useState<Enfant[]>([]);
   const [restantes, setRestantes] = useState<number | null | undefined>(undefined);
-  const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', urgenceNom: '', urgenceTel: '', accord: true, nonRembourse: false });
+  const [v, setV] = useState({ nom: '', tel: '', email: '', lien: '', urgenceNom: '', urgenceTel: '', accord: false, nonRembourse: false });
   const [participe, setParticipe] = useState(true);
   const [avec, setAvec] = useState<Personne[]>([]);
   const [envoi, setEnvoi] = useState(false);
