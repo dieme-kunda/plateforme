@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 // @ts-ignore — extension .ts demandée par Node (types effacés)
-import { lignesAvecPiece, accesPiecesAide, piecesDeLAide, PHRASE_ENGAGEMENT_RELAIS } from './coffreRelais.ts';
+import { lignesAvecPiece, accesPiecesAide, piecesDeLAide, PHRASE_ENGAGEMENT_RELAIS, PHRASE_ENGAGEMENT_SUIVI } from './coffreRelais.ts';
 
 const A = 'aaaaaaaa-0000-4000-8000-000000000001';
 const B = 'bbbbbbbb-0000-4000-8000-000000000002';
@@ -53,4 +53,19 @@ test('la phrase pour signer dit ce qui se passe, sans jargon', () => {
   assert.match(PHRASE_ENGAGEMENT_RELAIS, /engagement de confidentialité/);
   assert.match(PHRASE_ENGAGEMENT_RELAIS, /famille voit/);
   assert.doesNotMatch(PHRASE_ENGAGEMENT_RELAIS, /RLS|coffre_ouvrir|relais_statut/);
+});
+
+test('essai 31/12 (B1) : l\'accompagnante qui n\'a pas signé → signer ; signée ou lecture inconnue → ouvrir', () => {
+  assert.equal(accesPiecesAide({ niveau: 'suivi', coffre: null }, 'engagement'), 'signer');
+  assert.equal(accesPiecesAide({ niveau: 'suivi', coffre: null }, 'equipe'), 'ouvrir');
+  assert.equal(accesPiecesAide({ niveau: 'suivi', coffre: null }, null), 'ouvrir');
+  assert.equal(accesPiecesAide({ niveau: 'presidence_sante', coffre: null }, 'engagement'), 'signer');
+  // la lecture du coffre ne donne rien à qui ne suit pas, et ne change pas la vue relais
+  assert.equal(accesPiecesAide({ niveau: 'equipe', coffre: null }, 'engagement'), 'aucun');
+  assert.equal(accesPiecesAide({ niveau: 'relais', coffre: 'relais' }, 'engagement'), 'ouvrir');
+});
+test('la phrase pour l\'accompagnante dit quoi faire pour voir les papiers', () => {
+  assert.match(PHRASE_ENGAGEMENT_SUIVI, /engagement de confidentialité/);
+  assert.match(PHRASE_ENGAGEMENT_SUIVI, /« Voir »/);
+  assert.match(PHRASE_ENGAGEMENT_SUIVI, /famille voit/);
 });

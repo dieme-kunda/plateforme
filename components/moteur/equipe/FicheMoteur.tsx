@@ -10,7 +10,8 @@ import { ajouterAide, annulerDiffere, catalogueDepot, espaceMoteur, ficheEquipe,
 import { telHref, telLisible } from '@/lib/telephone';
 import { aidesActives, aidesHistorique } from '@/lib/moteur/affichage';
 import { heureMots, instantMots } from '@/lib/moteur/composer';
-import type { Aide, EspaceMoteur, FicheEquipe, Niveau } from '@/lib/moteur/types';
+import type { Aide, CatalogueDepot, EspaceMoteur, FicheEquipe, Niveau } from '@/lib/moteur/types';
+import { disponible, voiesVers } from '@/lib/moteur/ajoutAide';
 import { useAdmin } from '@/components/admin/outils';
 import { useBandeau } from '@/components/bo/commun/Bandeau';
 import Frise from '../Frise';
@@ -217,31 +218,45 @@ function Urgence({ ctx, aide }: { ctx: CtxMoteur; aide: Aide }) {
 }
 
 /** « Ajouter une aide » : les passages de main de la fiche vers une autre fiche (par exemple la suite d'une procédure). L'aide
- *  ajoutée garde le même fil et la même accompagnante ; une suite reprend à son étape d'entrée, la barre ne chute pas. */
+ *  ajoutée garde le même fil et la même accompagnante ; une suite reprend à son étape d'entrée, la barre ne chute pas.
+ *  (essai du 31/12, G2) Seules les aides du catalogue servi par la base sont proposées ; si la fiche se choisit par un tri, la
+ *  question du tri est posée ici avec ses réponses. */
 function AjouterAide({ ctx, aide, fiche }: { ctx: CtxMoteur; aide: Aide; fiche: FicheEquipe }) {
   const [err, setErr] = useState('');
   const [envoi, setEnvoi] = useState<string | null>(null);
-  const passages = (fiche.passage_main ?? []).filter((x) => x.vers?.fiche);
-  const ouvre = (fiche.premier_retour?.a_l_appel ?? []).filter((x) => (x as { ouvre?: string }).ouvre) as { id: string; texte: string; sert?: string | null; ouvre: string }[];
+  const [cat, setCat] = useState<CatalogueDepot | null | undefined>(undefined);
+  const [tri, setTri] = useState<string | null>(null);
+  useEffect(() => { let vivant = true; catalogueDepot(ctx.sb).then((r) => { if (vivant) setCat(r.data); }); return () => { vivant = false; }; }, [ctx.sb]);
+  const passages = (fiche.passage_main ?? []).filter((x) => x.vers?.fiche && cat !== undefined && disponible(cat, x.vers.fiche, !!x.vers.entree));
+  const ouvre = ((fiche.premier_retour?.a_l_appel ?? []).filter((x) => (x as { ouvre?: string }).ouvre) as { id: string; texte: string; sert?: string | null; ouvre: string }[])
+    .filter((x) => cat !== undefined && disponible(cat, x.ouvre));
   if (!passages.length && !ouvre.length) return null;
-  // ajouter_aide prend une tuile (et le choix de son tri) : on cherche dans le catalogue celle qui mène à la fiche voulue.
-  // Une suite (J1 → J2) passe par l'aide de départ : la base lit l'étape d'entrée dans sa fiche.
-  const ajouter = async (cle: string, suite: boolean, k: string) => {
+  // ajouter_aide prend une tuile (et le choix de son tri) : la voie vient du catalogue. Une suite (J1 → J2) passe par l'aide de
+  // départ : la base lit l'étape d'entrée dans sa fiche.
+  const envoyer = async (tuile: string, choix: number | null, suite: boolean, k: string) => {
     setErr(''); setEnvoi(k);
-    let tuile = aide.tuile_id; let choix: number | null = null;
-    if (!suite) {
-      const cat = (await catalogueDepot(ctx.sb)).data;
-      for (const p of cat?.poles ?? []) for (const t of p.tuiles) {
-        if (t.fiche === cle) { tuile = t.id; choix = null; }
-        const c = t.tri?.choix.find((x) => x.fiche === cle);
-        if (c) { tuile = t.id; choix = c.index ?? t.tri!.choix.indexOf(c); }
-      }
-    }
     const r = await ajouterAide(ctx.sb, ctx.e.demande.id, tuile, choix, suite ? aide.id : null);
     setEnvoi(null);
     if (r.error) { setErr(phraseErreur(r.error)); return; }
+    setTri(null);
     const propose = r.data?.relais === 'propose';
     ctx.fait(`${suite ? 'La demande continue avec la nouvelle aide.' : 'L’aide est ajoutée au même fil.'}${propose ? ` Elle relève d’un autre pôle : ${ctx.prenom} reçoit une proposition, et rien n’est partagé avant son accord.` : ''}`);
+  };
+  const ajouter = (cle: string, suite: boolean, k: string) => {
+    if (suite) return envoyer(aide.tuile_id, null, true, k);
+    const a = voiesVers(cat, cle);
+    if (a.voies.length === 1) return envoyer(a.voies[0].tuile, a.voies[0].choix, false, k);
+    setErr(''); setTri(tri === k ? null : k);
+  };
+  const questionTri = (cle: string, k: string) => {
+    if (tri !== k) return null;
+    const a = voiesVers(cat, cle);
+    return (
+      <div style={{ display: 'grid', gap: 6, marginTop: 8 }} data-tri-ajout={cle}>
+        {a.question && <span className="mt-sous">{a.question}</span>}
+        <div className="mt-pilules">{a.voies.map((v, i) => (
+          <button key={i} type="button" disabled={!!envoi} data-choix-tri={v.choix ?? ''} onClick={() => envoyer(v.tuile, v.choix, false, k)}>{v.texte}</button>))}</div>
+      </div>);
   };
   return (
     <details className="mt-section" data-ajouter-aide>
@@ -255,13 +270,15 @@ function AjouterAide({ ctx, aide, fiche }: { ctx: CtxMoteur; aide: Aide; fiche: 
                 <div className="mt-rangee" style={{ marginTop: 8 }}>
                   <button type="button" className="btn o sm" disabled={!!envoi} data-passage={x.vers!.fiche!} onClick={() => ajouter(x.vers!.fiche!, suite, `p${i}`)}>{suite ? 'Continuer avec la suite' : 'Ajouter cette aide'}</button>
                   {x.vers?.numero && <span className="mt-sous">Numéro à donner tout de suite : <b>{x.vers.numero}</b></span>}
-                </div></div>
+                </div>
+                {questionTri(x.vers!.fiche!, `p${i}`)}</div>
             </div>);
         })}
         {ouvre.map((x) => (
           <div key={x.id} className="mt-coche" style={{ gridTemplateColumns: '1fr' }}>
             <div><b>{x.texte}</b>{x.sert && <span className="txt"><TexteSur texte={x.sert} comme="span" /></span>}
-              <div style={{ marginTop: 8 }}><button type="button" className="btn o sm" disabled={!!envoi} data-passage={x.ouvre} onClick={() => ajouter(x.ouvre, false, x.id)}>Ajouter cette aide</button></div></div>
+              <div style={{ marginTop: 8 }}><button type="button" className="btn o sm" disabled={!!envoi} data-passage={x.ouvre} onClick={() => ajouter(x.ouvre, false, x.id)}>Ajouter cette aide</button></div>
+              {questionTri(x.ouvre, x.id)}</div>
           </div>))}
         {err && <p className="mt-erreur" role="alert">{err}</p>}
       </div>

@@ -17,11 +17,16 @@ export function lignesAvecPiece<L extends Ligne>(lignes: L[], pieces: Piece[]): 
   });
 }
 
-/** Ce que l'écran propose pour les pièces d'une aide : les ouvrir, signer d'abord l'engagement (pôle relais), ou rien.
- *  Hors relais, rien ne change : l'accompagnante et la direction voient les boutons, la base contrôle à chaque ouverture. */
-export function accesPiecesAide(e: { niveau: string; coffre?: string | null }): 'ouvrir' | 'signer' | 'aucun' {
+/** Ce que l'écran propose pour les pièces d'une aide : les ouvrir, signer d'abord l'engagement, ou rien.
+ *  Pôle relais : ce que dit espace_moteur (coffre 'relais' ou 'engagement').
+ *  Accompagnante et direction (essai du 31/12, B1) : espace_moteur ne dit pas si l'engagement est signé ; l'écran le lit comme le
+ *  panneau « Coffre » (coffre_contenu : acces 'equipe' | 'engagement' | 'aucun'), passé en `coffreLu`. 'engagement' : signer
+ *  d'abord (sans signature, la base ne donne même pas la liste des pièces du coffre). Lecture absente ou en échec : les boutons,
+ *  la base contrôle à chaque ouverture. */
+export function accesPiecesAide(e: { niveau: string; coffre?: string | null }, coffreLu?: string | null): 'ouvrir' | 'signer' | 'aucun' {
   if (e.niveau === 'relais') return e.coffre === 'relais' ? 'ouvrir' : e.coffre === 'engagement' ? 'signer' : 'aucun';
-  return e.niveau === 'suivi' || e.niveau === 'presidence_sante' ? 'ouvrir' : 'aucun';
+  if (e.niveau !== 'suivi' && e.niveau !== 'presidence_sante') return 'aucun';
+  return coffreLu === 'engagement' ? 'signer' : 'ouvrir';
 }
 
 /** Les pièces d'une aide (jamais celles d'une autre aide du fil). */
@@ -31,3 +36,7 @@ export function piecesDeLAide<P extends Piece>(pieces: P[], aide: string): P[] {
 
 export const PHRASE_ENGAGEMENT_RELAIS =
   'Votre pôle suit cette aide en relais : vous pouvez ouvrir ses papiers, et seulement ceux-là, après avoir signé l’engagement de confidentialité ci-dessous. Chaque ouverture est notée : la famille voit qui a ouvert ses papiers, et quand.';
+
+/** L'accompagnante (ou la direction) qui n'a pas encore signé l'engagement : pourquoi « Voir » n'est pas là, et comment l'avoir. */
+export const PHRASE_ENGAGEMENT_SUIVI =
+  'Des papiers de cette demande sont au coffre. Pour les voir, signez une fois l’engagement de confidentialité ci-dessous : « Voir » et « Télécharger » apparaissent aussitôt. Chaque ouverture est notée : la famille voit qui a ouvert ses papiers, et quand.';
