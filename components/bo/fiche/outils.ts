@@ -100,7 +100,7 @@ export const ICONE_TACHE: Record<TypeAccompagnement, string> = {
 /** Contexte du back-office s'il est là (sinon, une page isolée de test). */
 export function useCtx() {
   const c = useContext(AdminCtx);
-  return { moiId: (c?.moi?.id as string | undefined) ?? null, poles: c?.poles ?? [], aller: c?.aller, membres: c?.membres ?? [] };
+  return { moiId: (c?.moi?.id as string | undefined) ?? null, poles: c?.poles ?? [], aller: c?.aller, membres: c?.membres ?? [], direction: !!c?.direction };
 }
 
 /** L'adresse de base d'une demande et la navigation dans ses sous-écrans (feuilles, réponse). */

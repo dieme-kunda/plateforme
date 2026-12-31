@@ -30,7 +30,7 @@ export default function LignesJourneeMoteur() {
         {l.map((x) => (
           <button key={`${x.aide_id}-${x.quoi}`} type="button" data-ligne-journee={x.quoi} onClick={() => { if (x.numero) location.hash = `#demande/${x.numero}`; else if (x.url?.includes('#')) location.hash = x.url.slice(x.url.indexOf('#')); }}>
             <span className={`u ${x.niveau_urgence ?? ''}`} aria-label={x.niveau_urgence === 'rouge' ? 'Urgent' : undefined} />
-            <span><b>{x.relais ? 'Relais pour votre pôle' : x.prenom}</b> · {x.aide_titre} · {x.quoi_mots || QUOI[x.quoi] || x.quoi}{x.depuis ? ` · ${depuis(x.depuis)}` : ''}{x.en_retard ? ' · en retard' : ''}</span>
+            <span><b>{x.relais ? 'Relais pour votre pôle' : x.prenom}</b> · {x.aide_titre}{x.pole ? ` · pôle ${x.pole}` : ''} · {x.quoi_mots || QUOI[x.quoi] || x.quoi}{x.depuis ? ` · ${depuis(x.depuis)}` : ''}{x.en_retard ? ' · en retard' : ''}{x.escaladee ? ' · remontée à la présidence' : ''}</span>
           </button>))}
       </div>
     </section>

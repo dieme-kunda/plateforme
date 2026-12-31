@@ -53,7 +53,7 @@ function useTelephone() {
 
 export default function FicheDemande({ numero, sous, repli }: { numero: string; sous?: string; repli: ReactNode }) {
   const sb = useMemo(() => createClient(), []);
-  const { moiId, poles } = useCtx();
+  const { moiId, poles, direction } = useCtx();
   const { montrer } = useBandeau();
   const telephone = useTelephone();
   const [etat, setEtat] = useState<Etat>('charge');
@@ -149,13 +149,17 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
 
   const f = fiche;
   const prenom = f.personne.prenom || 'la famille';
-  const complet = f.niveau === 'complet';
   const ouverte = f.prochaine.etat !== 'terminee';
   const dirige = poles.some((p) => p.id === f.demande.pole_id && p.dirige);
   const referent = f.prochaine.suivie_par?.id ?? null;
+  // presidence_partout (décision du président du 31/12) : la présidence lit toute demande (niveau « complet ») ; dans l'ancien circuit,
+  // elle agit après « Je m'en occupe » (la base la laisse prendre, même une demande suivie, comme la direction du pôle) : jusque-là,
+  // pas de bouton que la base refuserait.
+  const presidenceLit = f.niveau === 'complet' && direction && !dirige && referent !== moiId && !poles.some((p) => p.id === f.demande.pole_id);
+  const complet = f.niveau === 'complet' && !presidenceLit;
   // presidence_prendre : la base dit si l'on peut la prendre (l'équipe du pôle, ou la présidence pour une demande non confidentielle)
-  // et la confier (la direction du pôle, ou la présidence qui la suit). Base d'avant (champ absent) : comme avant.
-  const peutPrendre = !referent && ouverte && f.prochaine.peut_prendre !== false;
+  // et la confier (la direction du pôle, ou la présidence). Base d'avant (champ absent) : comme avant.
+  const peutPrendre = ouverte && f.prochaine.peut_prendre !== false && (!referent || (presidenceLit && f.prochaine.peut_prendre === true));
   const peutConfier = f.prochaine.peut_confier ?? dirige;
   const peutClore = complet && ouverte && (referent === moiId || dirige);
   const ctx: CtxFiche = { sb, id, fiche: f, numero, prenom, tel, messages, notes, moiId, dirige, peutClore, complet, ouverte, recharger, ouvrir, fermer,

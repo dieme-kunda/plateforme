@@ -174,6 +174,8 @@ export type LigneJournee = {
   demande_id: Uuid; numero?: string | null; aide_id: Uuid; prenom: string; aide_titre: string;
   quoi: 'premier_retour' | 'rappeler' | 'repondre' | 'piece_recue' | 'rien_n_a_bouge' | 'programmee' | string;
   quoi_mots?: string | null; depuis?: string | null; niveau_urgence?: Niveau | null; objectif_reponse_le?: string | null;
+  /** presidence_partout : la ligne d'un pôle dont la présidence n'est pas (son nom), et remontée à la présidence (objectif dépassé). */
+  pole?: string | null; escaladee?: boolean;
 };
 
 /* ------------------------------------------------------------------ Actes */

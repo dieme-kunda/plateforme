@@ -46,7 +46,7 @@ const NIVEAUX: Record<Niveau, string> = { rouge: 'Urgent', orange: 'À traiter v
 
 export default function FicheMoteur({ demande, numero }: { demande: string; numero: string }) {
   const sb = useMemo(() => createClient(), []);
-  const { moi } = useAdmin();
+  const { moi, direction, poles } = useAdmin();
   const { montrer } = useBandeau();
   const [e, setE] = useState<EspaceMoteur | null>(null);
   const [fiches, setFiches] = useState<Record<string, FicheEquipe | null>>({});
@@ -94,7 +94,8 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
   const differe = choisie ? e.differes?.find((d) => d.aide_id === choisie.id) : undefined;
   const ctx: CtxMoteur = {
     sb, e, prenom,
-    signature: `${monPrenom}${choisie?.pole_affiche ? `, pôle ${choisie.pole_affiche}` : ''}, Diémé Kunda`,
+    // presidence_partout : la présidence qui répond hors de ses pôles signe au titre de la présidence
+    signature: direction && !poles.some((x) => x.nom === (choisie?.pole_affiche ?? e.demande.pole_affiche)) ? `${monPrenom}, présidence de Diémé Kunda` : `${monPrenom}${choisie?.pole_affiche ? `, pôle ${choisie.pole_affiche}` : ''}, Diémé Kunda`,
     valeurs: (a) => ({
       prenom, accompagnante: e.demande.accompagnante?.prenom ?? monPrenom, pole: a.pole_affiche ?? e.demande.pole_affiche ?? '',
       aide: a.titre, objectif: a.objectif_mots ?? '',
