@@ -32,10 +32,13 @@ import { FeuilleAjout, FeuilleChoix, FeuilleConfier, FeuillePlan, FeuilleTache }
 import { erreur, jourMots, useCtx } from './outils';
 import { RESULTATS_BILAN, AVIS } from '@/lib/bo/lexique';
 import './fiche.css';
+// Moteur des demandes (moteur = 2) : sa propre fiche, un onglet par aide ; l'ancien écran n'est jamais monté pour elle
+import { moteurDe } from '@/lib/moteur/api';
+import FicheMoteur from '@/components/moteur/equipe/FicheMoteur';
 
 export const ACCROCHE = false;
 
-type Etat = 'charge' | 'ok' | 'repli' | 'introuvable' | 'erreur';
+type Etat = 'charge' | 'ok' | 'repli' | 'introuvable' | 'erreur' | 'moteur';
 type Onglet = 'demarches' | 'aide' | 'historique';
 
 function useTelephone() {
@@ -93,7 +96,9 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
       if (fini) return;
       if (r.error) { if (fonctionManquante(r.error)) setEtat('repli'); else { setMsg(erreur(r.error)); setEtat('erreur'); } return; }
       if (!r.data) { setEtat('introuvable'); return; }
-      setId(r.data); await chargerTout(r.data);
+      setId(r.data);
+      if (await moteurDe(sb, r.data) === 2) { if (!fini) setEtat('moteur'); return; }
+      await chargerTout(r.data);
     })();
     return () => { fini = true; };
   }, [sb, numero, chargerTout]);
@@ -136,6 +141,7 @@ export default function FicheDemande({ numero, sous, repli }: { numero: string; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [etat, cle, fiche?.demande.id]);
 
+  if (etat === 'moteur' && id) return <FicheMoteur demande={id} numero={numero} />;
   if (etat === 'repli') return <>{repli}</>;
   if (etat === 'charge') return <p className="ad-charge" role="status">Ouverture de la demande {numero}…</p>;
   if (etat === 'introuvable') return <Bientot titre={`Demande ${numero}`} texte="Cette demande est introuvable, ou elle n’est pas suivie par votre pôle." />;

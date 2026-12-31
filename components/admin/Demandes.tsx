@@ -92,6 +92,14 @@ export default function Demandes({ param, dans }: { param?: string; dans?: DansP
     const s = suivi.find((x) => x.id === param);
     const res = resumes?.get(param);
     if (res && !detail.get(param)) return <ResumeDemande l={res} retour={() => versDemande()} recharger={charger} libelleRetour={dans ? `Retour au pôle ${dans.nom}` : 'Toutes les demandes'} />;
+    // Moteur des demandes (MD48, partie écran) : cet ancien écran (« Résolue », « Clôturée », réorienter) ne s'ouvre pas pour moteur = 2
+    const dm = detail.get(param);
+    if (s && dm?.moteur === 2) return (
+      <div className={dans ? 'ad-pile' : 'ad-page'} data-moteur-renvoi>
+        <button type="button" className="lien" onClick={() => versDemande()}>Retour</button>
+        <p>Cette demande suit le nouveau suivi par aide. Elle s’ouvre dans sa fiche, avec un onglet par aide.</p>
+        {dm.numero && <a className="btn" href={`#demande/${dm.numero}`}>Ouvrir la fiche {dm.numero}</a>}
+      </div>);
     if (s) return <FicheDemande s={s} d={detail.get(param)} retour={() => versDemande()} recharger={charger} dans={dans} />;
   }
   if (!suivi) return <div className={dans ? 'ad-pile' : 'ad-page'}><Chargement /></div>;

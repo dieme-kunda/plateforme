@@ -1,0 +1,73 @@
+'use client';
+// Le premier retour (§ 2.3) : au plus 3 questions de la fiche, cochées, qui partent en cartes à boutons avec le premier message.
+// Le premier vrai message fait passer l'aide à « En cours » et tient la promesse. « Bien reçu » ne la tient pas (la famille le lit,
+// l'escalade continue).
+import { useMemo, useState } from 'react';
+import { accuserReception, envoyerPremierRetour, phraseErreur } from '@/lib/moteur/api';
+import { cartesPremierRetour } from '@/lib/moteur/affichage';
+import { remplir, champsDe } from '@/lib/moteur/composer';
+import type { Aide, FicheEquipe } from '@/lib/moteur/types';
+import TexteSur from '../TexteSur';
+import { MentionRelecture } from './commun';
+import type { CtxMoteur } from './FicheMoteur';
+
+export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; aide: Aide; fiche: FicheEquipe }) {
+  const { cartes, grises, max } = cartesPremierRetour(fiche);
+  const [cochees, setCochees] = useState<string[]>(() => cartes.slice(0, max).map((c) => c.id));
+  const [jour, setJour] = useState('');
+  const [heure, setHeure] = useState('');
+  const [libre, setLibre] = useState<Record<string, string>>({});
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState('');
+  const bloc = (fiche.blocs ?? []).find((b) => b.famille === 'premier_contact' && !b.attente_relecture);
+  const valeurs = { ...ctx.valeurs(aide), jour, heure, ...libre };
+  // Les champs « à compléter » qui annoncent les questions : un toucher suffit, elles sont juste en dessous
+  for (const c of champsDe(bloc?.texte)) if (c.startsWith('?') && /question/i.test(c) && !libre[c]) valeurs[c] = cochees.length ? 'elles sont juste en dessous, un toucher suffit' : '';
+  const r = useMemo(() => remplir(bloc?.texte ?? '', valeurs), [bloc?.texte, JSON.stringify(valeurs)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const texte = bloc ? `${r.texte}\n\n${ctx.signature}` : '';
+  const envoyer = async () => {
+    setErr('');
+    if (!bloc) { setErr('Cette fiche n’a pas de premier message : écrivez depuis « Répondre ».'); return; }
+    if (r.manquants.length) { setErr(`Il reste à compléter : ${r.manquants.map((m) => m.replace(/^\?/, '')).join(', ')}.`); return; }
+    setEnvoi(true);
+    const x = await envoyerPremierRetour(ctx.sb, aide.id, cochees, texte, jour && heure ? { jour, heure } : null);
+    setEnvoi(false);
+    if (x.error) { setErr(phraseErreur(x.error)); return; }
+    ctx.fait(x.data?.differe ? 'Votre réponse partira à 8 h, avec les questions.' : `Envoyé à ${ctx.prenom}. La demande passe à « En cours ».`);
+  };
+  const bienRecu = async () => {
+    const x = await accuserReception(ctx.sb, aide.id);
+    if (x.error) { setErr(phraseErreur(x.error)); return; }
+    ctx.fait(`${ctx.prenom} lit « Bien reçu ». Ce n’est pas encore une réponse : l’appel reste à faire.`);
+  };
+  return (
+    <div className="mt" data-premier-retour>
+      <p className="mt-sous" style={{ margin: 0 }}>Cochez les questions (trois au plus) : elles partent avec votre message, en boutons. Les autres se posent à l’appel.</p>
+      <div>
+        {cartes.map((c) => {
+          const on = cochees.includes(c.id);
+          return (
+            <label key={c.id} className="mt-coche" data-carte-pr={c.id}>
+              <input type="checkbox" checked={on} disabled={!on && cochees.length >= max} onChange={(e) => setCochees((x) => (e.target.checked ? [...x, c.id] : x.filter((y) => y !== c.id)))} />
+              <span><b>{c.texte}</b>{c.sert && <span className="txt">À quoi ça sert : {c.sert}</span>}</span>
+            </label>);
+        })}
+        {grises.map((c) => <div key={c.id} className="mt-coche gris" data-relecture-carte={c.id}><input type="checkbox" disabled aria-label="Indisponible" /><span><b>{c.texte}</b><MentionRelecture /></span></div>)}
+      </div>
+      {bloc && <>
+        <div className="mt-rangee">
+          <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>Je vous appelle (jour)<input className="mt-champ" value={jour} placeholder="jeudi 7 janvier" onChange={(e) => setJour(e.target.value)} /></label>
+          <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>vers (heure)<input className="mt-champ" value={heure} placeholder="18 h" onChange={(e) => setHeure(e.target.value)} /></label>
+        </div>
+        {r.manquants.filter((m) => m.startsWith('?') && !/question/i.test(m)).map((m) => (
+          <label key={m} className="mt-lab" style={{ display: 'grid', gap: 4 }}>{m.slice(1)}<input className="mt-champ" value={libre[m] ?? ''} onChange={(e) => setLibre((l) => ({ ...l, [m]: e.target.value }))} /></label>))}
+        <div><p className="mt-lab">Tel que {ctx.prenom} le lira</p><div className="mt-lecture" data-apercu-message><TexteSur texte={texte} /></div></div>
+      </>}
+      <div className="mt-rangee">
+        <button type="button" className="btn" disabled={envoi} onClick={envoyer}>Envoyer à {ctx.prenom}</button>
+        <button type="button" className="btn o" onClick={bienRecu}>Seulement « Bien reçu »</button>
+      </div>
+      {err && <p className="mt-erreur" role="alert">{err}</p>}
+    </div>
+  );
+}

@@ -1,0 +1,82 @@
+'use client';
+// Le dossier d'une aide côté équipe : chaque ligne (M = coffre, S = donnée au service), son état, « Voir » et « Télécharger » pour
+// un papier reçu (lien de 60 secondes, noté au journal que la famille voit), « À refaire » avec la raison, et les papiers sans ligne
+// à ranger. Au niveau « équipe » (sans suivre), le nombre de papiers au coffre seulement, jamais leur nom (MD47).
+import { useState } from 'react';
+import { chargerFenetre, fenetreImmediate, telechargerDepuis } from '@/components/emploi/commun';
+import { pieceARefaire, phraseErreur, rangerPiece } from '@/lib/moteur/api';
+import type { Aide, EspaceMoteur, FicheEquipe, PieceMoteur } from '@/lib/moteur/types';
+import type { CtxMoteur } from './FicheMoteur';
+import { MentionRelecture } from './commun';
+
+const ETATS: Record<string, string> = { attendue: 'Demandé', recue: 'Reçu', a_refaire: 'À refaire', faite_famille: 'Fait par la famille', sans_objet: 'Pas utile' };
+const RAISONS: [string, string][] = [['illisible', 'Illisible'], ['coupee', 'Coupé'], ['trop_ancienne', 'Trop ancien'], ['pas_le_bon', 'Pas le bon papier']];
+
+export default function DossierAide({ ctx, aide, fiche, e }: { ctx: CtxMoteur; aide: Aide; fiche: FicheEquipe; e: EspaceMoteur }) {
+  const [err, setErr] = useState('');
+  const [secours, setSecours] = useState<{ url: string; nom: string } | null>(null);
+  const [refaire, setRefaire] = useState<string | null>(null);
+  const lignes = e.dossier.filter((l) => l.aide_id === aide.id);
+  const pieces = e.pieces ?? [];
+  const aRanger = pieces.filter((x) => !x.ligne_id && !x.remplacee && (x.aide_id === aide.id || !x.aide_id));
+  const lignesM = lignes.filter((l) => l.va === 'M' && l.demandee && l.etat !== 'recue');
+  const ouvrir = async (x: PieceMoteur, telecharger = false) => {
+    setErr(''); setSecours(null);
+    const nom = x.nom_fichier || x.libelle || 'papier';
+    const fenetre = telecharger ? null : fenetreImmediate();
+    const r = await fetch('/api/coffre/fichier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ piece: x.id, telecharger }) })
+      .then((y) => y.json()).catch(() => ({ erreur: 'Le papier ne s’ouvre pas. Vérifiez la connexion, puis réessayez.' }));
+    if (r?.url) { if (telecharger) await telechargerDepuis(r.url, nom); else if (!chargerFenetre(fenetre, r.url)) setSecours({ url: r.url, nom }); return; }
+    fenetre?.close(); setErr(r?.erreur || 'Le papier ne s’ouvre pas.');
+  };
+  const marquer = async (ligne: string, raison: string) => {
+    const r = await pieceARefaire(ctx.sb, aide.id, ligne, raison);
+    if (r.error) { setErr(phraseErreur(r.error)); return; }
+    setRefaire(null); ctx.fait(`${ctx.prenom} lit que ce papier est à refaire, et pourquoi.`);
+  };
+  const ranger = async (piece: string, ligne: string) => {
+    const r = await rangerPiece(ctx.sb, piece, aide.id, ligne);
+    if (r.error) { setErr(phraseErreur(r.error)); return; }
+    ctx.fait('Le papier est rangé sur sa ligne.');
+  };
+  const nomLigne = (id: string) => fiche.dossier?.find((l) => l.id === id);
+  return (
+    <div className="mt" data-dossier-equipe>
+      {e.niveau === 'equipe' && (e.nb_pieces_coffre ?? 0) > 0 && <p className="mt-alerte">{e.nb_pieces_coffre} papier(s) au coffre. Seules la personne qui accompagne et la direction du pôle les ouvrent.</p>}
+      {!lignes.length && <p className="mt-sous">Aucun papier demandé pour l’instant. La liste part avec le compte rendu de l’appel.</p>}
+      {lignes.map((l) => {
+        const f = nomLigne(l.ligne_id);
+        const p = l.piece_id ? pieces.find((x) => x.id === l.piece_id) : undefined;
+        const ok = l.etat === 'recue' || l.etat === 'faite_famille';
+        return (
+          <div key={l.ligne_id} className={`mt-ligne${ok ? ' ok' : l.etat === 'a_refaire' ? ' refaire' : ''}`} data-ligne-equipe={l.ligne_id} data-etat={l.etat}>
+            <span className="st" aria-hidden="true">{ok ? '✓' : l.etat === 'a_refaire' ? '!' : ''}</span>
+            <div>
+              <b>{l.nom}</b>
+              <p className="pq">{l.va === 'S' ? 'Donné au service par la famille' : l.va === 'M' ? 'Au coffre' : 'Sans papier'} · {ETATS[l.etat] ?? l.etat}{l.demandee ? '' : ' · pas encore demandé'}{l.compte ? ' · compte dans la barre' : ''}</p>
+              {(l.attente_relecture || f?.attente_relecture) && <MentionRelecture />}
+              {p && l.va === 'M' && (
+                <div className="ou">
+                  <button type="button" className="btn o sm" onClick={() => ouvrir(p)}>Voir</button>
+                  <button type="button" className="btn o sm" onClick={() => ouvrir(p, true)}>Télécharger</button>
+                  {l.etat === 'recue' && (refaire === l.ligne_id
+                    ? <span className="mt-pilules">{RAISONS.map(([k, t]) => <button key={k} type="button" onClick={() => marquer(l.ligne_id, k)}>{t}</button>)}</span>
+                    : <button type="button" className="btn o sm" onClick={() => setRefaire(l.ligne_id)}>À refaire</button>)}
+                </div>)}
+            </div>
+          </div>);
+      })}
+      {aRanger.length > 0 && <div><p className="mt-lab">Papiers à ranger</p>
+        {aRanger.map((x) => (
+          <div key={x.id} className="mt-ligne"><span className="st" aria-hidden="true" /><div><b>{x.nom_fichier || x.libelle || 'Papier'}</b>
+            <div className="ou">
+              <button type="button" className="btn o sm" onClick={() => ouvrir(x)}>Voir</button>
+              <button type="button" className="btn o sm" onClick={() => ouvrir(x, true)}>Télécharger</button>
+              {lignesM.length > 0 && <select className="mt-champ" style={{ width: 'auto', minHeight: 40, padding: '0 10px' }} defaultValue="" aria-label="Ranger sur la ligne" onChange={(ev) => ev.target.value && ranger(x.id, ev.target.value)}>
+                <option value="">Ranger sur…</option>{lignesM.map((l) => <option key={l.ligne_id} value={l.ligne_id}>{l.nom}</option>)}</select>}
+            </div></div></div>))}</div>}
+      {secours && <p className="mt-note">Le navigateur a bloqué la fenêtre : <a href={secours.url} target="_blank" rel="noopener noreferrer">ouvrir « {secours.nom} »</a>.</p>}
+      {err && <p className="mt-erreur" role="alert">{err}</p>}
+    </div>
+  );
+}

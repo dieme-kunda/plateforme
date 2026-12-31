@@ -1,0 +1,156 @@
+/* Moteur des demandes (moteur = 2) : classes du prototype validé (parcours-logement.html), au style V9 de la production.
+   Préfixe mt- : aucune collision avec l'ancien affichage, qui garde le sien. */
+.mt { display: grid; gap: 16px; }
+.mt-titre { font: 680 var(--t-h2, 29px)/1.15 var(--f-titre); font-variation-settings: "SOFT" 60, "WONK" 0; color: var(--nuit); margin: 0; letter-spacing: -.01em; }
+.mt-sous { color: var(--encre-2); margin: 0; }
+.mt-lab { font: 700 15px/1.3 var(--f-texte); color: var(--bronze-texte); margin: 0; }
+.mt-retour { display: inline-flex; align-items: center; gap: 4px; min-height: 46px; padding: 0 10px 0 2px; background: none; border: 0; font: 600 17px var(--f-texte); color: var(--nuit); justify-self: start; cursor: pointer; }
+.mt-retour svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2; }
+.mt-pas { font: 700 15px/1.2 var(--f-texte); color: var(--bronze-texte); margin: 0; }
+.mt-carte { background: var(--blanc); border-radius: 20px; box-shadow: 0 1px 2px rgba(27,40,59,.07), 0 1px 0 rgba(27,40,59,.03); padding: 16px; display: grid; gap: 12px; }
+.mt-carte h3 { font: 680 20px/1.2 var(--f-titre); font-variation-settings: "SOFT" 60, "WONK" 0; color: var(--nuit); margin: 0; }
+.mt-acc { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.mt-av { width: 32px; height: 32px; border-radius: 999px; background: var(--av-indigo-f); color: var(--av-indigo-t); display: grid; place-items: center; font: 700 15px var(--f-texte); flex: none; }
+
+/* Tuiles et choix */
+.mt-tuiles { display: grid; gap: 10px; }
+.mt-tuile { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; background: var(--blanc); border: 1.5px solid var(--trait); border-radius: 18px; padding: 14px 14px 14px 16px; min-height: 64px; box-shadow: 0 1px 2px rgba(27,40,59,.07); cursor: pointer; color: var(--encre); font: inherit; }
+.mt-tuile:hover { border-color: var(--trait-fort); }
+.mt-tuile .t { flex: 1; }
+.mt-tuile .t b { display: block; font: 650 18px/1.25 var(--f-titre); font-variation-settings: "SOFT" 60, "WONK" 0; color: var(--nuit); }
+.mt-tuile .t span { display: block; font-size: 15px; color: var(--encre-2); margin-top: 2px; line-height: 1.35; }
+.mt-tuile .chev { color: var(--encre-2); font-size: 22px; }
+.mt-tuile[aria-disabled=true] { opacity: .62; cursor: default; }
+.mt-tuile .verrou { font: 600 13.5px/1.2 var(--f-texte); color: var(--mil); background: var(--mil-fond); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.mt-tuile.urgent { border-color: var(--laterite); }
+.mt-choix { display: grid; gap: 10px; }
+.mt-choix button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 12px 16px; text-align: left; background: var(--blanc); border: 1.5px solid var(--trait-fort); border-radius: 16px; font: 600 17px/1.3 var(--f-texte); color: var(--encre); cursor: pointer; }
+.mt-choix button .rd { width: 24px; height: 24px; border-radius: 999px; border: 2px solid var(--trait-fort); flex: none; display: grid; place-items: center; }
+.mt-choix button[aria-pressed=true] { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); }
+.mt-choix button[aria-pressed=true] .rd { border-color: var(--encre-sur-nuit); background: var(--encre-sur-nuit); }
+.mt-choix button[aria-pressed=true] .rd::after { content: ""; width: 10px; height: 10px; border-radius: 999px; background: var(--nuit); }
+.mt-champ { width: 100%; border: 1.5px solid var(--trait-fort); border-radius: 12px; background: #fff; padding: 12px 14px; font: 400 17px/1.45 var(--f-texte); color: var(--encre); resize: vertical; box-sizing: border-box; }
+.mt-champ:focus { outline: 3px solid var(--bronze); outline-offset: 1px; border-color: var(--bronze); }
+.mt-pied { display: grid; gap: 8px; padding-top: 4px; }
+.mt-pied .btn { width: 100%; min-height: 56px; font-size: 18px; }
+.mt-erreur { color: var(--laterite); font-weight: 600; margin: 0; }
+.mt-ok { color: var(--riziere); font-weight: 600; margin: 0; }
+.mt-note { display: flex; gap: 8px; align-items: flex-start; font-size: 15px; color: var(--encre-2); margin: 0; }
+.mt-alerte { background: var(--mil-fond); color: var(--mil); border-radius: 12px; padding: 10px 12px; font: 600 15px/1.4 var(--f-texte); margin: 0; }
+.mt-rouge { background: var(--laterite-fond); color: var(--laterite); border-radius: 12px; padding: 12px 14px; font: 600 16px/1.45 var(--f-texte); margin: 0; }
+.mt-conf { background: var(--banco); border-radius: 12px; padding: 10px 12px; font-size: 15px; margin: 0; }
+
+/* Numéros utiles */
+.mt-numeros { display: grid; gap: 8px; }
+.mt-numeros a { display: flex; gap: 10px; align-items: center; border-radius: 14px; background: var(--laterite-fond); color: var(--laterite); padding: 10px 14px; font: 600 16px/1.35 var(--f-texte); text-decoration: none; }
+.mt-numeros a b { font-size: 20px; }
+
+/* Aperçu d'une pièce avant l'envoi */
+.mt-apercu { border: 1.5px solid var(--trait-fort); border-radius: 18px; background: #fff; padding: 14px; display: grid; gap: 12px; }
+.mt-apercu .papier { display: flex; gap: 12px; align-items: center; }
+.mt-apercu img { width: 92px; height: 112px; object-fit: cover; border-radius: 8px; border: 1px solid var(--trait); background: var(--banco); }
+.mt-apercu .doc { width: 92px; height: 112px; border-radius: 8px; border: 1px solid var(--trait); background: var(--banco); display: grid; place-items: center; font: 700 15px var(--f-texte); color: var(--encre-2); }
+.mt-apercu select { width: 100%; min-height: 48px; border: 1.5px solid var(--trait-fort); border-radius: 12px; padding: 0 12px; font: 600 16px var(--f-texte); background: #fff; color: var(--encre); }
+.mt-apercu .pour b { display: flex; gap: 8px; align-items: flex-start; border: 1.5px solid var(--nuit); border-radius: 12px; padding: 10px 12px; font: 600 16px/1.35 var(--f-texte); }
+
+/* Vérifier */
+.mt-verif { background: #fff; border-radius: 18px; padding: 4px 18px; }
+.mt-verif > div { padding: 12px 0; border-top: 1px solid var(--trait); }
+.mt-verif > div:first-child { border-top: 0; }
+.mt-verif dt { font-size: 15px; color: var(--encre-2); }
+.mt-verif dd { margin: 2px 0 0; font-weight: 700; }
+
+/* La frise, la barre, la ligne « à qui » */
+.mt-frise { display: flex; align-items: center; gap: 6px; font: 600 15px/1.2 var(--f-texte); color: var(--encre-2); flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.mt-frise li { display: inline-flex; align-items: center; gap: 6px; }
+.mt-frise li::before { content: ""; width: 10px; height: 10px; border-radius: 999px; border: 2px solid var(--trait-fort); background: #fff; }
+.mt-frise li.ok { color: var(--riziere); }
+.mt-frise li.ok::before { background: var(--riziere); border-color: var(--riziere); }
+.mt-frise li.la { color: var(--nuit); }
+.mt-frise li.la::before { background: var(--nuit); border-color: var(--nuit); }
+.mt-frise li + li::after { content: none; }
+.mt-frise .t { width: 16px; height: 2px; background: var(--trait-fort); }
+.mt-barre .tete { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.mt-barre .pct { font: 700 30px/1 var(--f-titre); font-variation-settings: "SOFT" 100; color: var(--nuit); font-variant-numeric: tabular-nums; }
+.mt-barre .phrase { font-size: 15px; color: var(--encre); font-weight: 600; }
+.mt-barre .segs { display: flex; gap: 3px; margin-top: 10px; height: 12px; }
+.mt-barre .seg { position: relative; background: var(--banco-2); border-radius: 4px; overflow: hidden; }
+.mt-barre .seg i { position: absolute; inset: 0 auto 0 0; background: var(--riziere); border-radius: 4px; transition: width 600ms cubic-bezier(.2,.8,.2,1); }
+.mt-barre .mesure { font-size: 13px; color: var(--encre-2); margin: 6px 0 0; }
+.mt-tour { display: flex; gap: 8px; align-items: flex-start; border-radius: 12px; padding: 9px 12px; font: 600 15px/1.4 var(--f-texte); margin: 0; }
+.mt-tour.nous { background: var(--banco); color: var(--nuit); }
+.mt-tour.vous { background: var(--mil-fond); color: var(--mil); }
+.mt-tour.organisme { background: var(--av-indigo-f); color: var(--av-indigo-t); }
+.mt-tour.fini { background: var(--riziere-fond); color: var(--riziere); }
+
+/* Dossier */
+.mt-dos h4 { font: 700 16px/1.3 var(--f-texte); color: var(--nuit); margin: 8px 0 0; }
+.mt-ligne { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-top: 1px solid var(--trait); }
+.mt-ligne:first-of-type { border-top: 0; }
+.mt-ligne .st { width: 28px; height: 28px; border-radius: 999px; border: 2px solid var(--trait-fort); display: grid; place-items: center; background: #fff; color: #fff; font-weight: 700; }
+.mt-ligne.ok .st { background: var(--riziere); border-color: var(--riziere); }
+.mt-ligne.refaire .st { background: var(--laterite-fond); border-color: var(--laterite); color: var(--laterite); }
+.mt-ligne b { display: block; font-weight: 700; line-height: 1.3; }
+.mt-ligne .pq { font-size: 15px; color: var(--encre-2); margin: 2px 0 0; line-height: 1.4; }
+.mt-ligne .ou { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+
+/* Le fil */
+.mt-fil { display: grid; gap: 10px; }
+.mt-bulle { padding: 11px 14px; border-radius: 20px; max-width: 90%; line-height: 1.45; font-size: 16.5px; overflow-wrap: anywhere; }
+.mt-bulle .de { display: block; font: 700 14px/1.3 var(--f-texte); color: var(--bronze-texte); margin-bottom: 4px; }
+.mt-bulle .h { display: block; font-size: 13.5px; color: var(--encre-2); margin-top: 6px; text-align: right; }
+.mt-bulle.maison { background: var(--banco); border-bottom-left-radius: 6px; }
+.mt-bulle.auto { background: var(--blanc); box-shadow: 0 1px 2px rgba(27,40,59,.07); border-bottom-left-radius: 6px; }
+.mt-bulle.moi { background: var(--nuit); color: var(--encre-sur-nuit); border-bottom-right-radius: 6px; margin-left: auto; }
+.mt-bulle.moi .de, .mt-bulle.moi .h { color: var(--sable); }
+.mt-bulle a { color: inherit; word-break: break-all; }
+.mt-bulle .aide { display: block; font-size: 13px; color: var(--encre-2); margin-bottom: 2px; }
+.mt-bulle.moi .aide { color: var(--sable); }
+.mt-q { background: #fff; border: 1.5px solid var(--trait-fort); border-radius: 18px; padding: 14px; display: grid; gap: 10px; }
+.mt-q .q { font-weight: 700; line-height: 1.35; margin: 0; }
+.mt-q .opts { display: grid; gap: 8px; }
+.mt-q .opts button { min-height: 48px; border-radius: 999px; border: 1.5px solid var(--trait-fort); background: #fff; font: 600 16px/1.2 var(--f-texte); padding: 0 16px; text-align: left; cursor: pointer; color: var(--encre); }
+.mt-q .opts button:hover { border-color: var(--nuit); }
+.mt-ecrire { display: grid; gap: 8px; }
+.mt-ecrire .rang { display: flex; gap: 8px; align-items: flex-end; }
+.mt-ecrire textarea { flex: 1; min-height: 52px; }
+
+/* Côté équipe */
+.mt-onglets { display: flex; gap: 8px; flex-wrap: wrap; }
+.mt-onglets button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--trait-fort); background: #fff; font: 600 16px var(--f-texte); color: var(--nuit); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; }
+.mt-onglets button[aria-selected=true] { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); }
+.mt-onglets .pastille-u { width: 10px; height: 10px; border-radius: 999px; background: var(--laterite); display: inline-block; }
+.mt-section { background: #fff; border-radius: 20px; box-shadow: 0 1px 2px rgba(27,40,59,.07); padding: 18px; display: grid; gap: 12px; }
+.mt-section > h3 { font: 680 21px/1.2 var(--f-titre); font-variation-settings: "SOFT" 60, "WONK" 0; color: var(--nuit); margin: 0; }
+.mt-section > .aide { margin: -6px 0 0; color: var(--encre-2); font-size: 15px; }
+.mt-grille { display: grid; gap: 16px; }
+@media (min-width: 1100px) { .mt-grille.deux { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; } }
+.mt-coche { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-top: 1px solid var(--trait); align-items: start; }
+.mt-coche:first-of-type { border-top: 0; }
+.mt-coche input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--riziere); margin: 2px 0 0; }
+.mt-coche b { display: block; line-height: 1.3; }
+.mt-coche .txt { font-size: 15px; color: var(--encre-2); margin: 4px 0 0; }
+.mt-coche.gris { opacity: .55; }
+.mt-coche .relecture { display: inline-block; margin-top: 6px; font: 600 13.5px/1.3 var(--f-texte); color: var(--mil); background: var(--mil-fond); border-radius: 999px; padding: 3px 10px; }
+.mt-coche label.champ { display: grid; gap: 4px; margin-top: 8px; font: 600 14px var(--f-texte); color: var(--encre-2); }
+.mt-lecture { border: 1.5px solid var(--trait); border-radius: 16px; padding: 14px; background: var(--kapok); white-space: normal; line-height: 1.5; }
+.mt-action { border: 1.5px solid var(--trait); border-radius: 16px; }
+.mt-action > summary { list-style: none; cursor: pointer; padding: 12px 14px; display: flex; gap: 10px; align-items: center; font-weight: 700; }
+.mt-action > summary::-webkit-details-marker { display: none; }
+.mt-action > div { padding: 0 14px 14px; display: grid; gap: 8px; }
+.mt-action .rub { font: 700 14px var(--f-texte); color: var(--bronze-texte); margin: 6px 0 0; }
+.mt-etapes { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.mt-etapes li { display: flex; gap: 10px; align-items: baseline; }
+.mt-etapes li .p { font: 700 14px var(--f-texte); color: var(--encre-2); min-width: 44px; font-variant-numeric: tabular-nums; }
+.mt-etapes li.fait b { color: var(--riziere); }
+.mt-programmee { background: var(--av-indigo-f); color: var(--av-indigo-t); border-radius: 14px; padding: 12px 14px; display: grid; gap: 8px; }
+.mt-programmee .rang { display: flex; gap: 8px; flex-wrap: wrap; }
+.mt-journee { display: grid; gap: 8px; }
+.mt-journee button { display: flex; gap: 10px; align-items: center; text-align: left; background: #fff; border: 1.5px solid var(--trait); border-radius: 14px; padding: 12px 14px; font: 500 16px/1.35 var(--f-texte); color: var(--encre); cursor: pointer; }
+.mt-journee button .u { width: 10px; height: 10px; border-radius: 999px; background: var(--riziere); flex: none; }
+.mt-journee button .u.rouge { background: var(--laterite); }
+.mt-journee button .u.orange { background: var(--mil); }
+.mt-rangee { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mt-pilules { display: flex; gap: 8px; flex-wrap: wrap; }
+.mt-pilules button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--trait-fort); background: #fff; font: 600 16px var(--f-texte); color: var(--encre); cursor: pointer; }
+.mt-pilules button[aria-pressed=true] { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); }

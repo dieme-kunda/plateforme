@@ -41,6 +41,8 @@ import { CartesPropositions, usePropositions } from '@/components/bo/appel/Propo
 // communication (30/12, P31-2) : les mots à vérifier, les langues et villages à trier du pôle Culture
 import { GroupeCulture, useCartesCulture } from '@/components/bo/culture/CartesCulture';
 import './journee.css';
+// Moteur des demandes : ses lignes s'ajoutent à la journée (rien sans le moteur en base)
+import LignesJourneeMoteur from '@/components/moteur/equipe/LignesJournee';
 
 export const ACCROCHE = false;
 
@@ -154,6 +156,7 @@ export default function MaJournee({ repli }: { repli: ReactNode }) {
       <div className="bo-j-grille">
         <div className="bo-j-liste">
           <Legende className="bo-j-legende-tel" />
+          <LignesJourneeMoteur />
           {/* qui_fait_quoi : les demandes que personne n'a prises depuis 24 h, en tête (plus sous « Plus tard cette semaine ») */}
           {!!j.bureau?.sans_referent_24h && !blocs.some((b) => b.cle === 'sans_referent' && b.cartes.length) && (
             <button type="button" className="bo-j-alerte-tete" onClick={() => aller('demandes', 'toutes')}>

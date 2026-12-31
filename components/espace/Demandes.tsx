@@ -41,6 +41,12 @@ import { ObjetsDuMessage } from '@/components/demandes/ObjetsJoints';
 import { REPONSES_RAPIDES } from '@/lib/bo/lexique';
 import type { ObjetJoint, QuiAgit } from '@/lib/bo/types';
 import { quiAgitDemande } from '@/lib/bo/api';
+// Moteur des demandes (moteur = 2) : dépôt par pôle et suivi par aide ; l'ancien moteur garde son affichage, sans mélange
+import { catalogueDepot } from '@/lib/moteur/api';
+import type { CatalogueDepot, EtatAide } from '@/lib/moteur/types';
+import DepotParPole from '@/components/moteur/DepotParPole';
+import SuiviMoteur from '@/components/moteur/SuiviMoteur';
+import FriseMoteur from '@/components/moteur/Frise';
 
 const MODES = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)'], ['email', 'Par e-mail']];
 const CRENEAUX = ['Le matin', 'L’après-midi', 'Le soir', 'Le week-end'];
@@ -48,6 +54,8 @@ const FRISE = ['nouvelle', 'prise_en_charge', 'en_cours', 'resolue'];
 const nomPole = (id?: string | null) => POLES.find((x) => x.id === id)?.nom ?? 'concerné';
 /** Service « Être rappelé » : jamais une tuile, seulement le bouton « Être rappelé ». */
 const tuiles = (l: R[]) => l.filter((x) => x.id !== 'rappel');
+/** Départ du formulaire du deuil existant (un seul endroit : le moteur et l'ancien chemin l'ouvrent pareil). */
+const DEPART_DEUIL = { service: 'sante', motif: 'Deuil', deces: true } as const;
 const estDeuil = (service?: string, motif?: string) => service === 'sante' && /^deuil$/i.test((motif ?? '').trim());
 /** Motifs scolaires : la demande est pour un enfant (« Pour quel enfant ? »). */
 const MOTIFS_ENFANT = /^(école de mon enfant|aide aux devoirs|orientation|cours du soir)/i;
@@ -89,7 +97,7 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
   const [vue, setVue] = useState<'liste' | 'nouvelle' | 'detail' | 'rappel'>(routeRappel ? 'rappel' : extra.service || extra.nouvelle || routeNouvelle || routeDeces ? 'nouvelle' : extra.voir && !routeAvocat ? 'detail' : 'liste');
   const [voir, setVoir] = useState<string | null>(extra.voir && !routeNouvelle && !routeDeces && !routeRappel && !routeAvocat ? extra.voir : null);
   const [depart, setDepart] = useState<{ service?: string; motif?: string; offre?: R; deces?: boolean; etape?: number }>(
-    routeDeces ? { service: 'sante', motif: 'Deuil', deces: true } : { service: extra.service, motif: extra.motif, etape: routeNouvelle ? (route.includes('/') ? Number(route.split('/')[1]) : 1) : undefined });
+    routeDeces ? { ...DEPART_DEUIL } : { service: extra.service, motif: extra.motif, etape: routeNouvelle ? (route.includes('/') ? Number(route.split('/')[1]) : 1) : undefined });
   const ouvrir = (v: 'nouvelle' | 'detail' | 'rappel', h: string) => { if (location.hash !== `#demandes/${h}`) history.pushState({ dk: 'demandes' }, '', `#demandes/${h}`); setVue(v); };
   const versListe = () => { if (history.state?.dk === 'demandes' && !history.state?.fin) history.back(); else { if (location.hash.startsWith('#demandes/')) history.replaceState(null, '', '#demandes'); setAv(''); setVue('liste'); charger(); } };
   const ouvrirAv = (h: string, remplacer = false) => { const u = `#demandes/${h}`; if (location.hash !== u) (remplacer ? history.replaceState : history.pushState).call(history, { dk: 'demandes', fin: remplacer || undefined }, '', u); setAv(h); window.scrollTo({ top: 0 }); };
@@ -97,9 +105,13 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
   const [decouvrir, setDecouvrir] = useState<R | null>(() => (!valide && extra.service && extra.service !== 'adhesion' ? (SERVICES as R[]).find((x) => x.id === extra.service) ?? null : null));
   const [rappelCarte, setRappelCarte] = useState(false);
   const boutonCarte = useEtatCarte()?.bouton ?? 'Ma carte · 30 €';
+  // Moteur des demandes : son catalogue en base (null : on cherche ; false : pas encore en base, l'ancien chemin reste)
+  const [cat, setCat] = useState<CatalogueDepot | null | false>(null);
+  useEffect(() => { let fini = false; catalogueDepot(sb).then((r) => { if (!fini) setCat(r.data ?? false); }); return () => { fini = true; }; }, [sb]);
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
-    lireMesDemandes(sb, p.id, 'id,numero,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id,auteur_id')
+    if (cat === null) return;
+    lireMesDemandes(sb, p.id, `id,numero,service_id,pole_id,objet,motif,reponses,description,statut,urgente,sante,referent_id,created_at,updated_at,recherche,secteurs,pour_personne_id,auteur_id${cat ? ',moteur' : ''}`)
       .then(setListe);
     // L'avocate : fiche (réglage) et mes demandes ; repli silencieux si la base n'est pas à jour
     lireAvocate(sb).then((a) => {
@@ -107,7 +119,7 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
       if (a.moi) sb.rpc('demandes_avocate').then(({ data }) => setARepondreAvocate(((data as DemandeAvocat[]) ?? []).filter((x) => x.statut === 'demandee').length));
     });
     sb.rpc('mes_demandes_avocate').then(({ data, error }) => setMesAvocat(error ? [] : ((data as DemandeAvocat[]) ?? [])));
-  }, [sb, p.id]);
+  }, [sb, p.id, cat]);
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [vue]);
 
@@ -148,6 +160,15 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
     fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
   const dSansCarte = !valide && vue === 'detail' ? liste?.find((x) => x.id === voir && ouvertSansCarte({ id: x.service_id })) : undefined;
   if (dSansCarte) return <DetailDemande p={p} d={dSansCarte} services={services} actualiser={charger} aller={aller} retour={versListe} />;
+  // Moteur, sans carte : les aides urgentes ouvertes à tous (§ 1.2) ; le décès ouvre le formulaire du deuil existant
+  const voirMoteur = (id: string) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); };
+  const versDeuil = () => { setDepart({ ...DEPART_DEUIL }); ouvrir('nouvelle', 'deces'); };
+  const dMoteurSansCarte = !valide && vue === 'detail' ? liste?.find((x) => x.id === voir && x.moteur === 2) : undefined;
+  if (dMoteurSansCarte) return <SuiviMoteur p={p} demande={dMoteurSansCarte.id} retour={versListe} />;
+  if (!valide && cat && vue === 'nouvelle' && depart.deces) return <NouvelleDemande key="deces-sans-carte" p={p} services={services} depart={DEPART_DEUIL.service} motifDepart={DEPART_DEUIL.motif} offre={undefined} pour={undefined}
+    deces etapeDepart={undefined} annuler={versListe} avocate={avocate} versJuridique={() => { effacerBrouillon(); setVue('liste'); ouvrirAv('juridique', true); }}
+    fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
+  if (!valide && cat && vue === 'nouvelle' && depart.service !== 'adhesion') return <DepotParPole key="moteur-sans-carte" p={p} catalogue={cat} ouvrirDeuil={versDeuil} voirDemande={voirMoteur} annuler={versListe} />;
   if (!valide) return (
     <div className="es-pile">
       <div className="es-titre"><h2>Demandes d’accompagnement</h2></div>
@@ -157,6 +178,15 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
         <button type="button" className="btn o" onClick={() => setRappelCarte(true)}><Picto n="tel" style={{ width: 22, height: 22, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Être rappelé pour ma carte</button>
       </div>
       <Urgence compact />
+      {cat && <>
+        <button type="button" className="btn xl" style={{ justifySelf: 'start' }} onClick={() => { setDepart({}); ouvrir('nouvelle', 'nouvelle'); }}>Une urgence : faire une demande</button>
+        <BoutonDeces ouvrir={versDeuil} />
+        {!!liste?.some((x) => x.moteur === 2) && <div style={{ display: 'grid', gap: 8 }}><p className="es-lab" style={{ margin: 0 }}>Mes demandes</p>
+          {liste.filter((x) => x.moteur === 2).map((x) => (
+            <button key={x.id} type="button" className="es-dem" onClick={() => { setVoir(x.id); ouvrir('detail', x.id); }}>
+              <div className="es-dem-tete"><div><b>{x.objet}</b><span>{x.numero ? `${x.numero} · ` : ''}envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}</span></div></div>
+              <FriseMoteur etat={ETAT_MOTEUR(x.statut)} /></button>))}</div>}
+      </>}
       {!!liste?.length && liste.some((x) => ouvertSansCarte({ id: x.service_id }) && OUVERTE(x.statut)) && (
         <div style={{ display: 'grid', gap: 8 }}><p className="es-lab" style={{ margin: 0 }}>Mes demandes pour ma carte</p>
           {liste.filter((x) => ouvertSansCarte({ id: x.service_id }) && OUVERTE(x.statut)).map((x) => (
@@ -180,6 +210,11 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
     </div>
   );
 
+  // Moteur : « Faire une demande » et « Être rappelé » passent par le dépôt par pôle ; le décès, l'adhésion et une offre gardent leur chemin
+  const versDeuilV = () => { setDepart({ ...DEPART_DEUIL }); ouvrir('nouvelle', 'deces'); };
+  const voirMoteurV = (id: string) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); };
+  if (cat && vue === 'rappel') return <DepotParPole key="moteur-rappel" p={p} catalogue={cat} mode="rappel" ouvrirDeuil={versDeuilV} voirDemande={voirMoteurV} annuler={versListe} />;
+  if (cat && vue === 'nouvelle' && !depart.deces && !depart.offre && depart.service !== 'adhesion') return <DepotParPole key="moteur" p={p} catalogue={cat} ouvrirDeuil={versDeuilV} voirDemande={voirMoteurV} annuler={versListe} />;
   if (vue === 'rappel') return <RappelPourUneDemande ouvertes={(liste ?? []).filter((x) => OUVERTE(x.statut))}
     ouvrir={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }}>
     <EtreRappele p={p} services={services} fermer={versListe} fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />
@@ -189,6 +224,7 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
     fini={(id) => { charger(); setVoir(id); history.replaceState({ dk: 'demandes', fin: true }, '', `#demandes/${id}`); setVue('detail'); }} />;
 
   const d = liste?.find((x) => x.id === voir);
+  if (vue === 'detail' && d && d.moteur === 2) return <SuiviMoteur p={p} demande={d.id} retour={versListe} />;
   if (vue === 'detail' && d) return <DetailDemande p={p} d={d} services={services} actualiser={charger} aller={aller} retour={versListe} />;
 
   return (
@@ -198,7 +234,7 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
       <div className="es-actions" style={{ marginTop: 0 }}>
         <button type="button" className="btn o" onClick={() => ouvrir('rappel', 'rappel')}><Picto n="tel" style={{ width: 22, height: 22, stroke: 'currentColor', fill: 'none', strokeWidth: 1.9 }} />Être rappelé par la maison</button>
       </div>
-      <BoutonDeces ouvrir={() => { setDepart({ service: 'sante', motif: 'Deuil', deces: true }); ouvrir('nouvelle', 'deces'); }} />
+      <BoutonDeces ouvrir={() => { setDepart({ ...DEPART_DEUIL }); ouvrir('nouvelle', 'deces'); }} />
       <Urgence compact />
       {entreeAvocate}
       {liste === null ? <p className="muted">…</p> : liste.length ? (
@@ -208,7 +244,7 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
             return (
               <button key={x.id} className="es-dem" onClick={() => { setVoir(x.id); ouvrir('detail', x.id); }}>
                 <div className="es-dem-tete"><Picto n={pictoService(x.service_id)} /><div><b>{x.objet}</b><span>{x.numero ? `${x.numero} · ` : ''}{s?.nom ?? 'Demande'}{x.pour_prenom ? ` · pour ${x.pour_prenom}` : ''} · envoyée le {fmtDate(x.created_at, { day: 'numeric', month: 'long' })}{x.urgente ? ' · urgente' : ''}</span></div></div>
-                <Frise statut={x.statut} />
+                {x.moteur === 2 ? <FriseMoteur etat={ETAT_MOTEUR(x.statut)} /> : <Frise statut={x.statut} />}
               </button>);
           })}
         </div>
@@ -222,6 +258,8 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
   );
 }
 
+/** Moteur : l'état de la demande est dérivé de ses aides (§ 2.3) ; trois mots, comme sur chaque aide. */
+const ETAT_MOTEUR = (statut?: string): EtatAide => (statut === 'resolue' || statut === 'close' ? 'terminee' : statut === 'nouvelle' ? 'recue' : 'en_cours');
 /** Frise des statuts (mêmes mots que le back-office). Seule une demande résolue porte la coche finale ;
  *  une demande clôturée ou annulée l'affiche telle quelle, sans ✓. */
 function Frise({ statut, annulee, verticale }: { statut: string; annulee?: boolean; verticale?: boolean }) {

@@ -20,7 +20,7 @@ test('le HTML est affiché tel quel, jamais interprété', () => {
 test('gras et liens du catalogue, sans HTML', () => {
   const m = morceaux('Voir **le site** : [Fiche officielle](https://exemple.gouv.fr/a) ou https://exemple.gouv.fr/b.');
   assert.deepEqual(m.filter((x: any) => x.t === 'gras').map((x: any) => x.v), ['le site']);
-  const liens = m.filter((x: any) => x.t === 'lien');
+  const liens: any[] = m.filter((x: any) => x.t === 'lien');
   assert.equal(liens.length, 2);
   assert.equal(liens[0].v, 'Fiche officielle'); assert.equal(liens[0].href, 'https://exemple.gouv.fr/a');
   assert.equal(liens[1].href, 'https://exemple.gouv.fr/b'); // le point final ne fait pas partie du lien

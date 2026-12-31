@@ -82,9 +82,10 @@ export type LigneFiche = {
   attente_relecture?: string | null;
 };
 export type EtapeEquipe = EtapeFiche & { preuve?: string[] | null; action?: string | null; facultative?: boolean };
-export type FicheEquipe = FicheFamille & {
+export type VarianteEquipe = { id: string; titre?: string | null; etapes: EtapeEquipe[] };
+export type FicheEquipe = Omit<FicheFamille, 'variantes'> & {
   notes_equipe?: string[] | null;
-  variantes?: (VarianteFiche & { etapes: EtapeEquipe[] })[];
+  variantes?: VarianteEquipe[];
   premier_retour?: { cartes: CartePremierRetour[]; a_l_appel?: CartePremierRetour[] | null } | null;
   appel?: { dit?: string[] | null; verifie?: string[] | null; note?: string[] | null; jamais?: string[] | null; compte_rendu?: string | null } | null;
   dossier?: LigneFiche[];
