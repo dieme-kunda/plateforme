@@ -154,3 +154,5 @@
 .mt-pilules { display: flex; gap: 8px; flex-wrap: wrap; }
 .mt-pilules button { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--trait-fort); background: #fff; font: 600 16px var(--f-texte); color: var(--encre); cursor: pointer; }
 .mt-pilules button[aria-pressed=true] { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); }
+/* Le gras du catalogue reste dans la phrase (le titre d'une réponse prête est le seul en bloc) */
+.mt-coche .txt b, .mt-ligne .pq b, .mt-lecture b, .mt-bulle b { display: inline; }
