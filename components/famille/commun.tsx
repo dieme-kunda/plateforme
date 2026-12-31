@@ -904,4 +904,4 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
   );
 }
 
-export const TEXTE_PROCHES = 'Vous nous confiez des informations sur vos proches. Elles restent visibles de votre foyer et du gouvernement seulement. Prévenez-les, et demandez leur accord avant de les montrer à la famille.';
+export const TEXTE_PROCHES = 'Vous nous confiez des informations sur vos proches. Elles restent visibles de votre famille proche et de votre foyer seulement. Prévenez-les, et demandez leur accord avant de les montrer à la famille.';
