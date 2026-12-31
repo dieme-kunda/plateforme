@@ -167,7 +167,10 @@ export async function espaceMoteur(sb: SB, demande: Uuid): Promise<Rep<EspaceMot
 /** Moteur de la demande (1 : ancien affichage, 2 : nouveau). Sans la colonne en base : 1. */
 export async function moteurDe(sb: SB, demande: Uuid): Promise<1 | 2> {
   const { data, error } = await sb.from('demandes').select('moteur').eq('id', demande).maybeSingle();
-  return !error && (data as { moteur?: number } | null)?.moteur === 2 ? 2 : 1;
+  if (!error && data) return (data as { moteur?: number }).moteur === 2 ? 2 : 1;
+  // Pôle relais (v3) : il ne lit pas la demande, seulement son aide ; une aide du moteur suffit à choisir l'écran
+  const a = await sb.from('demande_aides').select('id').eq('demande_id', demande).limit(1);
+  return !a.error && (a.data ?? []).length ? 2 : 1;
 }
 
 /* ================================================================== Équipe */

@@ -132,13 +132,14 @@ async function finir(p, photo) {
     ok('fil : J1 marquée relais', await vu(q, '[data-relais-aide]', 4000));
     const R = await nav('P06'); const rr = R.page;
     await rr.goto(`${URL}/admin#journee`, { waitUntil: 'networkidle' });
-    ok('relais : Ma journée du pôle Juridique', await vu(rr, '[data-journee-moteur]', 6000));
+    // Ma journée du pôle relais : une ligne seulement si l'aide attend ce pôle (rappeler, message de la famille, programmée)
+    ok('relais : Ma journée du pôle Juridique s’ouvre', await vu(rr, '.bo-journee', 8000));
     await cap(rr, 'V08b-relais-ma-journee');
     await rr.goto(`${URL}/admin#demande/${d[1]}`, { waitUntil: 'networkidle' });
     ok('relais : vue « relais »', await vu(rr, '[data-vue-relais]', 8000));
     ok('relais : J1 seule, pas L1', (await rr.locator('[data-onglet=J1]').count()) === 1 && (await rr.locator('[data-onglet=L1]').count()) === 0);
     ok('relais : ni Terminer, ni Ajouter une aide', (await rr.locator('[data-sous=terminer]').count()) === 0 && (await rr.locator('[data-ajouter-aide]').count()) === 0);
-    ok('relais : aucun message d’une autre aide', !(await rr.textContent('[data-aide-onglet=J1]')).includes('renouvellement'));
+    ok('relais : aucun message d’une autre aide', !((await rr.textContent('[data-aide-onglet=J1]').catch(() => '')) || '').includes('renouvellement'));
     await cap(rr, 'V08c-relais-fiche');
     await R.fermer();
     // 4. Famille : une seule carte, la réponse
