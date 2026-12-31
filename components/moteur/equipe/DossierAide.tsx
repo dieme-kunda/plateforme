@@ -2,6 +2,8 @@
 // Le dossier d'une aide côté équipe : chaque ligne (M = coffre, S = donnée au service), son état, « Voir » et « Télécharger » pour
 // un papier reçu (lien de 60 secondes, noté au journal que la famille voit), « À refaire » avec la raison, et les papiers sans ligne
 // à ranger. Au niveau « équipe » (sans suivre), le nombre de papiers au coffre seulement, jamais leur nom (MD47).
+// Pôle relais (décision du président du 31/12) : les papiers de SON aide, après l'engagement de confidentialité (sinon le panneau
+// pour le signer, le même que le coffre) ; chaque ouverture passe par la même route (journal que la famille voit).
 import { useState } from 'react';
 import { chargerFenetre, fenetreImmediate, telechargerDepuis } from '@/components/emploi/commun';
 import { pieceARefaire, phraseErreur, rangerPiece } from '@/lib/moteur/api';
@@ -9,6 +11,8 @@ import type { Aide, EspaceMoteur, FicheEquipe, PieceMoteur } from '@/lib/moteur/
 import type { CtxMoteur } from './FicheMoteur';
 import { MentionRelecture } from './commun';
 import { nomAffiche } from '@/lib/moteur/pieces';
+import { accesPiecesAide, piecesDeLAide, PHRASE_ENGAGEMENT_RELAIS } from '@/lib/moteur/coffreRelais';
+import { Engagement } from '@/components/demandes/Coffre';
 
 const ETATS: Record<string, string> = { attendue: 'Demandé', recue: 'Reçu', a_refaire: 'À refaire', faite_famille: 'Fait par la famille', sans_objet: 'Pas utile' };
 const RAISONS: [string, string][] = [['illisible', 'Illisible'], ['coupee', 'Coupé'], ['trop_ancienne', 'Trop ancien'], ['pas_le_bon', 'Pas le bon papier']];
@@ -18,8 +22,10 @@ export default function DossierAide({ ctx, aide, fiche, e }: { ctx: CtxMoteur; a
   const [secours, setSecours] = useState<{ url: string; nom: string } | null>(null);
   const [refaire, setRefaire] = useState<string | null>(null);
   const lignes = e.dossier.filter((l) => l.aide_id === aide.id);
-  const pieces = e.pieces ?? [];
-  const aRanger = pieces.filter((x) => !x.ligne_id && !x.remplacee && (x.aide_id === aide.id || !x.aide_id));
+  const relais = e.niveau === 'relais';
+  const acces = accesPiecesAide(e);
+  const pieces = relais ? piecesDeLAide(e.pieces ?? [], aide.id) : e.pieces ?? [];
+  const aRanger = pieces.filter((x) => !x.ligne_id && !x.remplacee && (x.aide_id === aide.id || (!relais && !x.aide_id)));
   const lignesM = lignes.filter((l) => l.va === 'M' && l.demandee && l.etat !== 'recue');
   const ouvrir = async (x: PieceMoteur, telecharger = false) => {
     setErr(''); setSecours(null);
@@ -44,6 +50,11 @@ export default function DossierAide({ ctx, aide, fiche, e }: { ctx: CtxMoteur; a
   return (
     <div className="mt" data-dossier-equipe>
       {e.niveau === 'equipe' && (e.nb_pieces_coffre ?? 0) > 0 && <p className="mt-alerte">{e.nb_pieces_coffre} papier(s) au coffre. Seules la personne qui accompagne et la direction du pôle les ouvrent.</p>}
+      {acces === 'signer' && e.engagement && (
+        <div data-engagement-relais style={{ display: 'grid', gap: 8 }}>
+          <p className="mt-alerte" style={{ margin: 0 }}>{PHRASE_ENGAGEMENT_RELAIS}</p>
+          <Engagement e={e.engagement} signe={() => ctx.fait('Engagement signé : les papiers de cette aide s’ouvrent maintenant.')} />
+        </div>)}
       {!lignes.length && <p className="mt-sous">Aucun papier demandé pour l’instant. La liste part avec le compte rendu de l’appel.</p>}
       {lignes.map((l) => {
         const f = nomLigne(l.ligne_id);
@@ -56,7 +67,7 @@ export default function DossierAide({ ctx, aide, fiche, e }: { ctx: CtxMoteur; a
               <b>{l.nom}</b>
               <p className="pq">{l.va === 'S' ? 'Donné au service par la famille' : l.va === 'M' ? 'Au coffre' : 'Sans papier'} · {ETATS[l.etat] ?? l.etat}{l.demandee ? '' : ' · pas encore demandé'}{l.compte ? ' · compte dans la barre' : ''}</p>
               {(l.attente_relecture || f?.attente_relecture) && <MentionRelecture />}
-              {p && l.va === 'M' && (
+              {p && l.va === 'M' && acces === 'ouvrir' && (
                 <div className="ou">
                   <button type="button" className="btn o sm" onClick={() => ouvrir(p)}>Voir</button>
                   <button type="button" className="btn o sm" onClick={() => ouvrir(p, true)}>Télécharger</button>
@@ -67,13 +78,13 @@ export default function DossierAide({ ctx, aide, fiche, e }: { ctx: CtxMoteur; a
             </div>
           </div>);
       })}
-      {aRanger.length > 0 && <div><p className="mt-lab">Papiers à ranger</p>
+      {aRanger.length > 0 && acces === 'ouvrir' && <div><p className="mt-lab">Papiers à ranger</p>
         {aRanger.map((x) => (
           <div key={x.id} className="mt-ligne"><span className="st" aria-hidden="true" /><div><b>{nomAffiche(x)}</b>
             <div className="ou">
               <button type="button" className="btn o sm" onClick={() => ouvrir(x)}>Voir</button>
               <button type="button" className="btn o sm" onClick={() => ouvrir(x, true)}>Télécharger</button>
-              {lignesM.length > 0 && <select className="mt-champ" style={{ width: 'auto', minHeight: 40, padding: '0 10px' }} defaultValue="" aria-label="Ranger sur la ligne" onChange={(ev) => ev.target.value && ranger(x.id, ev.target.value)}>
+              {!relais && lignesM.length > 0 && <select className="mt-champ" style={{ width: 'auto', minHeight: 40, padding: '0 10px' }} defaultValue="" aria-label="Ranger sur la ligne" onChange={(ev) => ev.target.value && ranger(x.id, ev.target.value)}>
                 <option value="">Ranger sur…</option>{lignesM.map((l) => <option key={l.ligne_id} value={l.ligne_id}>{l.nom}</option>)}</select>}
             </div></div></div>))}</div>}
       {secours && <p className="mt-note">Le navigateur a bloqué la fenêtre : <a href={secours.url} target="_blank" rel="noopener noreferrer">ouvrir « {secours.nom} »</a>.</p>}

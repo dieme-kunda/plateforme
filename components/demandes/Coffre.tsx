@@ -26,7 +26,8 @@ function Journal({ lignes, famille }: { lignes: R[]; famille: boolean }) {
   );
 }
 
-function Engagement({ e, signe, ancre }: { e: R; signe: () => void; ancre?: string }) {
+/** Le panneau de l'engagement de confidentialité (exporté : la vue relais du moteur le montre aussi, même texte, même signature). */
+export function Engagement({ e, signe, ancre }: { e: R; signe: () => void; ancre?: string }) {
   const sb = createClient();
   const [lu, setLu] = useState(false); const [envoi, setEnvoi] = useState(false); const [err, setErr] = useState('');
   const signer = async () => {

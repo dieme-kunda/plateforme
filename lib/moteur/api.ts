@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fonctionManquante, messageBase } from '@/lib/parcours';
 import { cheminPiece, estIdentite, extension, NOM_IDENTITE, nomPiece } from './pieces';
+import { lignesAvecPiece } from './coffreRelais';
 import { etatMoteur } from './presence';
 import type {
   Avis, CatalogueDepot, EspaceMoteur, FicheEquipe, FicheFamille, Issue, LigneJournee, Niveau, Prochaine,
@@ -87,7 +88,11 @@ export async function normEspace(sb: SB, r: Brut): Promise<EspaceMoteur> {
     pieces = p.error ? [] : p.data ?? [];
   }
   return {
-    niveau, nuit: !!r.nuit, cartes_en_attente: r.cartes_en_attente ?? null, aides, dossier, cartes, differes, messages: messages ?? [], pieces: pieces ?? [], coffre: r.coffre?.acces ?? null,
+    niveau, nuit: !!r.nuit, cartes_en_attente: r.cartes_en_attente ?? null, aides,
+    // la base ne donne pas piece_id sur les lignes : on le prend de la pièce non remplacée de la ligne (« Voir » sur une ligne reçue)
+    dossier: lignesAvecPiece(dossier, pieces ?? []), cartes, differes, messages: messages ?? [], pieces: pieces ?? [], coffre: r.coffre?.acces ?? null,
+    // pôle relais pas encore engagé : l'engagement de confidentialité à signer (le même que le panneau « Coffre »)
+    engagement: r.coffre?.engagement ?? null,
     nb_pieces_coffre: r.nb_pieces_coffre ?? r.coffre?.nombre ?? null,
     demande: { ...d, moteur: 2, pole_affiche: d.pole_affiche ?? d.pole ?? null, accompagnante: acc, personne_prenom: d.personne_prenom ?? d.prenom ?? null, created_at: d.created_at ?? d.cree_le ?? '' },
   } as EspaceMoteur;
