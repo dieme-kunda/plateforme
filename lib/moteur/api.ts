@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fonctionManquante, messageBase } from '@/lib/parcours';
 import { cheminPiece, estIdentite, extension, NOM_IDENTITE, nomPiece } from './pieces';
+import { etatMoteur } from './presence';
 import type {
   Avis, CatalogueDepot, EspaceMoteur, FicheEquipe, FicheFamille, Issue, LigneJournee, Niveau, Prochaine,
   ResultatDepot, ResultatEnvoi, Uuid,
@@ -103,6 +104,13 @@ export async function catalogueDepot(sb: SB, frais = false): Promise<Rep<Catalog
   const v = normCatalogue(r.data);
   cacheCatalogue = { t: Date.now(), v };
   return { data: v, error: null };
+}
+/** Le catalogue, seulement si le moteur est COMPLET en base (M0 et M1) ; sinon false : l'écran garde l'ancien formulaire. */
+export async function moteurDisponible(sb: SB): Promise<CatalogueDepot | false> {
+  const c = await catalogueDepot(sb);
+  if (!c.data) return false;
+  const sonde = await rpc<Brut>(sb, 'espace_moteur', { p_demande: '00000000-0000-4000-8000-000000000000' });
+  return etatMoteur({ catalogue: c.data, erreurCatalogue: c.error, erreurSonde: sonde.error }) === 'complet' ? c.data : false;
 }
 const cacheFiches = new Map<string, { t: number; v: FicheFamille }>();
 export async function ficheFamille(sb: SB, cle: string): Promise<Rep<FicheFamille>> {

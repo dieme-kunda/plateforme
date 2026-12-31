@@ -96,7 +96,7 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
       <header style={{ display: 'grid', gap: 6 }}>
         <h1 className="mt-titre">{prenom}</h1>
         <p className="mt-sous">{e.demande.numero ?? numero}{e.demande.pole_affiche ? ` · pôle ${e.demande.pole_affiche}` : ''}{e.demande.accompagnante ? ` · accompagnée par ${e.demande.accompagnante.prenom}` : ' · personne ne la suit encore'}</p>
-        {personne.telephone && <p style={{ margin: 0 }}><a className="btn o sm" href={telHref(personne.telephone) ?? `tel:${personne.telephone.replace(/[^\d+]/g, '')}`}>Appeler {prenom} : {telLisible(personne.telephone)}</a></p>}
+        {personne.telephone && <p style={{ margin: 0 }}><a className="btn o sm" data-appeler href={telHref(personne.telephone) ?? `tel:${personne.telephone.replace(/[^\d+]/g, '')}`}>Appeler {prenom} : {telLisible(personne.telephone)}</a></p>}
         {e.demande.sante && <p className="mt-conf">Demande confidentielle : seules les personnes qui la suivent la lisent.</p>}
       </header>
       {relais && <p className="mt-alerte" data-vue-relais>Votre pôle est relais pour cette aide seulement. Le fil reste suivi par {e.demande.accompagnante?.prenom ?? 'son accompagnante'}, dans son pôle : la clôture et l’ajout d’une aide restent à l’accompagnante du fil.</p>}

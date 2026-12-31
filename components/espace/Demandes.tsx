@@ -42,7 +42,7 @@ import { REPONSES_RAPIDES } from '@/lib/bo/lexique';
 import type { ObjetJoint, QuiAgit } from '@/lib/bo/types';
 import { quiAgitDemande } from '@/lib/bo/api';
 // Moteur des demandes (moteur = 2) : dépôt par pôle et suivi par aide ; l'ancien moteur garde son affichage, sans mélange
-import { catalogueDepot } from '@/lib/moteur/api';
+import { moteurDisponible } from '@/lib/moteur/api';
 import type { CatalogueDepot, EtatAide } from '@/lib/moteur/types';
 import DepotParPole from '@/components/moteur/DepotParPole';
 import SuiviMoteur from '@/components/moteur/SuiviMoteur';
@@ -107,7 +107,8 @@ export function Demandes({ p, valide, aller, extra }: { p: R; valide: boolean; a
   const boutonCarte = useEtatCarte()?.bouton ?? 'Ma carte · 30 €';
   // Moteur des demandes : son catalogue en base (null : on cherche ; false : pas encore en base, l'ancien chemin reste)
   const [cat, setCat] = useState<CatalogueDepot | null | false>(null);
-  useEffect(() => { let fini = false; catalogueDepot(sb).then((r) => { if (!fini) setCat(r.data ?? false); }); return () => { fini = true; }; }, [sb]);
+  // L'écran du moteur seulement si le moteur est complet en base (jamais à moitié avec M0 seul)
+  useEffect(() => { let fini = false; moteurDisponible(sb).then((c) => { if (!fini) setCat(c); }); return () => { fini = true; }; }, [sb]);
   const charger = useCallback(() => {
     sb.from('services').select('*').order('ordre').then(({ data }) => { if (data?.length) setServices(data); });
     if (cat === null) return;

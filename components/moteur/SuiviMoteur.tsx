@@ -103,13 +103,14 @@ export default function SuiviMoteur({ p, demande, retour }: { p: R; demande: str
           {e.messages.length ? e.messages.map((m) => <Bulle key={m.id} m={m} moi={m.auteur_id ? m.auteur_id === p.id : m.genre === 'famille'} plusieurs={plusieurs} titreAide={titreDe(m.aide_id)} />)
             : <p className="mt-sous">Pas encore d’échange. La personne qui vous accompagne vous écrira ici.</p>}
         </div>
-        {ouverte && (
+        {/* C4 : on peut toujours écrire, même quand toutes les aides sont terminées (l'accompagnante est prévenue) */}
+        {(
           <form className="mt-ecrire" onSubmit={(ev) => { ev.preventDefault(); ecrire(); }}>
             <label className="sr" htmlFor="mt-ecrire">Votre message</label>
             <textarea id="mt-ecrire" className="mt-champ" value={texte} maxLength={4000} placeholder={acc ? `Écrire à ${acc}` : 'Écrire à la maison'} onChange={(ev) => { setTexte(ev.target.value); setErr(''); }} />
             <div className="mt-rangee">
               <button className="btn" disabled={envoi || !texte.trim()}>Envoyer</button>
-              <button type="button" className="btn o" aria-expanded={papier} onClick={() => setPapier((v) => !v)}>Envoyer un papier</button>
+              {ouverte && <button type="button" className="btn o" aria-expanded={papier} onClick={() => setPapier((v) => !v)}>Envoyer un papier</button>}
             </div>
           </form>)}
         {papier && <EnvoyerPapiers demande={e.demande.id} lignes={pourPiece} apres={(m) => { setPapier(false); apres(m); }} fermer={() => setPapier(false)} />}
