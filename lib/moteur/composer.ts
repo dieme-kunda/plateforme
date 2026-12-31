@@ -51,12 +51,20 @@ export function instantMots(instant: string | null | undefined, maintenant = new
   const j = aujourdhuiParis(new Date(instant));
   return `${dateMots(j, maintenant)} à ${heureMots(instant)}`;
 }
-/** Un samedi ou un dimanche passe au lundi (la base fait de même et garde le dernier mot, jours fériés compris). */
+/** Jours fériés en France (fixes, et Pâques calculé) : la base garde le dernier mot (table jours_feries). */
+function paques(a: number): Date { const f = Math.floor, g = a % 19, c = f(a / 100), h = (c - f(c / 4) - f((8 * c + 13) / 25) + 19 * g + 15) % 30,
+  i = h - f(h / 28) * (1 - f(29 / (h + 1)) * f((21 - g) / 11)), j = (a + f(a / 4) + i + 2 - c + f(c / 4)) % 7, l = i - j, m = 3 + f((l + 40) / 44), d = l + 28 - 31 * f(m / 4);
+  return new Date(Date.UTC(a, m - 1, d, 12)); }
+export function estFerie(j: string): boolean {
+  const md = j.slice(5, 10);
+  if (['01-01', '05-01', '05-08', '07-14', '08-15', '11-01', '11-11', '12-25'].includes(md)) return true;
+  const p = paques(Number(j.slice(0, 4)));
+  return [1, 39, 50].some((n) => { const x = new Date(p); x.setUTCDate(x.getUTCDate() + n); return iso(x) === j.slice(0, 10); });
+}
+/** Un samedi, un dimanche ou un jour férié passe au jour ouvré suivant (la base fait de même et garde le dernier mot). */
 export function jourOuvre(j: string): string {
   const d = dUTC(j);
-  const w = d.getUTCDay();
-  if (w === 6) d.setUTCDate(d.getUTCDate() + 2);
-  else if (w === 0) d.setUTCDate(d.getUTCDate() + 1);
+  for (let n = 0; n < 10 && (d.getUTCDay() === 0 || d.getUTCDay() === 6 || estFerie(iso(d))); n++) d.setUTCDate(d.getUTCDate() + 1);
   return iso(d);
 }
 export function datePassee(j: string, maintenant = new Date()): boolean { return j.slice(0, 10) < aujourdhuiParis(maintenant); }

@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
-import { ajouterAide, annulerDiffere, catalogueDepot, espaceMoteur, ficheEquipe, phraseErreur, reglerUrgence } from '@/lib/moteur/api';
+import { ajouterAide, annulerDiffere, catalogueDepot, espaceMoteur, ficheEquipe, personneDemande, phraseErreur, reglerUrgence } from '@/lib/moteur/api';
+import { telHref, telLisible } from '@/lib/telephone';
 import { aidesActives, aidesHistorique } from '@/lib/moteur/affichage';
 import { heureMots, instantMots } from '@/lib/moteur/composer';
 import type { Aide, EspaceMoteur, FicheEquipe, Niveau } from '@/lib/moteur/types';
@@ -46,6 +47,8 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
   const [sous, setSous] = useState<Sous | null>(null);
   const [info, setInfo] = useState('');
   const [modifier, setModifier] = useState<string | null>(null);
+  const [personne, setPersonne] = useState<{ prenom: string | null; telephone: string | null }>({ prenom: null, telephone: null });
+  useEffect(() => { personneDemande(sb, demande).then(setPersonne); }, [sb, demande]);
 
   const charger = useCallback(async () => {
     const r = await espaceMoteur(sb, demande);
@@ -63,7 +66,7 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
   const actives = aidesActives(e.aides);
   const historique = aidesHistorique(e.aides);
   const choisie = actives.find((a) => a.id === onglet) ?? (onglet === 'historique' ? null : actives[0] ?? null);
-  const prenom = e.demande.personne_prenom || 'la personne';
+  const prenom = e.demande.personne_prenom || personne.prenom || 'la personne';
   const monPrenom = String(moi?.prenom ?? '').trim();
   const fiche = choisie ? fiches[choisie.fiche_cle] : null;
   const differe = choisie ? e.differes?.find((d) => d.aide_id === choisie.id) : undefined;
@@ -91,6 +94,7 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
       <header style={{ display: 'grid', gap: 6 }}>
         <h1 className="mt-titre">{prenom}</h1>
         <p className="mt-sous">{e.demande.numero ?? numero}{e.demande.pole_affiche ? ` · pôle ${e.demande.pole_affiche}` : ''}{e.demande.accompagnante ? ` · accompagnée par ${e.demande.accompagnante.prenom}` : ' · personne ne la suit encore'}</p>
+        {personne.telephone && <p style={{ margin: 0 }}><a className="btn o sm" href={telHref(personne.telephone) ?? `tel:${personne.telephone.replace(/[^\d+]/g, '')}`}>Appeler {prenom} : {telLisible(personne.telephone)}</a></p>}
         {e.demande.sante && <p className="mt-conf">Demande confidentielle : seules les personnes qui la suivent la lisent.</p>}
       </header>
       {info && <p className="mt-ok" role="status">{info}</p>}

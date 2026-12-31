@@ -169,6 +169,12 @@ export async function moteurDe(sb: SB, demande: Uuid): Promise<1 | 2> {
 }
 
 /* ================================================================== Équipe */
+/** Le prénom et le téléphone de la personne (espace_moteur ne les donne pas encore) : fiche_demande et contact_demande, en lecture. */
+export async function personneDemande(sb: SB, demande: Uuid): Promise<{ prenom: string | null; telephone: string | null }> {
+  const [f, c] = await Promise.all([rpc<Brut>(sb, 'fiche_demande', { p_demande: demande }), rpc<Brut>(sb, 'contact_demande', { p_demande: demande })]);
+  const prenom = (f.data?.personne?.prenom as string | undefined)?.trim() || (c.data?.nom as string | undefined)?.trim().split(/\s+/)[0] || null;
+  return { prenom, telephone: (c.data?.telephone as string | undefined) ?? null };
+}
 export async function maJourneeMoteur(sb: SB): Promise<Rep<LigneJournee[]>> {
   const r = await rpcListe<Brut>(sb, 'ma_journee_moteur');
   return { data: r.data ? r.data.map((x) => ({ ...x, aide_titre: x.aide_titre ?? x.titre, niveau_urgence: x.niveau_urgence ?? x.urgence ?? null, quoi: x.quoi === 'programme' ? 'programmee' : x.quoi }) as LigneJournee) : null, error: r.error };

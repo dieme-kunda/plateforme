@@ -77,6 +77,9 @@ test('dates : un dimanche passe au lundi ; une date passée est refusée (MD14)'
   assert.equal(jourOuvre('2027-01-10'), '2027-01-11'); // dimanche → lundi
   assert.equal(jourOuvre('2027-01-09'), '2027-01-11'); // samedi → lundi
   assert.equal(jourOuvre('2027-01-12'), '2027-01-12');
+  assert.equal(jourOuvre('2027-01-01'), '2027-01-04'); // 1er janvier (vendredi) → lundi
+  assert.equal(jourOuvre('2027-03-29'), '2027-03-30'); // lundi de Pâques 2027
+  assert.equal(jourOuvre('2027-05-06'), '2027-05-07'); // Ascension 2027
   assert.equal(datePassee('2027-01-02', new Date('2027-01-03T10:00:00+01:00')), true);
   assert.equal(datePassee('2027-01-03', new Date('2027-01-03T10:00:00+01:00')), false);
 });

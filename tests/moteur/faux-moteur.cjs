@@ -153,7 +153,7 @@ function espace(m, id, cote) {
   return {
     niveau: cote === 'equipe' ? 'suivi' : 'famille',
     demande: { id: d.id, numero: d.numero, statut: d.statut, sante: d.sante, pole: d.pole_affiche, accompagnante: d.accompagnante ? d.accompagnante.prenom : null,
-      prenom: d.personne_prenom, created_at: d.created_at, ouverte_par_presidence_le: null },
+      created_at: d.created_at, ouverte_par_presidence_le: null },
     aides: m.aides.filter((a) => a.demande_id === id).map((a) => {
       const df = cote === 'equipe' ? m.differes.find((x) => x.aide_id === a.id) : null;
       let de = 0;
@@ -262,6 +262,8 @@ async function installer(ctx, m, { cote = 'famille', equipe = { id: '00000000-00
     franchir_etape: () => ({ ok: true }), piece_a_refaire: (a) => { const l = m.dossier.find((y) => y.aide_id === a.p_aide && y.ligne_id === a.p_ligne); l.etat = 'a_refaire'; l.raison = a.p_raison; return { ok: true }; },
     ranger_piece: () => ({ ok: true }), changer_variante: () => ({ ok: true }),
     demande_par_numero: (a) => { const d = m.demandes.find((x) => x.numero === a.p_numero); return d ? d.id : undefined; },
+    fiche_demande: (a) => { const d = m.demandes.find((x) => x.id === a.p_demande); return d ? { personne: { prenom: d.personne_prenom } } : undefined; },
+    contact_demande: (a) => { const d = m.demandes.find((x) => x.id === a.p_demande); return d ? { nom: `${d.personne_prenom} Diémé`, telephone: '06 12 34 56 78' } : undefined; },
     marquer_demande_lue: (a) => (m.demandes.some((x) => x.id === a.p_demande) ? null : undefined),
   };
   await ctx.route(/\/rest\/v1\/rpc\/([a-z_]+)/, async (route) => {
