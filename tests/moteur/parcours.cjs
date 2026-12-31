@@ -57,7 +57,7 @@ async function repondre(page, choix = {}) {
 }
 /** Coche la première réponse prête et remplit ses champs à compléter. */
 async function cocherPremierBloc(q) {
-  await q.locator('[data-bloc]').first().locator('input[type=checkbox]').first().check();
+  await q.locator('[data-bloc]').first().locator('input[type=checkbox]').first().check({ timeout: 8000 });
   const lignes = q.locator('[data-composer] [data-lignes-manque] input[type=checkbox]');
   if (await lignes.count()) await lignes.first().check();
   for (const inp of await q.locator('[data-composer] [data-bloc] label.champ input:not([type=checkbox])').all()) await inp.fill('lundi 11 janvier');

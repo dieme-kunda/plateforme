@@ -102,9 +102,15 @@ const URL_TEXTE = /https?:\/\/[^\s<>"')\]]+[^\s<>"')\].,;:!?…»]/g;
 export function liensDe(texte: string | null | undefined): string[] {
   return [...String(texte ?? '').matchAll(URL_TEXTE)].map((m) => m[0]);
 }
+/** Un lien de fiche : une adresse, ou un objet {url | lien | href, verifie_le} (format des fiches, V15). */
+export function adresseLien(x: unknown): string | null {
+  if (typeof x === 'string') return x;
+  if (x && typeof x === 'object') { const o = x as Record<string, unknown>; const u = o.url ?? o.lien ?? o.href; return typeof u === 'string' ? u : null; }
+  return null;
+}
 const normLien = (u: string) => u.trim().replace(/^http:/i, 'https:').replace(/\/+$/, '').replace(/^(https:\/\/[^/]+)/i, (h) => h.toLowerCase());
 /** Les liens du texte qui ne viennent pas des actions de la fiche : l'écran affiche un avertissement (on peut envoyer quand même). */
-export function liensHorsFiche(texte: string | null | undefined, liensFiche: string[]): string[] {
-  const connus = new Set(liensFiche.map(normLien));
+export function liensHorsFiche(texte: string | null | undefined, liensFiche: unknown[]): string[] {
+  const connus = new Set(liensFiche.map(adresseLien).filter((u): u is string => !!u).map(normLien));
   return liensDe(texte).filter((u) => !connus.has(normLien(u)));
 }

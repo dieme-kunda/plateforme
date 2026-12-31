@@ -72,6 +72,8 @@ test('lien tapé à la main hors des actions de la fiche : avertissement (m4)', 
   assert.deepEqual(liensHorsFiche('Voir https://officiel.gouv.fr/a et https://inconnu.example/x.', fiche), ['https://inconnu.example/x']);
   assert.deepEqual(liensHorsFiche('Rien ici', fiche), []);
   assert.deepEqual(liensDe('a https://x.fr/y, b'), ['https://x.fr/y']);
+  // liens de fiche en objets {url, verifie_le} (format des fiches) : pas de plantage
+  assert.deepEqual(liensHorsFiche('Voir https://officiel.gouv.fr/a', [{ url: 'https://officiel.gouv.fr/a', verifie_le: '2026-12-30' }, 42, null]), []);
 });
 test('dates : un dimanche passe au lundi ; une date passée est refusée (MD14)', () => {
   assert.equal(jourOuvre('2027-01-10'), '2027-01-11'); // dimanche → lundi

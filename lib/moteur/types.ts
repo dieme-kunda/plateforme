@@ -71,7 +71,7 @@ export type FicheFamille = {
 export type CartePremierRetour = { id: string; texte: string; sert?: string | null; saisie?: string | null; choix?: string[] | null; attente_relecture?: string | null };
 export type DetailAction = { rubrique?: string | null; texte: string };
 export type ActionFiche = {
-  id: string; titre: string; precision_md?: string | null; details?: DetailAction[]; liens?: string[]; lien?: string | null;
+  id: string; titre: string; precision_md?: string | null; details?: DetailAction[]; liens?: (string | { url?: string; lien?: string; href?: string; verifie_le?: string })[]; lien?: string | null;
   verifie_le?: string | null; qui?: string | null; attente_relecture?: string | null; relecture_motif?: string | null;
   procuration?: { utilise_md?: string | null; attente_relecture?: string | null; en_attendant?: string | null } | null;
 };
