@@ -99,7 +99,7 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
         {personne.telephone && <p style={{ margin: 0 }}><a className="btn o sm" href={telHref(personne.telephone) ?? `tel:${personne.telephone.replace(/[^\d+]/g, '')}`}>Appeler {prenom} : {telLisible(personne.telephone)}</a></p>}
         {e.demande.sante && <p className="mt-conf">Demande confidentielle : seules les personnes qui la suivent la lisent.</p>}
       </header>
-      {relais && <p className="mt-alerte" data-vue-relais>Votre pôle est relais pour cette aide seulement. Le fil reste suivi par {e.demande.accompagnante?.prenom ?? 'son accompagnante'}{e.demande.pole_affiche ? ` (pôle ${e.demande.pole_affiche})` : ''}  : la clôture et l’ajout d’une aide restent à l’accompagnante du fil.</p>}
+      {relais && <p className="mt-alerte" data-vue-relais>Votre pôle est relais pour cette aide seulement. Le fil reste suivi par {e.demande.accompagnante?.prenom ?? 'son accompagnante'}, dans son pôle : la clôture et l’ajout d’une aide restent à l’accompagnante du fil.</p>}
       {(e.demande.canal_prefere || e.demande.creneau_prefere) && <p className="mt-sous" style={{ margin: 0 }}>Pour la joindre : {[e.demande.canal_prefere === 'message' ? 'par message' : e.demande.canal_prefere === 'appel' ? 'par téléphone' : e.demande.canal_prefere, e.demande.creneau_prefere].filter(Boolean).join(', ')}</p>}
       {info && <p className="mt-ok" role="status">{info}</p>}
       <div className="mt-onglets" role="tablist" aria-label="Les aides de cette demande">
