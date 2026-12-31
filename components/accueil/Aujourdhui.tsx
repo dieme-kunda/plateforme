@@ -3,8 +3,9 @@
 //  1. La chose importante, puis « Aussi pour vous » (3 lignes) ; 2. Dans la famille ; 3. Vos prochaines dates ; 4. Les nouvelles de la maison
 //  (seulement ce qui n'est pas déjà plus haut) ; 5. Accès rapides. Le téléphone d'urgence en bas, sur une ligne.
 // Tout vient du fil (lib/fil) : un contenu n'apparaît qu'une fois sur la page (repartirAujourdhui). Les 9 services, le carrousel et la carte
-// « activer les notifications » ont quitté l'accueil : les services sont dans Demandes (tuile « Demander de l'aide »), les notifications et
-// l'installation sont une ligne « Aussi pour vous » tant que ce n'est pas fait.
+// « activer les notifications » ont quitté l'accueil : les services sont dans Demandes (onglet de la barre du bas), les notifications et
+// l'installation sont une ligne « Aussi pour vous » tant que ce n'est pas fait. Accès rapides (31/12) : lib/accueil/acces.ts, aucune tuile
+// ne répète la barre du bas (« Demander de l'aide » → « Les talents de la famille »).
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { activerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';
@@ -17,6 +18,7 @@ import type { QuiAgit } from '@/lib/bo/types';
 import { type Aller, auj, lireMesDemandes, Picto, type R, URGENCE, URGENCE_TEL } from '@/components/espace/base';
 import { usePolesCouleurs, nomCourt } from '@/components/activites/commun';
 import Arrivees from '@/components/espace/Arrivees';
+import { TUILES_ACCES } from '@/lib/accueil/acces';
 import { toast } from '@/components/Toast';
 import { estMineurDate, phraseDemande, type Rattachement } from '@/components/famille/commun';
 import { BoutonFeliciter, PileAvatars, Vignette, geste, heure, jourCourt, jourMois, jourSemaine, listeMots, ouvrirLien, useFil, useLarge } from './commun';
@@ -374,10 +376,10 @@ function AccesRapides({ aller }: { aller: Aller }) {
     <section className="ac-bloc" aria-labelledby="ac-t-rapide">
       <div className="ac-bloc-tete"><h2 id="ac-t-rapide">Accès rapides</h2></div>
       <div className="ac-tuiles">
-        <button type="button" className="ac-tuile" onClick={() => aller('demandes')}><Picto n="demandes" /><b>Demander de l’aide</b><small>Papiers, emploi, santé, deuil</small></button>
-        <button type="button" className="ac-tuile" onClick={() => aller('repertoire')}><Picto n="groupe" /><b>Le répertoire</b><small>Retrouver un membre, lui écrire</small></button>
-        <button type="button" className="ac-tuile" onClick={() => aller('joola')}><Picto n="hautparleur" /><span className="mot" lang="dyo">{mot}</span><small>Le mot du jour en joola</small></button>
-        <button type="button" className="ac-tuile" onClick={() => aller('organigramme')}><Picto n="case" /><b>Qui fait quoi</b><small>Le bureau, les pôles, les bénévoles</small></button>
+        {TUILES_ACCES.map((t) => (
+          <button key={t.vers} type="button" className="ac-tuile" onClick={() => aller(t.vers)}><Picto n={t.picto} />
+            {t.motDuJour ? <span className="mot" lang="dyo">{mot}</span> : <b>{t.titre}</b>}<small>{t.phrase}</small></button>
+        ))}
       </div>
     </section>
   );

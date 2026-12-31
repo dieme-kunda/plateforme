@@ -43,13 +43,15 @@ const MOTIFS = Object.entries(MARQUEURS).flatMap(([d, ms]) => ms.map((m) => ({ d
 /** Chaînes d'un fichier source : littéraux '…', "…", `…` et textes JSX (entre > et <). Les commentaires et les noms ne comptent pas. */
 export function chaines(src) {
   const sans = src.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+  // (31/12, lot Talents) un chemin de module n'est pas du contenu : import … from '…', export … from '…', import '…', import('…'), require('…')
+  const sansModules = sans.replace(/(\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)(['"])[^'"\n]*\2/g, '$1$2$2');
   const out = [];
   const rx = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`/g;
   let m;
-  while ((m = rx.exec(sans))) out.push(m[0].slice(1, -1));
+  while ((m = rx.exec(sansModules))) out.push(m[0].slice(1, -1));
   // texte JSX : >texte< sans accolade ni balise
   const jsx = /(?<=[>}])([^<>{}`'"]*[\p{L}][^<>{}`'"]*)(?=[<{])/gu;
-  while ((m = jsx.exec(sans))) { const t = m[1].trim(); if (t && !/^[\s;,).:=&|?!]+$/.test(t) && !/[=;]\s*$/.test(t) && /\s/.test(t)) out.push(t); }
+  while ((m = jsx.exec(sansModules))) { const t = m[1].trim(); if (t && !/^[\s;,).:=&|?!]+$/.test(t) && !/[=;]\s*$/.test(t) && /\s/.test(t)) out.push(t); }
   return out;
 }
 /** Un littéral qui est une simple clé (snake_case, sans espace ni majuscule) n'est pas du contenu : 'recue', 'en_cours'. */
