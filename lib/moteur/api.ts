@@ -146,7 +146,9 @@ export async function deposerPieceLigne(sb: SB, demande: Uuid, aide: Uuid | null
   let chemin: string;
   try { chemin = cheminPiece(demande, id, ext); } catch { return 'Le papier n’a pas pu partir. Réessayez.'; }
   const nom = nomPiece({ ligne, nomLigne: o.nomLigne, nature: o.nature, ext, defaut: o.libelle ?? undefined });
-  const up = await sb.storage.from('pieces').upload(chemin, f, { contentType: f.type || undefined, upsert: false });
+  // Le corps envoyé est un Blob sans nom : le nom du fichier d'origine ne part pas non plus dans l'envoi (multipart)
+  const corps = new Blob([f], { type: f.type || 'application/octet-stream' });
+  const up = await sb.storage.from('pieces').upload(chemin, corps, { contentType: f.type || undefined, upsert: false });
   if (up.error) return 'Le papier n’a pas pu partir. Vérifiez la connexion, puis réessayez.';
   const { error } = await sb.from('demande_pieces').insert({
     demande_id: demande, aide_id: aide, ligne_id: ligne, nature: 'autre', chemin, nom_fichier: nom, type_mime: f.type || null, taille: f.size,

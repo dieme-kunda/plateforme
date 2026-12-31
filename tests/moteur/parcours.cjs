@@ -228,7 +228,7 @@ async function parcoursJ1Nuit(largeur) {
   ok(`J1 ${largeur} · envoyée, niveau rouge`, (await vu(p, '[data-ecran=envoyee][data-niveau=rouge]')));
   const promesse = await p.textContent('[data-promesse]');
   ok(`J1 ${largeur} · de nuit : « demain matin dès 8 h »`, promesse.includes('demain matin dès 8 h'), promesse);
-  ok(`J1 ${largeur} · numéros utiles tout de suite`, await vu(p, '[data-ecran=envoyee] .mt-numeros a'));
+  ok(`J1 ${largeur} · numéros d'urgence tout de suite`, await vu(p, '[data-ecran=envoyee] .mt-numeros a, [data-ecran=envoyee] .es-urgence a'));
   ok(`J1 ${largeur} · choix daté envoyé en {choix, date}`, Object.values(m.appels.find((x) => x.fn === 'deposer_aide').a.p_reponses).some((v) => v && v.choix === 'Oui, le {date}' && v.date === '2027-01-20'));
   await cap(p, 'J1-02-envoyee-rouge-nuit', largeur);
   await p.click('text=Voir ma demande');
@@ -250,7 +250,7 @@ async function parcoursL5SansCarte(largeur) {
   ok(`L5 ${largeur} · tuile sans carte ouverte`, (await p.getAttribute('[data-tuile=pas-de-toit]', 'aria-disabled')) === null);
   ok(`L5 ${largeur} · tuile avec carte fermée`, (await p.getAttribute('[data-tuile=logement-trouver]', 'aria-disabled')) === 'true');
   await cap(p, 'L5-02-tuiles', largeur);
-  await p.click('[data-tuile=logement-trouver]'); await p.waitForTimeout(300);
+  await p.click('[data-tuile=logement-trouver]', { force: true }); await p.waitForTimeout(300);
   ok(`L5 ${largeur} · la tuile fermée ne s'ouvre pas`, await vu(p, '[data-ecran=tuiles]', 1000));
   await p.click('[data-tuile=pas-de-toit]');
   await repondre(p, {});

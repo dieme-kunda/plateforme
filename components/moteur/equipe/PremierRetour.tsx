@@ -71,7 +71,7 @@ export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; ai
       </>
       <div className="mt-rangee">
         <button type="button" className="btn" disabled={envoi} onClick={envoyer}>Envoyer à {ctx.prenom}</button>
-        <button type="button" className="btn o" onClick={bienRecu}>Seulement « Bien reçu »</button>
+        {ctx.e.niveau !== 'relais' && <button type="button" className="btn o" onClick={bienRecu}>Seulement « Bien reçu »</button>}
       </div>
       {err && <p className="mt-erreur" role="alert">{err}</p>}
     </div>

@@ -123,6 +123,24 @@ async function finir(p, photo) {
       ok('à 8 h : message et effets ensemble (L1 « En cours »)', (await p.textContent('[data-aide=L1] .mt-frise li.la')).includes('En cours'));
       await cap(p, 'V11-famille-a-8h');
     } else ok('de jour : réponse L1 envoyée', !err, err);
+    // 3 bis. Relais (v3) : J1 est une aide du pôle Juridique dans un fil Solidarité ; l'équipe Juridique (P06) ne voit que J1
+    const pole = sql(`select coalesce(pole_id,'') from demande_aides where demande_id = '${d[0]}' and fiche_cle = 'J1'`);
+    const tache = sql(`select count(*) from accompagnement where aide_id = (select id from demande_aides where demande_id = '${d[0]}' and fiche_cle = 'J1') and type = 'relais'`);
+    ok('relais : tâche ouverte pour le pôle de J1', tache !== '0', `pôle ${pole}, tâches ${tache}`);
+    await q.goto(`${URL}/admin#demande/${d[1]}`, { waitUntil: 'networkidle' }); await vu(q, '[data-onglet=J1]');
+    await q.click('[data-onglet=J1]');
+    ok('fil : J1 marquée relais', await vu(q, '[data-relais-aide]', 4000));
+    const R = await nav('P06'); const rr = R.page;
+    await rr.goto(`${URL}/admin#journee`, { waitUntil: 'networkidle' });
+    ok('relais : Ma journée du pôle Juridique', await vu(rr, '[data-journee-moteur]', 6000));
+    await cap(rr, 'V08b-relais-ma-journee');
+    await rr.goto(`${URL}/admin#demande/${d[1]}`, { waitUntil: 'networkidle' });
+    ok('relais : vue « relais »', await vu(rr, '[data-vue-relais]', 8000));
+    ok('relais : J1 seule, pas L1', (await rr.locator('[data-onglet=J1]').count()) === 1 && (await rr.locator('[data-onglet=L1]').count()) === 0);
+    ok('relais : ni Terminer, ni Ajouter une aide', (await rr.locator('[data-sous=terminer]').count()) === 0 && (await rr.locator('[data-ajouter-aide]').count()) === 0);
+    ok('relais : aucun message d’une autre aide', !(await rr.textContent('[data-aide-onglet=J1]')).includes('renouvellement'));
+    await cap(rr, 'V08c-relais-fiche');
+    await R.fermer();
     // 4. Famille : une seule carte, la réponse
     await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide]');
     ok('une seule carte à boutons visible', (await p.locator('[data-carte]').count()) <= 1);

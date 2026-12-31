@@ -80,6 +80,8 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
     }),
     fait: (m) => { setInfo(m); montrer(m); setModifier(null); charger(); },
   };
+  // v3 : vue « relais » (le pôle d'une aide d'un autre pôle) : cette aide seule ; ni Terminer, ni Ajouter une aide, ni « Bien reçu »
+  const relais = e.niveau === 'relais';
   const sousActif: Sous = sous ?? (choisie?.etat === 'recue' && !differe ? 'premier' : 'repondre');
 
   const annuler = async (aide: string) => {
@@ -97,11 +99,13 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
         {personne.telephone && <p style={{ margin: 0 }}><a className="btn o sm" href={telHref(personne.telephone) ?? `tel:${personne.telephone.replace(/[^\d+]/g, '')}`}>Appeler {prenom} : {telLisible(personne.telephone)}</a></p>}
         {e.demande.sante && <p className="mt-conf">Demande confidentielle : seules les personnes qui la suivent la lisent.</p>}
       </header>
+      {relais && <p className="mt-alerte" data-vue-relais>Votre pôle est relais pour cette aide seulement. Le fil reste suivi par {e.demande.accompagnante?.prenom ?? 'son accompagnante'}{e.demande.pole_affiche ? ` (pôle ${e.demande.pole_affiche})` : ''}  : la clôture et l’ajout d’une aide restent à l’accompagnante du fil.</p>}
+      {(e.demande.canal_prefere || e.demande.creneau_prefere) && <p className="mt-sous" style={{ margin: 0 }}>Pour la joindre : {[e.demande.canal_prefere === 'message' ? 'par message' : e.demande.canal_prefere === 'appel' ? 'par téléphone' : e.demande.canal_prefere, e.demande.creneau_prefere].filter(Boolean).join(', ')}</p>}
       {info && <p className="mt-ok" role="status">{info}</p>}
       <div className="mt-onglets" role="tablist" aria-label="Les aides de cette demande">
         {actives.map((a) => (
           <button key={a.id} type="button" role="tab" aria-selected={choisie?.id === a.id} data-onglet={a.fiche_cle} onClick={() => { setOnglet(a.id); setSous(null); }}>
-            {a.niveau_urgence === 'rouge' && <span className="pastille-u" aria-label="Urgent" />}{a.titre}</button>))}
+            {a.niveau_urgence === 'rouge' && <span className="pastille-u" aria-label="Urgent" />}{a.titre}{a.relais && typeof a.relais === 'object' ? ` · relais ${a.relais.pole ?? ''}`.trimEnd() : ''}</button>))}
         {historique.length > 0 && <button type="button" role="tab" aria-selected={onglet === 'historique'} onClick={() => setOnglet('historique')}>Terminées ({historique.length})</button>}
       </div>
 
@@ -112,6 +116,7 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
         <div className="mt" data-aide-onglet={choisie.fiche_cle} data-aide-id={choisie.id}>
           <section className="mt-section" aria-label="Où en est l’aide">
             <h3>{choisie.titre}</h3>
+            {choisie.relais && typeof choisie.relais === 'object' && <p className="mt-note" data-relais-aide>Relais : pôle {choisie.relais.pole ?? '…'}, {choisie.relais.statut === 'accepte' ? `accepté${choisie.relais.par ? ` par ${choisie.relais.par}` : ''}` : 'envoyé, pas encore accepté'}.</p>}
             {choisie.niveau_urgence === 'rouge' && !choisie.premiere_reponse_le && <p className="mt-rouge">Urgent : appeler {choisie.objectif_reponse_le ? `avant ${instantMots(choisie.objectif_reponse_le)}` : 'au plus vite'}.</p>}
             <Frise etat={choisie.etat} />
             <BarreAide aide={choisie} mesure={false} />
@@ -130,7 +135,7 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
             </div>)}
           {!fiche ? <p className="mt-sous">La fiche de cette aide se charge…</p> : <>
             <div className="mt-onglets" role="tablist" aria-label="Que faire">
-              {SOUS.filter(([k]) => k !== 'premier' || choisie.etat === 'recue').map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={sousActif === k} data-sous={k} onClick={() => setSous(k)}>{l}</button>)}
+              {SOUS.filter(([k]) => (k !== 'premier' || choisie.etat === 'recue') && !(relais && k === 'terminer')).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={sousActif === k} data-sous={k} onClick={() => setSous(k)}>{l}</button>)}
             </div>
             <section className="mt-section" data-sous-actif={sousActif}>
               <h3>{SOUS.find(([k]) => k === sousActif)?.[1]}</h3>
@@ -139,9 +144,9 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
               {sousActif === 'dossier' && <DossierAide ctx={ctx} aide={choisie} fiche={fiche} e={e} />}
               {sousActif === 'repondre' && <ComposerBlocs key={`${choisie.id}-${modifier ?? ''}`} ctx={ctx} aide={choisie} fiche={fiche} depart={modifier} />}
               {sousActif === 'route' && <FicheDeRoute aide={choisie} fiche={fiche} />}
-              {sousActif === 'terminer' && <FeuilleTerminer ctx={ctx} aide={choisie} fiche={fiche} />}
+              {sousActif === 'terminer' && !relais && <FeuilleTerminer ctx={ctx} aide={choisie} fiche={fiche} />}
             </section>
-            <AjouterAide ctx={ctx} aide={choisie} fiche={fiche} />
+            {!relais && <AjouterAide ctx={ctx} aide={choisie} fiche={fiche} />}
           </>}
           <section className="mt-section" aria-label="Le fil">
             <h3>Le fil avec {prenom}</h3>

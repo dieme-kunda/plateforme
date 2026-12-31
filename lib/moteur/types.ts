@@ -10,7 +10,7 @@ export type Issue = 'reglee' | 'confiee' | 'plus_besoin' | 'pas_abouti' | 'suite
 export type Qui = 'vous' | 'nous';
 export type Tour = 'vous' | 'nous' | 'organisme' | 'fini';
 export type Avis = 'oui' | 'un_peu' | 'pas_vraiment';
-export type NiveauLecture = 'famille' | 'suivi' | 'equipe' | 'supervision' | 'resume' | 'aucun';
+export type NiveauLecture = 'famille' | 'suivi' | 'equipe' | 'relais' | 'presidence_sante' | 'supervision' | 'resume' | 'aucun';
 
 /* ------------------------------------------------------------------ Catalogue de dépôt : catalogue_depot() */
 export type ChoixTri = {
@@ -115,6 +115,8 @@ export type Aide = {
   prochaine_action?: string | null; prochaine_qui?: Qui | null; prochaine_le?: string | null; attente_de?: string | null;
   terminee_le?: string | null; phrase_fin?: string | null; avis?: Avis | null; suite_de?: Uuid | null; ajoutee_le: string;
   sante?: boolean;
+  /** v3 : aide relayée à un autre pôle. Vue du fil : {pole, statut, par} ; vue du pôle relais : true. */
+  relais?: boolean | { pole?: string | null; statut?: 'envoye' | 'accepte' | string | null; par?: string | null } | null;
 };
 export type EtatLigne = 'attendue' | 'recue' | 'a_refaire' | 'faite_famille' | 'notee' | 'sans_objet';
 export type LigneDossier = {
@@ -148,6 +150,7 @@ export type EspaceMoteur = {
     id: Uuid; numero?: string | null; statut: string; sante: boolean; moteur: 2;
     pole_id?: string | null; pole_affiche?: string | null; niveau_urgence?: Niveau | null; objectif_reponse_le?: string | null;
     accompagnante?: { id: Uuid; prenom: string } | null; personne_prenom?: string | null; auteur_id?: Uuid | null; created_at: string;
+    canal_prefere?: string | null; creneau_prefere?: string | null;
   };
   aides: Aide[];
   dossier: LigneDossier[];
@@ -163,6 +166,7 @@ export type EspaceMoteur = {
 
 /* ------------------------------------------------------------------ Ma journée : ma_journee_moteur() */
 export type LigneJournee = {
+  relais?: boolean;
   url?: string | null; en_retard?: boolean;
   demande_id: Uuid; numero?: string | null; aide_id: Uuid; prenom: string; aide_titre: string;
   quoi: 'premier_retour' | 'rappeler' | 'repondre' | 'piece_recue' | 'rien_n_a_bouge' | 'programmee' | string;
