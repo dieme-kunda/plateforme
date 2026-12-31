@@ -378,7 +378,7 @@ async function parcoursNuitMD49(largeur) {
   ok(`Nuit ${largeur} · Ma journée : « programmée », plus « à répondre »`, await vu(q, '[data-ligne-journee=programmee]') && (await q.locator('[data-ligne-journee=repondre]').count()) === 0);
   await cap(q, 'NUIT-02-ma-journee', largeur);
   const avant = m.messages.length;
-  await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide]');
+  await p.goto(`${URL}/espace#demandes/${m.demandes[0].id}`, { waitUntil: 'networkidle' }); await vu(p, '[data-aide]');
   ok(`Nuit ${largeur} · famille avant 8 h : rien de nouveau`, (await p.locator('.mt-bulle.maison').count()) === 0 && m.messages.length === avant);
   ok(`Nuit ${largeur} · famille avant 8 h : toujours « Reçue »`, (await p.textContent('[data-aide=L1] .mt-frise li.la')).includes('Reçue'));
   await cap(p, 'NUIT-03-famille-avant-8h', largeur);
@@ -408,7 +408,7 @@ async function parcoursJ1J2(largeur) {
   await q.fill('[data-jour-appel]', '2027-01-04'); await q.fill('input[placeholder="18 h"]', '10 h');
   if (await q.locator('[data-premier-message]').count()) await q.fill('[data-premier-message]', 'J’ai bien reçu votre courrier. Je vous appelle lundi à 10 h.');
   await q.click('[data-premier-retour] .btn:not(.o)'); await q.waitForTimeout(600);
-  await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide=J1]');
+  await p.goto(`${URL}/espace#demandes/${m.demandes[0].id}`, { waitUntil: 'networkidle' }); await vu(p, '[data-aide=J1]');
   const avantPct = Number(await p.getAttribute('[data-aide=J1] [data-pct]', 'data-pct'));
   await cap(p, 'J1J2-02-famille-avant', largeur);
   await q.reload({ waitUntil: 'networkidle' }); await vu(q, '[data-onglet=J1]');
