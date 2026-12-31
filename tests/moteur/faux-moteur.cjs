@@ -12,9 +12,10 @@ const uid = () => require('crypto').randomUUID();
 // --- Les fiches : vraies fiches du catalogue ; J2 et MIN_SANTE inventées pour le test (absentes du dossier à ce jour) ---
 function fiches() {
   const f = {};
-  for (const c of ['L1', 'L2', 'L4', 'L5', 'J1', 'K1', 'C1', 'MIN']) { try { f[c] = lire(c); } catch (e) { /* fiche absente : la tuile ne sert pas */ } }
-  f.MIN_SANTE = { ...f.MIN, cle: 'MIN_SANTE', sante: true, sans_carte: false, depot: { ...f.MIN.depot, accord: { texte: '[TEST] Texte de la carte d’accord santé, lu depuis le catalogue.', bouton: '[TEST] Je suis d’accord' } } };
-  f.J2 = { cle: 'J2', titre: '[TEST] Suite de la procédure', pole: 'juridique', barre: true, sans_carte: true, depot: { questions: [] },
+  for (const c of ['L1', 'L2', 'L4', 'L5', 'J1', 'J2', 'K1', 'C1', 'MIN', 'MIN_SANTE']) { try { f[c] = lire(c); } catch (e) { /* fiche absente : la tuile ne sert pas */ } }
+  if (f.MIN_SANTE) { f.MIN_SANTE = { ...f.MIN_SANTE, depot: { ...f.MIN_SANTE.depot, accord: f.MIN_SANTE.accord_sante } }; }
+  else f.MIN_SANTE = { ...f.MIN, cle: 'MIN_SANTE', sante: true, sans_carte: false, depot: { ...f.MIN.depot, accord: { texte: '[TEST] Texte de la carte d’accord santé, lu depuis le catalogue.', bouton: '[TEST] Je suis d’accord' } } };
+  if (!f.J2) f.J2 = { cle: 'J2', titre: '[TEST] Suite de la procédure', pole: 'juridique', barre: true, sans_carte: true, depot: { questions: [] },
     variantes: [{ id: 'standard', etapes: [
       { id: 'recue', nom: 'Reçue', palier: 10, preuve: ['depot'] }, { id: 'echange', nom: 'Premier échange', palier: 20, preuve: ['message'] },
       { id: 'plan', nom: 'Plan d’action', palier: 50, preuve: ['compte_rendu'] }, { id: 'demarche', nom: 'Démarche faite', palier: 80, preuve: ['piece'] },
@@ -22,15 +23,15 @@ function fiches() {
     blocs: [{ id: 'x1', famille: 'info', titre: '[TEST] Point', texte: '[TEST] Nous suivons maintenant la suite.' }, { id: 'x9', famille: 'prochaine', titre: 'Prochaine étape', texte: 'Prochaine étape : {prochaine.action}. C’est à {prochaine.qui}. Avant le {prochaine.le}.' }],
     dossier: [], actions: [], cloture: { message: '[TEST] Fin.' } };
   // Passage J1 → J2 avec une étape d'entrée (§ 2.9) : ajouté si la fiche J1 ne le porte pas encore
-  if (f.J1) {
+  if (f.J1 && !(f.J1.passage_main || []).some((p) => p.vers && p.vers.fiche === 'J2' && p.vers.entree)) {
     f.J1.passage_main = [...(f.J1.passage_main || []).filter((p) => !(p.vers && p.vers.fiche === 'J2')), { situation: '[TEST] Expulsion locative : on passe à la suite de la procédure', vers: { fiche: 'J2', entree: 'plan' } }];
     // Un bloc en attente de relecture (comme dans la fiche réelle), pour vérifier le grisage
   }
   return f;
 }
 
-// --- Les tuiles (aides.yaml § 1.3, réduit pour les parcours) ---
-const TUILES = [
+// --- Les tuiles : le vrai aides.yaml du catalogue s'il existe ; sinon une liste réduite (§ 1.3) ---
+const TUILES_REDUITES = [
   { id: 'solidarite', affiche: 'Solidarité', tuiles: [
     { id: 'logement-trouver', titre: 'Trouver un logement (social ou privé)', tri: { question: 'C’est pour :', choix: [
       { texte: 'Demander un logement social (HLM), ou renouveler ma demande', fiche: 'L1' }, { texte: 'Chercher un logement chez un propriétaire privé', fiche: 'L2' }, { texte: 'Je ne sais pas', fiche: 'L1', a_preciser: true }] } },
@@ -47,6 +48,7 @@ const TUILES = [
     { id: 'impots', titre: 'Impôts', fiche: 'MIN', titre_min: 'Impôts' },
     { id: 'papiers', titre: 'Carte d’identité, passeport : où s’adresser', orientation: 'PA0' } ] },
 ];
+const TUILES = (() => { try { return yaml.load(fs.readFileSync(path.join(CAT, 'aides.yaml'), 'utf8')).poles; } catch (e) { return TUILES_REDUITES; } })();
 const POLE_DE = { L1: 'Solidarité', L2: 'Solidarité', L5: 'Solidarité', L4: 'Solidarité', J1: 'Juridique & droits', J2: 'Juridique & droits', K1: 'Juridique & droits', C1: 'Juridique & droits', MIN: null, MIN_SANTE: 'Solidarité' };
 
 function monde({ carte = true, heure = 14, auteur, prenom = 'Khady' } = {}) {
@@ -167,14 +169,14 @@ function espace(m, id, cote) {
   };
 }
 function catalogue(m) {
-  const pa0 = (() => { try { const f = lire('PA0'); return { titre: f.titre, carte: f.carte, boutons: f.boutons }; } catch (e) { return null; } })();
+  const pa0 = (() => { try { const f = (() => { try { return lire('orientation/PA0'); } catch (e) { return lire('PA0'); } })(); return { titre: f.titre, carte: f.carte, boutons: f.boutons }; } catch (e) { return null; } })();
   return { version: 1, carte_valide: m.carte,
     poles: TUILES.map((p) => ({ id: p.id, affiche: p.affiche, tuiles: p.tuiles.map((t) => ({ id: t.id, titre: t.titre, service: null, sante: !!t.sante, sans_carte: !!t.sans_carte, ouverte: m.carte || !!t.sans_carte,
       circuit: t.circuit || null, orientation: t.orientation || null, orientation_carte: t.orientation ? pa0 : null, fiche: t.fiche || null, titre_min: t.titre_min || null, question_urgente: !!t.question_urgente,
       tri: t.tri ? { question: t.tri.question, choix: t.tri.choix.map((c, i) => ({ index: i, texte: c.texte, fiche: c.fiche, ouverte: m.carte || !!(m.fiches[c.fiche] && m.fiches[c.fiche].sans_carte) })) } : null })) })) };
 }
 function ficheFamille(m, cle) {
-  if (cle === 'PA0') { const f = lire('PA0'); return { cle: 'PA0', version: 1, type: 'orientation', titre: f.titre, depot: { questions: [] }, carte: f.carte, boutons: f.boutons }; }
+  if (cle === 'PA0') { const f = (() => { try { return lire('orientation/PA0'); } catch (e) { return lire('PA0'); } })(); return { cle: 'PA0', version: 1, type: 'orientation', titre: f.titre, depot: { questions: [] }, carte: f.carte, boutons: f.boutons }; }
   const f = m.fiches[cle];
   if (!f) return null;
   const { accord, ...depot } = f.depot || {};

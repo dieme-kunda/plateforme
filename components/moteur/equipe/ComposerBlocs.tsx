@@ -97,6 +97,7 @@ export default function ComposerBlocs({ ctx, aide, fiche, depart }: { ctx: CtxMo
           : <textarea className="mt-champ" rows={12} value={retouche} onChange={(e) => setRetouche(e.target.value)} aria-label="Retoucher le message" />}
         <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => setRetouche(retouche == null ? composition.texte : null)}>{retouche == null ? 'Retoucher le texte' : 'Revenir au texte composé'}</button>
         {horsFiche.length > 0 && <p className="mt-alerte" data-lien-hors-fiche>Ce lien ne vient pas de la fiche : {horsFiche.join(', ')}. Vérifiez qu’il est officiel avant d’envoyer.</p>}
+        {texte.includes('…') && <p className="mt-alerte" data-points-suspension>Le texte contient « … » : vérifiez qu’il ne reste rien à compléter.</p>}
         {composition.manquants.length > 0 && retouche == null && <p className="mt-note">À compléter : {composition.manquants.map(libelle).join(', ')}.</p>}
         <button type="button" className="btn" disabled={envoi} onClick={envoyer}>Envoyer à {ctx.prenom}</button>
         {err && <p className="mt-erreur" role="alert">{err}</p>}

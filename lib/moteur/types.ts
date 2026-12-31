@@ -45,7 +45,7 @@ export type CatalogueDepot = {
 
 /* ------------------------------------------------------------------ Fiche, partie A (famille) : fiche_famille(p_cle) */
 export type Condition = { question: string; valeurs: string[] };
-export type QuestionDepot = { id: string; texte: string; choix?: string[] | null; saisie?: 'texte' | null; si?: Condition | null; facultative?: boolean };
+export type QuestionDepot = { id: string; texte: string; choix?: string[] | null; saisie?: 'texte' | string | null; si?: Condition | null; facultative?: boolean; plusieurs?: boolean };
 export type EtapeFiche = { id: string; nom: string; palier?: number | null; tranche?: string | null; message?: string | null };
 export type VarianteFiche = { id: string; titre?: string | null; etapes: EtapeFiche[] };
 export type FicheFamille = {

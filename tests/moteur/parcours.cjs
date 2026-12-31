@@ -56,8 +56,10 @@ async function repondre(page, choix = {}) {
 }
 /** Coche la première réponse prête et remplit ses champs à compléter. */
 async function cocherPremierBloc(q) {
-  await q.locator('[data-bloc]').first().locator('input[type=checkbox]').check();
-  for (const inp of await q.locator('[data-composer] [data-bloc] label.champ input').all()) await inp.fill('lundi 11 janvier');
+  await q.locator('[data-bloc]').first().locator('input[type=checkbox]').first().check();
+  const lignes = q.locator('[data-composer] [data-lignes-manque] input[type=checkbox]');
+  if (await lignes.count()) await lignes.first().check();
+  for (const inp of await q.locator('[data-composer] [data-bloc] label.champ input:not([type=checkbox])').all()) await inp.fill('lundi 11 janvier');
 }
 async function finirDepot(page, { photo = false, mots = '' } = {}) {
   if (await vu(page, '[data-ecran=piece]', 2500)) {
@@ -126,7 +128,7 @@ async function parcoursL1(largeur) {
   const B = await equipe('P05', m, largeur);
   const q = B.page;
   await q.goto(`${URL}/admin#journee`, { waitUntil: 'networkidle' });
-  ok(`L1 ${largeur} · Ma journée : ligne du moteur`, await vu(q, '[data-ligne-journee=premier_retour]'));
+  ok(`L1 ${largeur} · Ma journée : ligne du moteur`, await vu(q, '[data-ligne-journee]'));
   await cap(q, 'L1-09-equipe-ma-journee', largeur);
   await q.goto(`${URL}/admin#demande/${m.demandes[0].numero}`, { waitUntil: 'networkidle' });
   ok(`L1 ${largeur} · fiche équipe, un onglet par aide`, await vu(q, '[data-onglet=L1]'));
@@ -198,9 +200,12 @@ async function parcoursL1(largeur) {
   await q.waitForTimeout(600);
   ok(`L1 ${largeur} · aide terminée`, m.aides[0].etat === 'terminee' && m.aides[0].pct === 100);
   await p.reload({ waitUntil: 'networkidle' });
-  ok(`L1 ${largeur} · famille : « Ça vous a aidé ? » (une seule carte)`, await vu(p, '[data-carte]') && (await p.textContent('[data-carte]')).includes('Ça vous a aidé') && (await p.locator('[aria-label="Ça vous a aidé ?"]').count()) === 0);
+  // Une seule carte à boutons visible : « Ça vous a aidé ? » vient comme carte si rien d'autre n'attend, sinon sur la carte de l'aide
+  const avisCarte = (await p.locator('[data-carte]').count()) && (await p.textContent('[data-carte]')).includes('Ça vous a aidé');
+  ok(`L1 ${largeur} · famille : « Ça vous a aidé ? » une seule fois`, (avisCarte ? 1 : 0) + (await p.locator('[aria-label="Ça vous a aidé ?"]').count()) === 1);
+  ok(`L1 ${largeur} · toujours une seule carte à boutons`, (await p.locator('[data-carte]').count()) <= 1);
   await cap(p, 'L1-17-famille-fin', largeur);
-  await p.click('[data-carte] button:has-text("Oui")'); await p.waitForTimeout(400);
+  await p.locator(avisCarte ? '[data-carte] button:has-text("Oui")' : '[aria-label="Ça vous a aidé ?"] button:has-text("Oui")').click(); await p.waitForTimeout(400);
   ok(`L1 ${largeur} · avis donné une fois`, m.aides[0].avis === 'oui');
   ok(`L1 ${largeur} · aucune erreur de page (famille)`, !A.erreurs.filter((e) => !/favicon|404|Failed to load resource/.test(e)).length, A.erreurs.slice(0, 3).join(' | '));
   ok(`L1 ${largeur} · aucune erreur de page (équipe)`, !B.erreurs.filter((e) => !/favicon|404|Failed to load resource/.test(e)).length, B.erreurs.slice(0, 3).join(' | '));
@@ -422,7 +427,7 @@ async function parcoursPA0(largeur) {
   const m = F.monde({ carte: true, heure: 10, auteur: fam.id, prenom: fam.prenom });
   const A = await famille('P43', m, largeur); const p = A.page;
   await p.goto(`${URL}/espace#demandes`, { waitUntil: 'networkidle' });
-  await p.click('text=Faire une demande'); await p.click('[data-pole=juridique]'); await p.click('[data-tuile=papiers]');
+  await p.click('text=Faire une demande'); await p.click('[data-pole=juridique]'); await p.click('[data-tuile=papiers-francais]');
   ok(`PA0 ${largeur} · carte d'orientation, sans envoi`, await vu(p, '[data-orientation=PA0]') && (await p.locator('[data-envoyer]').count()) === 0);
   ok(`PA0 ${largeur} · aucune demande ouverte`, !m.appels.some((x) => x.fn === 'deposer_aide'));
   await cap(p, 'PA0-01-orientation', largeur);

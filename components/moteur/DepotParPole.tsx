@@ -34,7 +34,8 @@ function polesAffiches(c: CatalogueDepot): PoleDepot[] {
   }
   return out;
 }
-const estRappel = (t: Tuile) => /(^|[:-])etre-rappele$/.test(t.id) || t.circuit === 'rappel';
+/** La tuile « Être rappelé » d'un pôle (aides.yaml : solidarite-rappel…) ; circuit « rappel » accepté aussi. */
+const estRappel = (t: Tuile) => /(^|[:-])(etre-)?rappel(e)?$/.test(t.id) || t.circuit === 'rappel';
 
 export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeuil, voirDemande, annuler }: {
   p: R; catalogue: CatalogueDepot; mode?: 'demande' | 'rappel'; ouvrirDeuil: () => void; voirDemande: (id: string) => void; annuler: () => void;
@@ -64,6 +65,9 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
   // Un choix qui porte une date (« Oui, le {date} ») : on demande la date, puis la réponse se lit en toutes lettres
   const [aDater, setADater] = useState<{ q: QuestionDepot; c: string } | null>(null);
   const [date, setDate] = useState('');
+  // Question à plusieurs réponses (plusieurs: true) : on coche, puis « Continuer »
+  const [multi, setMulti] = useState<string[]>([]);
+  useEffect(() => { setMulti([]); }, [iq, ecran]);
 
   useEffect(() => { document.body.classList.add('dk-formulaire'); return () => document.body.classList.remove('dk-formulaire'); }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); setErr(''); requestAnimationFrame(() => document.querySelector<HTMLElement>('.mt-depot h2')?.focus()); }, [ecran, iq]);
@@ -235,6 +239,15 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
               <button type="button" className="btn o" onClick={() => setADater(null)}>Retour aux choix</button>
             </div>
           </div>
+        ) : choixQ.length > 0 && q.plusieurs ? (
+          <>
+            <p className="mt-sous">Vous pouvez en choisir plusieurs.</p>
+            <div className="mt-choix">{choixQ.map((c) => {
+              const seul = /^je ne sais (pas|plus)/i.test(c);
+              return <button key={c} type="button" aria-pressed={multi.includes(c)} onClick={() => setMulti((x) => (x.includes(c) ? x.filter((y) => y !== c) : seul ? [c] : [...x.filter((y) => !/^je ne sais (pas|plus)/i.test(y)), c]))}><span className="rd" aria-hidden="true" />{c}</button>;
+            })}</div>
+            <div className="mt-pied"><button type="button" className="btn" disabled={!multi.length} onClick={() => repondre(q, multi)}>Continuer</button></div>
+          </>
         ) : choixQ.length > 0 ? (
           <div className="mt-choix">{choixQ.map((c) => <button key={c} type="button" aria-pressed={texteDe(q.id) === c} onClick={() => (c.includes('{date}') ? setADater({ q, c }) : repondre(q, c))}><span className="rd" aria-hidden="true" />{c.replace('{date}', '…')}</button>)}</div>
         ) : (
