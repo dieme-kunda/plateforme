@@ -120,7 +120,8 @@ export type LigneDossier = {
 export type Carte = {
   id: Uuid; aide_id?: Uuid | null; genre: 'question' | 'confirmation' | 'rdv' | 'avis'; ref?: string | null;
   texte: string; choix: string[]; ordre?: number; visible: boolean; reponse?: string | null; repondue_le?: string | null; creee_le: string;
-  saisie?: 'texte' | null;
+  /** 'piece' : la carte demande un papier (il part au coffre, puis la carte est répondue). */
+  saisie?: 'texte' | 'piece' | null;
 };
 export type MessageMoteur = {
   id: Uuid; auteur_id?: Uuid | null; auteur_nom?: string | null; contenu: string; created_at: string;

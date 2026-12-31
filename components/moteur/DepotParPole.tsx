@@ -9,6 +9,7 @@ import { deposerAide, deposerPieceLigne, ficheFamille, phraseErreur } from '@/li
 import { questionVisible } from '@/lib/moteur/affichage';
 import type { CatalogueDepot, ChoixTri, FicheFamille, PoleDepot, QuestionDepot, ResultatDepot, Tuile } from '@/lib/moteur/types';
 import { telLisible, paysProbable } from '@/lib/telephone';
+import { aujourdhuiParis, dateMots } from '@/lib/moteur/composer';
 import { useEnregistreur } from '@/components/espace/Vocal';
 import NumerosUrgence from './NumerosUrgence';
 import CarteAccordSante from './CarteAccordSante';
@@ -57,6 +58,9 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
   const [err, setErr] = useState('');
   const [fin, setFin] = useState<(ResultatDepot & { avert?: string }) | null>(null);
   const [charge, setCharge] = useState(false);
+  // Un choix qui porte une date (« Oui, le {date} ») : on demande la date, puis la réponse se lit en toutes lettres
+  const [aDater, setADater] = useState<{ q: QuestionDepot; c: string } | null>(null);
+  const [date, setDate] = useState('');
 
   useEffect(() => { document.body.classList.add('dk-formulaire'); return () => document.body.classList.remove('dk-formulaire'); }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); setErr(''); requestAnimationFrame(() => document.querySelector<HTMLElement>('.mt-depot h2')?.focus()); }, [ecran, iq]);
@@ -217,8 +221,17 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
         <Retour />
         <p className="mt-pas">{titreAide} · question {iq + 1} sur {questions.length}</p>
         <h2 className="mt-titre" tabIndex={-1}>{q.texte}</h2>
-        {choixQ.length > 0 ? (
-          <div className="mt-choix">{choixQ.map((c) => <button key={c} type="button" aria-pressed={reponses[q.id] === c} onClick={() => repondre(q, c)}><span className="rd" aria-hidden="true" />{c}</button>)}</div>
+        {aDater?.q.id === q.id ? (
+          <div className="mt-carte">
+            <label className="mt-lab" htmlFor="mt-date">La date</label>
+            <input id="mt-date" className="mt-champ" type="date" value={date} max={aujourdhuiParis(new Date(Date.now() + 3 * 365 * 86400e3))} onChange={(e) => setDate(e.target.value)} />
+            <div className="mt-rangee">
+              <button type="button" className="btn" disabled={!date} onClick={() => { const c = aDater.c; setADater(null); repondre(q, c.replace('{date}', dateMots(date))); setDate(''); }}>Continuer</button>
+              <button type="button" className="btn o" onClick={() => setADater(null)}>Retour aux choix</button>
+            </div>
+          </div>
+        ) : choixQ.length > 0 ? (
+          <div className="mt-choix">{choixQ.map((c) => <button key={c} type="button" aria-pressed={reponses[q.id] === c} onClick={() => (c.includes('{date}') ? setADater({ q, c }) : repondre(q, c))}><span className="rd" aria-hidden="true" />{c.replace('{date}', '…')}</button>)}</div>
         ) : (
           <>
             <textarea className="mt-champ" rows={3} maxLength={500} value={reponses[q.id] ?? ''} aria-label={q.texte} onChange={(e) => setReponses((r) => ({ ...r, [q.id]: e.target.value }))} />

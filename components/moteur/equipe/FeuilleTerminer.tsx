@@ -15,7 +15,9 @@ export default function FeuilleTerminer({ ctx, aide, fiche }: { ctx: CtxMoteur; 
   const gabarit = fiche.cloture?.message ?? '';
   const aPhrase = /\{phrase\}/.test(gabarit);
   const [message, setMessage] = useState<string | null>(null);
-  const r = remplir(gabarit, { ...ctx.valeurs(aide), phrase });
+  const [champs, setChamps] = useState<Record<string, string>>({});
+  const r = remplir(gabarit, { ...ctx.valeurs(aide), ...champs, phrase });
+  const aCompleter = remplir(gabarit, { ...ctx.valeurs(aide), phrase: 'x' }).manquants;
   const texte = message ?? r.texte;
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
@@ -24,7 +26,7 @@ export default function FeuilleTerminer({ ctx, aide, fiche }: { ctx: CtxMoteur; 
     if (!issue) { setErr('Choisissez comment l’aide se termine.'); return; }
     if (aPhrase && !phrase.trim() && message == null) { setErr('Écrivez la phrase de fin, en quelques mots.'); return; }
     if (!texte.trim()) { setErr('Le message de fin est vide.'); return; }
-    if (message == null && r.manquants.filter((m) => m !== 'phrase').length) { setErr(`Il reste à compléter : ${r.manquants.join(', ')}.`); return; }
+    if (message == null && r.manquants.filter((m) => m !== 'phrase').length) { setErr(`Il reste à compléter : ${r.manquants.map((m) => m.replace(/^\?/, '')).join(', ')}.`); return; }
     setEnvoi(true);
     const x = await cloturerAide(ctx.sb, aide.id, issue, texte.trim());
     setEnvoi(false);
@@ -36,6 +38,8 @@ export default function FeuilleTerminer({ ctx, aide, fiche }: { ctx: CtxMoteur; 
       {fiche.cloture?.criteres_md && <p className="mt-note">Quand terminer : {fiche.cloture.criteres_md}</p>}
       <div className="mt-pilules" role="group" aria-label="Comment l’aide se termine">{ISSUES.map(([k, l]) => <button key={k} type="button" aria-pressed={issue === k} onClick={() => setIssue(k)}>{l}</button>)}</div>
       {aPhrase && message == null && <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>En quelques mots, ce qui est fait<input className="mt-champ" maxLength={200} value={phrase} onChange={(e) => setPhrase(e.target.value)} /></label>}
+      {message == null && aCompleter.map((c) => (
+        <label key={c} className="mt-lab" style={{ display: 'grid', gap: 4 }}>{c.replace(/^\?/, '').replace(/[._]/g, ' ')}<input className="mt-champ" maxLength={80} value={champs[c] ?? ''} data-champ-fin={c} onChange={(e) => setChamps((x) => ({ ...x, [c]: e.target.value }))} /></label>))}
       <p className="mt-lab">Le message de fin, tel que {ctx.prenom} le lira</p>
       <textarea className="mt-champ" rows={6} maxLength={300} value={texte} onChange={(e) => setMessage(e.target.value)} aria-label="Message de fin" />
       <button type="button" className="btn" disabled={envoi} onClick={terminer}>Terminer cette aide</button>

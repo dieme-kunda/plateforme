@@ -88,7 +88,8 @@ export function blocsPrets(f: Pick<FicheEquipe, 'blocs'>): { cochables: BlocFich
   const blocs = f.blocs ?? [];
   const prochaine = blocs.find((b) => b.famille === 'prochaine' && !enRelecture(b)) ?? null;
   return {
-    cochables: blocs.filter((b) => b.famille !== 'prochaine' && b.famille !== 'fin' && !enRelecture(b) && !!b.texte),
+    // le premier contact part par « Premier retour », la fin par « Terminer »
+    cochables: blocs.filter((b) => !['prochaine', 'fin', 'premier_contact'].includes(b.famille) && !enRelecture(b) && !!b.texte),
     grises: blocs.filter((b) => enRelecture(b)),
     prochaine,
   };
