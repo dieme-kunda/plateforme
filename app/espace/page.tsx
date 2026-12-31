@@ -42,6 +42,8 @@ const Actualites = dynamic(() => import('@/components/espace/Actualites').then((
 const Organigramme = dynamic(() => import('@/components/organigramme/Organigramme').then((m) => m.Organigramme), { loading: charge });
 const EspaceDeuil = dynamic(() => import('@/components/deuil/EspaceDeuil'), { loading: charge });
 const Coutumes = dynamic(() => import('@/components/deuil/Coutumes'), { loading: charge });
+// coups_de_main (30/12) : « Les talents de la famille », chargé à l'ouverture comme les autres onglets (perf)
+const Talents = dynamic(() => import('@/components/talents/Talents'), { loading: charge });
 
 /* ================================================================ Page */
 export default function Espace() {
@@ -270,6 +272,7 @@ export default function Espace() {
             {onglet === 'aide' && <Aide aller={aller} installEvt={installEvt} />}
             {onglet === 'deuil' && <EspaceDeuil id={extra.deuil} aller={aller} />}
             {onglet === 'coutumes' && <Coutumes />}
+            {onglet === 'talents' && <Talents p={p} />}
           </div>
         </div>
       </main>

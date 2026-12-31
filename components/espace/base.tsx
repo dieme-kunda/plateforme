@@ -2,6 +2,7 @@
  * Aucun composant d'écran ici : tout module de components/espace/ peut l'importer sans créer de cycle. */
 import { createClient } from '@/lib/supabase/client';
 import { REGLAGES_DEFAUT } from '@/lib/donnees';
+import { TALENTS } from '@/lib/talents';
 
 export type R = Record<string, any>;
 
@@ -126,6 +127,8 @@ const I: Record<string, string> = {
   // Lot L5 : coutumes (le vase de culture) et avis de deuil (la feuille)
   coutumes: '<path d="M6 4h12l-2.5 7h-7z"/><path d="M8.5 11l1 9h5l1-9M6 4c2 1.2 10 1.2 12 0M9.5 15h5"/>',
   deuil: '<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19 13 11"/>',
+  // coups_de_main : les talents de la famille (une main tendue)
+  talents: '<path d="M7.5 12V6.8a1.4 1.4 0 0 1 2.8 0V11M10.3 10.5V5.4a1.4 1.4 0 0 1 2.8 0v5.1M13.1 10.5V6.4a1.4 1.4 0 0 1 2.8 0v5.6M15.9 11.2a1.4 1.4 0 0 1 2.8 0v3.3a6.5 6.5 0 0 1-6.5 6.5h-.6a6 6 0 0 1-5.1-2.9l-2.3-3.8a1.4 1.4 0 0 1 2.3-1.6l1 1.3"/>',
   // Lot L12 : organigramme (étages reliés)
   organigramme: '<rect x="8.5" y="3" width="7" height="5" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="16" width="7" height="5" rx="1.5"/><path d="M12 8v4M6.5 16v-4h11v4"/>',
 };
@@ -142,6 +145,7 @@ export const RUB: { k: string; l: string; court?: string; d: string }[] = [
   { k: 'famille', l: 'Mon foyer', court: 'Famille', d: 'Mon foyer, mes racines, mon fromager' },
   { k: 'oncles', l: 'Côté mère', d: 'La famille de ma mère' },
   { k: 'repertoire', l: 'Répertoire', d: 'Les membres de la famille : leur fiche, leur famille, leur écrire' },
+  { k: 'talents', l: TALENTS.titre, court: TALENTS.menu, d: TALENTS.description },
   { k: 'suivi', l: 'Suivi de mes proches', court: 'Suivi', d: 'Rapports sur mes parents, présence de mes enfants' },
   { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte, prête à présenter' },
   { k: 'paiements', l: 'Mes paiements', court: 'Paiements', d: 'Cotisation, reçus, ce qui reste à régler' },
@@ -167,6 +171,8 @@ export const GROUPES: { k: string; l: string; court: string; d: string; sous: st
   { k: 'accueil', l: 'Accueil', court: 'Accueil', d: 'Aujourd’hui, les nouvelles de la maison, l’agenda', sous: ['accueil', 'actualites', 'agenda', 'accompagner'] },
   { k: 'famille', l: 'Ma famille', court: 'Famille', d: 'Mon foyer, mon fromager, côté mère, le suivi de mes proches', sous: ['famille', 'oncles', 'suivi'] },
   { k: 'repertoire', l: 'Répertoire', court: 'Répertoire', d: 'Retrouver un membre : sa fiche, sa famille, lui écrire', sous: ['repertoire'] },
+  // coups_de_main (30/12) : rubrique à part, hors répertoire ; le nom vient de lib/talents.ts
+  { k: 'talents', l: TALENTS.menu, court: TALENTS.menu, d: TALENTS.description, sous: ['talents'] },
   { k: 'carte', l: 'Ma carte', court: 'Carte', d: 'Ma carte et mes paiements', sous: ['carte', 'paiements'] },
   { k: 'demandes', l: 'Demandes', court: 'Demandes', d: 'Demander de l’aide, fonds d’avenir, bons plans', sous: ['demandes', 'projet', 'ressources', 'accompagne'] },
   { k: 'messages', l: 'Messages', court: 'Messages', d: 'Mes conversations et les salons de la maison', sous: ['messages'] },

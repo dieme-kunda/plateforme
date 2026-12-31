@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/donnees';
 import { usePolesCouleurs } from '@/components/activites/commun';
+import TalentsAG from '@/components/talents/TalentsAG'; // coups_de_main : « Talents » (compteur sans nom)
 import { Chargement, Ico, aujourdhui, eur, exporterCsv, messageErreur, type R } from '../outils';
 import {
   BarreH, BarresMois, exerciceDe, C_DEPENSES, C_RECETTES, ChoixPeriode, Donut, Tuile, cents, couleurCategorie, couleurObjet, dateFr, eur2, infoPole, libCategorie, libMois, libObjet, libPeriode, montantCsv, usePeriode, type Part,
@@ -157,6 +158,7 @@ export default function AssembleeGenerale() {
               <Tuile libelle="Nouveaux sur l’exercice" valeur={String(r.membres?.nouveaux_sur_periode ?? 0)} />
               <Tuile libelle="Cotisants" valeur={String(r.membres?.cotisants ?? 0)} />
               <Tuile libelle="Seniors" valeur={String(r.membres?.seniors ?? 0)} />
+              <TalentsAG debut={p.debut} fin={p.fin} />
             </div>
             <div className="fin-cr">
               <div>

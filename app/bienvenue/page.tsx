@@ -14,6 +14,7 @@ import { DECALOGUE, ENGAGEMENT, RUPTURES } from '@/lib/charte';
 import Signature from '@/components/Signature';
 import CarteMembre from '@/components/CarteMembre';
 import MesBesoins from '@/components/besoins/MesBesoins';
+import MesTalents from '@/components/talents/MesTalents';
 import EnTete from '@/components/EnTete';
 import ChoixVillage from '@/components/ChoixVillage';
 import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
@@ -43,7 +44,7 @@ const ECRANS: { id: string; e: number }[] = [
   { id: 'moi', e: 2 },
   { id: 'lien', e: 3 },
   { id: 'parents', e: 4 }, { id: 'foyer', e: 4 },
-  { id: 'apport', e: 5 },
+  { id: 'apport', e: 5 }, { id: 'talents', e: 5 },
   { id: 'choix', e: 6 },
   { id: 'recap', e: 7 },
 ];
@@ -297,6 +298,8 @@ export default function Bienvenue() {
   const pere = plB.pere ?? (plB.complet ? plB.neutres[0] : undefined);
   const mere = plB.mere ?? (plB.complet ? plB.neutres[plB.pere ? 0 : 1] : undefined);
   const conjointsVisibles = useMemo(() => (fiche?.conjoints ?? []).filter((c) => c.niveau !== 'masque'), [fiche]);
+  // coups_de_main : « Ce que je sais faire », étape facultative (enregistrée toute seule par MesTalents)
+  const [nbTalents, setNbTalents] = useState(0);
 
   if (!p) return <><EnTete /><main className="w app-corps">{perdu ? (<div className="panneau" style={{ display: 'grid', gap: 12, maxWidth: 620 }}><h2>Votre fiche ne se charge pas</h2><p style={{ margin: 0 }}>Réessayez dans un instant. Si cela continue, écrivez à contactdiemekunda@gmail.com.</p><button className="btn" style={{ justifySelf: 'start' }} onClick={() => location.reload()}>Réessayer</button></div>) : <p className="muted" aria-live="polite">Chargement…</p>}</main></>;
 
@@ -306,7 +309,7 @@ export default function Bienvenue() {
     || (ecran === 'foyer' && etatConjoint !== 'attente' && !fiche?.conjoints.length && !fiche?.enfants.length && !fiche?.fratrie.length);
   const libelle = ecran === 'accueil' ? 'Commencer' : ecran === 'decalogue' ? 'J’ai lu, continuer'
     : ecran === 'signature' ? (signe ? 'Continuer' : 'J’accepte et je signe') : ecran === 'choix' ? 'Enregistrer mes choix'
-      : familleEcran && (vide || mineur) ? 'Je le ferai plus tard' : 'Continuer';
+      : (familleEcran && (vide || mineur)) || (ecran === 'talents' && !nbTalents) ? 'Je le ferai plus tard' : 'Continuer';
   const bloque = idx > SIGNATURE && !signe;
 
   const carteFamille = (x: Personne, role: RolePersonne, lib: string) => (
@@ -609,6 +612,13 @@ export default function Bienvenue() {
               {!fiche?.fratrie.length && p.fratrie && <p className="small">Vous aviez noté : « {p.fratrie} ».</p>}
             </>))}
             </>)}
+          </>)}
+
+          {/* ===== Ce que je sais faire (coups_de_main, facultatif, modifiable ensuite dans « Moi ») ===== */}
+          {ecran === 'talents' && (<>
+            <h1 className="bv-titre">Ce que je sais faire</h1>
+            <p className="bv-lead">Bricoler, faire des plats, garder des enfants, aider aux devoirs… Touchez ce que vous savez faire : la famille pourra vous solliciter. Rien n’est obligatoire, vous pourrez changer plus tard dans « Moi ».</p>
+            <MesTalents inscription onNombre={setNbTalents} />
           </>)}
 
           {/* ===== 7. Ce que j'apporte ===== */}

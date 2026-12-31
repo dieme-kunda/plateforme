@@ -75,6 +75,8 @@ import RegistreActivites from '@/components/bo/bilan/RegistreActivites';
 // Qui reçoit les notifications (rubrique Personnes, décision du président du 28/12, 18 h 09) : notifications_activation.sql
 import TelephonesNotif from '@/components/bo/personnes/TelephonesNotif';
 import Signalements from '@/components/admin/Signalements';
+import TalentsModeration from '@/components/admin/TalentsModeration'; // coups_de_main : talents à regarder (même cercle)
+import TalentsTresorerie from '@/components/talents/TalentsTresorerie'; // coups_de_main : dons Talents à remettre
 import * as ModBenevolat from '@/components/admin/finances/Benevolat';
 import * as ModAnnonces from '@/components/bo/annonces/AnnoncesBo';
 // accueil_fil (refonte de l'accueil, 28/12) : les tâches de diffusion du pôle Communication
@@ -511,9 +513,10 @@ export default function Admin() {
           {vue === 'tableau' && ok('tableau') && <Tableau />}
           {vue === 'personnes' && ok('personnes') && <Personnes />}
           {vue === 'telephones' && ok('telephones') && <TelephonesNotif />}
-          {vue === 'signalements' && ok('signalements') && <Signalements />}
+          {vue === 'signalements' && ok('signalements') && <><Signalements /><TalentsModeration /></>}
           {vue === 'dossier' && ok('dossier') && <DossierPersonne param={param} />}
           {vue === 'finances' && ok('finances') && <Finances param={param} />}
+          {vue === 'finances' && ok('finances') && droits.tresorerie && /^(|tableau|depots)(\/|$)/.test(param ?? '') && <TalentsTresorerie />}
           {vue === 'membres' && ok('membres') && <Membres param={param} />}
           {/* Demandes : la nouvelle liste ; repli = la file actuelle (bureau) ou « Mon pôle ». Un ancien lien #demandes/<identifiant> garde l'écran actuel */}
           {vue === 'demandes' && ok('demandes') && (() => {

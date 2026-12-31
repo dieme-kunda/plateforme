@@ -1,0 +1,81 @@
+/* « Les talents de la famille » (coups_de_main) : gros boutons, phrases simples, cartes lisibles par les anciens. */
+.tal { display: grid; gap: 16px; }
+.tal-tete { display: grid; gap: 8px; }
+.tal-tete h2 { margin: 0; }
+.tal-tete p { margin: 0; }
+.tal-tete .btn { justify-self: start; display: inline-flex; gap: 8px; align-items: center; }
+.tal-tete .btn .ic { width: 20px; height: 20px; }
+
+/* Ce que je sais faire */
+.tal-moi { display: grid; gap: 18px; }
+.tal-intro, .tal-note { margin: 0; }
+.tal-note { background: var(--mil-fond, #f6efdc); border-radius: var(--r, 12px); padding: 12px 14px; display: grid; gap: 6px; }
+.tal-groupe { display: grid; gap: 10px; }
+.tal-groupe h3 { margin: 0; font-size: var(--t-h3, 20px); }
+.tal-cases { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.tal-cases > li { display: grid; gap: 10px; align-content: start; border: 2px solid var(--line, #ddd); border-radius: var(--r-carte, 14px); padding: 4px; background: var(--card, #fff); }
+.tal-cases > li.tal-oui { border-color: var(--nuit, #1d2a3a); }
+.tal-case { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 60px; padding: 10px 12px; border: 0; background: none;
+  font: inherit; font-size: 19px; font-weight: 600; text-align: left; color: var(--encre, #1d1d1d); cursor: pointer; border-radius: var(--r, 12px); }
+.tal-case:focus-visible { outline: 3px solid var(--bronze, #a26b2e); outline-offset: 2px; }
+.tal-coche { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border: 2px solid var(--nuit, #1d2a3a); border-radius: 8px; font-size: 20px; line-height: 1; }
+.tal-oui .tal-coche { background: var(--nuit, #1d2a3a); color: var(--blanc, #fff); }
+.tal-reglages { display: grid; gap: 8px; padding: 0 10px 10px; }
+.tal-reglages .puce-choix { min-height: 44px; }
+.tal-precision { display: grid; gap: 4px; padding: 0 10px 6px; }
+.tal-precision > span { font-weight: 600; }
+.tal-etat { margin: 0; min-height: 1.4em; color: var(--ok, #2d6a3e); font-weight: 600; }
+.tal-mention { margin: 0; }
+
+/* La rubrique */
+.tal-recherche { display: grid; gap: 12px; }
+.tal-recherche .es-lab { margin: 0; }
+.tal-recherche .puce-choix { min-height: 48px; font-size: 17px; }
+.tal-sous { padding-top: 4px; border-top: 1px solid var(--line, #ddd); }
+.tal-champs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.tal-compte { margin: 0; font-weight: 600; }
+.tal-vide { display: grid; gap: 8px; }
+.tal-cartes { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.tal-carte { display: grid; gap: 12px; align-content: start; }
+.tal-carte-tete { display: flex; gap: 12px; align-items: center; }
+.tal-carte-tete span { display: grid; }
+.tal-carte-tete b { font-size: 20px; }
+.tal-carte-tete small { color: var(--encre-2, #555); }
+.tal-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tal-liste li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--creme, #faf6ee); }
+.tal-liste li.cherche { outline: 2px solid var(--bronze, #a26b2e); }
+.tal-liste small { color: var(--encre-2, #555); }
+.tal-solliciter { min-height: 56px; font-size: 19px; }
+.tal-don { margin: 0; color: var(--encre-2, #555); }
+.tal-ecrire { display: grid; gap: 10px; }
+.tal-ecrire textarea { font-size: 17px; }
+.tal-ecrire-b { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.tal-ecrire-b .btn { display: inline-flex; gap: 8px; align-items: center; }
+.tal-ecrire-b .btn .ic { width: 18px; height: 18px; }
+.tal-signaler { justify-self: end; }
+.tal-signalement { display: grid; gap: 8px; }
+.tal-relations { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tal-relations li { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+.tal-relations li > span:first-child { display: grid; }
+.tal-relations small { color: var(--encre-2, #555); }
+.tal-rel-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tal-merci { display: grid; gap: 12px; border: 2px solid var(--bronze, #a26b2e); }
+.tal-merci h3 { margin: 0; }
+.tal-merci-choix .puce-choix { min-height: 52px; min-width: 72px; font-size: 19px; }
+.tal-montant { display: inline-flex; gap: 6px; align-items: center; }
+.tal-montant .input { width: 90px; }
+.tal-don-etat { font-weight: 600; color: var(--bronze-fonce, #7a4f1f) !important; }
+.tal-don-etat.recu { color: var(--ok, #2d6a3e) !important; }
+/* Trésorerie : dons Talents à remettre */
+.tal-treso { display: grid; gap: 12px; margin-top: 16px; border: 2px solid var(--bronze, #a26b2e); }
+.tal-treso h3 { margin: 0; }
+.tal-treso-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.tal-treso-liste li { display: flex; gap: 12px; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line, #ddd); }
+.tal-treso-liste li > span:first-child { display: grid; font-size: 18px; }
+.tal-treso-liste .btn { min-height: 48px; }
+/* Bureau : « Talents à regarder » sous les messages signalés, et son compteur */
+#talents.ad-page { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line, #ddd); }
+.tal-cpt { display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--r, 12px); background: var(--creme, #faf6ee); margin: 12px 0; }
+.tal-cpt ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 17px; }
+.tal-treso-total { margin: 0; font-weight: 600; font-size: 18px; }
+.tal-treso-m { font-size: 22px; font-weight: 700; }
