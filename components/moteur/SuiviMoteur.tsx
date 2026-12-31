@@ -96,11 +96,11 @@ export default function SuiviMoteur({ p, demande, retour }: { p: R; demande: str
       {info && <p className="mt-ok" role="status">{info}</p>}
       {actives.map((a, i) => (
         <CarteAide key={a.id} demande={e.demande.id} aide={a} accompagnante={acc} aussi={i > 0} lignes={e.dossier.filter((l) => l.aide_id === a.id)} apres={apres} />))}
-      {carte && <section aria-label="Une question pour vous" style={{ display: 'grid', gap: 8 }}><p className="mt-lab">Une question pour vous{plusieurs && titreDe(carte.aide_id) ? ` · ${titreDe(carte.aide_id)}` : ''}</p><CarteQuestion carte={carte} demande={e.demande.id} apres={() => apres('Merci, votre réponse est partie.')} /></section>}
+      {carte && <section aria-label="Une question pour vous" style={{ display: 'grid', gap: 8 }}><p className="mt-lab">Une question pour vous{plusieurs && titreDe(carte.aide_id) ? ` · ${titreDe(carte.aide_id)}` : ''}</p><CarteQuestion carte={carte} demande={e.demande.id} apres={() => apres('Merci, votre réponse est partie.')} />{(e.cartes_en_attente ?? 0) > 0 && <p className="mt-note">Encore {e.cartes_en_attente} question{(e.cartes_en_attente ?? 0) > 1 ? 's' : ''} après celle-ci, une à la fois.</p>}</section>}
       <section aria-labelledby="mt-fil-t" className="mt-carte">
         <h3 id="mt-fil-t">{acc ? `Échanges avec ${acc}` : 'Échanges avec la maison'}</h3>
         <div className="mt-fil" aria-live="polite">
-          {e.messages.length ? e.messages.map((m) => <Bulle key={m.id} m={m} moi={m.auteur_id === p.id} plusieurs={plusieurs} titreAide={titreDe(m.aide_id)} />)
+          {e.messages.length ? e.messages.map((m) => <Bulle key={m.id} m={m} moi={m.auteur_id ? m.auteur_id === p.id : m.genre === 'famille'} plusieurs={plusieurs} titreAide={titreDe(m.aide_id)} />)
             : <p className="mt-sous">Pas encore d’échange. La personne qui vous accompagne vous écrira ici.</p>}
         </div>
         {ouverte && (

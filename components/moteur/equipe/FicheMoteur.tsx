@@ -144,9 +144,10 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
             <div className="mt-fil">
               {e.messages.filter((m) => !m.aide_id || m.aide_id === choisie.id).map((m) => {
                 const famille = m.genre === 'famille' || (!!m.auteur_id && m.auteur_id === e.demande.auteur_id);
+                const auto = m.genre === 'auto' || m.genre === 'accuse';
                 return (
                   <div key={m.id} className={`mt-bulle ${famille ? 'auto' : 'maison'}`} data-message={m.id}>
-                    <span className="de">{famille ? prenom : m.auteur_nom || 'Diémé Kunda'}</span><TexteSur texte={m.contenu} /><span className="h">{instantMots(m.created_at)}</span>
+                    <span className="de">{famille ? prenom : auto && !m.auteur_nom ? 'Message automatique' : m.auteur_nom || 'Diémé Kunda'}</span><TexteSur texte={m.contenu} /><span className="h">{instantMots(m.created_at)}</span>
                   </div>);
               })}
             </div>

@@ -79,6 +79,8 @@ export type BlocFiche = {
   id: string; famille: string; titre?: string | null; nom_md?: string | null; texte: string | null;
   action?: string | null; etape?: string | null; champs_a_remplir?: string[] | null; champs?: string[] | null;
   attente_relecture?: string | null; relecture_motif?: string | null;
+  /** Texte à employer la nuit, le week-end ou un jour férié (contrat v2 : espace_moteur.nuit). */
+  texte_nuit?: string | null;
 };
 export type LigneFiche = {
   id: string; nom: string; pourquoi?: string | null; ou?: string | null; va: 'M' | 'S' | 'aucun' | string;
@@ -138,6 +140,10 @@ export type PieceMoteur = {
 export type Differe = { aide_id: Uuid; auteur_id: Uuid; auteur_prenom?: string | null; acte: 'premier_retour' | 'compose' | 'compte_rendu'; part_le: string; apercu?: string | null };
 export type EspaceMoteur = {
   niveau: NiveauLecture;
+  /** Vrai la nuit, le week-end ou un jour férié : les blocs prennent leur texte_nuit (contrat v2). */
+  nuit?: boolean;
+  /** Nombre de cartes qui suivront la carte visible. */
+  cartes_en_attente?: number | null;
   demande: {
     id: Uuid; numero?: string | null; statut: string; sante: boolean; moteur: 2;
     pole_id?: string | null; pole_affiche?: string | null; niveau_urgence?: Niveau | null; objectif_reponse_le?: string | null;

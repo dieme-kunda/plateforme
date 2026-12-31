@@ -20,7 +20,8 @@ export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; ai
   const [libre, setLibre] = useState<Record<string, string>>({});
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
-  const bloc = (fiche.blocs ?? []).find((b) => b.famille === 'premier_contact' && !b.attente_relecture);
+  const blocFiche = (fiche.blocs ?? []).find((b) => b.famille === 'premier_contact' && !b.attente_relecture);
+  const bloc = blocFiche ? { ...blocFiche, texte: (ctx.e.nuit && blocFiche.texte_nuit) || blocFiche.texte } : undefined;
   const valeurs = { ...ctx.valeurs(aide), jour, heure, ...libre };
   // Les champs « à compléter » qui annoncent les questions : un toucher suffit, elles sont juste en dessous
   for (const c of champsDe(bloc?.texte)) if (c.startsWith('?') && /question/i.test(c) && !libre[c]) valeurs[c] = cochees.length ? 'elles sont juste en dessous, un toucher suffit' : '';

@@ -70,18 +70,22 @@ export async function normEspace(sb: SB, r: Brut): Promise<EspaceMoteur> {
   const cartes = r.cartes ?? (r.carte ? [{ ...r.carte, choix: r.carte.choix ?? [], visible: true, creee_le: r.carte.creee_le ?? '' }] : []);
   const differes = r.differes ?? brutes.filter((a) => a.differe).map((a) => ({ aide_id: a.id, auteur_id: a.differe.auteur_id ?? '', auteur_prenom: a.differe.par ?? a.differe.auteur_prenom ?? null, acte: a.differe.acte, part_le: a.differe.part_le, apercu: a.differe.apercu ?? null }));
   const niveau = r.niveau ?? 'famille';
-  let messages = r.messages;
+  // Contrat v2 : messages {id, le, genre, aide_id, auteur, texte} ; pièces {id, aide_id, ligne, nom, libelle, le, remplacee, confidentiel}
+  let messages = Array.isArray(r.messages) ? r.messages.map((x: Brut) => ({
+    id: x.id, created_at: x.created_at ?? x.le, contenu: x.contenu ?? x.texte ?? '', genre: x.genre ?? null, aide_id: x.aide_id ?? null,
+    auteur_id: x.auteur_id ?? null, auteur_nom: x.auteur_nom ?? (x.auteur && x.auteur !== 'famille' ? x.auteur : null),
+  })) : undefined;
   if (!messages && niveau !== 'supervision' && niveau !== 'resume') {
     const m = await sb.from('demande_messages').select('id,auteur_id,auteur_nom,contenu,created_at,aide_id,genre').eq('demande_id', d.id).eq('interne', false).order('created_at');
     messages = m.error ? [] : m.data ?? [];
   }
-  let pieces = r.pieces;
+  let pieces = Array.isArray(r.pieces) ? r.pieces.map((x: Brut) => ({ ...x, ligne_id: x.ligne_id ?? x.ligne ?? null, nom_fichier: x.nom_fichier ?? x.nom ?? null, created_at: x.created_at ?? x.le })) : undefined;
   if (!pieces && niveau === 'suivi') {
     const p = await sb.from('demande_pieces').select('id,aide_id,ligne_id,nom_fichier,libelle,chemin,type_mime,taille,confidentiel,remplacee,created_at').eq('demande_id', d.id).order('created_at');
     pieces = p.error ? [] : p.data ?? [];
   }
   return {
-    niveau, aides, dossier, cartes, differes, messages: messages ?? [], pieces: pieces ?? [], coffre: r.coffre?.acces ?? null,
+    niveau, nuit: !!r.nuit, cartes_en_attente: r.cartes_en_attente ?? null, aides, dossier, cartes, differes, messages: messages ?? [], pieces: pieces ?? [], coffre: r.coffre?.acces ?? null,
     nb_pieces_coffre: r.nb_pieces_coffre ?? r.coffre?.nombre ?? null,
     demande: { ...d, moteur: 2, pole_affiche: d.pole_affiche ?? d.pole ?? null, accompagnante: acc, personne_prenom: d.personne_prenom ?? d.prenom ?? null, created_at: d.created_at ?? d.cree_le ?? '' },
   } as EspaceMoteur;
@@ -133,10 +137,13 @@ export async function ecrireDansLeFil(sb: SB, id: Uuid, demande: Uuid, contenu: 
 }
 
 /** Pièce sur une ligne du dossier (ou sans ligne : l'accompagnante la range). La base impose la nature, le coffre et le nom. */
-export async function deposerPieceLigne(sb: SB, demande: Uuid, aide: Uuid | null, ligne: string | null, f: Blob, nomFichier: string, libelle?: string): Promise<string | null> {
+export async function deposerPieceLigne(sb: SB, demande: Uuid, aide: Uuid | null, ligne: string | null, f: Blob, nomFichier: string, libelle?: string, nature?: string | null): Promise<string | null> {
   if (f.size > 10 * 1048576) return 'Ce fichier dépasse 10 Mo.';
-  const propre = nomFichier.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').slice(-80) || 'piece';
-  const chemin = `demandes/${demande}/${Date.now()}-${ligne ?? 'autre'}-${propre}`;
+  // Chemin neutre, sans le nom d'origine (un nom comme « passeport_senegal.jpg » ne passe jamais tel quel). Ligne d'identité :
+  // le chemin imposé par le contrat v2 (`<horodatage>-identite-piece-d-identite.<ext>`) ; la base renomme le fichier.
+  const ext = (nomFichier.match(/\.([a-z0-9]{1,5})$/i)?.[1] ?? (f.type.split('/')[1] || 'bin')).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const identite = !!ligne && (nature === 'identite' || /(^|_)identite($|_)/.test(ligne));
+  const chemin = `demandes/${demande}/${Date.now()}-${identite ? 'identite-piece-d-identite' : `${(ligne ?? 'autre').replace(/[^\w-]/g, '')}-piece`}.${ext}`;
   const up = await sb.storage.from('pieces').upload(chemin, f, { contentType: f.type || undefined, upsert: false });
   if (up.error) return 'Le papier n’a pas pu partir. Vérifiez la connexion, puis réessayez.';
   const { error } = await sb.from('demande_pieces').insert({
@@ -197,8 +204,9 @@ export const franchirEtape = (sb: SB, aide: Uuid, etape: string, preuve: string,
 export const pieceARefaire = (sb: SB, aide: Uuid, ligne: string, raison: string) => rpc<{ pct: number }>(sb, 'piece_a_refaire', { p_aide: aide, p_ligne: ligne, p_raison: raison });
 export const rangerPiece = (sb: SB, piece: Uuid, aide: Uuid, ligne: string) => rpc<{ pct: number }>(sb, 'ranger_piece', { p_piece: piece, p_aide: aide, p_ligne: ligne });
 export const changerVariante = (sb: SB, aide: Uuid, variante: string) => rpc<{ pct: number }>(sb, 'changer_variante', { p_aide: aide, p_variante: variante });
-export const ajouterAide = (sb: SB, demande: Uuid, tuile: string, choixTri: number | null, depuis?: Uuid | null) =>
-  rpc<{ aide_id: Uuid }>(sb, 'ajouter_aide', { p_demande: demande, p_tuile: tuile, p_choix_tri: choixTri, p_depuis_aide: depuis ?? null });
+export const ajouterAide = (sb: SB, demande: Uuid, tuile: string | null, choixTri: number | null, depuis?: Uuid | null) =>
+  // contrat v2 : pour un passage (p_depuis_aide), p_tuile => null (la fiche vient du passage_main de l'aide de départ)
+  rpc<{ aide_id: Uuid }>(sb, 'ajouter_aide', { p_demande: demande, p_tuile: depuis ? null : tuile, p_choix_tri: depuis ? null : choixTri, p_depuis_aide: depuis ?? null });
 export const reglerUrgence = (sb: SB, aide: Uuid, niveau: Niveau, raison: string) => rpc<{ niveau_urgence: Niveau }>(sb, 'regler_urgence', { p_aide: aide, p_niveau: niveau, p_raison: raison });
 export const annulerDiffere = (sb: SB, aide: Uuid) => rpc<{ ok: boolean }>(sb, 'annuler_differe', { p_aide: aide });
 export const cloturerAide = (sb: SB, aide: Uuid, issue: Exclude<Issue, 'suite'>, phrase: string) => rpc<{ pct: number }>(sb, 'cloturer_aide', { p_aide: aide, p_issue: issue, p_phrase: phrase });

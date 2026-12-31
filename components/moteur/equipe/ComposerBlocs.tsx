@@ -34,7 +34,8 @@ export default function ComposerBlocs({ ctx, aide, fiche, depart }: { ctx: CtxMo
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const auto = { ...ctx.valeurs(aide), ...(lignes.length ? { lignes_manquantes: dossierFiche.filter((l) => lignes.includes(l.id)).map((l) => l.nom.charAt(0).toLowerCase() + l.nom.slice(1)).join(', ') } : {}) };
-  const remplis = (b: BlocFiche) => remplir(b.texte, { ...auto, ...(champs[b.id] ?? {}) });
+  const texteBloc = (b: BlocFiche) => (ctx.e.nuit && b.texte_nuit) || b.texte;
+  const remplis = (b: BlocFiche) => remplir(texteBloc(b), { ...auto, ...(champs[b.id] ?? {}) });
   const choisis = cochables.filter((b) => coches.includes(b.id));
   const composition = useMemo(() => composerMessage({
     prenom: ctx.prenom, signature: ctx.signature, blocs: choisis.map((b) => ({ texte: remplis(b).texte })),
@@ -66,7 +67,7 @@ export default function ComposerBlocs({ ctx, aide, fiche, depart }: { ctx: CtxMo
         <div>
           {cochables.map((b) => {
             const on = coches.includes(b.id);
-            const aRemplir = champsDe(b.texte).filter((c) => !(c in auto) || !auto[c]);
+            const aRemplir = champsDe(texteBloc(b)).filter((c) => !(c in auto) || !auto[c]);
             return (
               <div key={b.id} className="mt-coche" data-bloc={b.id}>
                 <input type="checkbox" id={`bl-${b.id}`} checked={on} onChange={(e) => { setRetouche(null); setCoches((x) => (e.target.checked ? [...x, b.id] : x.filter((y) => y !== b.id))); }} />

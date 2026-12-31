@@ -50,6 +50,7 @@ async function repondre(page, choix = {}) {
     if (await page.locator('.mt-choix button').count()) {
       await bouton.click();
       if (await vu(page, '#mt-date', 800)) { await page.fill('#mt-date', '2027-01-20'); await page.click('text=Continuer'); }
+      else if (await page.locator('[data-ecran=question] .mt-pied .btn').count()) await page.click('[data-ecran=question] .mt-pied .btn'); // plusieurs réponses
     } else { await page.fill('[data-ecran=question] textarea', 'Réponse de test'); await page.click('[data-ecran=question] .mt-pied .btn'); }
     await page.waitForTimeout(200);
   }
