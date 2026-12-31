@@ -619,6 +619,13 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
     }
     // famille_proches (vérification du 28/12) : une valeur notée par un autre proche ne se remplace pas ;
     // l'ancien formulaire le dit aussi, au lieu d'annoncer « Fiche mise à jour ».
+    // fix_proche_6b (M3) : modifier_personne rend ce qui est devenu une proposition ; pour un enfant, elle part à ses parents
+    const proposes = initial ? ((res.data as { en_desaccord?: string[]; mineur?: boolean } | null)?.en_desaccord ?? []) : [];
+    if (initial && !note && proposes.length) {
+      note = (res.data as { mineur?: boolean }).mineur
+        ? 'Votre correction a été envoyée comme proposition aux parents. Rien ne change sans l’accord d’un parent : la fiche est « à vérifier ».'
+        : 'Votre correction a été envoyée comme proposition à la personne qui avait rempli cette information. Rien n’est remplacé en silence : la fiche est « à vérifier ».';
+    }
     if (initial && !note) {
       const r = await sb.rpc('mes_desaccords');
       const tenus = ((r.data as { de_moi?: boolean; personne_id?: string; libelle: string; le: string }[] | null) ?? [])
@@ -897,4 +904,4 @@ export function FichePersonne({ role, initial, pour, titre, conjoints = [], aPer
   );
 }
 
-export const TEXTE_PROCHES = 'Vous nous confiez des informations sur vos proches. Elles restent visibles de votre foyer et du gouvernement seulement. Prévenez-les, et demandez leur accord avant de les montrer à la famille.';
+export const TEXTE_PROCHES = 'Vous nous confiez des informations sur vos proches. Elles restent visibles de votre famille proche et de votre foyer seulement. Prévenez-les, et demandez leur accord avant de les montrer à la famille.';
