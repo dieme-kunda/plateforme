@@ -33,7 +33,7 @@
 
 /* Listes en rangées (comme une liste de conversations) */
 .ac-rangees { list-style: none; margin: 0; padding: 0; background: var(--blanc, #fff); border-radius: var(--r-carte); box-shadow: var(--ombre-1); overflow: hidden; }
-.ac-rangee { display: flex; align-items: center; gap: 14px; padding: 14px 16px; min-height: 72px; }
+.ac-rangee { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 14px 16px; min-height: 72px; }
 .ac-rangee + .ac-rangee { border-top: 1px solid var(--trait); }
 .ac-rangee.touche { cursor: pointer; }
 .ac-rangee > button.ac-zone, .ac-rangee > a.ac-zone { all: unset; display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; cursor: pointer; min-height: 44px; }
@@ -43,12 +43,17 @@
 .ac-ic.mil { background: var(--mil-fond); color: var(--mil); }
 .ac-ic.riz { background: var(--riziere-fond); color: var(--riziere); }
 .ac-ic.lat { background: var(--laterite-fond); color: var(--laterite); }
-.ac-txt { flex: 1; min-width: 0; }
-.ac-txt b { display: block; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.ac-txt { flex: 1 1 14ch; min-width: 0; }
+.ac-txt b { display: block; font-weight: 700; line-height: 1.3; overflow-wrap: break-word; }
 .ac-txt small { display: block; font-size: var(--t-meta); color: var(--encre-2); line-height: 1.35; margin-top: 2px; }
 .ac-chev { color: var(--encre-2); width: 22px; height: 22px; flex: none; }
 .ac-nouveau { display: inline-block; font: 700 14px/1 var(--f-texte); color: var(--riziere); margin-right: 6px; }
 .ac-rangee .btn { flex: none; }
+/* Boutons d'une rangée : à côté du texte s'il y a la place, sinon en dessous (jamais un texte écrasé en colonne) */
+.ac-actions { display: flex; align-items: center; gap: 16px; flex: none; margin-left: auto; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .ac-rangee.deux .ac-actions { flex-basis: calc(100% - 58px); margin-left: 58px; }
+}
 .ac-plus { margin-top: 4px; }
 
 /* Avatars empilés (arrivées) */
