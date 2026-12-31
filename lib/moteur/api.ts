@@ -5,6 +5,7 @@
 // Aucune donnée simulée ici : les tests interceptent ces appels réseau dans leurs propres fichiers (tests/moteur/).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fonctionManquante, messageBase } from '@/lib/parcours';
+import { cheminPiece, estIdentite, extension, NOM_IDENTITE, nomPiece } from './pieces';
 import type {
   Avis, CatalogueDepot, EspaceMoteur, FicheEquipe, FicheFamille, Issue, LigneJournee, Niveau, Prochaine,
   ResultatDepot, ResultatEnvoi, Uuid,
@@ -136,19 +137,20 @@ export async function ecrireDansLeFil(sb: SB, id: Uuid, demande: Uuid, contenu: 
   return { data: (data as { id: Uuid } | null) ?? null, error: error ? { message: error.message, code: error.code, hint: error.hint } : null };
 }
 
-/** Pièce sur une ligne du dossier (ou sans ligne : l'accompagnante la range). La base impose la nature, le coffre et le nom. */
-export async function deposerPieceLigne(sb: SB, demande: Uuid, aide: Uuid | null, ligne: string | null, f: Blob, nomFichier: string, libelle?: string, nature?: string | null): Promise<string | null> {
+/** Pièce sur une ligne du dossier (ou sans ligne : l'accompagnante la range). Chemin opaque, nom = celui de la ligne
+ *  (lib/moteur/pieces.ts) ; la base contrôle encore la ligne, le coffre et le nom. */
+export async function deposerPieceLigne(sb: SB, demande: Uuid, aide: Uuid | null, ligne: string | null, f: Blob, o: { nomFichier: string; nomLigne?: string | null; libelle?: string | null; nature?: string | null }): Promise<string | null> {
   if (f.size > 10 * 1048576) return 'Ce fichier dépasse 10 Mo.';
-  // Chemin neutre, sans le nom d'origine (un nom comme « passeport_senegal.jpg » ne passe jamais tel quel). Ligne d'identité :
-  // le chemin imposé par le contrat v2 (`<horodatage>-identite-piece-d-identite.<ext>`) ; la base renomme le fichier.
-  const ext = (nomFichier.match(/\.([a-z0-9]{1,5})$/i)?.[1] ?? (f.type.split('/')[1] || 'bin')).toLowerCase().replace(/[^a-z0-9]/g, '');
-  const identite = !!ligne && (nature === 'identite' || /(^|_)identite($|_)/.test(ligne));
-  const chemin = `demandes/${demande}/${Date.now()}-${identite ? 'identite-piece-d-identite' : `${(ligne ?? 'autre').replace(/[^\w-]/g, '')}-piece`}.${ext}`;
+  const ext = extension(o.nomFichier, f.type);
+  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : '';
+  let chemin: string;
+  try { chemin = cheminPiece(demande, id, ext); } catch { return 'Le papier n’a pas pu partir. Réessayez.'; }
+  const nom = nomPiece({ ligne, nomLigne: o.nomLigne, nature: o.nature, ext, defaut: o.libelle ?? undefined });
   const up = await sb.storage.from('pieces').upload(chemin, f, { contentType: f.type || undefined, upsert: false });
   if (up.error) return 'Le papier n’a pas pu partir. Vérifiez la connexion, puis réessayez.';
   const { error } = await sb.from('demande_pieces').insert({
-    demande_id: demande, aide_id: aide, ligne_id: ligne, nature: 'autre', chemin, nom_fichier: nomFichier, type_mime: f.type || null, taille: f.size,
-    ...(libelle ? { libelle } : {}),
+    demande_id: demande, aide_id: aide, ligne_id: ligne, nature: 'autre', chemin, nom_fichier: nom, type_mime: f.type || null, taille: f.size,
+    libelle: estIdentite(ligne, o.nature) ? NOM_IDENTITE : o.libelle ?? o.nomLigne ?? null,
   });
   if (error) { await sb.storage.from('pieces').remove([chemin]); return phraseErreur({ message: error.message, code: error.code }, 'Le papier n’a pas pu être enregistré. Réessayez.'); }
   return null;

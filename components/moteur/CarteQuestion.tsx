@@ -25,10 +25,10 @@ export default function CarteQuestion({ carte, demande, apres }: { carte: Carte;
   const envoyerPapier = async () => {
     if (!f) return;
     setEnvoi(true); setErr('');
-    const e = await deposerPieceLigne(createClient(), demande, carte.aide_id ?? null, null, f, f.name);
+    const e = await deposerPieceLigne(createClient(), demande, carte.aide_id ?? null, null, f, { nomFichier: f.name });
     setEnvoi(false);
     if (e) { setErr(e); return; }
-    await repondre(`Papier envoyé : ${f.name}`);
+    await repondre('Papier envoyé');
   };
   return (
     <div className="mt-q" data-carte={carte.id} role="group" aria-label="Une question pour vous">

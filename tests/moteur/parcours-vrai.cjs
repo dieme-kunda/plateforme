@@ -29,10 +29,11 @@ async function nav(code) { const n = await P.navigateur(code, { largeur: L }); a
 async function repondre(p) {
   for (let i = 0; i < 6; i++) {
     if (!(await vu(p, '[data-ecran=question]', 2500))) return;
+    const id = await p.getAttribute('[data-ecran=question]', 'data-question');
     if (await p.locator('.mt-choix button').count()) {
       await p.locator('.mt-choix button').first().click();
       if (await vu(p, '#mt-date', 800)) { await p.fill('#mt-date', '2027-01-20'); await p.click('text=Continuer'); }
-      else if (await p.locator('[data-ecran=question] .mt-pied .btn').count()) await p.click('[data-ecran=question] .mt-pied .btn');
+      else { await p.waitForTimeout(300); if ((await p.getAttribute('[data-ecran=question]', 'data-question').catch(() => null)) === id && await p.locator('[data-ecran=question] .mt-pied .btn:not([disabled])').count()) await p.click('[data-ecran=question] .mt-pied .btn'); }
     } else { await p.fill('[data-ecran=question] textarea', 'Réponse'); await p.click('[data-ecran=question] .mt-pied .btn'); }
     await p.waitForTimeout(300);
   }
@@ -68,7 +69,7 @@ async function finir(p, photo) {
     const d = sql(`select id||'|'||numero from demandes where moteur = 2 and auteur_id = '${K.id}' order by created_at desc limit 1`).split('|');
     ok('demande moteur = 2 en base', !!d[0], d[1]);
     const piece = sql(`select coalesce(ligne_id,'∅')||'|'||nom_fichier||'|'||chemin from demande_pieces where demande_id = '${d[0]}'`);
-    ok('la photo est rangée sur sa ligne, chemin neutre', /^attestation\|/.test(piece) && !/passeport/.test(piece.split('|')[2]), piece);
+    ok('photo au nom de passeport : acceptée, rangée sur sa ligne, chemin opaque, nom de la ligne', /^attestation\|/.test(piece) && /^demandes\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.png$/.test(piece.split('|')[2]) && !/passeport|senegal/i.test(piece), piece);
     // 2. J1 dans le même fil (rouge, jamais différée)
     await p.goto(`${URL}/espace#demandes`, { waitUntil: 'networkidle' });
     await p.click('text=Faire une demande'); await p.click('[data-pole=juridique]'); await p.click('[data-tuile=commissaire]');

@@ -9,6 +9,7 @@ import { blocsPrets } from '@/lib/moteur/affichage';
 import { champsDe, composerMessage, liensHorsFiche, remplir } from '@/lib/moteur/composer';
 import type { Aide, BlocFiche, FicheEquipe, Prochaine } from '@/lib/moteur/types';
 import TexteSur from '../TexteSur';
+import { nomAffiche } from '@/lib/moteur/pieces';
 import { ChampsProchaine, MentionRelecture, prochaineFinale, prochainePrete } from './commun';
 import type { CtxMoteur } from './FicheMoteur';
 
@@ -29,7 +30,7 @@ export default function ComposerBlocs({ ctx, aide, fiche, depart }: { ctx: CtxMo
   const piecesAide = (ctx.e.pieces ?? []).filter((x) => x.aide_id === aide.id && !x.remplacee);
   const preuves: [string, string, Preuve][] = [
     ...recues.map((l) => [`ligne:${l.ligne_id}`, `Papier reçu : ${l.nom}`, { type: 'ligne', ligne: l.ligne_id }] as [string, string, Preuve]),
-    ...piecesAide.map((x) => [`piece:${x.id}`, `Pièce jointe : ${x.nom_fichier || x.libelle || 'papier'}`, { type: 'piece', ref: x.id }] as [string, string, Preuve]),
+    ...piecesAide.map((x) => [`piece:${x.id}`, `Pièce jointe : ${nomAffiche(x)}`, { type: 'piece', ref: x.id }] as [string, string, Preuve]),
   ];
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');

@@ -7,6 +7,9 @@ import { morceaux, hrefSur } from './texteSur.ts';
 // @ts-ignore
 import { remplir, champsDe, composerMessage, liensHorsFiche, jourOuvre, datePassee, liensDe } from './composer.ts';
 // @ts-ignore
+// @ts-ignore
+import { cheminPiece, nomPiece, nomAffiche, extension, NOM_IDENTITE } from './pieces.ts';
+// @ts-ignore
 import { aidesActives, aidesHistorique, carteVisible, etatsFrise, ligneTour, groupesDossier, lignesPourPiece, questionVisible, barreSansChute, aideAffichee, blocsPrets, cartesPremierRetour } from './affichage.ts';
 
 /* ---------------------------------------------------------------- Affichage sûr (MD14) */
@@ -162,4 +165,22 @@ test('premier retour : 3 questions au plus, celles en relecture grisées', () =>
   assert.deepEqual(r.cartes.map((x: any) => x.id), ['c1', 'c3', 'c4']);
   assert.equal(r.max, 3);
   assert.deepEqual(r.grises.map((x: any) => x.id), ['c2']);
+});
+
+/* ---------------------------------------------------------------- Pièces : chemin opaque, nom jamais tiré du fichier d'origine */
+test('le chemin de stockage est opaque, jamais dérivé du nom d’origine', () => {
+  const d = '11111111-2222-4333-8444-555555555555', u = '99999999-8888-4777-8666-555555555555';
+  const ext = extension('titre_de_sejour_passeport_senegal.JPEG', 'image/jpeg');
+  const c = cheminPiece(d, u, ext);
+  assert.equal(c, `demandes/${d}/${u}.jpg`);
+  assert.ok(!/titre|sejour|passeport|senegal/i.test(c));
+  assert.throws(() => cheminPiece('../x', u, 'jpg'));
+});
+test('le nom envoyé est celui de la ligne ; une pièce d’identité s’appelle toujours « Pièce d’identité »', () => {
+  assert.equal(nomPiece({ ligne: 'attestation', nomLigne: 'Attestation d’enregistrement', ext: 'png' }), 'Attestation d’enregistrement.png');
+  assert.equal(nomPiece({ ligne: 'piece_identite', nomLigne: 'Passeport sénégalais', ext: 'jpg' }), `${NOM_IDENTITE}.jpg`);
+  assert.equal(nomPiece({ ligne: 'x', nature: 'identite', nomLigne: 'Titre de séjour', ext: 'pdf' }), `${NOM_IDENTITE}.pdf`);
+  assert.equal(nomPiece({ ligne: null, ext: 'mp3', defaut: 'Message vocal' }), 'Message vocal.mp3');
+  assert.equal(nomAffiche({ nom_fichier: 'passeport_senegal.jpg', ligne_id: 'piece_identite' }), NOM_IDENTITE);
+  assert.equal(nomAffiche({ nom_fichier: 'x.jpg', libelle: 'Pièce d’identité' }), NOM_IDENTITE);
 });

@@ -11,7 +11,7 @@ const ACCEPTE = 'image/*,application/pdf';
 const taille = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} ko` : `${(n / 1048576).toFixed(1).replace('.', ',')} Mo`);
 
 /** Aperçu d'un fichier choisi, avant tout envoi : la photo elle-même, ou le nom du document. */
-export function ApercuFichier({ fichier, retirer }: { fichier: File; retirer: () => void }) {
+export function ApercuFichier({ fichier, retirer, nom }: { fichier: File; retirer: () => void; nom?: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!fichier.type.startsWith('image/')) { setUrl(null); return; }
@@ -22,7 +22,7 @@ export function ApercuFichier({ fichier, retirer }: { fichier: File; retirer: ()
     <div className="papier" data-apercu>
       {url ? <img src={url} alt="Aperçu du papier choisi" /> : <span className="doc" aria-hidden="true">PDF</span>}
       <div style={{ display: 'grid', gap: 6 }}>
-        <b style={{ overflowWrap: 'anywhere' }}>{fichier.name}</b>
+        <b style={{ overflowWrap: 'anywhere' }}>{nom ?? (fichier.type.startsWith('image/') ? 'Votre photo' : 'Votre document')}</b>
         <span className="mt-sous">{taille(fichier.size)}</span>
         <button type="button" className="btn o sm" onClick={retirer}>Retirer</button>
       </div>
@@ -54,7 +54,7 @@ export default function EnvoyerPapiers({ demande, lignes, choixDepart, apres, fe
     if (!f) return;
     if (lignes.length > 1 && !pour) { setErr('Dites-nous à quoi sert ce papier : touchez « C’est pour ».'); return; }
     setEnvoi(true); setErr('');
-    const e = await deposerPieceLigne(createClient(), demande, choisie?.aide_id ?? null, choisie?.ligne_id ?? null, f, f.name);
+    const e = await deposerPieceLigne(createClient(), demande, choisie?.aide_id ?? null, choisie?.ligne_id ?? null, f, { nomFichier: f.name, nomLigne: choisie?.nom ?? null });
     setEnvoi(false);
     if (e) { setErr(e); return; }
     setF(null);

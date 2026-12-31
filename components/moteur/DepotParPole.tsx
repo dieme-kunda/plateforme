@@ -143,9 +143,9 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
     if (r.error || !r.data) { setEnvoi(false); setErr(phraseErreur(r.error, 'La demande n’est pas partie. Vérifiez la connexion et réessayez. Si cela continue, appelez-nous.')); return; }
     const res = r.data;
     const ennuis: string[] = [];
-    if (fichier) { const e = await deposerPieceLigne(sb, res.demande_id, res.aide_id, res.ligne_piece ?? fiche.depot.piece?.ligne ?? null, fichier, fichier.name); if (e) ennuis.push(e); }
+    if (fichier) { const e = await deposerPieceLigne(sb, res.demande_id, res.aide_id, res.ligne_piece ?? fiche.depot.piece?.ligne ?? null, fichier, { nomFichier: fichier.name, libelle: titreAide }); if (e) ennuis.push(e); }
     if (vocal.resultat) {
-      try { const v = await vocal.resultat.final; const e = await deposerPieceLigne(sb, res.demande_id, res.aide_id, null, v.blob, `Message vocal.${v.ext}`, 'Message vocal'); if (e) ennuis.push(e); }
+      try { const v = await vocal.resultat.final; const e = await deposerPieceLigne(sb, res.demande_id, res.aide_id, null, v.blob, { nomFichier: `vocal.${v.ext}`, libelle: 'Message vocal' }); if (e) ennuis.push(e); }
       catch { ennuis.push('Le message vocal n’est pas parti.'); }
     }
     setEnvoi(false);
@@ -327,7 +327,7 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
         {questions.map((q) => affiches[q.id] ? <div key={q.id}><dt>{q.texte}</dt><dd>{affiches[q.id]}</dd></div> : null)}
         {mots.trim() && <div><dt>Vos mots</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mots.trim()}</dd></div>}
         {vocal.resultat && <div><dt>Votre message vocal</dt><dd>{Math.max(1, Math.round(vocal.resultat.ms / 1000))} secondes</dd></div>}
-        {fichier && <div><dt>Votre photo</dt><dd>{fichier.name}</dd></div>}
+        {fichier && <div><dt>Votre photo</dt><dd>{fichier.type.startsWith('image/') ? 'Une photo' : 'Un document'}, pour « {titreAide} »</dd></div>}
         {fiche.depot.contact !== false && <div><dt>Pour vous répondre</dt><dd>{CANAUX.find((m) => m[0] === contact.canal)?.[1]}{tel ? ` : ${telLisible(tel, paysProbable(p))}` : ''}{contact.creneau ? `, ${contact.creneau}` : ''}</dd></div>}
       </dl>
       <Erreur />

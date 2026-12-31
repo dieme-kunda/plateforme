@@ -8,6 +8,7 @@ import { pieceARefaire, phraseErreur, rangerPiece } from '@/lib/moteur/api';
 import type { Aide, EspaceMoteur, FicheEquipe, PieceMoteur } from '@/lib/moteur/types';
 import type { CtxMoteur } from './FicheMoteur';
 import { MentionRelecture } from './commun';
+import { nomAffiche } from '@/lib/moteur/pieces';
 
 const ETATS: Record<string, string> = { attendue: 'Demandé', recue: 'Reçu', a_refaire: 'À refaire', faite_famille: 'Fait par la famille', sans_objet: 'Pas utile' };
 const RAISONS: [string, string][] = [['illisible', 'Illisible'], ['coupee', 'Coupé'], ['trop_ancienne', 'Trop ancien'], ['pas_le_bon', 'Pas le bon papier']];
@@ -22,7 +23,7 @@ export default function DossierAide({ ctx, aide, fiche, e }: { ctx: CtxMoteur; a
   const lignesM = lignes.filter((l) => l.va === 'M' && l.demandee && l.etat !== 'recue');
   const ouvrir = async (x: PieceMoteur, telecharger = false) => {
     setErr(''); setSecours(null);
-    const nom = x.nom_fichier || x.libelle || 'papier';
+    const nom = nomAffiche(x, fiche.dossier?.find((l) => l.id === x.ligne_id)?.nature);
     const fenetre = telecharger ? null : fenetreImmediate();
     const r = await fetch('/api/coffre/fichier', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ piece: x.id, telecharger }) })
       .then((y) => y.json()).catch(() => ({ erreur: 'Le papier ne s’ouvre pas. Vérifiez la connexion, puis réessayez.' }));
@@ -68,7 +69,7 @@ export default function DossierAide({ ctx, aide, fiche, e }: { ctx: CtxMoteur; a
       })}
       {aRanger.length > 0 && <div><p className="mt-lab">Papiers à ranger</p>
         {aRanger.map((x) => (
-          <div key={x.id} className="mt-ligne"><span className="st" aria-hidden="true" /><div><b>{x.nom_fichier || x.libelle || 'Papier'}</b>
+          <div key={x.id} className="mt-ligne"><span className="st" aria-hidden="true" /><div><b>{nomAffiche(x)}</b>
             <div className="ou">
               <button type="button" className="btn o sm" onClick={() => ouvrir(x)}>Voir</button>
               <button type="button" className="btn o sm" onClick={() => ouvrir(x, true)}>Télécharger</button>
