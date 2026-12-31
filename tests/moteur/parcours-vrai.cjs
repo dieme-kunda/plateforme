@@ -94,6 +94,7 @@ async function finir(p, photo) {
     await q.click('[data-sous=premier]'); await vu(q, '[data-premier-retour]');
     const demain = sql(`select to_char((now() at time zone 'Europe/Paris')::date + 1, 'YYYY-MM-DD')`);
     await q.fill('[data-jour-appel]', demain); await q.fill('input[placeholder="18 h"]', '10 h');
+    if (await q.locator('[data-premier-message]').count()) await q.fill('[data-premier-message]', 'J’ai bien reçu votre courrier. Je vous appelle demain à 10 h pour le lire ensemble.');
     await cap(q, 'V08-j1-premier-retour');
     await q.click('[data-premier-retour] .btn:not(.o)'); await q.waitForTimeout(1500);
     const etatJ1 = sql(`select etat from demande_aides where demande_id = '${d[0]}' and fiche_cle = 'J1'`);

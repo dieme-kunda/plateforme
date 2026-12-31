@@ -18,6 +18,8 @@ export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; ai
   const jour = le ? dateMots(jourOuvre(le)) : '';
   const [heure, setHeure] = useState('');
   const [libre, setLibre] = useState<Record<string, string>>({});
+  // Sans bloc « premier contact » dans la fiche : l'accompagnante écrit son premier message elle-même
+  const [ecrit, setEcrit] = useState('');
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const blocFiche = (fiche.blocs ?? []).find((b) => b.famille === 'premier_contact' && !b.attente_relecture);
@@ -26,12 +28,12 @@ export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; ai
   // Les champs « à compléter » qui annoncent les questions : un toucher suffit, elles sont juste en dessous
   for (const c of champsDe(bloc?.texte)) if (c.startsWith('?') && /question/i.test(c) && !libre[c]) valeurs[c] = cochees.length ? 'elles sont juste en dessous, un toucher suffit' : '';
   const r = useMemo(() => remplir(bloc?.texte ?? '', valeurs), [bloc?.texte, JSON.stringify(valeurs)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const texte = bloc ? `${r.texte}\n\n${ctx.signature}` : '';
+  const texte = bloc ? `${r.texte}\n\n${ctx.signature}` : ecrit.trim() ? `Bonjour ${ctx.prenom},\n\n${ecrit.trim()}\n\n${ctx.signature}` : '';
   const envoyer = async () => {
     setErr('');
-    if (!bloc) { setErr('Cette fiche n’a pas de premier message : écrivez depuis « Répondre ».'); return; }
+    if (!bloc && !ecrit.trim()) { setErr('Écrivez votre premier message.'); return; }
     if (!le) { setErr('Dites quand vous appelez : le jour est obligatoire (c’est la prochaine étape).'); return; }
-    if (r.manquants.length) { setErr(`Il reste à compléter : ${r.manquants.map((m) => m.replace(/^\?/, '')).join(', ')}.`); return; }
+    if (bloc && r.manquants.length) { setErr(`Il reste à compléter : ${r.manquants.map((m) => m.replace(/^\?/, '')).join(', ')}.`); return; }
     setEnvoi(true);
     const x = await envoyerPremierRetour(ctx.sb, aide.id, cochees, texte, { action: `vous appeler${heure ? ` vers ${heure}` : ''}`, qui: 'nous', le: jourOuvre(le) });
     setEnvoi(false);
@@ -57,15 +59,16 @@ export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; ai
         })}
         {grises.map((c) => <div key={c.id} className="mt-coche gris" data-relecture-carte={c.id}><input type="checkbox" disabled aria-label="Indisponible" /><span><b>{c.texte}</b><MentionRelecture /></span></div>)}
       </div>
-      {bloc && <>
+      <>
         <div className="mt-rangee">
           <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>Je vous appelle le<input className="mt-champ" type="date" min={aujourdhuiParis()} value={le} data-jour-appel onChange={(e) => setLe(e.target.value)} /></label>
           <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>vers (heure)<input className="mt-champ" value={heure} placeholder="18 h" onChange={(e) => setHeure(e.target.value)} /></label>
         </div>
-        {r.manquants.filter((m) => m.startsWith('?') && !/question/i.test(m)).map((m) => (
+        {!bloc && <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>Votre premier message<textarea className="mt-champ" rows={4} maxLength={3000} value={ecrit} data-premier-message onChange={(e) => setEcrit(e.target.value)} /></label>}
+        {bloc && r.manquants.filter((m) => m.startsWith('?') && !/question/i.test(m)).map((m) => (
           <label key={m} className="mt-lab" style={{ display: 'grid', gap: 4 }}>{m.slice(1)}<input className="mt-champ" value={libre[m] ?? ''} onChange={(e) => setLibre((l) => ({ ...l, [m]: e.target.value }))} /></label>))}
-        <div><p className="mt-lab">Tel que {ctx.prenom} le lira</p><div className="mt-lecture" data-apercu-message><TexteSur texte={texte} /></div></div>
-      </>}
+        {texte && <div><p className="mt-lab">Tel que {ctx.prenom} le lira</p><div className="mt-lecture" data-apercu-message><TexteSur texte={texte} /></div></div>}
+      </>
       <div className="mt-rangee">
         <button type="button" className="btn" disabled={envoi} onClick={envoyer}>Envoyer à {ctx.prenom}</button>
         <button type="button" className="btn o" onClick={bienRecu}>Seulement « Bien reçu »</button>

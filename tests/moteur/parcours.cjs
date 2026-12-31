@@ -402,6 +402,7 @@ async function parcoursJ1J2(largeur) {
   await cap(q, 'J1J2-01-equipe-relecture-grisee', largeur);
   await q.click('[data-sous=premier]'); await vu(q, '[data-premier-retour]');
   await q.fill('[data-jour-appel]', '2027-01-04'); await q.fill('input[placeholder="18 h"]', '10 h');
+  if (await q.locator('[data-premier-message]').count()) await q.fill('[data-premier-message]', 'J’ai bien reçu votre courrier. Je vous appelle lundi à 10 h.');
   await q.click('[data-premier-retour] .btn:not(.o)'); await q.waitForTimeout(600);
   await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide=J1]');
   const avantPct = Number(await p.getAttribute('[data-aide=J1] [data-pct]', 'data-pct'));
