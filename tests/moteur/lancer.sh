@@ -9,7 +9,8 @@
 set -e
 ICI=$(cd "$(dirname "$0")/../.." && pwd); B=/home/claude/acteurs/CAMPAGNE-PARCOURS/bac; R=/var/tmp/mf; M=/home/claude/plateforme-migrations
 H="-h /var/tmp/bac/sock -p 5970"
-libre() { (exec 3<>/dev/tcp/127.0.0.1/$1) 2>/dev/null && { echo "Port $1 occupé : arrêtez d'abord ce qui l'utilise." >&2; exit 1; } || true; }
+# un port tout juste libéré par l'arrêt du lot peut mettre quelques secondes à se fermer
+libre() { for i in 1 2 3 4 5 6 7 8 9 10; do (exec 3<>/dev/tcp/127.0.0.1/$1) 2>/dev/null || return 0; sleep 1; done; echo "Port $1 occupé : arrêtez d'abord ce qui l'utilise." >&2; exit 1; }
 case "$1" in
   base)
     mkdir -p $R/logs; chown postgres $R/logs; chmod 755 $R
