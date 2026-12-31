@@ -227,7 +227,10 @@ export const rangerPiece = (sb: SB, piece: Uuid, aide: Uuid, ligne: string) => r
 export const changerVariante = (sb: SB, aide: Uuid, variante: string) => rpc<{ pct: number }>(sb, 'changer_variante', { p_aide: aide, p_variante: variante });
 export const ajouterAide = (sb: SB, demande: Uuid, tuile: string | null, choixTri: number | null, depuis?: Uuid | null) =>
   // contrat v2 : pour un passage (p_depuis_aide), p_tuile => null (la fiche vient du passage_main de l'aide de départ)
-  rpc<{ aide_id: Uuid }>(sb, 'ajouter_aide', { p_demande: demande, p_tuile: depuis ? null : tuile, p_choix_tri: depuis ? null : choixTri, p_depuis_aide: depuis ?? null });
+  // v4 (C3) : relais « ouvert » ou « propose » (une aide d'un autre pôle attend l'accord de la famille)
+  rpc<{ aide_id: Uuid; relais?: 'ouvert' | 'propose' | null }>(sb, 'ajouter_aide', { p_demande: demande, p_tuile: depuis ? null : tuile, p_choix_tri: depuis ? null : choixTri, p_depuis_aide: depuis ?? null });
 export const reglerUrgence = (sb: SB, aide: Uuid, niveau: Niveau, raison: string) => rpc<{ niveau_urgence: Niveau }>(sb, 'regler_urgence', { p_aide: aide, p_niveau: niveau, p_raison: raison });
 export const annulerDiffere = (sb: SB, aide: Uuid) => rpc<{ ok: boolean }>(sb, 'annuler_differe', { p_aide: aide });
-export const cloturerAide = (sb: SB, aide: Uuid, issue: Exclude<Issue, 'suite'>, phrase: string) => rpc<{ pct: number }>(sb, 'cloturer_aide', { p_aide: aide, p_issue: issue, p_phrase: phrase });
+export const cloturerAide = (sb: SB, aide: Uuid, issue: Exclude<Issue, 'suite'>, phrase: string) => rpc<{ pct: number; texte?: string }>(sb, 'cloturer_aide', { p_aide: aide, p_issue: issue, p_phrase: phrase });
+/** v4 (C1) : le message de fin tel qu'il partira, composé par le même code que cloturer_aide, sans rien écrire. */
+export const apercuCloture = (sb: SB, aide: Uuid, issue: Exclude<Issue, 'suite'>, phrase: string) => rpc<{ texte: string; source?: string }>(sb, 'apercu_cloture', { p_aide: aide, p_issue: issue, p_phrase: phrase });

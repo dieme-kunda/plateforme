@@ -116,7 +116,7 @@ export type Aide = {
   terminee_le?: string | null; phrase_fin?: string | null; avis?: Avis | null; suite_de?: Uuid | null; ajoutee_le: string;
   sante?: boolean;
   /** v3 : aide relayée à un autre pôle. Vue du fil : {pole, statut, par} ; vue du pôle relais : true. */
-  relais?: boolean | { pole?: string | null; statut?: 'envoye' | 'accepte' | string | null; par?: string | null } | null;
+  relais?: boolean | { pole?: string | null; statut?: 'propose' | 'pas_maintenant' | 'envoye' | 'accepte' | string | null; par?: string | null } | null;
 };
 export type EtatLigne = 'attendue' | 'recue' | 'a_refaire' | 'faite_famille' | 'notee' | 'sans_objet';
 export type LigneDossier = {
@@ -126,7 +126,7 @@ export type LigneDossier = {
   attente_relecture?: string | null;
 };
 export type Carte = {
-  id: Uuid; aide_id?: Uuid | null; genre: 'question' | 'confirmation' | 'rdv' | 'avis'; ref?: string | null;
+  id: Uuid; aide_id?: Uuid | null; genre: 'question' | 'confirmation' | 'rdv' | 'avis' | 'relais'; ref?: string | null;
   texte: string; choix: string[]; ordre?: number; visible: boolean; reponse?: string | null; repondue_le?: string | null; creee_le: string;
   /** 'piece' : la carte demande un papier (il part au coffre, puis la carte est répondue). */
   saisie?: 'texte' | 'piece' | null;

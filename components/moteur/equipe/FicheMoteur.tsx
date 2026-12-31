@@ -33,6 +33,14 @@ export type CtxMoteur = {
 };
 type Sous = 'premier' | 'appel' | 'dossier' | 'repondre' | 'route' | 'terminer';
 const SOUS: [Sous, string][] = [['premier', 'Premier retour'], ['appel', 'Appel'], ['dossier', 'Dossier'], ['repondre', 'Répondre'], ['route', 'Fiche de route'], ['terminer', 'Terminer']];
+/** L'état d'un relais vers un autre pôle (v3, v4 C3 : rien n'est partagé avant l'accord de la famille). */
+function phraseRelais(r: { pole?: string | null; statut?: string | null; par?: string | null }, prenom: string): string {
+  const pole = r.pole ? `le pôle ${r.pole}` : 'l’autre pôle';
+  if (r.statut === 'propose') return `Relais vers ${pole} : en attente de l’accord de la famille. ${prenom} a reçu la proposition ; rien n’est partagé avant son « D’accord ».`;
+  if (r.statut === 'pas_maintenant') return `La famille a répondu « Pas maintenant » : rien n’est partagé avec ${pole}, l’aide reste suivie ici.`;
+  if (r.statut === 'accepte') return `Relais : ${pole}, accepté${r.par ? ` par ${r.par}` : ''}.`;
+  return `Relais : ${pole}, envoyé, pas encore accepté par le pôle.`;
+}
 const NIVEAUX: Record<Niveau, string> = { rouge: 'Urgent', orange: 'À traiter vite', vert: 'Normal' };
 
 export default function FicheMoteur({ demande, numero }: { demande: string; numero: string }) {
@@ -116,7 +124,7 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
         <div className="mt" data-aide-onglet={choisie.fiche_cle} data-aide-id={choisie.id}>
           <section className="mt-section" aria-label="Où en est l’aide">
             <h3>{choisie.titre}</h3>
-            {choisie.relais && typeof choisie.relais === 'object' && <p className="mt-note" data-relais-aide>Relais : pôle {choisie.relais.pole ?? '…'}, {choisie.relais.statut === 'accepte' ? `accepté${choisie.relais.par ? ` par ${choisie.relais.par}` : ''}` : 'envoyé, pas encore accepté'}.</p>}
+            {choisie.relais && typeof choisie.relais === 'object' && <p className={choisie.relais.statut === 'propose' ? 'mt-alerte' : 'mt-note'} data-relais-aide data-relais-statut={choisie.relais.statut ?? ''}>{phraseRelais(choisie.relais, prenom)}</p>}
             {choisie.niveau_urgence === 'rouge' && !choisie.premiere_reponse_le && <p className="mt-rouge">Urgent : appeler {choisie.objectif_reponse_le ? `avant ${instantMots(choisie.objectif_reponse_le)}` : 'au plus vite'}.</p>}
             <Frise etat={choisie.etat} />
             <BarreAide aide={choisie} mesure={false} />
@@ -219,7 +227,8 @@ function AjouterAide({ ctx, aide, fiche }: { ctx: CtxMoteur; aide: Aide; fiche: 
     const r = await ajouterAide(ctx.sb, ctx.e.demande.id, tuile, choix, suite ? aide.id : null);
     setEnvoi(null);
     if (r.error) { setErr(phraseErreur(r.error)); return; }
-    ctx.fait(suite ? `La demande continue avec la nouvelle aide, au même endroit de la barre. ${ctx.prenom} garde la même accompagnante.` : 'L’aide est ajoutée au même fil.');
+    const propose = r.data?.relais === 'propose';
+    ctx.fait(`${suite ? 'La demande continue avec la nouvelle aide.' : 'L’aide est ajoutée au même fil.'}${propose ? ` Elle relève d’un autre pôle : ${ctx.prenom} reçoit une proposition, et rien n’est partagé avant son accord.` : ''}`);
   };
   return (
     <details className="mt-section" data-ajouter-aide>

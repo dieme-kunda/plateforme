@@ -96,7 +96,7 @@ export default function SuiviMoteur({ p, demande, retour }: { p: R; demande: str
       {info && <p className="mt-ok" role="status">{info}</p>}
       {actives.map((a, i) => (
         <CarteAide key={a.id} demande={e.demande.id} aide={a} accompagnante={acc} aussi={i > 0} lignes={e.dossier.filter((l) => l.aide_id === a.id)} apres={apres} />))}
-      {carte && <section aria-label="Une question pour vous" style={{ display: 'grid', gap: 8 }}><p className="mt-lab">Une question pour vous{plusieurs && titreDe(carte.aide_id) ? ` · ${titreDe(carte.aide_id)}` : ''}</p><CarteQuestion carte={carte} demande={e.demande.id} apres={() => apres('Merci, votre réponse est partie.')} />{(e.cartes_en_attente ?? 0) > 0 && <p className="mt-note">Encore {e.cartes_en_attente} question{(e.cartes_en_attente ?? 0) > 1 ? 's' : ''} après celle-ci, une à la fois.</p>}</section>}
+      {carte && <section aria-label={carte.genre === 'relais' ? 'Une proposition pour vous' : 'Une question pour vous'} style={{ display: 'grid', gap: 8 }}><p className="mt-lab">{carte.genre === 'relais' ? 'Une proposition pour vous' : 'Une question pour vous'}{plusieurs && titreDe(carte.aide_id) ? ` · ${titreDe(carte.aide_id)}` : ''}</p><CarteQuestion carte={carte} demande={e.demande.id} apres={() => apres(carte.genre === 'relais' ? 'Merci, c’est noté.' : 'Merci, votre réponse est partie.')} />{(e.cartes_en_attente ?? 0) > 0 && <p className="mt-note">Encore {e.cartes_en_attente} question{(e.cartes_en_attente ?? 0) > 1 ? 's' : ''} après celle-ci, une à la fois.</p>}</section>}
       <section aria-labelledby="mt-fil-t" className="mt-carte">
         <h3 id="mt-fil-t">{acc ? `Échanges avec ${acc}` : 'Échanges avec la maison'}</h3>
         <div className="mt-fil" aria-live="polite">

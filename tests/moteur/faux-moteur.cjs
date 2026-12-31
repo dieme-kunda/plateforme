@@ -146,6 +146,13 @@ function differer(m, aide, acte, texte, equipe, appliquer) {
 /** « À 8 h » : la tâche du moteur applique chaque réponse programmée (message et effets ensemble). */
 function huitHeures(m) { m.heure = 8; const ds = m.differes; m.differes = []; for (const x of ds) x._appliquer(); }
 
+/** Message de fin (v4) : cloture.messages.<issue> de la fiche, sinon celui de MIN pour la même issue ; {phrase}, {prenom}, {aide}. */
+function composerFin(m, x, issue, phrase) {
+  const d = m.demandes.find((y) => y.id === x.demande_id);
+  const c = m.fiches[x.fiche_cle].cloture || {}; const cm = (m.fiches.MIN.cloture || {});
+  const g = (c.messages && c.messages[issue]) || (cm.messages && cm.messages[issue]) || '[TEST] {prenom}, votre demande « {aide} » est terminée : {phrase}.';
+  return g.replace(/\{phrase\}/g, phrase).replace(/\{prenom\}/g, d.personne_prenom).replace(/\{aide\}/g, x.titre);
+}
 function espace(m, id, cote) {
   const d = m.demandes.find((x) => x.id === id);
   if (!d) return null;
@@ -253,9 +260,12 @@ async function installer(ctx, m, { cote = 'famille', equipe = { id: '00000000-00
       recalc(m, n); m.aides.push(n);
       if (de && pass) { de.etat = 'terminee'; de.issue = 'suite'; de.terminee_le = maintenant(); message(m, d, { aide_id: n.id, genre: 'auto', contenu: '[TEST] Votre demande continue avec le même accompagnant.', auteur_nom: 'Diémé Kunda' }); }
       statut(m, d); return { aide_id: n.id }; },
+    // v4 (C1) : même composition que cloturer_aide, sans rien écrire ; refus s'il reste une accolade
+    apercu_cloture: (a) => { const x = aide(a.p_aide); const t = composerFin(m, x, a.p_issue, a.p_phrase); return /[{}]/.test(t) ? { erreur: 'Le message de fin de cette aide n’est pas prêt.' } : { texte: t, source: 'fiche' }; },
     cloturer_aide: (a) => { const x = aide(a.p_aide); x.etat = 'terminee'; x.issue = a.p_issue; x.phrase_fin = a.p_phrase; x.terminee_le = maintenant(); if (['reglee', 'confiee'].includes(a.p_issue)) { x._faites = new Set(x.segments ? x.segments.map((s) => s.id) : []); } recalc(m, x);
       const dd = m.demandes.find((y) => y.id === x.demande_id);
-      message(m, dd, { aide_id: x.id, genre: 'fin', contenu: String((m.fiches[x.fiche_cle].cloture || {}).message || '{phrase}').replace('{phrase}', a.p_phrase), auteur_id: equipe.id, auteur_nom: equipe.prenom });
+      const fin = composerFin(m, x, a.p_issue, a.p_phrase); if (/[{}]/.test(fin)) return { erreur: 'Le message de fin de cette aide n’est pas prêt.' };
+      message(m, dd, { aide_id: x.id, genre: 'fin', contenu: fin, auteur_id: equipe.id, auteur_nom: equipe.prenom });
       m.cartes.push({ id: uid(), demande_id: dd.id, aide_id: x.id, genre: 'avis', texte: 'Ça vous a aidé ?', choix: ['Oui', 'Un peu', 'Pas vraiment'], ordre: 99, visible: !m.cartes.some((c) => c.demande_id === dd.id && c.visible && !c.repondue_le), creee_le: maintenant() });
       statut(m, dd); return { pct: x.pct, demande_statut: dd.statut }; },
     regler_urgence: (a) => { const x = aide(a.p_aide); x.niveau_urgence = a.p_niveau; return { ok: true }; },

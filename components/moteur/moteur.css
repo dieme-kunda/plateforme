@@ -156,3 +156,7 @@
 .mt-pilules button[aria-pressed=true] { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); }
 /* Le gras du catalogue reste dans la phrase (le titre d'une réponse prête est le seul en bloc) */
 .mt-coche .txt b, .mt-ligne .pq b, .mt-lecture b, .mt-bulle b { display: inline; }
+/* Proposition de relais (v4, C3) : deux réponses, un geste, côte à côte dès que la place le permet */
+.mt-q[data-genre=relais] .opts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.mt-q[data-genre=relais] .opts button { min-height: 56px; text-align: center; font-size: 17px; }
+.mt-q[data-genre=relais] .opts button:first-child { background: var(--nuit); color: var(--encre-sur-nuit); border-color: var(--nuit); }

@@ -199,7 +199,7 @@ async function parcoursL1(largeur) {
   // --- terminer ---
   await q.click('[data-sous=terminer]'); await vu(q, '[data-terminer]');
   await q.click('[data-terminer] .mt-pilules button:has-text("Réglée")');
-  await q.fill('[data-phrase-fin]', 'votre demande est enregistrée et nous vous rappellerons pour la renouveler');
+  await q.fill('[data-phrase-fin]', 'votre demande est enregistrée et nous vous rappellerons pour la renouveler'); await vu(q, '[data-apercu-fin]', 5000);
   await cap(q, 'L1-16b-equipe-terminer', largeur);
   await q.click('[data-terminer] > .btn');
   await q.waitForTimeout(600);

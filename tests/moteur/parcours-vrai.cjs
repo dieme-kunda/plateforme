@@ -130,6 +130,7 @@ async function finir(p, photo) {
     await q.goto(`${URL}/admin#demande/${d[1]}`, { waitUntil: 'networkidle' }); await vu(q, '[data-onglet=J1]');
     await q.click('[data-onglet=J1]');
     ok('fil : J1 marquée relais', await vu(q, '[data-relais-aide]', 4000));
+    ok('C5 le pôle de l’aide sous son seul nom (« Juridique & droits »)', ((await q.textContent('[data-relais-aide]').catch(() => '')) || '').includes('Juridique & droits'));
     const R = await nav('P06'); const rr = R.page;
     await rr.goto(`${URL}/admin#journee`, { waitUntil: 'networkidle' });
     // Ma journée du pôle relais : une ligne seulement si l'aide attend ce pôle (rappeler, message de la famille, programmée)
@@ -140,7 +141,7 @@ async function finir(p, photo) {
     ok('relais : J1 seule, pas L1', (await rr.locator('[data-onglet=J1]').count()) === 1 && (await rr.locator('[data-onglet=L1]').count()) === 0);
     ok('relais : ni Terminer, ni Ajouter une aide', (await rr.locator('[data-sous=terminer]').count()) === 0 && (await rr.locator('[data-ajouter-aide]').count()) === 0);
     ok('C2 relais : téléphone et prénom de la personne', await vu(rr, '[data-appeler]', 5000) && (await rr.textContent('h1.mt-titre')).includes('Khady'));
-    ok('C5 un seul nom de pôle (« Juridique & droits »)', !(await rr.textContent('body')).includes('Protection des familles') && (await rr.textContent('[data-fiche-moteur] header')).includes('Juridique & droits'));
+    ok('C5 un seul nom de pôle dans la fiche', !(await rr.textContent('[data-fiche-moteur]')).includes('Protection des familles'));
     ok('relais : aucun message d’une autre aide', !((await rr.textContent('[data-aide-onglet=J1]').catch(() => '')) || '').includes('renouvellement'));
     await cap(rr, 'V08c-relais-fiche');
     await R.fermer();
@@ -158,16 +159,9 @@ async function finir(p, photo) {
       ok('J1 → J2 : J1 terminée en « suite », J2 ouverte', /J1:terminee:suite/.test(apres) && /J2:en_cours/.test(apres), apres + ' ' + (await q.locator('[data-ajouter-aide] [role=alert]').textContent().catch(() => '')));
       const pj2 = Number((apres.match(/J2:[a-z_]+::(\d+)/) || [])[1]);
       ok('J1 → J2 : pas de chute de barre', pj2 >= avant, `${avant} → ${pj2}`);
-      // C3 : J2 est d'un autre pôle que le fil : le relais attend l'accord de la famille
-      await q.reload({ waitUntil: 'networkidle' }); await vu(q, '[data-onglet=J2]'); await q.click('[data-onglet=J2]');
-      ok('C3 équipe : « en attente de l’accord de la famille »', ((await q.textContent('[data-relais-aide]').catch(() => '')) || '').includes('accord de la famille'));
-      await cap(q, 'V12b-j2-attente-accord');
+      // v4 : la famille a déjà donné son accord au pôle de J1 (elle l'a déposée) : le relais de J2 s'ouvre sans proposition
+      ok('J1 → J2 : pas de proposition (accord déjà donné pour ce pôle)', sql(`select count(*) from demande_cartes where demande_id = '${d[0]}' and genre = 'relais'`) === '0');
       await cap(q, 'V12-j2');
-      await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide]');
-      ok('C3 famille : proposition de relais en un geste', await vu(p, '[data-carte] button:has-text("D’accord")', 5000) && (await p.locator('[data-carte] button:has-text("Pas maintenant")').count()) === 1);
-      await cap(p, 'V13a-famille-proposition-relais');
-      await p.click('[data-carte] button:has-text("D’accord")'); await p.waitForTimeout(1500);
-      ok('C3 « D’accord » ouvre le relais', /accepte|envoye|ouvert/.test(sql(`select coalesce(statut,'') from accompagnement where aide_id = (select id from demande_aides where demande_id = '${d[0]}' and fiche_cle = 'J2') and type = 'relais' order by 1 limit 1`)));
       await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide]');
       ok('famille : J2 visible, J1 hors des cartes actives', (await p.locator('[data-aide=J2]').count()) === 1 && (await p.locator('article[data-aide=J1]:not([data-etat=terminee])').count()) === 0);
       await cap(p, 'V13-famille-j2');
@@ -190,6 +184,34 @@ async function finir(p, photo) {
     await B.fermer();
   } catch (e) { ok('déroulé', false, String(e.message || e).split('\n')[0]); await cap(p, 'V99-erreur').catch(() => {}); }
   await A.fermer();
+  // 5 bis. C3 (v4) : L4 (Solidarité) → J2 (Juridique) : la famille n'a rien accordé à ce pôle ; proposition « D'accord / Pas maintenant »
+  const M = await P.connecter('P44');
+  sql(`delete from demandes where moteur = 2 and auteur_id = '${M.id}'`);
+  const F2 = await nav('P44'); const f = F2.page; const B2 = await nav('P05'); const e2 = B2.page; const R2 = await nav('P06'); const g = R2.page;
+  try {
+    await f.goto(`${URL}/espace#demandes`, { waitUntil: 'networkidle' });
+    await f.click('text=Faire une demande'); await f.click('[data-pole=solidarite]'); await f.click('[data-tuile=logement-probleme]'); await f.click('[data-choix="0"]');
+    await repondre(f); await finir(f, false); await f.click('[data-envoyer]');
+    ok('C3 : L4 déposée', await vu(f, '[data-ecran=envoyee]', 15000), await f.textContent('.mt-erreur').catch(() => ''));
+    const d2 = sql(`select id||'|'||numero from demandes where moteur = 2 and auteur_id = '${M.id}' order by created_at desc limit 1`).split('|');
+    await e2.goto(`${URL}/admin#demande/${d2[1]}`, { waitUntil: 'networkidle' }); await vu(e2, '[data-onglet=L4]');
+    await e2.click('[data-ajouter-aide] summary');
+    await e2.locator('[data-ajouter-aide] [data-passage=J2]').first().click(); await e2.waitForTimeout(1500);
+    await e2.reload({ waitUntil: 'networkidle' }); await vu(e2, '[data-onglet=J2]'); await e2.click('[data-onglet=J2]');
+    ok('C3 équipe : « en attente de l’accord de la famille »', ((await e2.textContent('[data-relais-aide]').catch(() => '')) || '').includes('accord de la famille'));
+    await cap(e2, 'V18-c3-equipe-attente-accord');
+    await g.goto(`${URL}/admin#demande/${d2[1]}`, { waitUntil: 'networkidle' });
+    ok('C3 : avant l’accord, le pôle Juridique n’a pas accès', !(await vu(g, '[data-vue-relais]', 4000)));
+    await f.goto(`${URL}/espace#demandes/${d2[0]}`, { waitUntil: 'networkidle' }); await vu(f, '[data-aide]');
+    ok('C3 famille : proposition en un geste (D’accord / Pas maintenant)', await vu(f, '[data-carte][data-genre=relais] button:has-text("D’accord")', 6000) && (await f.locator('[data-carte] button:has-text("Pas maintenant")').count()) === 1);
+    await cap(f, 'V19-c3-famille-proposition');
+    await f.click('[data-carte] button:has-text("D’accord")'); await f.waitForTimeout(1500);
+    await g.goto(`${URL}/admin#demande/${d2[1]}`, { waitUntil: 'networkidle' });
+    ok('C3 « D’accord » : le pôle Juridique ouvre J2 en relais', await vu(g, '[data-vue-relais]', 8000) && (await g.locator('[data-onglet=J2]').count()) === 1);
+    ok('C2 relais : téléphone de la personne après l’accord', await vu(g, '[data-appeler]', 5000));
+    await cap(g, 'V20-c3-relais-ouvert');
+  } catch (e) { ok('C3', false, String(e.message || e).split('\n')[0]); }
+  await F2.fermer(); await B2.fermer(); await R2.fermer();
   // 6. Sans carte : L5 ouverte, logement fermé ; décès : le formulaire du deuil
   const C = await nav('P62'); const r = C.page;
   try {

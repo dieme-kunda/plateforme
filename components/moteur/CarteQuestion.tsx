@@ -31,7 +31,7 @@ export default function CarteQuestion({ carte, demande, apres }: { carte: Carte;
     await repondre('Papier envoyé');
   };
   return (
-    <div className="mt-q" data-carte={carte.id} role="group" aria-label="Une question pour vous">
+    <div className="mt-q" data-carte={carte.id} data-genre={carte.genre} role="group" aria-label={carte.genre === 'relais' ? 'Une proposition pour vous' : 'Une question pour vous'}>
       <TexteSur texte={carte.texte} comme="p" className="q" />
       {!saisie && <div className="opts">{carte.choix.map((c) => <button key={c} type="button" disabled={envoi} onClick={() => repondre(c)}>{c}</button>)}</div>}
       {papier && (
