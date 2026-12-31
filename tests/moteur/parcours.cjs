@@ -29,14 +29,17 @@ async function cap(page, nom, largeur) { await page.waitForTimeout(250); await p
 const vu = async (page, sel, t = 8000) => { try { await page.waitForSelector(sel, { state: 'visible', timeout: t }); return true; } catch (e) { return false; } };
 // L'étape « téléphone » (ajouter à l'écran d'accueil, notifications) est mise en pause, comme après « Plus tard »
 const sansEtapeTel = (nav) => nav.ctx.addInitScript(() => { try { const j = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(new Date()); localStorage.setItem('dk-etape-tel-plus-tard', j); localStorage.setItem('dk-etape-tel-plus-tard-n', '2'); } catch (e) {} });
+// Navigateurs ouverts par le parcours en cours : fermés à la fin de chaque parcours, même s'il échoue (sinon les places partagées
+// de navigateur restent prises et le parcours suivant attend)
+const OUVERTS = [];
 async function famille(code, m, largeur) {
-  const nav = await P.navigateur(code, { largeur });
+  const nav = await P.navigateur(code, { largeur }); OUVERTS.push(nav);
   await sansEtapeTel(nav);
   if (!process.env.MF_VRAIE_BASE) await F.installer(nav.ctx, m, { cote: 'famille' });
   return nav;
 }
 async function equipe(code, m, largeur) {
-  const nav = await P.navigateur(code, { largeur });
+  const nav = await P.navigateur(code, { largeur }); OUVERTS.push(nav);
   await sansEtapeTel(nav);
   if (!process.env.MF_VRAIE_BASE) await F.installer(nav.ctx, m, { cote: 'equipe', equipe: { id: (await P.connecter(code)).id, prenom: 'Fatoumata' } });
   return nav;
@@ -61,6 +64,7 @@ async function cocherPremierBloc(q) {
   const lignes = q.locator('[data-composer] [data-lignes-manque] input[type=checkbox]');
   if (await lignes.count()) await lignes.first().check();
   for (const inp of await q.locator('[data-composer] [data-bloc] label.champ input:not([type=checkbox])').all()) await inp.fill('lundi 11 janvier');
+  for (const inp of await q.locator('[data-composer] [data-champ-prochaine] input').all()) await inp.fill('10 h');
 }
 async function finirDepot(page, { photo = false, mots = '' } = {}) {
   if (await vu(page, '[data-ecran=piece]', 2500)) {
@@ -441,6 +445,7 @@ const TOUS = { L1: parcoursL1, J1nuit: parcoursJ1Nuit, L5: parcoursL5SansCarte, 
   const choisis = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(TOUS);
   for (const n of choisis) for (const l of LARGEURS) {
     try { await TOUS[n](l); } catch (e) { ok(`${n} ${l} · déroulé complet`, false, String(e.message || e).split('\n')[0]); }
+    while (OUVERTS.length) { const x = OUVERTS.pop(); await x.fermer().catch(() => {}); }
   }
   const txt = resultats.join('\n');
   fs.writeFileSync(`${CAP}/RESULTATS-PARCOURS.txt`, `${new Date().toISOString()}\n${txt}\n`);

@@ -14,6 +14,10 @@ import { ChampsProchaine, MentionRelecture, prochaineFinale, prochainePrete } fr
 import type { CtxMoteur } from './FicheMoteur';
 
 const LIBELLES: Record<string, string> = { jour: 'Le jour', heure: 'L’heure', lieu: 'Le lieu', date: 'La date', liste: 'La liste' };
+/** Nom d'une réponse prête sans titre : le mot de sa famille (vocabulaire de l'écran, pas un texte d'aide). */
+const FAMILLES: Record<string, string> = { il_vous_manque: 'Il vous manque', voici_le_lien: 'Voici le lien', rendez_vous: 'Rendez-vous', c_est_fait: 'C’est fait',
+  rappel: 'Rappel', info: 'Information', alerte: 'Attention', relais: 'Relais', trouve: 'Nous avons trouvé', premier_contact: 'Premier contact' };
+const nomBloc = (b: BlocFiche) => b.titre || b.nom_md || FAMILLES[b.famille] || b.famille;
 const libelle = (c: string) => LIBELLES[c] ?? c.replace(/^\?/, '').replace(/[._]/g, ' ');
 
 export default function ComposerBlocs({ ctx, aide, fiche, depart }: { ctx: CtxMoteur; aide: Aide; fiche: FicheEquipe; depart?: string | null }) {
@@ -38,9 +42,13 @@ export default function ComposerBlocs({ ctx, aide, fiche, depart }: { ctx: CtxMo
   const texteBloc = (b: BlocFiche) => (ctx.e.nuit && b.texte_nuit) || b.texte;
   const remplis = (b: BlocFiche) => remplir(texteBloc(b), { ...auto, ...(champs[b.id] ?? {}) });
   const choisis = cochables.filter((b) => coches.includes(b.id));
+  // Les champs du bloc « Prochaine étape » autres que prochaine.* (par exemple l'heure) se remplissent ici
+  const gabaritProchaine = blocProchaine ? texteBloc(blocProchaine) : null;
+  const champsProchaine = champsDe(gabaritProchaine).filter((c) => !c.startsWith('prochaine.') && !auto[c]);
+  const prochaineGabarit = gabaritProchaine ? remplir(gabaritProchaine, { ...auto, ...(champs.__prochaine ?? {}) }).texte : null;
   const composition = useMemo(() => composerMessage({
     prenom: ctx.prenom, signature: ctx.signature, blocs: choisis.map((b) => ({ texte: remplis(b).texte })),
-    prochaine: prochainePrete(prochaine) ? { gabarit: blocProchaine?.texte ?? '{prochaine.action}, {prochaine.le}.', ...prochaineFinale(prochaine) } : null,
+    prochaine: prochainePrete(prochaine) ? { gabarit: prochaineGabarit ?? '{prochaine.action}, {prochaine.le}.', ...prochaineFinale(prochaine) } : null,
   }), [JSON.stringify(coches), JSON.stringify(champs), JSON.stringify(prochaine)]); // eslint-disable-line react-hooks/exhaustive-deps
   const texte = retouche ?? composition.texte;
   const liensFiche = (fiche.actions ?? []).flatMap((a) => [...(a.liens ?? []), ...(a.lien ? [a.lien] : [])]);
@@ -73,7 +81,7 @@ export default function ComposerBlocs({ ctx, aide, fiche, depart }: { ctx: CtxMo
               <div key={b.id} className="mt-coche" data-bloc={b.id}>
                 <input type="checkbox" id={`bl-${b.id}`} checked={on} onChange={(e) => { setRetouche(null); setCoches((x) => (e.target.checked ? [...x, b.id] : x.filter((y) => y !== b.id))); }} />
                 <div>
-                  <label htmlFor={`bl-${b.id}`}><b>{b.titre || b.nom_md || b.famille}</b></label>
+                  <label htmlFor={`bl-${b.id}`}><b>{nomBloc(b)}</b></label>
                   <TexteSur texte={remplis(b).texte} className="txt" />
                   {on && b.famille === 'il_vous_manque' && <div data-lignes-manque>{dossierFiche.map((l) => (
                     <label key={l.id} className="champ" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={lignes.includes(l.id)} onChange={(e) => { setRetouche(null); setLignes((x) => (e.target.checked ? [...x, l.id] : x.filter((y) => y !== l.id))); }} />{l.nom}</label>))}</div>}
@@ -87,11 +95,13 @@ export default function ComposerBlocs({ ctx, aide, fiche, depart }: { ctx: CtxMo
           })}
           {grises.map((b) => (
             <div key={b.id} className="mt-coche gris" data-bloc-gris={b.id}>
-              <input type="checkbox" disabled aria-label={`${b.titre ?? b.famille} : en attente de relecture`} />
-              <div><b>{b.titre || b.nom_md || b.famille}</b><MentionRelecture /></div>
+              <input type="checkbox" disabled aria-label={`${nomBloc(b)} : en attente de relecture`} />
+              <div><b>{nomBloc(b)}</b><MentionRelecture /></div>
             </div>))}
         </div>
         <ChampsProchaine valeur={prochaine} changer={(p) => { setRetouche(null); setProchaine(p); }} prenom={ctx.prenom} />
+        {champsProchaine.map((c) => (
+          <label key={c} className="champ mt-lab" style={{ display: 'grid', gap: 4 }} data-champ-prochaine={c}>{libelle(c)}<input className="mt-champ" value={champs.__prochaine?.[c] ?? ''} onChange={(e) => { setRetouche(null); setChamps((x) => ({ ...x, __prochaine: { ...(x.__prochaine ?? {}), [c]: e.target.value } })); }} /></label>))}
       </div>
       <div className="mt">
         <p className="mt-lab">Tel que {ctx.prenom} le lira</p>
