@@ -176,7 +176,10 @@ export async function espaceMoteur(sb: SB, demande: Uuid): Promise<Rep<EspaceMot
 export async function moteurDe(sb: SB, demande: Uuid): Promise<1 | 2> {
   const { data, error } = await sb.from('demandes').select('moteur').eq('id', demande).maybeSingle();
   if (!error && data) return (data as { moteur?: number }).moteur === 2 ? 2 : 1;
-  // Pôle relais (v3) : il ne lit pas la demande, seulement son aide ; une aide du moteur suffit à choisir l'écran
+  // Sans lecture de la demande (pôle relais, supervision) : espace_moteur répond pour une demande du moteur à tout niveau permis ;
+  // puis une aide du moteur lisible. Jamais l'ancien écran pour une demande du moteur.
+  const e = await rpc<Brut>(sb, 'espace_moteur', { p_demande: demande });
+  if (e.data) return 2;
   const a = await sb.from('demande_aides').select('id').eq('demande_id', demande).limit(1);
   return !a.error && (a.data ?? []).length ? 2 : 1;
 }

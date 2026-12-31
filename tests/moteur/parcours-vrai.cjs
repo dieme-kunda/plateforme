@@ -201,12 +201,13 @@ async function finir(p, photo) {
     ok('C3 équipe : « en attente de l’accord de la famille »', ((await e2.textContent('[data-relais-aide]').catch(() => '')) || '').includes('accord de la famille'));
     await cap(e2, 'V18-c3-equipe-attente-accord');
     await g.goto(`${URL}/admin#demande/${d2[1]}`, { waitUntil: 'networkidle' });
-    ok('C3 : avant l’accord, le pôle Juridique n’a pas accès', !(await vu(g, '[data-vue-relais]', 4000)));
+    ok('C3 : avant l’accord, le pôle Juridique n’a pas la vue relais', !(await vu(g, '[data-vue-relais]', 4000)));
+    ok('jamais l’ancien écran pour une demande du moteur', (await g.locator('.fd-fiche').count()) === 0);
     await f.goto(`${URL}/espace#demandes/${d2[0]}`, { waitUntil: 'networkidle' }); await vu(f, '[data-aide]');
-    ok('C3 famille : proposition en un geste (D’accord / Pas maintenant)', await vu(f, '[data-carte][data-genre=relais] button:has-text("D’accord")', 6000) && (await f.locator('[data-carte] button:has-text("Pas maintenant")').count()) === 1);
+    ok('C3 famille : proposition en un geste (D’accord / Pas maintenant)', await vu(f, '[data-carte][data-genre=relais] button:has-text("accord")', 6000) && (await f.locator('[data-carte] button:has-text("Pas maintenant")').count()) === 1);
     await cap(f, 'V19-c3-famille-proposition');
-    await f.click('[data-carte] button:has-text("D’accord")'); await f.waitForTimeout(1500);
-    await g.goto(`${URL}/admin#demande/${d2[1]}`, { waitUntil: 'networkidle' });
+    await f.click('[data-carte][data-genre=relais] button:has-text("accord")'); await f.waitForTimeout(1500);
+    await g.goto(`${URL}/admin#demande/${d2[1]}`, { waitUntil: 'networkidle' }); await g.reload({ waitUntil: 'networkidle' });
     ok('C3 « D’accord » : le pôle Juridique ouvre J2 en relais', await vu(g, '[data-vue-relais]', 8000) && (await g.locator('[data-onglet=J2]').count()) === 1);
     ok('C2 relais : téléphone de la personne après l’accord', await vu(g, '[data-appeler]', 5000));
     await cap(g, 'V20-c3-relais-ouvert');

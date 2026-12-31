@@ -71,6 +71,19 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
   if (etat === 'charge') return <p className="ad-charge" role="status">Ouverture de la demande {numero}…</p>;
   if (etat === 'erreur' || !e) return <div className="mt"><a className="mt-retour" href="#journee">Ma journée</a><p>{msg}</p><button type="button" className="btn o" onClick={charger}>Réessayer</button></div>;
 
+  // Supervision (gouvernement, présidence) et résumé (secrétariat) : lecture seule, l'état des aides et leurs délais, aucun échange
+  if (e.niveau === 'supervision' || e.niveau === 'resume') return (
+    <div className="mt" data-fiche-moteur={e.demande.id} data-lecture-seule>
+      <a className="mt-retour" href="#journee"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Ma journée</a>
+      <h1 className="mt-titre">{e.demande.numero ?? numero}</h1>
+      <p className="mt-conf">Lecture seule : l’état et les délais. Les échanges et les papiers sont lus seulement par le pôle qui suit.</p>
+      {e.aides.map((a) => (
+        <section key={a.id} className="mt-section" data-aide-resume={a.fiche_cle}>
+          <h3>{a.titre}</h3><Frise etat={a.etat} />
+          <p className="mt-sous" style={{ margin: 0 }}>Urgence : {NIVEAUX[a.niveau_urgence] ?? a.niveau_urgence}{a.objectif_reponse_le ? ` · réponse promise avant ${instantMots(a.objectif_reponse_le)}` : ''}{a.premiere_reponse_le ? ' · premier contact fait' : ''}</p>
+        </section>))}
+    </div>
+  );
   const actives = aidesActives(e.aides);
   const historique = aidesHistorique(e.aides);
   const choisie = actives.find((a) => a.id === onglet) ?? (onglet === 'historique' ? null : actives[0] ?? null);

@@ -16,7 +16,7 @@ case "$1" in
     mkdir -p $R/logs; chown postgres $R/logs; chmod 755 $R
     sed 's#/var/tmp/ms/logs/#/var/tmp/mf/logs/#' /var/tmp/ms/scripts/base.sh > $R/base.sh
     su postgres -s /bin/bash -c "bash $R/base.sh mf_moteur"
-    for f in moteur_m1a.c859d3ef.sql moteur_m0.d7414865.sql moteur_m1_donnees_test.1574fbcf.sql moteur_m1.1ec72d5a.sql; do
+    for f in moteur_m1a.c859d3ef.sql moteur_m0.698e089a.sql moteur_m1_donnees_test.79b740ec.sql moteur_m1.a4b13ac3.sql; do
       su postgres -s /bin/bash -c "psql $H -d mf_moteur -v ON_ERROR_STOP=1 -f $M/$f" 2>&1 | grep -E "NOTICE|ERROR" | tail -2
     done ;;
   front)
