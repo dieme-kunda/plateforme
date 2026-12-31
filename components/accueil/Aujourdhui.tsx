@@ -184,11 +184,13 @@ export default function Aujourdhui({ p, aller, installEvt, ouvrirActivite, arriv
       <div className="ac-bloc-tete"><h2 id="ac-t-aussi">Aussi pour vous</h2></div>
       <ul className="ac-rangees">
         {a.aussiPourVous.map((v) => v.genre === 'action' ? (
-          <li key={v.a.cle} className="ac-rangee" data-cle={`act:${v.a.cle}`}>
+          <li key={v.a.cle} className={`ac-rangee${v.a.bouton2 ? ' deux' : ''}`} data-cle={`act:${v.a.cle}`}>
             {(() => { const [ic, ton] = ICONE_ACTION[v.a.cle] ?? [v.a.icone ?? 'horloge', '']; return <span className={`ac-ic ${ton}`} aria-hidden="true"><Picto n={ic} /></span>; })()}
             <span className="ac-txt"><b>{v.a.titre}</b>{v.a.texte && <small>{v.a.texte}</small>}</span>
-            <button type="button" className="btn o sm" onClick={() => faire(cleAction(v.a))}>{v.a.bouton}<span className="sr"> : {v.a.titre}</span></button>
-            {v.a.bouton2 && <button type="button" className="lien" onClick={() => faire2(cleAction(v.a))}>{v.a.bouton2}<span className="sr"> : {v.a.titre}</span></button>}
+            <span className="ac-actions">
+              <button type="button" className="btn o sm" onClick={() => faire(cleAction(v.a))}>{v.a.bouton}<span className="sr"> : {v.a.titre}</span></button>
+              {v.a.bouton2 && <button type="button" className="lien" onClick={() => faire2(cleAction(v.a))}>{v.a.bouton2}<span className="sr"> : {v.a.titre}</span></button>}
+            </span>
           </li>
         ) : v.el.type === 'ressource' ? (
           <li key={v.el.cle} className="ac-rangee" data-cle={v.el.cle}>
