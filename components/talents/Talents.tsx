@@ -1,6 +1,7 @@
 'use client';
 /**
- * « Les talents de la famille » (coups_de_main.sql) : rubrique à part, hors répertoire.
+ * « Allô Cousin » (ex « Les talents de la famille », coups_de_main.sql) : rubrique à part du menu, au niveau du répertoire.
+ * En haut « Ma fiche Allô Cousin » (mes savoir-faire) ; plus de « gratuitement » (décision du 31/12).
  * Chercher par talent et par ville → des cartes (prénom, lien de famille, talents, zone) → « Solliciter » : un message relu,
  * envoyé dans la messagerie de la maison (jamais le numéro). Sous Solliciter, la ligne du petit don ; puis une seule carte
  * « Merci ! » par mise en relation (à « C'est fait » ou 3 jours après), jamais relancée. Aucun paiement entre membres.
@@ -14,7 +15,7 @@ import { AvatarV9 } from '@/components/espace/ui';
 import { Picto, type R } from '@/components/espace/base';
 import { fmtDate } from '@/lib/donnees';
 import MesTalents from './MesTalents';
-import { type CarteTalent, GROUPES_TALENTS, LIGNE_DON, MENTION_ACCORD, MENTION_GARDE, messagePrerempli, MOTIFS_SIGNALEMENT, type RefTalent, TALENTS, zoneTexte } from '@/lib/talents';
+import { type CarteTalent, GROUPES_TALENTS, LIGNE_DON, MANIERE_TEXTE, MENTION_ACCORD, MENTION_GARDE, messagePrerempli, MOTIFS_SIGNALEMENT, type RefTalent, TALENTS, zoneTexte } from '@/lib/talents';
 import './talents.css';
 
 const PAGE = 30;
@@ -73,7 +74,7 @@ export default function Talents({ p }: { p: R }) {
     <div className="es-pile tal">
       <header className="tal-tete">
         <h2>{TALENTS.titre}</h2>
-        <p>Ce que la famille sait faire. Choisissez un talent, puis touchez « Solliciter » : vous écrivez à la personne dans la messagerie de la maison.</p>
+        <p>Trouvez un cousin qui sait faire. Choisissez un savoir-faire, puis touchez « Solliciter » : vous écrivez à la personne dans la messagerie de la maison.</p>
         <button type="button" className={`btn ${moi ? '' : 'o'}`} aria-expanded={moi} onClick={() => setMoi(!moi)}><Picto n="crayon" />{TALENTS.moi}</button>
       </header>
 
@@ -88,7 +89,7 @@ export default function Talents({ p }: { p: R }) {
             {relations.map((x) => (
               <li key={x.id} className="panneau">
                 <span><b>{x.prenom}</b> · {x.libelle}{x.via_parent ? ' (par son parent)' : ''}<small>Le {fmtDate(x.le, { day: 'numeric', month: 'long' })}{x.fait_le ? ' · c’est fait' : ''}</small>
-                  {x.don_montant != null && <small className={`tal-don-etat${x.don_recu ? ' recu' : ''}`}>{x.don_recu ? `Don de ${x.don_montant} € reçu : merci !` : x.don_voie === 'tresorerie' ? `Don de ${x.don_montant} € à remettre à la trésorerie (dites « pour les talents »)` : `Don de ${x.don_montant} € en ligne : pas encore reçu`}</small>}</span>
+                  {x.don_montant != null && <small className={`tal-don-etat${x.don_recu ? ' recu' : ''}`}>{x.don_recu ? `Don de ${x.don_montant} € reçu : merci !` : x.don_voie === 'tresorerie' ? `Don de ${x.don_montant} € à remettre à la trésorerie (dites « pour Allô Cousin »)` : `Don de ${x.don_montant} € en ligne : pas encore reçu`}</small>}</span>
                 <span className="tal-rel-actions">
                   {x.canal && <button type="button" className="btn o" onClick={() => ouvrirConversation(x.canal, x.prenom)}>La conversation</button>}
                   {!x.fait_le && <button type="button" className="btn" onClick={() => fait(x.id)}>C’est fait</button>}
@@ -97,14 +98,14 @@ export default function Talents({ p }: { p: R }) {
           </ul>
         </section>)}
 
-      <section className="panneau tal-recherche" aria-label="Chercher un talent">
+      <section className="panneau tal-recherche" aria-label="Chercher un savoir-faire">
         <p className="es-lab">De quoi avez-vous besoin ?</p>
-        <div className="puces" role="group" aria-label="Familles de talents">
+        <div className="puces" role="group" aria-label="Familles de savoir-faire">
           {GROUPES_TALENTS.map(([g, l]) => <button key={g} type="button" className="puce-choix" aria-pressed={groupe === g} onClick={() => setGroupe(groupe === g ? '' : g)}>{l}</button>)}
-          {code && <button type="button" className="filtre" aria-pressed="true" onClick={() => setCode('')} aria-label={`Retirer le talent ${libelleCode}`}>{libelleCode}<Picto n="croix" /></button>}
+          {code && <button type="button" className="filtre" aria-pressed="true" onClick={() => setCode('')} aria-label={`Retirer le savoir-faire ${libelleCode}`}>{libelleCode}<Picto n="croix" /></button>}
         </div>
         {groupe && (
-          <div className="puces tal-sous" role="group" aria-label="Talents">
+          <div className="puces tal-sous" role="group" aria-label="Savoir-faire">
             {refs.filter((r) => r.groupe === groupe).map((r) => <button key={r.code} type="button" className="puce-choix" aria-pressed={code === r.code} onClick={() => { setCode(code === r.code ? '' : r.code); setGroupe(''); }}>{r.libelle}</button>)}
           </div>)}
         <div className="tal-champs">
@@ -118,7 +119,7 @@ export default function Talents({ p }: { p: R }) {
       <p className="tal-compte" aria-live="polite">{compte}</p>
       {err && <p className="erreur" role="alert">{err}</p>}
       {!chargement && !err && !liste.length && (
-        <div className="panneau tal-vide"><p style={{ margin: 0 }}>Personne pour l’instant{libelleCode ? ` pour « ${libelleCode} »` : ''}{ville.trim() ? ` à ${ville.trim()}` : ''}. Essayez sans la ville, ou un autre talent.</p>
+        <div className="panneau tal-vide"><p style={{ margin: 0 }}>Personne pour l’instant{libelleCode ? ` pour « ${libelleCode} »` : ''}{ville.trim() ? ` à ${ville.trim()}` : ''}. Essayez sans la ville, ou un autre savoir-faire.</p>
           <p className="small" style={{ margin: 0 }}>Et vous, que savez-vous faire ? <button type="button" className="lien" onClick={() => setMoi(true)}>Je le dis à la famille</button></p></div>)}
       <ul className="tal-cartes">
         {liste.map((c) => <CarteMembre key={c.id} c={c} code={code} monPrenom={p.prenom} apres={chargerRelations} ouvrirConversation={ouvrirConversation} />)}
@@ -170,7 +171,7 @@ function CarteMembre({ c, code, monPrenom, apres, ouvrirConversation }: { c: Car
         {c.talents.map((x) => (
           <li key={x.id} className={x.cherche ? 'cherche' : ''}>
             <b>{x.libelle}{x.precision ? ` (${x.precision})` : ''}</b>
-            <small>{x.maniere === 'gratuit' ? 'Gratuitement' : 'Contre participation, à voir entre vous'} · {zoneTexte(x.zone, c.ville)}</small>
+            <small>{c.mineur ? '' : `${MANIERE_TEXTE} · `}{zoneTexte(x.zone, c.ville)}</small>
           </li>))}
       </ul>
       {c.mon_enfant ? <p className="small muted" style={{ margin: 0 }}>Votre enfant : vous le voyez parce que vous êtes son parent.</p> : !ouvert ? (<>
@@ -179,7 +180,7 @@ function CarteMembre({ c, code, monPrenom, apres, ouvrirConversation }: { c: Car
       </>) : (
         <div className="tal-ecrire">
           {c.talents.length > 1 && (
-            <div className="puces" role="group" aria-label="Pour quel talent ?">
+            <div className="puces" role="group" aria-label="Pour quel savoir-faire ?">
               {c.talents.map((x) => <button key={x.id} type="button" className="puce-choix" aria-pressed={x.id === choisi} onClick={() => { setChoisi(x.id); setMsg(messagePrerempli(c, x.libelle, monPrenom)); }}>{x.libelle}</button>)}
             </div>)}
           {c.via_parent && <p className="small" style={{ margin: 0 }}>{c.prenom} a moins de 18 ans : votre message va à son parent.</p>}
@@ -214,7 +215,7 @@ function Signaler({ talents, fermer }: { talents: CarteTalent['talents']; fermer
   };
   return (
     <div className="tal-signalement">
-      {talents.length > 1 && <div className="puces" role="group" aria-label="Quel talent ?">{talents.map((x) => <button key={x.id} type="button" className="puce-choix" aria-pressed={talent === x.id} onClick={() => setTalent(x.id)}>{x.libelle}</button>)}</div>}
+      {talents.length > 1 && <div className="puces" role="group" aria-label="Quel savoir-faire ?">{talents.map((x) => <button key={x.id} type="button" className="puce-choix" aria-pressed={talent === x.id} onClick={() => setTalent(x.id)}>{x.libelle}</button>)}</div>}
       <div className="puces" role="group" aria-label="Pourquoi ?">{MOTIFS_SIGNALEMENT.map(([v, l]) => <button key={v} type="button" className="puce-choix" aria-pressed={motif === v} onClick={() => setMotif(v)}>{l}</button>)}</div>
       {motif === 'autre' && <input className="input" maxLength={300} placeholder="En quelques mots" value={precision} onChange={(e) => setPrecision(e.target.value)} />}
       <div className="tal-ecrire-b">
@@ -240,7 +241,7 @@ function CarteMerci({ merci, fermer }: { merci: Merci; fermer: () => void }) {
     const { error } = await sb.rpc('talents_merci_repondre', { p_relation: merci.relation, p_choix: choix, p_montant: m ?? null, p_voie: choix === 'don' ? (enLigne ? 'en_ligne' : 'tresorerie') : null });
     if (error) { setEnvoi(false); setErr(messageErreur(error)); return; }
     if (choix === 'plus_tard') { setEnvoi(false); setFini('Merci. Bonne continuation avec la famille !'); return; }
-    if (!enLigne) { setEnvoi(false); setFini(`Merci ! Le don en ligne n’est pas encore ouvert : vous pourrez remettre vos ${m} € à la trésorerie de la maison, quand vous voulez, en disant « pour les talents ».`); return; }
+    if (!enLigne) { setEnvoi(false); setFini(`Merci ! Le don en ligne n’est pas encore ouvert : vous pourrez remettre vos ${m} € à la trésorerie de la maison, quand vous voulez, en disant « pour Allô Cousin ».`); return; }
     try {
       const r = await fetch('/api/paiement/talents', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ relation: merci.relation }) });
       const j = await r.json();

@@ -25,12 +25,12 @@ test('plus de tuile « Demander de l’aide »', () => {
   assert.ok(!TUILES_ACCES.some((t: { vers: string; titre: string }) => t.vers === 'demandes' || /demander de l/i.test(t.titre)));
 });
 
-test('la tuile « Les talents de la famille » ouvre la rubrique Talents, en premier', () => {
+test('la tuile « Allô Cousin » ouvre la rubrique Allô Cousin (technique : talents), en premier', () => {
   const t = TUILES_ACCES[0];
   assert.equal(t.vers, 'talents');
   assert.equal(t.titre, TALENTS.titre);
-  assert.equal(t.titre, 'Les talents de la famille');
-  assert.equal(t.phrase, 'Trouver qui sait faire, proposer mon aide');
+  assert.equal(t.titre, 'Allô Cousin');
+  assert.equal(t.phrase, 'Trouver un cousin qui sait faire, proposer mon savoir-faire');
   assert.ok(RUB.includes('talents'), 'la rubrique « talents » existe dans le menu');
 });
 

@@ -6,7 +6,7 @@
  * le bouton Retour du téléphone ramène à Moi. Taille du texte gardée aussi sur le compte (profils.taille_texte, L10).
  */
 import { useCallback, useEffect, useState } from 'react';
-// coups_de_main : « Ce que je sais faire » (les talents de la famille)
+// coups_de_main : « Ma fiche Allô Cousin » (écran gardé pour les anciens liens ; on y va depuis la rubrique Allô Cousin)
 import MesTalents from '@/components/talents/MesTalents';
 import { TALENTS } from '@/lib/talents';
 import { createClient } from '@/lib/supabase/client';
@@ -101,7 +101,7 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
       {ecran === 'sonnerie' && <EcranSonnerie />}
       {ecran === 'aider' && <EcranAider p={p} aller={aller} />}
       {ecran === 'talents' && (<div className="es-pile"><h2>{TALENTS.moi}</h2><div className="panneau"><MesTalents /></div>
-        <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('talents')}>Voir {TALENTS.titre.toLowerCase()}</button></div>)}
+        <button type="button" className="btn o" style={{ justifySelf: 'start' }} onClick={() => aller('talents')}>Voir « {TALENTS.titre} »</button></div>)}
     </>
   );
   return (
@@ -138,10 +138,9 @@ export function Moi({ p, lignee, aller, benevole, installEvt, sortir, recharger 
         </ul>
       </section>
 
-      {/* activites (30/12) « Je veux aider » + coups_de_main (30/12) « Ce que je sais faire », modifiable à tout moment */}
+      {/* activites (30/12) « Je veux aider » ; (31/12) les savoir-faire sont dans la rubrique « Allô Cousin » du menu */}
       <section aria-labelledby="moi-aider"><p className="es-lab" id="moi-aider">Aider</p>
-        <ul className="moi-liste"><Ligne n="benevole" t="Je veux aider" d="Un coup de main, une sortie, proposer d’intervenir, rejoindre un pôle" f={() => ouvrir('aider')} />
-          <Ligne n="talents" t={TALENTS.moi} d="Bricolage, plats, garde d’enfants, cours… : la famille peut vous solliciter" f={() => ouvrir('talents')} /></ul>
+        <ul className="moi-liste"><Ligne n="benevole" t="Je veux aider" d="Une sortie, proposer d’intervenir, rejoindre un pôle" f={() => ouvrir('aider')} /></ul>
       </section>
 
       <section aria-labelledby="moi-besoins"><p className="es-lab" id="moi-besoins">Être aidé</p>

@@ -5,7 +5,7 @@
 // Tout vient du fil (lib/fil) : un contenu n'apparaît qu'une fois sur la page (repartirAujourdhui). Les 9 services, le carrousel et la carte
 // « activer les notifications » ont quitté l'accueil : les services sont dans Demandes (onglet de la barre du bas), les notifications et
 // l'installation sont une ligne « Aussi pour vous » tant que ce n'est pas fait. Accès rapides (31/12) : lib/accueil/acces.ts, aucune tuile
-// ne répète la barre du bas (« Demander de l'aide » → « Les talents de la famille »).
+// ne répète la barre du bas (« Demander de l'aide » → « Allô Cousin »).
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { activerNotifications, etatNotifications, type EtatNotif } from '@/lib/push';

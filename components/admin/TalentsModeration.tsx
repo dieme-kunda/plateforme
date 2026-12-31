@@ -35,7 +35,7 @@ function CarteTalent({ t, apres }: { t: R; apres: () => void }) {
       <div className="ad-item-txt">
         <b>{t.prioritaire ? 'En priorité : un enfant est concerné' : t.nb > 0 ? (t.motifs as string[]).map((m) => MOTIF[m] ?? m).join(', ') : 'Talent « autre » à relire'}</b>
         <span>{[`Proposé par ${t.qui}${t.mineur ? ' (mineur)' : ''}`, t.nb > 0 && `${t.nb} signalement${t.nb > 1 ? 's' : ''}`, `depuis le ${fmtDate(t.depuis, { day: 'numeric', month: 'long' })}`].filter(Boolean).join(' · ')}</span>
-        <blockquote className="ad-motif ad-extrait">{t.libelle}{t.precision ? ` : « ${t.precision} »` : ''} · {t.maniere === 'gratuit' ? 'gratuitement' : 'contre participation'}</blockquote>
+        <blockquote className="ad-motif ad-extrait">{t.libelle}{t.precision ? ` : « ${t.precision} »` : ''} · contre participation</blockquote>
         {t.statut === 'a_verifier' && t.nb >= 3 && <span>Masqué en attendant votre décision (3 personnes l’ont signalé).</span>}
         {(t.precisions as string[])?.length ? <span>Ce qu’en disent les personnes qui signalent : {(t.precisions as string[]).map((x) => `« ${x} »`).join(' ')}</span> : null}
       </div>

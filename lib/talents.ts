@@ -1,12 +1,14 @@
-// « Les talents de la famille » (coups_de_main.sql, 30/12) : le nom de la rubrique et les textes fixes, en un seul endroit.
+// « Allô Cousin » (ex « Les talents de la famille », coups_de_main.sql, 30/12 ; renommée par le président le 31/12, esprit
+// Allo Voisins) : le nom de la rubrique et les textes fixes, en un seul endroit. Les noms techniques (talents, routes, tables)
+// ne changent pas.
 // Les textes marqués À VALIDER attendent la relecture de Maître Afula avant l'ouverture aux familles.
 
 /** Le nom de la rubrique : changer ici change le menu, le titre et les liens. */
 export const TALENTS = {
-  menu: 'Talents',
-  titre: 'Les talents de la famille',
-  description: 'Ce que chacun sait faire : bricolage, plats, garde d’enfants, cours… Solliciter un membre de la famille.',
-  moi: 'Ce que je sais faire',
+  menu: 'Allô Cousin',
+  titre: 'Allô Cousin',
+  description: 'Trouver un cousin qui sait faire : bricolage, plats, garde d’enfants, cours… et proposer mon savoir-faire.',
+  moi: 'Ma fiche Allô Cousin',
 } as const;
 
 export type Groupe = 'maison' | 'famille' | 'savoirs' | 'services' | 'autre';
@@ -16,7 +18,13 @@ export const GROUPES_TALENTS: [Groupe, string][] = [
   ['savoirs', 'Savoirs'],
   ['services', 'Services'],
 ];
-export const MANIERES: [string, string][] = [['gratuit', 'Gratuitement'], ['participation', 'Contre participation (à voir entre vous)']];
+/** (décision du président, 31/12) plus de choix : chaque savoir-faire est proposé contre participation, à voir entre vous. */
+export const MANIERE_TEXTE = 'Contre participation, à voir entre vous';
+/** La valeur enregistrée : 'participation'. Avant 18 ans, la base n'accepte encore que l'ancienne valeur (talents.sql,
+ *  enregistrer_mes_talents) : elle part telle quelle, sans être affichée. */
+export const maniereEnregistree = (mineur: boolean) => (mineur ? 'gratuit' : 'participation');
+/** La note pour les mineurs (décision du 31/12). */
+export const NOTE_MINEUR = 'Avant 18 ans, on rend service seulement à sa famille proche. La garde d’enfants et le transport ne sont pas proposés.';
 export const ZONES: [string, string][] = [['ville', 'Près de chez moi'], ['distance', 'À distance'], ['les_deux', 'Les deux']];
 /** Talents où l'on précise (langue, matière, instrument…) ; métier et « autre » ont leur propre champ. */
 export const AVEC_PRECISION: Record<string, string> = { langues: 'Quelle langue ?', cours: 'Quelle matière ?', musique: 'Quel instrument ?', sport: 'Quel sport ?' };

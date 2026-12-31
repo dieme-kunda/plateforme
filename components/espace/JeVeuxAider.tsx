@@ -1,7 +1,7 @@
 'use client';
 // activites (30/12, demande du coordinateur) : « Je veux aider », dans Moi (#moi/aider) et dans « Aussi pour vous ».
 // Quatre portes, chacune vers un chemin qui existe déjà, sauf la troisième, nouvelle :
-//  1. Un coup de main à un membre : les talents de la famille (rubrique « talents » quand elle est là, sinon « ce que j'apporte »).
+//  1. (31/12) Un simple lien vers la rubrique « Allô Cousin » (les savoir-faire n'y sont plus), sinon « ce que j'apporte ».
 //  2. Un coup de main ponctuel : accompagner une sortie, être bénévole (accueil, postes du forum : proposer_mon_aide, poste « benevole »).
 //  3. Proposer d'intervenir : quoi, pour qui, quand, bénévole ou rémunéré, l'expérience en quelques lignes. Majeurs seulement.
 //     La direction du pôle répond dans Ma journée (accepte ou décline avec un mot). Aucun papier, aucun casier demandé.
@@ -13,6 +13,7 @@ import { toast } from '@/components/Toast';
 import { estMineurDate, messageErreur } from '@/components/famille/commun';
 import { fmtDate } from '@/lib/donnees';
 import { type Aller, Picto, type R, RUB } from './base';
+import { TALENTS } from '@/lib/talents';
 
 type Pole = { id: string; nom: string };
 type Ma = { id: string; pole: string; quoi: string; statut: 'en_attente' | 'acceptee' | 'declinee'; mot: string | null; cree_le: string; decide_le: string | null };
@@ -74,8 +75,8 @@ export function EcranAider({ p, aller }: { p: R; aller: Aller }) {
         <p>Choisissez ce qui vous ressemble. Rien n’est engagé tant que vous n’avez pas dit oui, et la maison ne vous demande aucun papier.</p></header>
 
       <ul className="moi-liste">
-        <Porte n="famille" t="Un coup de main à un membre" d={talents ? 'Bricolage, plats, garde d’enfants, cours : dites ce que vous savez faire' : 'Dites ce que vous savez faire, dans « Mes informations »'}
-          f={() => aller(talents ? 'talents' : 'fiche')} />
+        {talents ? <Porte n="talents" t={TALENTS.titre} d="Proposer mon savoir-faire à la famille, dans la rubrique du menu" f={() => aller('talents')} />
+          : <Porte n="famille" t="Un coup de main à un membre" d="Dites ce que vous savez faire, dans « Mes informations »" f={() => aller('fiche')} />}
         {/* R-A6 : accompagner une sortie et tenir un poste sont réservés aux adultes */}
         {!mineur && <Porte n="accompagner" t="Un coup de main ponctuel" d="Accompagner une sortie, accueillir la famille, tenir un poste au forum" f={() => { setErr(''); setOuvert(ouvert === 'benevole' ? null : 'benevole'); }} />}
         {!mineur && <Porte n="agenda" t="Proposer d’intervenir" d="Un atelier, un cours, une permanence : votre pôle vous répond" f={() => { setErr(''); setOuvert(ouvert === 'intervenir' ? null : 'intervenir'); }} />}

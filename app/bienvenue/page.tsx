@@ -15,6 +15,7 @@ import Signature from '@/components/Signature';
 import CarteMembre from '@/components/CarteMembre';
 import MesBesoins from '@/components/besoins/MesBesoins';
 import MesTalents from '@/components/talents/MesTalents';
+import { TALENTS } from '@/lib/talents';
 import EnTete from '@/components/EnTete';
 import ChoixVillage from '@/components/ChoixVillage';
 import { ChampDepartement, ChampSuggestions, chercherVilles } from '@/components/saisie/Suggestions';
@@ -614,10 +615,10 @@ export default function Bienvenue() {
             </>)}
           </>)}
 
-          {/* ===== Ce que je sais faire (coups_de_main, facultatif, modifiable ensuite dans « Moi ») ===== */}
+          {/* ===== Allô Cousin : ce que je sais faire (coups_de_main, facultatif, modifiable ensuite dans la rubrique « Allô Cousin ») ===== */}
           {ecran === 'talents' && (<>
-            <h1 className="bv-titre">Ce que je sais faire</h1>
-            <p className="bv-lead">Bricoler, faire des plats, garder des enfants, aider aux devoirs… Touchez ce que vous savez faire : la famille pourra vous solliciter. Rien n’est obligatoire, vous pourrez changer plus tard dans « Moi ».</p>
+            <h1 className="bv-titre">{TALENTS.titre} : ce que je sais faire</h1>
+            <p className="bv-lead">Bricoler, faire des plats, garder des enfants, aider aux devoirs… Touchez ce que vous savez faire : la famille pourra vous solliciter. Rien n’est obligatoire, vous pourrez changer plus tard dans « {TALENTS.titre} ».</p>
             <MesTalents inscription onNombre={setNbTalents} />
           </>)}
 
