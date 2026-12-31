@@ -10,7 +10,7 @@ import '../moteur.css';
 
 const QUOI: Record<string, string> = {
   premier_retour: 'premier retour à faire', rappeler: 'rappeler', repondre: 'à répondre', piece_recue: 'papier reçu à regarder',
-  rien_n_a_bouge: 'rien n’a bougé', programmee: 'réponse programmée pour 8 h',
+  rien_n_a_bouge: 'rien n’a bougé', programmee: 'réponse programmée pour 8 h', programme: 'réponse programmée pour 8 h',
 };
 const depuis = (iso?: string | null) => {
   if (!iso) return '';
@@ -28,9 +28,9 @@ export default function LignesJourneeMoteur() {
       <h3 id="mt-journee-t">Les demandes à suivre</h3>
       <div className="mt-journee">
         {l.map((x) => (
-          <button key={`${x.aide_id}-${x.quoi}`} type="button" data-ligne-journee={x.quoi} onClick={() => { if (x.numero) location.hash = `#demande/${x.numero}`; }}>
+          <button key={`${x.aide_id}-${x.quoi}`} type="button" data-ligne-journee={x.quoi} onClick={() => { if (x.numero) location.hash = `#demande/${x.numero}`; else if (x.url?.includes('#')) location.hash = x.url.slice(x.url.indexOf('#')); }}>
             <span className={`u ${x.niveau_urgence ?? ''}`} aria-label={x.niveau_urgence === 'rouge' ? 'Urgent' : undefined} />
-            <span><b>{x.prenom}</b> · {x.aide_titre} · {x.quoi_mots || QUOI[x.quoi] || x.quoi}{x.depuis ? ` · ${depuis(x.depuis)}` : ''}</span>
+            <span><b>{x.prenom}</b> · {x.aide_titre} · {x.quoi_mots || QUOI[x.quoi] || x.quoi}{x.depuis ? ` · ${depuis(x.depuis)}` : ''}{x.en_retard ? ' · en retard' : ''}</span>
           </button>))}
       </div>
     </section>

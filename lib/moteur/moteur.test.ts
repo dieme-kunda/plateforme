@@ -96,6 +96,7 @@ test('ligne « à qui » datée', () => {
   assert.deepEqual(ligneTour(A({ prochaine_qui: 'vous', prochaine_action: 'envoyer la photo', prochaine_le: '2027-01-14' })), { genre: 'vous', texte: 'C’est à vous : envoyer la photo, avant le jeudi 14 janvier' });
   assert.deepEqual(ligneTour(A({ prochaine_qui: 'nous', prochaine_action: 'vous appeler', prochaine_le: null })), { genre: 'nous', texte: 'C’est à nous : vous appeler' });
   assert.equal(ligneTour(A({ etat: 'terminee' })).genre, 'fini');
+  assert.deepEqual(ligneTour(A({ tour: 'nous', tour_texte: 'C’est à nous · avant le lundi 4 janvier' })), { genre: 'nous', texte: 'C’est à nous · avant le lundi 4 janvier' });
   assert.deepEqual(ligneTour(A({ tour: 'organisme', tour_texte: 'On attend la réponse du service', prochaine_action: null })), { genre: 'organisme', texte: 'On attend la réponse du service' });
 });
 test('J1 → J2 : J1 sort des aides actives, J2 prend sa place, la barre ne chute pas', () => {

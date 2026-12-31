@@ -12,8 +12,10 @@ import ListeDossier from './ListeDossier';
 
 const AVIS: [Avis, string][] = [['oui', 'Oui'], ['un_peu', 'Un peu'], ['pas_vraiment', 'Pas vraiment']];
 
-export default function CarteAide({ demande, aide, accompagnante, aussi, lignes, apres }: {
+export default function CarteAide({ demande, aide, accompagnante, aussi, lignes, apres, avisParCarte }: {
   demande: Uuid; aide: Aide; accompagnante?: string | null; aussi?: boolean; lignes: LigneDossier[]; apres: (m: string) => void;
+  /** La base a envoyé sa carte « Ça vous a aidé ? » dans le fil : on ne la montre pas deux fois. */
+  avisParCarte?: boolean;
 }) {
   const [dossier, setDossier] = useState(false);
   const [err, setErr] = useState('');
@@ -31,7 +33,7 @@ export default function CarteAide({ demande, aide, accompagnante, aussi, lignes,
       <Frise etat={aide.etat} />
       <BarreAide aide={aide} />
       <LigneTour aide={aide} />
-      {aide.etat === 'terminee' && !aide.avis && aide.issue !== 'suite' && (
+      {aide.etat === 'terminee' && !aide.avis && aide.issue !== 'suite' && !avisParCarte && (
         <div className="mt-q" role="group" aria-label="Ça vous a aidé ?">
           <p className="q">Ça vous a aidé ?</p>
           <div className="mt-pilules">{AVIS.map(([k, l]) => <button key={k} type="button" onClick={() => avis(k)}>{l}</button>)}</div>

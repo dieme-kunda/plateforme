@@ -1,12 +1,12 @@
 'use client';
 // La SEULE couche d'accès du moteur des demandes (moteur = 2). Tous les noms de fonctions et de paramètres de la base sont ici,
-// d'après MOTEUR-DEMANDES-CONCEPTION.md v2 § 2.11 ; à aligner sur MOTEUR-API.md (contrat du développeur SQL) dès qu'il existe.
+// alignés sur MOTEUR-API.md v1 (contrat du développeur SQL, 31/12), avec la conception v2 § 2.11 en repli de lecture.
 // Les écrans n'appellent jamais sb.rpc pour le moteur ailleurs que par ce fichier.
 // Aucune donnée simulée ici : les tests interceptent ces appels réseau dans leurs propres fichiers (tests/moteur/).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { fonctionManquante, messageBase } from '@/lib/parcours';
 import type {
-  Avis, BlocCoche, CatalogueDepot, EspaceMoteur, FicheEquipe, FicheFamille, Issue, LigneJournee, Niveau, Prochaine,
+  Avis, CatalogueDepot, EspaceMoteur, FicheEquipe, FicheFamille, Issue, LigneJournee, Niveau, Prochaine,
   ResultatDepot, ResultatEnvoi, Uuid,
 } from './types';
 
@@ -36,33 +36,91 @@ export const moteurAbsent = (e: Erreur) => fonctionManquante(e);
 /** Phrase à afficher pour un refus de la base (dk_refus : phrase française prête), sinon un message simple. */
 export const phraseErreur = (e: Erreur, defaut = 'Cela n’a pas marché. Réessayez.') => messageBase(e, defaut);
 
+/* ================================================================== Normalisation (contrat MOTEUR-API.md v1 → types de l'écran)
+ * Le contrat peut gagner des champs ; on lit les deux formes (celle du contrat et celle de la conception) pour qu'un écart de nom
+ * ne casse pas l'écran. Tout l'alignement tient ici. */
+type Brut = Record<string, any>;
+export function normCatalogue(r: Brut): CatalogueDepot {
+  return {
+    version: r.version ?? 1, carte_valable: !!(r.carte_valable ?? r.carte_valide), numeros: r.numeros ?? null,
+    poles: (r.poles ?? []).map((p: Brut) => ({ ...p, tuiles: (p.tuiles ?? []).map((t: Brut) => ({
+      ...t, tri: t.tri ? { ...t.tri, choix: (t.tri.choix ?? []).map((c: Brut, i: number) => ({ ...c, index: c.index ?? i })) } : null })) })),
+  };
+}
+export function normFiche<T extends FicheFamille>(r: Brut): T {
+  const accord = r.depot?.accord ?? (r.accord_sante ? (typeof r.accord_sante === 'string' ? { texte: r.accord_sante } : r.accord_sante) : null);
+  const variantes = r.variantes ?? (r.etapes && typeof r.etapes === 'object' ? Object.entries(r.etapes).map(([id, etapes]) => ({ id, etapes })) : []);
+  return { ...r, version: r.version ?? 1, depot: { ...(r.depot ?? {}), questions: r.depot?.questions ?? [], accord }, variantes } as T;
+}
+const quand = (i: number) => new Date(Date.UTC(2000, 0, 1, 0, 0, i)).toISOString();
+export async function normEspace(sb: SB, r: Brut): Promise<EspaceMoteur> {
+  const d = r.demande ?? {};
+  const acc = d.accompagnante == null ? null : typeof d.accompagnante === 'string' ? { id: d.accompagnante_id ?? '', prenom: d.accompagnante } : d.accompagnante;
+  const brutes: Brut[] = r.aides ?? [];
+  const aides = brutes.map((a, i) => ({
+    ...a, demande_id: d.id, fiche_cle: a.fiche_cle ?? a.fiche, fiche_version: a.fiche_version ?? 1, tuile_id: a.tuile_id ?? a.tuile,
+    pole_affiche: a.pole_affiche ?? d.pole_affiche ?? d.pole ?? null,
+    objectif_reponse_le: a.objectif_reponse_le ?? a.objectif_le ?? null,
+    pct: a.barre === false ? null : a.pct ?? null,
+    segments: Array.isArray(a.segments) ? a.segments.map((x: Brut) => ({ id: x.id, nom: x.nom, palier: x.palier ?? x.a, fait: x.fait })) : null,
+    prochaine_action: a.prochaine_action ?? a.prochaine?.action ?? null, prochaine_qui: a.prochaine_qui ?? a.prochaine?.qui ?? null, prochaine_le: a.prochaine_le ?? a.prochaine?.le ?? null,
+    ajoutee_le: a.ajoutee_le ?? quand(i),
+  }));
+  const dossier = r.dossier ?? brutes.flatMap((a) => (a.dossier ?? []).map((l: Brut) => ({ ...l, aide_id: a.id, ligne_id: l.ligne_id ?? l.ligne })));
+  const cartes = r.cartes ?? (r.carte ? [{ ...r.carte, choix: r.carte.choix ?? [], visible: true, creee_le: r.carte.creee_le ?? '' }] : []);
+  const differes = r.differes ?? brutes.filter((a) => a.differe).map((a) => ({ aide_id: a.id, auteur_id: a.differe.auteur_id ?? '', auteur_prenom: a.differe.par ?? a.differe.auteur_prenom ?? null, acte: a.differe.acte, part_le: a.differe.part_le, apercu: a.differe.apercu ?? null }));
+  const niveau = r.niveau ?? 'famille';
+  let messages = r.messages;
+  if (!messages && niveau !== 'supervision' && niveau !== 'resume') {
+    const m = await sb.from('demande_messages').select('id,auteur_id,auteur_nom,contenu,created_at,aide_id,genre').eq('demande_id', d.id).eq('interne', false).order('created_at');
+    messages = m.error ? [] : m.data ?? [];
+  }
+  let pieces = r.pieces;
+  if (!pieces && niveau === 'suivi') {
+    const p = await sb.from('demande_pieces').select('id,aide_id,ligne_id,nom_fichier,libelle,chemin,type_mime,taille,confidentiel,remplacee,created_at').eq('demande_id', d.id).order('created_at');
+    pieces = p.error ? [] : p.data ?? [];
+  }
+  return {
+    niveau, aides, dossier, cartes, differes, messages: messages ?? [], pieces: pieces ?? [], coffre: r.coffre?.acces ?? null,
+    nb_pieces_coffre: r.nb_pieces_coffre ?? r.coffre?.nombre ?? null,
+    demande: { ...d, moteur: 2, pole_affiche: d.pole_affiche ?? d.pole ?? null, accompagnante: acc, personne_prenom: d.personne_prenom ?? d.prenom ?? null, created_at: d.created_at ?? d.cree_le ?? '' },
+  } as EspaceMoteur;
+}
+const normEnvoi = (r: Brut | null): ResultatEnvoi | null => (r ? { ...r, differe: !!(r.differe ?? r.programme), part_le: r.part_le ?? null } : null);
+
 /* ================================================================== Famille */
 // Cache court du catalogue (60 s) : il change par publication, pas pendant une visite.
 let cacheCatalogue: { t: number; v: CatalogueDepot } | null = null;
 export async function catalogueDepot(sb: SB, frais = false): Promise<Rep<CatalogueDepot>> {
   if (!frais && cacheCatalogue && Date.now() - cacheCatalogue.t < 60_000) return { data: cacheCatalogue.v, error: null };
-  const r = await rpc<CatalogueDepot>(sb, 'catalogue_depot');
-  if (r.data) cacheCatalogue = { t: Date.now(), v: r.data };
-  return r;
+  const r = await rpc<Brut>(sb, 'catalogue_depot');
+  if (!r.data) return { data: null, error: r.error };
+  const v = normCatalogue(r.data);
+  cacheCatalogue = { t: Date.now(), v };
+  return { data: v, error: null };
 }
 const cacheFiches = new Map<string, { t: number; v: FicheFamille }>();
 export async function ficheFamille(sb: SB, cle: string): Promise<Rep<FicheFamille>> {
   const c = cacheFiches.get(cle);
   if (c && Date.now() - c.t < 60_000) return { data: c.v, error: null };
-  const r = await rpc<FicheFamille>(sb, 'fiche_famille', { p_cle: cle });
-  if (r.data) cacheFiches.set(cle, { t: Date.now(), v: r.data });
-  return r;
+  const r = await rpc<Brut>(sb, 'fiche_famille', { p_cle: cle });
+  if (!r.data) return { data: null, error: r.error };
+  const v = normFiche<FicheFamille>(r.data);
+  cacheFiches.set(cle, { t: Date.now(), v });
+  return { data: v, error: null };
 }
+/** Une réponse au dépôt : un choix, une liste, ou {choix, date} pour un choix qui porte une date ; un texte pour une saisie. */
+export type ReponseDepot = string | string[] | { choix: string; date: string };
 export type Depot = {
-  tuile: string; choixTri?: number | null; reponses: Record<string, string>; mots?: string | null;
-  pour?: Uuid | null; contact?: { mode: 'appel' | 'message' | 'email'; valeur: string; creneau?: string | null } | null;
-  accordSante?: boolean; urgent?: boolean | null;
+  tuile: string; choixTri?: number | null; reponses: Record<string, ReponseDepot>; mots?: string | null;
+  pour?: Uuid | null; contact?: { canal: 'appel' | 'message'; creneau?: string | null } | null; accordSante?: boolean;
 };
-export function deposerAide(sb: SB, d: Depot): Promise<Rep<ResultatDepot>> {
-  return rpc<ResultatDepot>(sb, 'deposer_aide', {
-    p_tuile: d.tuile, p_choix_tri: d.choixTri ?? null, p_reponses: { ...d.reponses, ...(d.urgent != null ? { est_ce_urgent: d.urgent ? 'Oui' : 'Non' } : {}) },
-    p_mots: d.mots?.trim() || null, p_vocal: null, p_pour: d.pour ?? null, p_contact: d.contact ?? null, p_accord_sante: !!d.accordSante,
+export async function deposerAide(sb: SB, d: Depot): Promise<Rep<ResultatDepot>> {
+  const r = await rpc<Brut>(sb, 'deposer_aide', {
+    p_tuile: d.tuile, p_choix_tri: d.choixTri ?? null, p_reponses: d.reponses, p_mots: d.mots?.trim() || null,
+    p_pour: d.pour ?? null, p_contact: d.contact ?? null, p_accord_sante: !!d.accordSante,
   });
+  return { data: r.data ? ({ ...r.data, ligne_piece: r.data.depot_ligne ?? r.data.ligne_piece ?? null } as ResultatDepot) : null, error: r.error };
 }
 export const repondreCarte = (sb: SB, carte: Uuid, reponse: string) => rpc<{ ok: boolean }>(sb, 'repondre_carte', { p_carte: carte, p_reponse: reponse });
 export const familleCestFait = (sb: SB, aide: Uuid, ligne: string) => rpc<{ ok: boolean }>(sb, 'famille_c_est_fait', { p_aide: aide, p_ligne: ligne });
@@ -75,7 +133,7 @@ export async function ecrireDansLeFil(sb: SB, id: Uuid, demande: Uuid, contenu: 
 }
 
 /** Pièce sur une ligne du dossier (ou sans ligne : l'accompagnante la range). La base impose la nature, le coffre et le nom. */
-export async function deposerPieceLigne(sb: SB, demande: Uuid, aide: Uuid | null, ligne: string | null, f: Blob, nomFichier: string): Promise<string | null> {
+export async function deposerPieceLigne(sb: SB, demande: Uuid, aide: Uuid | null, ligne: string | null, f: Blob, nomFichier: string, libelle?: string): Promise<string | null> {
   if (f.size > 10 * 1048576) return 'Ce fichier dépasse 10 Mo.';
   const propre = nomFichier.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').slice(-80) || 'piece';
   const chemin = `demandes/${demande}/${Date.now()}-${ligne ?? 'autre'}-${propre}`;
@@ -83,13 +141,18 @@ export async function deposerPieceLigne(sb: SB, demande: Uuid, aide: Uuid | null
   if (up.error) return 'Le papier n’a pas pu partir. Vérifiez la connexion, puis réessayez.';
   const { error } = await sb.from('demande_pieces').insert({
     demande_id: demande, aide_id: aide, ligne_id: ligne, nature: 'autre', chemin, nom_fichier: nomFichier, type_mime: f.type || null, taille: f.size,
+    ...(libelle ? { libelle } : {}),
   });
   if (error) { await sb.storage.from('pieces').remove([chemin]); return phraseErreur({ message: error.message, code: error.code }, 'Le papier n’a pas pu être enregistré. Réessayez.'); }
   return null;
 }
 
 /* ================================================================== Lecture commune */
-export const espaceMoteur = (sb: SB, demande: Uuid) => rpc<EspaceMoteur>(sb, 'espace_moteur', { p_demande: demande });
+export async function espaceMoteur(sb: SB, demande: Uuid): Promise<Rep<EspaceMoteur>> {
+  const r = await rpc<Brut>(sb, 'espace_moteur', { p_demande: demande });
+  if (!r.data) return { data: null, error: r.error };
+  return { data: await normEspace(sb, r.data), error: null };
+}
 /** Moteur de la demande (1 : ancien affichage, 2 : nouveau). Sans la colonne en base : 1. */
 export async function moteurDe(sb: SB, demande: Uuid): Promise<1 | 2> {
   const { data, error } = await sb.from('demandes').select('moteur').eq('id', demande).maybeSingle();
@@ -97,35 +160,45 @@ export async function moteurDe(sb: SB, demande: Uuid): Promise<1 | 2> {
 }
 
 /* ================================================================== Équipe */
-export const maJourneeMoteur = (sb: SB) => rpcListe<LigneJournee>(sb, 'ma_journee_moteur');
+export async function maJourneeMoteur(sb: SB): Promise<Rep<LigneJournee[]>> {
+  const r = await rpcListe<Brut>(sb, 'ma_journee_moteur');
+  return { data: r.data ? r.data.map((x) => ({ ...x, aide_titre: x.aide_titre ?? x.titre, niveau_urgence: x.niveau_urgence ?? x.urgence ?? null, quoi: x.quoi === 'programme' ? 'programmee' : x.quoi }) as LigneJournee) : null, error: r.error };
+}
 const cacheEquipe = new Map<string, { t: number; v: FicheEquipe }>();
-/** Fiche complète (équipe des pôles, hors relève) : la version publiée (§ 1.6). */
+/** Fiche complète (équipe des pôles, hors relève) : la version publiée (§ 1.6), par fiche_equipe ; sinon la table. */
 export async function ficheEquipe(sb: SB, cle: string): Promise<Rep<FicheEquipe>> {
   const c = cacheEquipe.get(cle);
   if (c && Date.now() - c.t < 60_000) return { data: c.v, error: null };
-  const { data, error } = await sb.from('fiches_route').select('cle,version,contenu').eq('cle', cle).eq('statut', 'publiee').maybeSingle();
-  if (error) return { data: null, error: { message: error.message, code: error.code } };
-  const d = data as { cle: string; version: number; contenu: FicheEquipe } | null;
-  if (!d) return { data: null, error: { message: 'Fiche introuvable.' } };
-  const v = { ...d.contenu, cle: d.cle, version: d.version };
+  const r = await rpc<Brut>(sb, 'fiche_equipe', { p_cle: cle });
+  let brut: Brut | null = r.data;
+  if (!brut && fonctionManquante(r.error)) {
+    const { data, error } = await sb.from('fiches_route').select('cle,version,contenu').eq('cle', cle).eq('statut', 'publiee').maybeSingle();
+    if (error) return { data: null, error: { message: error.message, code: error.code } };
+    const d = data as { cle: string; version: number; contenu: Brut } | null;
+    brut = d ? { ...d.contenu, cle: d.cle, version: d.version } : null;
+  } else if (!brut) return { data: null, error: r.error };
+  if (!brut) return { data: null, error: { message: 'Fiche introuvable.' } };
+  const v = normFiche<FicheEquipe>(brut);
   cacheEquipe.set(cle, { t: Date.now(), v });
   return { data: v, error: null };
 }
-export const envoyerPremierRetour = (sb: SB, aide: Uuid, cartes: string[], texte: string, rdv?: { jour: string; heure: string } | null) =>
-  rpc<ResultatEnvoi>(sb, 'envoyer_premier_retour', { p_aide: aide, p_cartes: cartes, p_texte: texte, p_rdv: rdv ?? null });
-export const envoyerMessageCompose = (sb: SB, aide: Uuid, blocs: BlocCoche[], prochaine: Prochaine, texte: string) =>
-  rpc<ResultatEnvoi>(sb, 'envoyer_message_compose', { p_aide: aide, p_blocs: blocs, p_prochaine: prochaine, p_texte: texte });
+export const envoyerPremierRetour = async (sb: SB, aide: Uuid, cartes: string[], texte: string, prochaine: Prochaine) =>
+  { const r = await rpc<Brut>(sb, 'envoyer_premier_retour', { p_aide: aide, p_texte: texte, p_cartes: cartes, p_prochaine: prochaine }); return { data: normEnvoi(r.data), error: r.error }; };
+export type Preuve = { type: 'piece' | 'ligne' | 'reponse_oui' | 'compte_rendu'; ref?: Uuid | null; ligne?: string | null };
+export const envoyerMessageCompose = async (sb: SB, aide: Uuid, blocs: string[], texte: string, prochaine: Prochaine, preuve?: Preuve | null, lignes?: string[] | null) =>
+  { const r = await rpc<Brut>(sb, 'envoyer_message_compose', { p_aide: aide, p_blocs: blocs, p_texte: texte, p_prochaine: prochaine, p_preuve: preuve ?? null, p_lignes: lignes?.length ? lignes : null }); return { data: normEnvoi(r.data), error: r.error }; };
 export type CompteRendu = { dit: string; vous_faites: string; nous_faisons: string };
-export const noterAppel = (sb: SB, aide: Uuid, joint: boolean, compteRendu: CompteRendu | null, lignes: string[], prochaine: Prochaine | null) =>
-  rpc<ResultatEnvoi>(sb, 'noter_appel', { p_aide: aide, p_joint: joint, p_compte_rendu: compteRendu, p_lignes: lignes, p_prochaine: prochaine });
-export const accuserReception = (sb: SB, aide: Uuid) => rpc<{ ok: boolean }>(sb, 'accuser_reception', { p_aide: aide });
-export const franchirEtape = (sb: SB, aide: Uuid, etape: string, preuve: string, ref?: Uuid | null) =>
-  rpc<{ ok: boolean }>(sb, 'franchir_etape', { p_aide: aide, p_etape: etape, p_preuve_type: preuve, p_preuve_ref: ref ?? null });
-export const pieceARefaire = (sb: SB, aide: Uuid, ligne: string, raison: string) => rpc<{ ok: boolean }>(sb, 'piece_a_refaire', { p_aide: aide, p_ligne: ligne, p_raison: raison });
-export const rangerPiece = (sb: SB, piece: Uuid, aide: Uuid, ligne: string) => rpc<{ ok: boolean }>(sb, 'ranger_piece', { p_piece: piece, p_aide: aide, p_ligne: ligne });
-export const changerVariante = (sb: SB, aide: Uuid, variante: string) => rpc<{ ok: boolean }>(sb, 'changer_variante', { p_aide: aide, p_variante: variante });
-export const ajouterAide = (sb: SB, demande: Uuid, tuile: string, fiche: string, depuis?: Uuid | null) =>
-  rpc<{ aide_id: Uuid }>(sb, 'ajouter_aide', { p_demande: demande, p_tuile: tuile, p_fiche: fiche, p_depuis_aide: depuis ?? null });
-export const reglerUrgence = (sb: SB, aide: Uuid, niveau: Niveau, raison: string) => rpc<{ ok: boolean }>(sb, 'regler_urgence', { p_aide: aide, p_niveau: niveau, p_raison: raison });
+export const noterAppel = async (sb: SB, aide: Uuid, joint: boolean, cr: CompteRendu | null, lignes: string[], prochaine: Prochaine | null, notees: string[] = []) =>
+  { const r = await rpc<Brut>(sb, 'noter_appel', { p_aide: aide, p_joint: joint, p_compte_rendu: cr ? { dit: cr.dit, famille: cr.vous_faites, nous: cr.nous_faisons } : null,
+    p_lignes: lignes.length ? lignes : null, p_prochaine: prochaine, p_notees: notees.length ? notees : null }); return { data: normEnvoi(r.data), error: r.error }; };
+export const accuserReception = (sb: SB, demande: Uuid) => rpc<{ message_id: Uuid }>(sb, 'accuser_reception', { p_demande: demande });
+export const franchirEtape = (sb: SB, aide: Uuid, etape: string, preuve: string, ref?: Uuid | null, ligne?: string | null) =>
+  rpc<{ pct: number }>(sb, 'franchir_etape', { p_aide: aide, p_etape: etape, p_preuve_type: preuve, p_preuve_ref: ref ?? null, p_ligne: ligne ?? null });
+export const pieceARefaire = (sb: SB, aide: Uuid, ligne: string, raison: string) => rpc<{ pct: number }>(sb, 'piece_a_refaire', { p_aide: aide, p_ligne: ligne, p_raison: raison });
+export const rangerPiece = (sb: SB, piece: Uuid, aide: Uuid, ligne: string) => rpc<{ pct: number }>(sb, 'ranger_piece', { p_piece: piece, p_aide: aide, p_ligne: ligne });
+export const changerVariante = (sb: SB, aide: Uuid, variante: string) => rpc<{ pct: number }>(sb, 'changer_variante', { p_aide: aide, p_variante: variante });
+export const ajouterAide = (sb: SB, demande: Uuid, tuile: string, choixTri: number | null, depuis?: Uuid | null) =>
+  rpc<{ aide_id: Uuid }>(sb, 'ajouter_aide', { p_demande: demande, p_tuile: tuile, p_choix_tri: choixTri, p_depuis_aide: depuis ?? null });
+export const reglerUrgence = (sb: SB, aide: Uuid, niveau: Niveau, raison: string) => rpc<{ niveau_urgence: Niveau }>(sb, 'regler_urgence', { p_aide: aide, p_niveau: niveau, p_raison: raison });
 export const annulerDiffere = (sb: SB, aide: Uuid) => rpc<{ ok: boolean }>(sb, 'annuler_differe', { p_aide: aide });
-export const cloturerAide = (sb: SB, aide: Uuid, issue: Exclude<Issue, 'suite'>, phrase: string) => rpc<{ ok: boolean }>(sb, 'cloturer_aide', { p_aide: aide, p_issue: issue, p_phrase: phrase });
+export const cloturerAide = (sb: SB, aide: Uuid, issue: Exclude<Issue, 'suite'>, phrase: string) => rpc<{ pct: number }>(sb, 'cloturer_aide', { p_aide: aide, p_issue: issue, p_phrase: phrase });

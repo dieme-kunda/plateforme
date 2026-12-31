@@ -118,7 +118,7 @@ export default function SuiviMoteur({ p, demande, retour }: { p: R; demande: str
       {historique.length > 0 && (
         <section style={{ display: 'grid', gap: 10 }} aria-label="Aides terminées">
           <p className="mt-lab">Terminées</p>
-          {historique.map((a) => <CarteAide key={a.id} demande={e.demande.id} aide={a} accompagnante={acc} lignes={[]} apres={apres} />)}
+          {historique.map((a) => <CarteAide key={a.id} demande={e.demande.id} aide={a} accompagnante={acc} lignes={[]} apres={apres} avisParCarte={carte?.genre === 'avis' && carte.aide_id === a.id} />)}
         </section>)}
       <Coffre demande={e.demande.id} cote="famille" />
     </div>

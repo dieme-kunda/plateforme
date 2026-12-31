@@ -5,7 +5,7 @@
 // deuil existant. Une carte d'orientation (PA0) se lit sans rien envoyer. Rien ne part avant « Envoyer ma demande ».
 import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
-import { deposerAide, deposerPieceLigne, ficheFamille, phraseErreur } from '@/lib/moteur/api';
+import { deposerAide, deposerPieceLigne, ficheFamille, phraseErreur, type ReponseDepot } from '@/lib/moteur/api';
 import { questionVisible } from '@/lib/moteur/affichage';
 import type { CatalogueDepot, ChoixTri, FicheFamille, PoleDepot, QuestionDepot, ResultatDepot, Tuile } from '@/lib/moteur/types';
 import { telLisible, paysProbable } from '@/lib/telephone';
@@ -20,8 +20,10 @@ import './moteur.css';
 
 type R = Record<string, any>;
 type Ecran = 'poles' | 'tuiles' | 'tri' | 'accord' | 'question' | 'piece' | 'mots' | 'contact' | 'verifier' | 'envoyee' | 'orientation';
-type Contact = { mode: 'appel' | 'message' | 'email'; valeur: string };
-const MODES: [Contact['mode'], string][] = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)'], ['email', 'Par e-mail']];
+type Contact = { canal: 'appel' | 'message'; creneau: string };
+const CANAUX: [Contact['canal'], string][] = [['appel', 'Par téléphone'], ['message', 'Par message (SMS, WhatsApp)']];
+const CRENEAUX = ['Le matin', 'L’après-midi', 'Le soir'];
+const URGENT = 'urgent';
 
 /** Les pôles du même nom (Solidarité et sa partie confidentielle) n'en font qu'un à l'écran. */
 function polesAffiches(c: CatalogueDepot): PoleDepot[] {
@@ -46,14 +48,15 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
   const [choix, setChoix] = useState<{ i: number; c: ChoixTri } | null>(null);
   const [fiche, setFiche] = useState<FicheFamille | null>(null);
   const [accord, setAccord] = useState(false);
-  const [reponses, setReponses] = useState<Record<string, string>>({});
+  // reponses : ce qui part à la base (choix exact, ou {choix, date}) ; affiches : ce que la personne relit
+  const [reponses, setReponses] = useState<Record<string, ReponseDepot>>({});
+  const [affiches, setAffiches] = useState<Record<string, string>>({});
+  const texteDe = (k: string) => { const v = reponses[k]; return typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : v ? v.choix : ''; };
   const [iq, setIq] = useState(0);
-  const [urgent, setUrgent] = useState<boolean | null>(null);
   const [fichier, setFichier] = useState<File | null>(null);
   const [mots, setMots] = useState('');
   const vocal = useEnregistreur();
-  const [contact, setContact] = useState<Contact>(() => p.telephone ? { mode: 'appel', valeur: String(p.telephone) } : { mode: 'email', valeur: String(p.email ?? '') });
-  const [changerContact, setChangerContact] = useState(false);
+  const [contact, setContact] = useState<Contact>({ canal: 'appel', creneau: '' });
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState('');
   const [fin, setFin] = useState<(ResultatDepot & { avert?: string }) | null>(null);
@@ -73,12 +76,13 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
   };
 
   const titreAide = fiche?.titre || choix?.c.titre_min || tuile?.titre_min || tuile?.titre || '';
-  const estUrgentDemande = !!fiche?.depot.est_ce_urgent && (!fiche.depot.est_ce_urgent.seulement_tuiles?.length || fiche.depot.est_ce_urgent.seulement_tuiles.some((x) => tuile?.id === x || tuile?.id.endsWith(`:${x}`) || tuile?.id.endsWith(`-${x}`)));
+  // « Est-ce urgent ? » : seulement si la tuile le dit (question_urgente) ; la réponse part sous la clé « urgent »
+  const estUrgentDemande = !!fiche?.depot.est_ce_urgent && !!tuile?.question_urgente;
   const questions: QuestionDepot[] = useMemo(() => {
     if (!fiche) return [];
-    const q = (fiche.depot.questions ?? []).filter((x) => questionVisible(x, reponses));
-    return estUrgentDemande ? [...q, { id: 'est_ce_urgent', texte: fiche.depot.est_ce_urgent!.texte, choix: fiche.depot.est_ce_urgent!.choix ?? ['Oui', 'Non'] }] : q;
-  }, [fiche, reponses, estUrgentDemande]);
+    const q = (fiche.depot.questions ?? []).filter((x) => questionVisible(x, affiches));
+    return estUrgentDemande ? [...q, { id: URGENT, texte: fiche.depot.est_ce_urgent!.texte, choix: fiche.depot.est_ce_urgent!.choix ?? [] }] : q;
+  }, [fiche, affiches, estUrgentDemande]);
   const pieceDemandee = !!fiche?.depot.piece && !fiche.depot.piece.aucune && !!fiche.depot.piece.texte;
 
   /** Après le choix de l'aide (tuile directe ou tri) : on lit sa fiche, puis l'accord santé ou la première question. */
@@ -87,7 +91,7 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
     const r = await ficheFamille(sb, cle);
     setCharge(false);
     if (r.error || !r.data) { setErr(phraseErreur(r.error, 'Cette aide ne s’ouvre pas pour l’instant. Réessayez, ou appelez-nous.')); return; }
-    setFiche(r.data); setReponses({}); setIq(0); setAccord(false); setUrgent(null);
+    setFiche(r.data); setReponses({}); setAffiches({}); setIq(0); setAccord(false);
     if (r.data.type === 'orientation') { aller('orientation'); return; }
     if (t.sante && r.data.depot.accord?.texte) { aller('accord'); return; }
     suiteApresAccord(r.data);
@@ -102,6 +106,7 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
     if (t.ouverte === false) return;
     if (t.circuit === 'deuil') { ouvrirDeuil(); return; }
     setTuile(t); setChoix(null); setFiche(null);
+    if (t.orientation_carte) { setFiche({ cle: t.orientation ?? t.id, version: 1, type: 'orientation', titre: t.titre, depot: { questions: [] }, ...t.orientation_carte } as FicheFamille); aller('orientation'); return; }
     if (t.orientation) { ouvrirFiche(t, t.orientation); return; }
     if (t.tri?.choix?.length) { aller('tri'); return; }
     if (t.fiche) ouvrirFiche(t, t.fiche);
@@ -111,32 +116,32 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
     if (mode === 'rappel') { const t = x.tuiles.find(estRappel); if (t) { choisirTuile(t); return; } }
     aller('tuiles');
   };
-  const repondre = (q: QuestionDepot, v: string) => {
-    const r = { ...reponses, [q.id]: v };
-    if (q.id === 'est_ce_urgent') setUrgent(v === (fiche?.depot.est_ce_urgent?.choix?.[0] ?? 'Oui'));
-    setReponses(r);
+  const repondre = (q: QuestionDepot, v: ReponseDepot, lu?: string) => {
+    const lisible = lu ?? (typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : v.choix);
+    const r = { ...affiches, [q.id]: lisible };
+    setReponses((x) => ({ ...x, [q.id]: v })); setAffiches(r);
     const suivantes = (fiche?.depot.questions ?? []).filter((x) => questionVisible(x, r));
     const total = suivantes.length + (estUrgentDemande ? 1 : 0);
     if (iq + 1 < total) setIq(iq + 1);
     else aller(pieceDemandee ? 'piece' : 'mots');
   };
-  const contactValide = () => contact.mode === 'email' ? /^\S+@\S+\.\S+$/.test(contact.valeur.trim()) : contact.valeur.replace(/\D/g, '').length >= 8;
+  const tel = String(p.telephone ?? '').trim();
 
   const envoyer = async () => {
     if (!tuile || !fiche) return;
-    if (!contactValide()) { setErr('Dites-nous comment vous répondre : un numéro de téléphone ou une adresse e-mail.'); return; }
     setEnvoi(true); setErr('');
-    const reps = Object.fromEntries(Object.entries(reponses).filter(([k]) => k !== 'est_ce_urgent' && questions.some((q) => q.id === k)));
+    // seulement les questions encore visibles (une condition non remplie serait refusée par la base)
+    const reps = Object.fromEntries(Object.entries(reponses).filter(([k]) => questions.some((q) => q.id === k)));
     const r = await deposerAide(sb, {
-      tuile: tuile.id, choixTri: choix?.i ?? null, reponses: reps, mots, accordSante: tuile.sante ? accord : false,
-      contact: { mode: contact.mode, valeur: contact.valeur.trim() }, urgent: estUrgentDemande ? urgent : null,
+      tuile: tuile.id, choixTri: choix ? (choix.c.index ?? choix.i) : null, reponses: reps, mots, accordSante: tuile.sante ? accord : false,
+      contact: { canal: contact.canal, creneau: contact.creneau || null },
     });
     if (r.error || !r.data) { setEnvoi(false); setErr(phraseErreur(r.error, 'La demande n’est pas partie. Vérifiez la connexion et réessayez. Si cela continue, appelez-nous.')); return; }
     const res = r.data;
     const ennuis: string[] = [];
     if (fichier) { const e = await deposerPieceLigne(sb, res.demande_id, res.aide_id, res.ligne_piece ?? fiche.depot.piece?.ligne ?? null, fichier, fichier.name); if (e) ennuis.push(e); }
     if (vocal.resultat) {
-      try { const v = await vocal.resultat.final; const e = await deposerPieceLigne(sb, res.demande_id, res.aide_id, null, v.blob, `Message vocal.${v.ext}`); if (e) ennuis.push(e); }
+      try { const v = await vocal.resultat.final; const e = await deposerPieceLigne(sb, res.demande_id, res.aide_id, null, v.blob, `Message vocal.${v.ext}`, 'Message vocal'); if (e) ennuis.push(e); }
       catch { ennuis.push('Le message vocal n’est pas parti.'); }
     }
     setEnvoi(false);
@@ -226,16 +231,16 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
             <label className="mt-lab" htmlFor="mt-date">La date</label>
             <input id="mt-date" className="mt-champ" type="date" value={date} max={aujourdhuiParis(new Date(Date.now() + 3 * 365 * 86400e3))} onChange={(e) => setDate(e.target.value)} />
             <div className="mt-rangee">
-              <button type="button" className="btn" disabled={!date} onClick={() => { const c = aDater.c; setADater(null); repondre(q, c.replace('{date}', dateMots(date))); setDate(''); }}>Continuer</button>
+              <button type="button" className="btn" disabled={!date} onClick={() => { const c = aDater.c; setADater(null); repondre(q, { choix: c, date }, c.replace('{date}', dateMots(date))); setDate(''); }}>Continuer</button>
               <button type="button" className="btn o" onClick={() => setADater(null)}>Retour aux choix</button>
             </div>
           </div>
         ) : choixQ.length > 0 ? (
-          <div className="mt-choix">{choixQ.map((c) => <button key={c} type="button" aria-pressed={reponses[q.id] === c} onClick={() => (c.includes('{date}') ? setADater({ q, c }) : repondre(q, c))}><span className="rd" aria-hidden="true" />{c.replace('{date}', '…')}</button>)}</div>
+          <div className="mt-choix">{choixQ.map((c) => <button key={c} type="button" aria-pressed={texteDe(q.id) === c} onClick={() => (c.includes('{date}') ? setADater({ q, c }) : repondre(q, c))}><span className="rd" aria-hidden="true" />{c.replace('{date}', '…')}</button>)}</div>
         ) : (
           <>
-            <textarea className="mt-champ" rows={3} maxLength={500} value={reponses[q.id] ?? ''} aria-label={q.texte} onChange={(e) => setReponses((r) => ({ ...r, [q.id]: e.target.value }))} />
-            <div className="mt-pied"><button type="button" className="btn" onClick={() => repondre(q, (reponses[q.id] ?? '').trim() || 'Je ne sais pas')}>Continuer</button></div>
+            <textarea className="mt-champ" rows={3} maxLength={300} value={texteDe(q.id)} aria-label={q.texte} onChange={(e) => setReponses((r) => ({ ...r, [q.id]: e.target.value }))} />
+            <div className="mt-pied"><button type="button" className="btn" onClick={() => repondre(q, texteDe(q.id).trim() || 'Je ne sais pas')}>Continuer</button></div>
           </>)}
       </div>
     );
@@ -282,27 +287,21 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
     </div>
   );
 
-  if (ecran === 'contact') {
-    const lisible = contact.mode === 'email' ? contact.valeur : telLisible(contact.valeur, paysProbable(p));
-    return (
-      <div className="mt mt-depot" data-ecran="contact">
-        <Retour />
-        <h2 className="mt-titre" tabIndex={-1}>Pour vous répondre</h2>
-        {!changerContact && contactValide() ? (
-          <div className="mt-carte">
-            <p style={{ margin: 0 }}><b>{MODES.find((m) => m[0] === contact.mode)?.[1]}</b> : {lisible}</p>
-            <button type="button" className="btn o sm" style={{ justifySelf: 'start' }} onClick={() => setChangerContact(true)}>Changer</button>
-          </div>
-        ) : (
-          <div className="mt-carte">
-            <div className="mt-choix">{MODES.map(([k, l]) => <button key={k} type="button" aria-pressed={contact.mode === k} onClick={() => setContact({ mode: k, valeur: k === 'email' ? String(p.email ?? '') : String(p.telephone ?? '') })}><span className="rd" aria-hidden="true" />{l}</button>)}</div>
-            <input className="mt-champ" value={contact.valeur} inputMode={contact.mode === 'email' ? 'email' : 'tel'} aria-label={contact.mode === 'email' ? 'Votre adresse e-mail' : 'Votre numéro de téléphone'} onChange={(e) => setContact((c) => ({ ...c, valeur: e.target.value }))} />
-          </div>)}
-        <Erreur />
-        <div className="mt-pied"><button type="button" className="btn" onClick={() => { if (!contactValide()) { setErr('Indiquez un numéro de téléphone ou une adresse e-mail.'); return; } setChangerContact(false); aller('verifier'); }}>Continuer</button></div>
+  if (ecran === 'contact') return (
+    <div className="mt mt-depot" data-ecran="contact">
+      <Retour />
+      <h2 className="mt-titre" tabIndex={-1}>Pour vous répondre</h2>
+      <div className="mt-carte">
+        {tel ? <p style={{ margin: 0 }}>Votre numéro : <b>{telLisible(tel, paysProbable(p))}</b></p>
+          : <p className="mt-alerte">Nous n’avons pas votre numéro. Ajoutez-le dans « Moi », ou écrivez-le dans vos mots.</p>}
+        <div className="mt-choix">{CANAUX.map(([k, l]) => <button key={k} type="button" aria-pressed={contact.canal === k} onClick={() => setContact((c) => ({ ...c, canal: k }))}><span className="rd" aria-hidden="true" />{l}</button>)}</div>
+        <p className="mt-lab">Le meilleur moment (facultatif)</p>
+        <div className="mt-pilules">{CRENEAUX.map((c) => <button key={c} type="button" aria-pressed={contact.creneau === c.toLowerCase()} onClick={() => setContact((x) => ({ ...x, creneau: x.creneau === c.toLowerCase() ? '' : c.toLowerCase() }))}>{c}</button>)}</div>
       </div>
-    );
-  }
+      <Erreur />
+      <div className="mt-pied"><button type="button" className="btn" onClick={() => aller('verifier')}>Continuer</button></div>
+    </div>
+  );
 
   if (ecran === 'verifier' && tuile && fiche) return (
     <div className="mt mt-depot" data-ecran="verifier">
@@ -312,11 +311,11 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
       <dl className="mt-verif">
         <div><dt>Pôle</dt><dd>{pole?.affiche ?? fiche.pole_affiche}</dd></div>
         <div><dt>L’aide</dt><dd>{titreAide}</dd></div>
-        {questions.map((q) => reponses[q.id] ? <div key={q.id}><dt>{q.texte}</dt><dd>{reponses[q.id]}</dd></div> : null)}
+        {questions.map((q) => affiches[q.id] ? <div key={q.id}><dt>{q.texte}</dt><dd>{affiches[q.id]}</dd></div> : null)}
         {mots.trim() && <div><dt>Vos mots</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{mots.trim()}</dd></div>}
         {vocal.resultat && <div><dt>Votre message vocal</dt><dd>{Math.max(1, Math.round(vocal.resultat.ms / 1000))} secondes</dd></div>}
         {fichier && <div><dt>Votre photo</dt><dd>{fichier.name}</dd></div>}
-        {fiche.depot.contact !== false && <div><dt>Pour vous répondre</dt><dd>{MODES.find((m) => m[0] === contact.mode)?.[1]} : {contact.mode === 'email' ? contact.valeur : telLisible(contact.valeur, paysProbable(p))}</dd></div>}
+        {fiche.depot.contact !== false && <div><dt>Pour vous répondre</dt><dd>{CANAUX.find((m) => m[0] === contact.canal)?.[1]}{tel ? ` : ${telLisible(tel, paysProbable(p))}` : ''}{contact.creneau ? `, ${contact.creneau}` : ''}</dd></div>}
       </dl>
       <Erreur />
       <div className="mt-pied"><button type="button" className="btn" disabled={envoi} onClick={envoyer} data-envoyer>{envoi ? 'Envoi…' : 'Envoyer ma demande'}</button></div>
@@ -327,7 +326,7 @@ export default function DepotParPole({ p, catalogue, mode = 'demande', ouvrirDeu
     <div className="mt mt-depot" data-ecran="envoyee" data-niveau={fin.niveau_urgence ?? ''}>
       <h2 className="mt-titre" tabIndex={-1}>{fin.rejoint ? 'Votre demande rejoint votre suivi' : 'Votre demande est bien partie'}</h2>
       {fin.rejoint && <p style={{ margin: 0 }} data-rejoint>Votre demande « {titreAide} » rejoint votre suivi{fin.accompagnante ? ` avec ${fin.accompagnante}` : ''}.</p>}
-      {fin.objectif_mots && <p className={fin.niveau_urgence === 'rouge' ? 'mt-rouge' : 'mt-conf'} data-promesse>{fin.objectif_mots}</p>}
+      {(fin.message || fin.objectif_mots) && <div data-promesse><TexteSur comme="p" className={fin.niveau_urgence === 'rouge' ? 'mt-rouge' : 'mt-conf'} texte={fin.message || fin.objectif_mots} /></div>}
       {fin.niveau_urgence === 'rouge' && <NumerosUrgence numeros={catalogue.numeros} />}
       {fin.numero && <p className="mt-sous">Votre numéro de dossier : <b>{fin.numero}</b></p>}
       {fin.avert && <p className="mt-alerte">{fin.avert}</p>}

@@ -1,4 +1,4 @@
-// FAUX MOTEUR, pour les parcours d'écran SEULEMENT (jamais dans le code livré). Il répond aux appels réseau du moteur
+// FAUX MOTEUR (formes du contrat MOTEUR-API.md v1), pour les parcours d'écran SEULEMENT (jamais dans le code livré). Il répond aux appels réseau du moteur
 // (lib/moteur/api.ts) en imitant les règles de la conception v2 (§ 2.1 fil, § 2.3 transitions, § 2.7 urgence, § 2.8 nuit,
 // § 2.9 passage J1 → J2), à partir des VRAIES fiches YAML du catalogue (DK_CATALOGUE). À remplacer par la base bac du
 // développeur SQL dès qu'elle est livrée (rapports/LOT-MOTEUR-SQL.md) : les parcours restent les mêmes.
@@ -89,12 +89,16 @@ function deposer(m, a) {
   if (!tt) return { erreur: 'Cette aide n’existe pas.' };
   const { pole, t } = tt;
   if (t.circuit === 'deuil') return { erreur: 'Le décès se déclare par son propre formulaire.' };
+  if ('p_vocal' in a) return { erreur: 'Paramètre inconnu (le contrat v1 n’a pas p_vocal).' };
   const choix = t.tri ? t.tri.choix[a.p_choix_tri] : null;
+  if (t.tri && !choix) return { erreur: 'Choisissez une réponse au tri.' };
   const cle = choix ? choix.fiche : t.fiche;
   const fiche = m.fiches[cle];
   if (!m.carte && !t.sans_carte && !(fiche && fiche.sans_carte)) return { erreur: 'Cette aide demande une carte valable. Les urgences restent ouvertes à tous.' };
   if (t.sante && !a.p_accord_sante) return { erreur: 'Il faut votre accord pour envoyer vos réponses.' };
-  const rep = a.p_reponses || {};
+  const brut = a.p_reponses || {};
+  const rep = Object.fromEntries(Object.entries(brut).map(([k, v]) => [k, v && typeof v === 'object' && !Array.isArray(v) ? v.choix : v]));
+  for (const [k, v] of Object.entries(brut)) { if (v && typeof v === 'object' && !Array.isArray(v) && !(String(v.choix).includes('{date}') && /^\d{4}-\d{2}-\d{2}$/.test(v.date))) return { erreur: 'Date invalide.' }; }
   const sante = !!t.sante;
   let d = !sante && m.demandes.find((x) => !x.sante && x.statut !== 'resolue' && x.auteur_id === m.auteur);
   const rejoint = !!d;
@@ -116,7 +120,9 @@ function deposer(m, a) {
   const texte = String((etape && etape.message) || 'Votre demande « {aide} » est arrivée.').replace('{objectif}', 'lundi 4 janvier, 18 h').replace('{aide}', titre).replace('{pole}', pa).replace('{jour}', 'lundi 4 janvier').replace('{heure}', '18 h');
   message(m, d, { aide_id: aide.id, genre: 'auto', contenu: texte, auteur_nom: 'Diémé Kunda' });
   if (a.p_mots) message(m, d, { aide_id: aide.id, genre: 'famille', contenu: a.p_mots, auteur_id: m.auteur, auteur_nom: m.prenom });
-  return { data: { demande_id: d.id, aide_id: aide.id, numero: d.numero, rejoint, accompagnante: d.accompagnante ? d.accompagnante.prenom : null, niveau_urgence: aide.niveau_urgence, objectif_mots: aide.objectif_mots, ligne_piece: fiche.depot && fiche.depot.piece ? fiche.depot.piece.ligne || null : null } };
+  return { data: { demande_id: d.id, numero: d.numero, aide_id: aide.id, rejoint, fiche: cle, variante: aide.variante, niveau_urgence: aide.niveau_urgence, objectif_le: aide.objectif_reponse_le,
+    objectif_mots: rouge ? (nuit(m) ? 'demain matin dès 8 h' : 'dans les 4 heures') : 'lundi 4 janvier à 18 h', depot_ligne: fiche.depot && fiche.depot.piece ? fiche.depot.piece.ligne || null : null,
+    message: rouge ? `${texte} ${aide.objectif_mots}` : texte } };
 }
 function statut(m, d) {
   const as = m.aides.filter((a) => a.demande_id === d.id);
@@ -141,27 +147,39 @@ function huitHeures(m) { m.heure = 8; const ds = m.differes; m.differes = []; fo
 function espace(m, id, cote) {
   const d = m.demandes.find((x) => x.id === id);
   if (!d) return null;
-  const aides = m.aides.filter((a) => a.demande_id === id).map(({ _faites, _plancher, ...a }) => a);
+  const visibles = m.cartes.filter((c) => c.demande_id === id && c.visible && !c.repondue_le);
   return {
     niveau: cote === 'equipe' ? 'suivi' : 'famille',
-    demande: { ...d },
-    aides, dossier: m.dossier.filter((l) => aides.some((a) => a.id === l.aide_id)),
-    cartes: m.cartes.filter((c) => c.demande_id === id), messages: m.messages.filter((x) => x.demande_id === id),
-    pieces: m.pieces.filter((x) => x.demande_id === id),
-    differes: cote === 'equipe' ? m.differes.filter((x) => aides.some((a) => a.id === x.aide_id)).map(({ _appliquer, ...x }) => x) : [],
+    demande: { id: d.id, numero: d.numero, statut: d.statut, sante: d.sante, pole: d.pole_affiche, accompagnante: d.accompagnante ? d.accompagnante.prenom : null,
+      prenom: d.personne_prenom, created_at: d.created_at, ouverte_par_presidence_le: null },
+    aides: m.aides.filter((a) => a.demande_id === id).map((a) => {
+      const df = cote === 'equipe' ? m.differes.find((x) => x.aide_id === a.id) : null;
+      let de = 0;
+      return { id: a.id, fiche: a.fiche_cle, titre: a.titre, tuile: a.tuile_id, variante: a.variante, etat: a.etat, issue: a.issue || null, barre: a.pct != null, pct: a.pct, pct_phrase: a.pct_phrase || null,
+        segments: a.segments ? a.segments.map((x) => { const r = { id: x.id, nom: x.nom, de, a: x.palier, fait: x.fait }; de = x.palier; return r; }) : null,
+        tour: a.prochaine_qui || 'nous', tour_texte: null, prochaine: a.prochaine_action ? { action: a.prochaine_action, qui: a.prochaine_qui, le: a.prochaine_le || null } : null,
+        niveau_urgence: a.niveau_urgence, objectif_le: a.objectif_reponse_le, objectif_mots: a.objectif_mots, premiere_reponse_le: a.premiere_reponse_le,
+        dossier: m.dossier.filter((l) => l.aide_id === a.id).map((l) => ({ ligne: l.ligne_id, nom: l.nom, pourquoi: l.pourquoi, va: l.va, m_ou_s: false, compte: l.compte, demandee: l.demandee, etat: l.etat, raison: l.raison || null, piece_id: l.piece_id || null })),
+        differe: df ? { part_le: df.part_le, par: df.auteur_prenom, acte: df.acte, apercu: df.apercu } : null, avis: a.avis || null, terminee_le: a.terminee_le || null, suite_de: a.suite_de || null, phrase_fin: a.phrase_fin || null };
+    }),
+    carte: visibles.length ? (({ id: cid, aide_id, genre, texte, choix, saisie }) => ({ id: cid, aide_id, genre, texte, choix, saisie }))(visibles[0]) : null,
+    coffre: { nombre: m.pieces.filter((x) => x.demande_id === id).length },
   };
 }
 function catalogue(m) {
-  return { version: 1, carte_valable: m.carte, numeros: [{ numero: '115', texte: '[TEST] Pas de toit ce soir : appelez, c’est gratuit.' }, { numero: '15', texte: '[TEST] Urgence médicale' }],
-    poles: TUILES.map((p) => ({ id: p.id, affiche: p.affiche, tuiles: p.tuiles.map((t) => ({ ...t, ouverte: m.carte || !!t.sans_carte,
-      tri: t.tri ? { ...t.tri, choix: t.tri.choix.map((c) => ({ ...c, ouverte: m.carte || !!(m.fiches[c.fiche] && m.fiches[c.fiche].sans_carte) })) } : null })) })) };
+  const pa0 = (() => { try { const f = lire('PA0'); return { titre: f.titre, carte: f.carte, boutons: f.boutons }; } catch (e) { return null; } })();
+  return { version: 1, carte_valide: m.carte,
+    poles: TUILES.map((p) => ({ id: p.id, affiche: p.affiche, tuiles: p.tuiles.map((t) => ({ id: t.id, titre: t.titre, service: null, sante: !!t.sante, sans_carte: !!t.sans_carte, ouverte: m.carte || !!t.sans_carte,
+      circuit: t.circuit || null, orientation: t.orientation || null, orientation_carte: t.orientation ? pa0 : null, fiche: t.fiche || null, titre_min: t.titre_min || null, question_urgente: !!t.question_urgente,
+      tri: t.tri ? { question: t.tri.question, choix: t.tri.choix.map((c, i) => ({ index: i, texte: c.texte, fiche: c.fiche, ouverte: m.carte || !!(m.fiches[c.fiche] && m.fiches[c.fiche].sans_carte) })) } : null })) })) };
 }
 function ficheFamille(m, cle) {
   if (cle === 'PA0') { const f = lire('PA0'); return { cle: 'PA0', version: 1, type: 'orientation', titre: f.titre, depot: { questions: [] }, carte: f.carte, boutons: f.boutons }; }
   const f = m.fiches[cle];
   if (!f) return null;
-  return { cle, version: 1, type: f.type || 'fiche', titre: f.titre || null, phrase: f.phrase || null, pole_affiche: POLE_DE[cle], sante: !!f.sante, barre: f.barre !== false, sans_carte: !!f.sans_carte,
-    depot: f.depot, variantes: (f.variantes || []).map((v) => ({ id: v.id, etapes: v.etapes.map((e) => ({ id: e.id, nom: e.nom, palier: e.palier })) })) };
+  const { accord, ...depot } = f.depot || {};
+  return { cle, titre: f.titre || null, phrase: f.phrase || null, sante: !!f.sante, barre: f.barre !== false, depot, accord_sante: accord ? accord.texte : null,
+    etapes: Object.fromEntries((f.variantes || []).map((v) => [v.id, v.etapes.map((e) => ({ id: e.id, nom: e.nom }))])) };
 }
 
 // ---------------------------------------------------------------- Branchement réseau (Playwright)
@@ -180,6 +198,7 @@ async function installer(ctx, m, { cote = 'famille', equipe = { id: '00000000-00
     espace_moteur: (a) => espace(m, a.p_demande, cote),
     repondre_carte: (a) => { const c = m.cartes.find((x) => x.id === a.p_carte); if (!c || !c.visible) return { erreur: 'Cette question n’attend plus de réponse.' };
       c.reponse = a.p_reponse; c.repondue_le = maintenant(); c.visible = false;
+      if (c.genre === 'avis') { aide(c.aide_id).avis = { Oui: 'oui', 'Un peu': 'un_peu', 'Pas vraiment': 'pas_vraiment' }[a.p_reponse]; }
       const d = m.demandes.find((x) => x.id === c.demande_id);
       message(m, d, { aide_id: c.aide_id, genre: 'famille', contenu: a.p_reponse, auteur_id: m.auteur, auteur_nom: m.prenom });
       const suite = m.cartes.filter((x) => x.demande_id === c.demande_id && !x.repondue_le).sort((x, y) => x.ordre - y.ordre)[0]; if (suite) suite.visible = true; return { ok: true }; },
@@ -187,43 +206,56 @@ async function installer(ctx, m, { cote = 'famille', equipe = { id: '00000000-00
       l.etat = 'faite_famille'; const x = aide(a.p_aide); const comptes = m.dossier.filter((y) => y.aide_id === x.id && y.compte && y.dans_liste);
       if (comptes.every((y) => y.etat === 'recue' || y.etat === 'faite_famille')) x._faites.add('pieces'); recalc(m, x); return { ok: true }; },
     donner_avis: (a) => { aide(a.p_aide).avis = a.p_avis; return { ok: true }; },
+    fiche_equipe: (a) => { const f = m.fiches[a.p_cle]; return f ? { ...f, cle: a.p_cle } : { erreur: 'Fiche introuvable.' }; },
     ma_journee_moteur: () => m.aides.filter((a) => a.etat !== 'terminee').map((a) => { const d = m.demandes.find((x) => x.id === a.demande_id);
       const prog = m.differes.some((x) => x.aide_id === a.id);
-      return { demande_id: d.id, numero: d.numero, aide_id: a.id, prenom: d.personne_prenom, aide_titre: a.titre, niveau_urgence: a.niveau_urgence, depuis: a.ajoutee_le,
-        quoi: prog ? 'programmee' : a.etat === 'recue' ? 'premier_retour' : 'repondre' }; }),
+      return { demande_id: d.id, numero: d.numero, aide_id: a.id, titre: a.titre, prenom: d.personne_prenom, urgence: a.niveau_urgence, depuis: a.ajoutee_le, objectif_le: a.objectif_reponse_le, en_retard: false,
+        url: `/admin#demande/${d.numero}`, quoi: prog ? 'programme' : a.etat === 'recue' ? 'rappeler' : 'repondre' }; }),
     envoyer_premier_retour: (a) => { const x = aide(a.p_aide); const d = m.demandes.find((y) => y.id === x.demande_id);
       const appliquer = () => { premierContact(m, x, equipe); message(m, d, { aide_id: x.id, contenu: a.p_texte, auteur_id: equipe.id, auteur_nom: equipe.prenom });
         const f = m.fiches[x.fiche_cle]; (a.p_cartes || []).forEach((id, i) => { const c = f.premier_retour.cartes.find((y) => y.id === id); if (c) m.cartes.push({ id: uid(), demande_id: d.id, aide_id: x.id, genre: 'question', ref: id, texte: c.texte, choix: c.choix || [], saisie: c.saisie === 'texte' || c.saisie === 'piece' ? c.saisie : null, ordre: i + 1, visible: false, creee_le: maintenant() }); });
         const v = m.cartes.filter((c) => c.demande_id === d.id && !c.repondue_le); if (v.length && !v.some((c) => c.visible)) v.sort((p, q) => p.ordre - q.ordre)[0].visible = true;
         x.prochaine_qui = 'vous'; x.prochaine_action = 'répondre aux questions'; };
+      if (!a.p_prochaine || !a.p_prochaine.le) return { erreur: 'La prochaine étape est obligatoire.' };
       if (nuit(m) && x.niveau_urgence !== 'rouge') return differer(m, x, 'premier_retour', a.p_texte, equipe, appliquer);
-      appliquer(); return { differe: false }; },
+      appliquer(); return { message_id: uid(), pct: x.pct, prochaine_le: a.p_prochaine.le }; },
     envoyer_message_compose: (a) => { const x = aide(a.p_aide); const d = m.demandes.find((y) => y.id === x.demande_id);
       if (!a.p_prochaine || !a.p_prochaine.action) return { erreur: 'La prochaine étape est obligatoire.' };
-      const appliquer = () => { premierContact(m, x, equipe); message(m, d, { aide_id: x.id, contenu: a.p_texte, auteur_id: equipe.id, auteur_nom: equipe.prenom, blocs: (a.p_blocs || []).map((b) => b.id) });
+      if ((a.p_blocs || []).some((b) => typeof b !== 'string')) return { erreur: 'p_blocs : des ids (texte).' };
+      const f = m.fiches[x.fiche_cle]; if ((a.p_blocs || []).some((id) => { const b = (f.blocs || []).find((y) => y.id === id); return !b || b.attente_relecture; })) return { erreur: 'Cette réponse attend la relecture de l’avocate.' };
+      if (/\{[^}]+\}/.test(a.p_texte)) return { erreur: 'Il reste un champ à remplir.' };
+      if ((a.p_blocs || []).some((id) => ((f.blocs || []).find((y) => y.id === id) || {}).famille === 'il_vous_manque') && !(a.p_lignes || []).length) return { erreur: 'Dites quels papiers demander.' };
+      const appliquer = () => { premierContact(m, x, equipe); message(m, d, { aide_id: x.id, contenu: a.p_texte, auteur_id: equipe.id, auteur_nom: equipe.prenom, blocs: a.p_blocs || [] });
+        for (const l of m.dossier.filter((y) => y.aide_id === x.id && (a.p_lignes || []).includes(y.ligne_id))) l.demandee = true;
         x.prochaine_action = a.p_prochaine.action; x.prochaine_qui = a.p_prochaine.qui; x.prochaine_le = a.p_prochaine.le; };
       if (nuit(m) && x.niveau_urgence !== 'rouge') return differer(m, x, 'compose', a.p_texte, equipe, appliquer);
-      appliquer(); return { differe: false }; },
+      appliquer(); return { message_id: uid(), pct: x.pct, prochaine_le: a.p_prochaine.le }; },
     noter_appel: (a) => { const x = aide(a.p_aide); const d = m.demandes.find((y) => y.id === x.demande_id);
       if (!a.p_joint) { message(m, d, { aide_id: x.id, contenu: `${equipe.prenom} a essayé de vous appeler.`, auteur_id: equipe.id, auteur_nom: equipe.prenom }); return { differe: false }; }
       premierContact(m, x, equipe); x._faites.add('appel');
       for (const l of m.dossier.filter((y) => y.aide_id === x.id)) { if ((a.p_lignes || []).includes(l.ligne_id)) { l.demandee = true; l.dans_liste = true; } else if (l.compte) l.etat = 'sans_objet'; }
       recalc(m, x);
-      message(m, d, { aide_id: x.id, genre: 'compte_rendu', contenu: `Ce qu’on s’est dit : ${a.p_compte_rendu.dit}\nCe que vous faites : ${a.p_compte_rendu.vous_faites}\nCe que nous faisons : ${a.p_compte_rendu.nous_faisons}`, auteur_id: equipe.id, auteur_nom: equipe.prenom });
+      message(m, d, { aide_id: x.id, genre: 'compte_rendu', contenu: `Ce qu’on s’est dit : ${a.p_compte_rendu.dit}\nCe que vous faites : ${a.p_compte_rendu.famille}\nCe que nous faisons : ${a.p_compte_rendu.nous}`, auteur_id: equipe.id, auteur_nom: equipe.prenom });
       if (a.p_prochaine) { x.prochaine_action = a.p_prochaine.action; x.prochaine_qui = a.p_prochaine.qui; x.prochaine_le = a.p_prochaine.le; }
       return { differe: false }; },
-    accuser_reception: (a) => { const x = aide(a.p_aide); message(m, m.demandes.find((y) => y.id === x.demande_id), { aide_id: x.id, genre: 'accuse', contenu: 'Bien reçu.', auteur_id: equipe.id, auteur_nom: equipe.prenom }); return { ok: true }; },
+    accuser_reception: (a) => { const dd = m.demandes.find((y) => y.id === a.p_demande); if (!dd) return undefined; message(m, dd, { aide_id: null, genre: 'accuse', contenu: 'Bien reçu.', auteur_id: equipe.id, auteur_nom: equipe.prenom }); return { ok: true }; },
     annuler_differe: (a) => { m.differes = m.differes.filter((x) => x.aide_id !== a.p_aide); return { ok: true }; },
-    ajouter_aide: (a) => { const d = m.demandes.find((y) => y.id === a.p_demande); const de = a.p_depuis_aide ? aide(a.p_depuis_aide) : null; const f = m.fiches[a.p_fiche];
-      const pass = de && (m.fiches[de.fiche_cle].passage_main || []).find((p) => p.vers && p.vers.fiche === a.p_fiche);
-      const n = { id: uid(), demande_id: d.id, fiche_cle: a.p_fiche, fiche_version: 1, variante: f.variantes[0].id, tuile_id: a.p_tuile, titre: f.titre, pole_affiche: POLE_DE[a.p_fiche], etat: 'en_cours', niveau_urgence: 'rouge',
+    ajouter_aide: (a) => { if ('p_fiche' in a) return { erreur: 'Paramètre inconnu (p_fiche).' };
+      const d = m.demandes.find((y) => y.id === a.p_demande); const de = a.p_depuis_aide ? aide(a.p_depuis_aide) : null;
+      const pass = de && (m.fiches[de.fiche_cle].passage_main || []).find((p) => p.vers && p.vers.entree);
+      const tt = tuileDe(a.p_tuile); const cle = pass ? pass.vers.fiche : tt && (tt.t.tri ? tt.t.tri.choix[a.p_choix_tri].fiche : tt.t.fiche);
+      const f = m.fiches[cle];
+      const n = { id: uid(), demande_id: d.id, fiche_cle: cle, fiche_version: 1, variante: f.variantes[0].id, tuile_id: a.p_tuile, titre: f.titre, pole_affiche: POLE_DE[cle], etat: 'en_cours', niveau_urgence: 'rouge',
         objectif_mots: null, premiere_reponse_le: maintenant(), ajoutee_le: maintenant(), _faites: new Set(['recue', 'echange']), suite_de: de ? de.id : null, prochaine_qui: 'nous', prochaine_action: 'préparer la suite' };
       if (pass && pass.vers.entree) { for (const e of f.variantes[0].etapes) { n._faites.add(e.id); if (e.id === pass.vers.entree) break; } n._plancher = de.pct; }
       recalc(m, n); m.aides.push(n);
       if (de && pass) { de.etat = 'terminee'; de.issue = 'suite'; de.terminee_le = maintenant(); message(m, d, { aide_id: n.id, genre: 'auto', contenu: '[TEST] Votre demande continue avec le même accompagnant.', auteur_nom: 'Diémé Kunda' }); }
       statut(m, d); return { aide_id: n.id }; },
     cloturer_aide: (a) => { const x = aide(a.p_aide); x.etat = 'terminee'; x.issue = a.p_issue; x.phrase_fin = a.p_phrase; x.terminee_le = maintenant(); if (['reglee', 'confiee'].includes(a.p_issue)) { x._faites = new Set(x.segments ? x.segments.map((s) => s.id) : []); } recalc(m, x);
-      message(m, m.demandes.find((y) => y.id === x.demande_id), { aide_id: x.id, genre: 'fin', contenu: a.p_phrase, auteur_id: equipe.id, auteur_nom: equipe.prenom }); statut(m, m.demandes.find((y) => y.id === x.demande_id)); return { ok: true }; },
+      const dd = m.demandes.find((y) => y.id === x.demande_id);
+      message(m, dd, { aide_id: x.id, genre: 'fin', contenu: String((m.fiches[x.fiche_cle].cloture || {}).message || '{phrase}').replace('{phrase}', a.p_phrase), auteur_id: equipe.id, auteur_nom: equipe.prenom });
+      m.cartes.push({ id: uid(), demande_id: dd.id, aide_id: x.id, genre: 'avis', texte: 'Ça vous a aidé ?', choix: ['Oui', 'Un peu', 'Pas vraiment'], ordre: 99, visible: !m.cartes.some((c) => c.demande_id === dd.id && c.visible && !c.repondue_le), creee_le: maintenant() });
+      statut(m, dd); return { pct: x.pct, demande_statut: dd.statut }; },
     regler_urgence: (a) => { const x = aide(a.p_aide); x.niveau_urgence = a.p_niveau; return { ok: true }; },
     franchir_etape: () => ({ ok: true }), piece_a_refaire: (a) => { const l = m.dossier.find((y) => y.aide_id === a.p_aide && y.ligne_id === a.p_ligne); l.etat = 'a_refaire'; l.raison = a.p_raison; return { ok: true }; },
     ranger_piece: () => ({ ok: true }), changer_variante: () => ({ ok: true }),
@@ -254,6 +286,11 @@ async function installer(ctx, m, { cote = 'famille', equipe = { id: '00000000-00
         return json(route, [...miennes.reverse(), ...(Array.isArray(liste) ? liste : [])]);
       }
       return route.continue();
+    }
+    if ((table === 'demande_messages' || table === 'demande_pieces') && req.method() === 'GET') {
+      const id = (u.searchParams.get('demande_id') || '').replace('eq.', ''); if (!m.demandes.some((d) => d.id === id)) return route.continue();
+      const l = (table === 'demande_messages' ? m.messages : m.pieces).filter((x) => x.demande_id === id);
+      return json(route, l);
     }
     if (table === 'demande_messages' && req.method() === 'POST') {
       const b = corps(route); const d = m.demandes.find((x) => x.id === b.demande_id); if (!d) return route.continue();

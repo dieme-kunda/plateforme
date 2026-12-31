@@ -14,7 +14,7 @@ export type NiveauLecture = 'famille' | 'suivi' | 'equipe' | 'supervision' | 're
 
 /* ------------------------------------------------------------------ Catalogue de dépôt : catalogue_depot() */
 export type ChoixTri = {
-  texte: string; fiche: string; variante?: string | null; a_preciser?: boolean; titre_min?: string | null;
+  index?: number; texte: string; fiche: string; variante?: string | null; a_preciser?: boolean; titre_min?: string | null;
   /** Calculé par la base pour la personne : vrai si elle peut déposer cette aide (carte valable, ou aide sans carte). */
   ouverte?: boolean;
 };
@@ -23,6 +23,10 @@ export type Tuile = {
   fiche?: string | null; titre_min?: string | null;
   tri?: { question: string; choix: ChoixTri[] } | null;
   sans_carte?: boolean; sante?: boolean;
+  /** La fiche minimale pose « Est-ce urgent ? » pour cette tuile (réponse sous la clé « urgent »). */
+  question_urgente?: boolean;
+  /** Carte d'orientation livrée dans la tuile (contrat v1 : orientation_carte). */
+  orientation_carte?: Partial<FicheFamille> | null;
   /** circuit : le deuil ouvre le formulaire existant ; la carte garde son ancien circuit ; orientation = carte sans envoi (PA0). */
   circuit?: string | null;
   orientation?: string | null;
@@ -110,7 +114,7 @@ export type Aide = {
   terminee_le?: string | null; phrase_fin?: string | null; avis?: Avis | null; suite_de?: Uuid | null; ajoutee_le: string;
   sante?: boolean;
 };
-export type EtatLigne = 'attendue' | 'recue' | 'a_refaire' | 'faite_famille' | 'sans_objet';
+export type EtatLigne = 'attendue' | 'recue' | 'a_refaire' | 'faite_famille' | 'notee' | 'sans_objet';
 export type LigneDossier = {
   aide_id: Uuid; ligne_id: string; nom: string; pourquoi?: string | null; va: 'M' | 'S' | 'aucun' | string;
   compte?: boolean; obligatoire?: boolean; demandee: boolean; dans_liste?: boolean; etat: EtatLigne;
@@ -153,6 +157,7 @@ export type EspaceMoteur = {
 
 /* ------------------------------------------------------------------ Ma journée : ma_journee_moteur() */
 export type LigneJournee = {
+  url?: string | null; en_retard?: boolean;
   demande_id: Uuid; numero?: string | null; aide_id: Uuid; prenom: string; aide_titre: string;
   quoi: 'premier_retour' | 'rappeler' | 'repondre' | 'piece_recue' | 'rien_n_a_bouge' | 'programmee' | string;
   quoi_mots?: string | null; depuis?: string | null; niveau_urgence?: Niveau | null; objectif_reponse_le?: string | null;
@@ -163,6 +168,8 @@ export type ResultatEnvoi = { differe?: boolean; part_le?: string | null; messag
 export type ResultatDepot = {
   demande_id: Uuid; aide_id: Uuid; numero?: string | null; rejoint?: boolean; accompagnante?: string | null;
   niveau_urgence?: Niveau | null; objectif_mots?: string | null; ligne_piece?: string | null;
+  /** Le message d'arrivée rédigé par la base (contrat v1). */
+  message?: string | null; objectif_le?: string | null;
 };
 export type Prochaine = { action: string; qui: Qui; le: string };
 export type BlocCoche = { id: string; champs: Record<string, string> };

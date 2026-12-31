@@ -83,7 +83,7 @@ async function parcoursL1(largeur) {
   await p.goto(`${URL}/espace#demandes`, { waitUntil: 'networkidle' });
   await p.click('text=Faire une demande');
   ok(`L1 ${largeur} · pôles visibles`, await vu(p, '[data-ecran=poles]'));
-  ok(`L1 ${largeur} · numéros utiles visibles avant les pôles`, await vu(p, '.mt-numeros a'));
+  ok(`L1 ${largeur} · numéros d'urgence visibles avant les pôles`, await vu(p, '[data-ecran=poles] .mt-numeros a, [data-ecran=poles] .es-urgence a'));
   await cap(p, 'L1-01-poles', largeur);
   await p.click('[data-pole=solidarite]');
   await vu(p, '[data-ecran=tuiles]');
@@ -113,7 +113,7 @@ async function parcoursL1(largeur) {
   await p.click('[data-envoyer]');
   ok(`L1 ${largeur} · envoyée`, await vu(p, '[data-ecran=envoyee]'));
   ok(`L1 ${largeur} · la photo coche sa ligne`, m.dossier.some((l) => l.ligne_id === 'attestation' && l.etat === 'recue'));
-  ok(`L1 ${largeur} · la promesse vient de la base`, (await p.textContent('[data-promesse]')).includes('vous répond'));
+  ok(`L1 ${largeur} · le message d'arrivée vient de la base`, (await p.textContent('[data-promesse]')).includes('vous répond'));
   await cap(p, 'L1-07-envoyee', largeur);
   await p.click('text=Voir ma demande');
   ok(`L1 ${largeur} · suivi : une carte pour l'aide`, await vu(p, '[data-aide=L1]'));
@@ -132,7 +132,7 @@ async function parcoursL1(largeur) {
   ok(`L1 ${largeur} · fiche équipe, un onglet par aide`, await vu(q, '[data-onglet=L1]'));
   ok(`L1 ${largeur} · premier retour : 3 questions au plus`, (await q.locator('[data-carte-pr] input:checked').count()) <= 3);
   await cap(q, 'L1-10-equipe-premier-retour', largeur);
-  await q.fill('input[placeholder="jeudi 7 janvier"]', 'jeudi 7 janvier'); await q.fill('input[placeholder="18 h"]', '18 h');
+  await q.fill('[data-jour-appel]', '2027-01-07'); await q.fill('input[placeholder="18 h"]', '18 h');
   await q.click('[data-premier-retour] .btn:not(.o)');
   await q.waitForTimeout(600);
   ok(`L1 ${largeur} · premier retour : « En cours » sans rien cocher`, m.aides[0].etat === 'en_cours');
@@ -192,15 +192,15 @@ async function parcoursL1(largeur) {
   // --- terminer ---
   await q.click('[data-sous=terminer]'); await vu(q, '[data-terminer]');
   await q.click('[data-terminer] .mt-pilules button:has-text("Réglée")');
-  for (const inp of await q.locator('[data-champ-fin]').all()) await inp.fill('15 novembre 2027');
+  await q.fill('[data-phrase-fin]', 'votre demande est enregistrée et nous vous rappellerons pour la renouveler');
   await cap(q, 'L1-16b-equipe-terminer', largeur);
   await q.click('[data-terminer] > .btn');
   await q.waitForTimeout(600);
   ok(`L1 ${largeur} · aide terminée`, m.aides[0].etat === 'terminee' && m.aides[0].pct === 100);
   await p.reload({ waitUntil: 'networkidle' });
-  ok(`L1 ${largeur} · famille : « Ça vous a aidé ? »`, await vu(p, '[aria-label="Ça vous a aidé ?"]'));
+  ok(`L1 ${largeur} · famille : « Ça vous a aidé ? » (une seule carte)`, await vu(p, '[data-carte]') && (await p.textContent('[data-carte]')).includes('Ça vous a aidé') && (await p.locator('[aria-label="Ça vous a aidé ?"]').count()) === 0);
   await cap(p, 'L1-17-famille-fin', largeur);
-  await p.click('[aria-label="Ça vous a aidé ?"] button:has-text("Oui")'); await p.waitForTimeout(400);
+  await p.click('[data-carte] button:has-text("Oui")'); await p.waitForTimeout(400);
   ok(`L1 ${largeur} · avis donné une fois`, m.aides[0].avis === 'oui');
   ok(`L1 ${largeur} · aucune erreur de page (famille)`, !A.erreurs.filter((e) => !/favicon|404|Failed to load resource/.test(e)).length, A.erreurs.slice(0, 3).join(' | '));
   ok(`L1 ${largeur} · aucune erreur de page (équipe)`, !B.erreurs.filter((e) => !/favicon|404|Failed to load resource/.test(e)).length, B.erreurs.slice(0, 3).join(' | '));
@@ -223,7 +223,7 @@ async function parcoursJ1Nuit(largeur) {
   const promesse = await p.textContent('[data-promesse]');
   ok(`J1 ${largeur} · de nuit : « demain matin dès 8 h »`, promesse.includes('demain matin dès 8 h'), promesse);
   ok(`J1 ${largeur} · numéros utiles tout de suite`, await vu(p, '[data-ecran=envoyee] .mt-numeros a'));
-  ok(`J1 ${largeur} · la date choisie est en toutes lettres`, Object.values(m.appels.find((x) => x.fn === 'deposer_aide').a.p_reponses).some((v) => /Oui, le \w+ 20 janvier/.test(v)));
+  ok(`J1 ${largeur} · choix daté envoyé en {choix, date}`, Object.values(m.appels.find((x) => x.fn === 'deposer_aide').a.p_reponses).some((v) => v && v.choix === 'Oui, le {date}' && v.date === '2027-01-20'));
   await cap(p, 'J1-02-envoyee-rouge-nuit', largeur);
   await p.click('text=Voir ma demande');
   ok(`J1 ${largeur} · suivi : bandeau rouge`, await vu(p, '[data-aide=J1] [data-urgence=rouge]'));
@@ -395,7 +395,7 @@ async function parcoursJ1J2(largeur) {
   ok(`J1→J2 ${largeur} · une réponse grisée ne se coche pas`, await q.locator('[data-bloc-gris] input').first().isDisabled());
   await cap(q, 'J1J2-01-equipe-relecture-grisee', largeur);
   await q.click('[data-sous=premier]'); await vu(q, '[data-premier-retour]');
-  await q.fill('input[placeholder="jeudi 7 janvier"]', 'lundi 4 janvier').catch(() => {}); await q.fill('input[placeholder="18 h"]', '10 h').catch(() => {});
+  await q.fill('[data-jour-appel]', '2027-01-04'); await q.fill('input[placeholder="18 h"]', '10 h');
   await q.click('[data-premier-retour] .btn:not(.o)'); await q.waitForTimeout(600);
   await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide=J1]');
   const avantPct = Number(await p.getAttribute('[data-aide=J1] [data-pct]', 'data-pct'));

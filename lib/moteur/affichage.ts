@@ -53,6 +53,8 @@ export function carteVisible(cartes: Carte[]): Carte | null {
 export function ligneTour(a: Aide): { genre: 'vous' | 'nous' | 'organisme' | 'fini'; texte: string } {
   if (a.etat === 'terminee') return { genre: 'fini', texte: a.phrase_fin ?? 'Terminée' };
   if (a.tour === 'organisme' && a.tour_texte) return { genre: 'organisme', texte: a.tour_texte };
+  // La base rédige la ligne (contrat v1 : « C'est à nous · avant le lundi 4 janvier ») : on l'affiche telle quelle
+  if ((a.tour === 'vous' || a.tour === 'nous') && a.tour_texte) return { genre: a.tour, texte: a.tour_texte };
   const genre = a.prochaine_qui === 'vous' ? 'vous' : 'nous';
   const quoi = a.prochaine_action ?? a.tour_texte ?? '';
   const quand = a.prochaine_le ? `, avant le ${dateMots(a.prochaine_le)}` : '';
@@ -61,11 +63,12 @@ export function ligneTour(a: Aide): { genre: 'vous' | 'nous' | 'organisme' | 'fi
 
 /* ---------------------------------------------------------------- Dossier : À envoyer, À faire chez vous, Reçu, À refaire */
 export function groupesDossier(lignes: LigneDossier[]) {
-  const vues = lignes.filter((l) => l.etat !== 'sans_objet' && (l.demandee || l.etat === 'recue' || l.etat === 'faite_famille'));
+  const fait = (l: LigneDossier) => l.etat === 'recue' || l.etat === 'faite_famille' || l.etat === 'notee';
+  const vues = lignes.filter((l) => l.etat !== 'sans_objet' && (l.demandee || fait(l)));
   return {
     aEnvoyer: vues.filter((l) => l.va === 'M' && l.etat === 'attendue'),
     chezVous: vues.filter((l) => l.va === 'S' && l.etat === 'attendue'),
-    recu: vues.filter((l) => l.etat === 'recue' || l.etat === 'faite_famille'),
+    recu: vues.filter(fait),
     aRefaire: vues.filter((l) => l.etat === 'a_refaire'),
   };
 }

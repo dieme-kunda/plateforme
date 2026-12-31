@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
-import { ajouterAide, annulerDiffere, espaceMoteur, ficheEquipe, phraseErreur, reglerUrgence } from '@/lib/moteur/api';
+import { ajouterAide, annulerDiffere, catalogueDepot, espaceMoteur, ficheEquipe, phraseErreur, reglerUrgence } from '@/lib/moteur/api';
 import { aidesActives, aidesHistorique } from '@/lib/moteur/affichage';
 import { heureMots, instantMots } from '@/lib/moteur/composer';
 import type { Aide, EspaceMoteur, FicheEquipe, Niveau } from '@/lib/moteur/types';
@@ -143,7 +143,7 @@ export default function FicheMoteur({ demande, numero }: { demande: string; nume
             <h3>Le fil avec {prenom}</h3>
             <div className="mt-fil">
               {e.messages.filter((m) => !m.aide_id || m.aide_id === choisie.id).map((m) => {
-                const famille = m.auteur_id && m.auteur_id === e.demande.auteur_id;
+                const famille = m.genre === 'famille' || (!!m.auteur_id && m.auteur_id === e.demande.auteur_id);
                 return (
                   <div key={m.id} className={`mt-bulle ${famille ? 'auto' : 'maison'}`} data-message={m.id}>
                     <span className="de">{famille ? prenom : m.auteur_nom || 'Diémé Kunda'}</span><TexteSur texte={m.contenu} /><span className="h">{instantMots(m.created_at)}</span>
@@ -193,9 +193,20 @@ function AjouterAide({ ctx, aide, fiche }: { ctx: CtxMoteur; aide: Aide; fiche: 
   const passages = (fiche.passage_main ?? []).filter((x) => x.vers?.fiche);
   const ouvre = (fiche.premier_retour?.a_l_appel ?? []).filter((x) => (x as { ouvre?: string }).ouvre) as { id: string; texte: string; sert?: string | null; ouvre: string }[];
   if (!passages.length && !ouvre.length) return null;
+  // ajouter_aide prend une tuile (et le choix de son tri) : on cherche dans le catalogue celle qui mène à la fiche voulue.
+  // Une suite (J1 → J2) passe par l'aide de départ : la base lit l'étape d'entrée dans sa fiche.
   const ajouter = async (cle: string, suite: boolean, k: string) => {
     setErr(''); setEnvoi(k);
-    const r = await ajouterAide(ctx.sb, ctx.e.demande.id, aide.tuile_id, cle, suite ? aide.id : null);
+    let tuile = aide.tuile_id; let choix: number | null = null;
+    if (!suite) {
+      const cat = (await catalogueDepot(ctx.sb)).data;
+      for (const p of cat?.poles ?? []) for (const t of p.tuiles) {
+        if (t.fiche === cle) { tuile = t.id; choix = null; }
+        const c = t.tri?.choix.find((x) => x.fiche === cle);
+        if (c) { tuile = t.id; choix = c.index ?? t.tri!.choix.indexOf(c); }
+      }
+    }
+    const r = await ajouterAide(ctx.sb, ctx.e.demande.id, tuile, choix, suite ? aide.id : null);
     setEnvoi(null);
     if (r.error) { setErr(phraseErreur(r.error)); return; }
     ctx.fait(suite ? `La demande continue avec la nouvelle aide, au même endroit de la barre. ${ctx.prenom} garde la même accompagnante.` : 'L’aide est ajoutée au même fil.');

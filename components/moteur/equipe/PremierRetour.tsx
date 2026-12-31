@@ -5,7 +5,7 @@
 import { useMemo, useState } from 'react';
 import { accuserReception, envoyerPremierRetour, phraseErreur } from '@/lib/moteur/api';
 import { cartesPremierRetour } from '@/lib/moteur/affichage';
-import { remplir, champsDe } from '@/lib/moteur/composer';
+import { remplir, champsDe, dateMots, aujourdhuiParis, jourOuvre } from '@/lib/moteur/composer';
 import type { Aide, FicheEquipe } from '@/lib/moteur/types';
 import TexteSur from '../TexteSur';
 import { MentionRelecture } from './commun';
@@ -14,7 +14,8 @@ import type { CtxMoteur } from './FicheMoteur';
 export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; aide: Aide; fiche: FicheEquipe }) {
   const { cartes, grises, max } = cartesPremierRetour(fiche);
   const [cochees, setCochees] = useState<string[]>(() => cartes.slice(0, max).map((c) => c.id));
-  const [jour, setJour] = useState('');
+  const [le, setLe] = useState('');
+  const jour = le ? dateMots(jourOuvre(le)) : '';
   const [heure, setHeure] = useState('');
   const [libre, setLibre] = useState<Record<string, string>>({});
   const [envoi, setEnvoi] = useState(false);
@@ -28,15 +29,16 @@ export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; ai
   const envoyer = async () => {
     setErr('');
     if (!bloc) { setErr('Cette fiche n’a pas de premier message : écrivez depuis « Répondre ».'); return; }
+    if (!le) { setErr('Dites quand vous appelez : le jour est obligatoire (c’est la prochaine étape).'); return; }
     if (r.manquants.length) { setErr(`Il reste à compléter : ${r.manquants.map((m) => m.replace(/^\?/, '')).join(', ')}.`); return; }
     setEnvoi(true);
-    const x = await envoyerPremierRetour(ctx.sb, aide.id, cochees, texte, jour && heure ? { jour, heure } : null);
+    const x = await envoyerPremierRetour(ctx.sb, aide.id, cochees, texte, { action: `vous appeler${heure ? ` vers ${heure}` : ''}`, qui: 'nous', le: jourOuvre(le) });
     setEnvoi(false);
     if (x.error) { setErr(phraseErreur(x.error)); return; }
     ctx.fait(x.data?.differe ? 'Votre réponse partira à 8 h, avec les questions.' : `Envoyé à ${ctx.prenom}. La demande passe à « En cours ».`);
   };
   const bienRecu = async () => {
-    const x = await accuserReception(ctx.sb, aide.id);
+    const x = await accuserReception(ctx.sb, ctx.e.demande.id);
     if (x.error) { setErr(phraseErreur(x.error)); return; }
     ctx.fait(`${ctx.prenom} lit « Bien reçu ». Ce n’est pas encore une réponse : l’appel reste à faire.`);
   };
@@ -56,7 +58,7 @@ export default function PremierRetour({ ctx, aide, fiche }: { ctx: CtxMoteur; ai
       </div>
       {bloc && <>
         <div className="mt-rangee">
-          <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>Je vous appelle (jour)<input className="mt-champ" value={jour} placeholder="jeudi 7 janvier" onChange={(e) => setJour(e.target.value)} /></label>
+          <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>Je vous appelle le<input className="mt-champ" type="date" min={aujourdhuiParis()} value={le} data-jour-appel onChange={(e) => setLe(e.target.value)} /></label>
           <label className="mt-lab" style={{ display: 'grid', gap: 4 }}>vers (heure)<input className="mt-champ" value={heure} placeholder="18 h" onChange={(e) => setHeure(e.target.value)} /></label>
         </div>
         {r.manquants.filter((m) => m.startsWith('?') && !/question/i.test(m)).map((m) => (
