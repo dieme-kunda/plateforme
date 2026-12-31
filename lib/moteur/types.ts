@@ -160,8 +160,11 @@ export type EspaceMoteur = {
   /** Niveau « equipe » : le nombre de pièces au coffre, jamais leur nom (MD47). */
   nb_pieces_coffre?: number | null;
   differes?: Differe[];
-  /** Accès au coffre côté équipe ('equipe' | 'engagement' | 'aucun'), comme coffre_contenu. */
+  /** Accès au coffre côté équipe ('equipe' | 'engagement' | 'aucun'), comme coffre_contenu ; vue relais : 'relais' (engagement signé,
+   *  pièces de l'aide relayée) ou 'engagement' (à signer d'abord). */
   coffre?: string | null;
+  /** Vue relais sans engagement signé : le texte et la version de l'engagement de confidentialité (engagement_confidentialite). */
+  engagement?: { version: string; texte: string; signe_le?: string | null } | null;
 };
 
 /* ------------------------------------------------------------------ Ma journée : ma_journee_moteur() */
