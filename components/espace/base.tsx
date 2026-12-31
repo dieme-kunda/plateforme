@@ -201,12 +201,12 @@ export const ETAPES_ACCOMP: [string, string][] = [
 
 /* ---------------------------------------------------------------- Motifs proposés pour chaque service (Demandes, FeuilleService) */
 export const MOTIFS: Record<string, string[]> = {
-  demarches: ['Retraite', 'CAF', 'Logement', 'Impôts', 'Banque', 'Assurance', 'Courrier à comprendre', 'Papiers français', 'Papiers sénégalais', 'Biens au Sénégal', 'Autre chose'],
+  demarches: ['Retraite', 'CAF', 'Logement', 'Impôts', 'Banque', 'Assurance', 'Courrier à comprendre', 'Papiers sénégalais', 'Biens au Sénégal', 'Autre chose'],
   sante: ['Hospitalisation', 'Maladie', 'Deuil', 'Besoin de présence', 'Visite à un parent', 'Autre chose'],
   emploi: ['Trouver un stage', 'Trouver un emploi', 'Préparer un entretien', 'Faire mon CV', 'Autre chose'],
   projet: ['Créer mon entreprise', 'Choisir un statut', 'Monter un dossier de financement', 'Autre chose'],
   jeunesse: ['Orientation', 'Programme citoyen', 'Voyage Sénégal 2027', 'Cours du soir', 'Autre chose'],
-  famille: ['Fonder un foyer', 'Naissance', 'Baptême', 'Mariage', 'Célébration', 'Autre chose'],
+  famille: ['Naissance', 'Baptême', 'Mariage', 'Célébration', 'Autre chose'],
   culture: ['Apprendre le joola', 'Histoire de ma famille', 'Récits des anciens', 'Autre chose'],
   village: ['Séjour au pays', 'Projet au village', 'Autre chose'],
   adhesion: ['Ma carte', 'Ma cotisation', 'Payer pour un parent', 'Une question', 'Autre chose'],

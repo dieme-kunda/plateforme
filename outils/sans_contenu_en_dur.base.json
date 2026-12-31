@@ -1,0 +1,486 @@
+{
+ "components/ChoixVillage.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/EcranErreur.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/Notifications.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/Site.tsx": {
+  "total": 17,
+  "mariage": 0
+ },
+ "components/accueil/Aujourdhui.tsx": {
+  "total": 9,
+  "mariage": 0
+ },
+ "components/activites/AgendaActivites.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/actualites/Accompagnants.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/actualites/FicheActivite.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/actualites/ListeActualites.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/ARevoir.tsx": {
+  "total": 8,
+  "mariage": 0
+ },
+ "components/admin/ATraiter.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/admin/Activites.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/Communication.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/admin/DecesSignales.tsx": {
+  "total": 6,
+  "mariage": 0
+ },
+ "components/admin/Demandes.tsx": {
+  "total": 6,
+  "mariage": 0
+ },
+ "components/admin/Documents.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/FondsAvenir.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/Forum.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/Guides.tsx": {
+  "total": 6,
+  "mariage": 0
+ },
+ "components/admin/Heures.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/Listes.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/MembreSansEmail.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/Membres.tsx": {
+  "total": 5,
+  "mariage": 0
+ },
+ "components/admin/Poles.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/admin/TriContenus.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/Villages.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/admin/dossier/Blocs.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/finances/Benevolat.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/admin/finances/Cagnottes.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/admin/finances/Depenses.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/admin/finances/Depots.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/admin/outils.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/avenir/MonProjet.tsx": {
+  "total": 5,
+  "mariage": 0
+ },
+ "components/avenir/commun.ts": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/avenir/documents.ts": {
+  "total": 7,
+  "mariage": 0
+ },
+ "components/avocate/DemandeAvocate.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/avocate/commun.ts": {
+  "total": 6,
+  "mariage": 1
+ },
+ "components/besoins/MesBesoins.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/bo/bilan/RubriqueBilan.tsx": {
+  "total": 2,
+  "mariage": 1
+ },
+ "components/bo/diffusion/Diffusion.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/bo/engagement/documents.ts": {
+  "total": 8,
+  "mariage": 0
+ },
+ "components/bo/engagement/outils.ts": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/bo/fiche/BilanCloture.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/bo/fiche/Chronologie.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/bo/fiche/FeuilleOrienter.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/bo/fiche/FeuillePlanifier.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/bo/fiche/FeuillePoint.tsx": {
+  "total": 6,
+  "mariage": 1
+ },
+ "components/bo/fiche/FeuilleRelais.tsx": {
+  "total": 1,
+  "mariage": 1
+ },
+ "components/bo/fiche/FeuilleTache.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/bo/fiche/FicheDemande.tsx": {
+  "total": 13,
+  "mariage": 0
+ },
+ "components/bo/journee/Cartes.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/bo/journee/Feuilles.tsx": {
+  "total": 6,
+  "mariage": 0
+ },
+ "components/bo/journee/MaJournee.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/bo/liste/actions.ts": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/courrier/CourrierDossier.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/courrier/EcrireService.tsx": {
+  "total": 6,
+  "mariage": 1
+ },
+ "components/courrier/commun.ts": {
+  "total": 4,
+  "mariage": 0
+ },
+ "components/deuil/ASuivre.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/deuil/AgendaDeuil.tsx": {
+  "total": 4,
+  "mariage": 0
+ },
+ "components/deuil/Appels.tsx": {
+  "total": 4,
+  "mariage": 0
+ },
+ "components/deuil/AppelsFamille.tsx": {
+  "total": 4,
+  "mariage": 0
+ },
+ "components/deuil/Argent.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/deuil/Avis.tsx": {
+  "total": 7,
+  "mariage": 0
+ },
+ "components/deuil/Calendrier.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/deuil/Coutumes.tsx": {
+  "total": 6,
+  "mariage": 0
+ },
+ "components/deuil/DossierDeuil.tsx": {
+  "total": 28,
+  "mariage": 0
+ },
+ "components/deuil/EspaceDeuil.tsx": {
+  "total": 20,
+  "mariage": 0
+ },
+ "components/deuil/ListeDeuils.tsx": {
+  "total": 23,
+  "mariage": 0
+ },
+ "components/deuil/Parcours.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/deuil/Suivi.tsx": {
+  "total": 20,
+  "mariage": 0
+ },
+ "components/deuil/Trace.tsx": {
+  "total": 6,
+  "mariage": 0
+ },
+ "components/deuil/commun.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/emploi/BlocRecherche.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/emploi/CoinEmploi.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/emploi/EmploiPublic.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/emploi/SuiviEmploi.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/espace/Agenda.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/espace/Benevole.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/espace/Demandes.tsx": {
+  "total": 24,
+  "mariage": 0
+ },
+ "components/espace/EtapeTelephone.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/espace/Famille.tsx": {
+  "total": 9,
+  "mariage": 0
+ },
+ "components/espace/Moi.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/espace/MoiEcrans.tsx": {
+  "total": 4,
+  "mariage": 0
+ },
+ "components/espace/Paiements.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/espace/Pieces.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "components/espace/base.tsx": {
+  "total": 9,
+  "mariage": 1
+ },
+ "components/espace/commun.tsx": {
+  "total": 6,
+  "mariage": 0
+ },
+ "components/famille/Arbre.tsx": {
+  "total": 2,
+  "mariage": 2
+ },
+ "components/famille/Famille.tsx": {
+  "total": 5,
+  "mariage": 0
+ },
+ "components/famille/Proches.tsx": {
+  "total": 9,
+  "mariage": 0
+ },
+ "components/famille/Racines.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/famille/Repertoire.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/famille/commun.tsx": {
+  "total": 16,
+  "mariage": 2
+ },
+ "components/guides/QuestionsGuide.tsx": {
+  "total": 4,
+  "mariage": 0
+ },
+ "components/organigramme/Organigramme.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/ressources/FormRessource.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/ressources/MesRessources.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/ressources/commun.ts": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/saisie/ChampTelephone.tsx": {
+  "total": 6,
+  "mariage": 0
+ },
+ "components/saisie/ChoixClasse.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/saisie/ChoixLangues.tsx": {
+  "total": 4,
+  "mariage": 0
+ },
+ "components/saisie/ChoixPays.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/saisie/DateSouple.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/saisie/PucesFamille.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/saisie/Recherche.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/saisie/Suggestions.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/site/PiedSite.tsx": {
+  "total": 3,
+  "mariage": 0
+ },
+ "components/site/poles.ts": {
+  "total": 6,
+  "mariage": 1
+ },
+ "components/suivi/EcrireRapport.tsx": {
+  "total": 1,
+  "mariage": 0
+ },
+ "components/suivi/SuiviProches.tsx": {
+  "total": 2,
+  "mariage": 0
+ },
+ "lib/bo/couleurs.ts": {
+  "total": 1,
+  "mariage": 0
+ },
+ "lib/bo/lexique.ts": {
+  "total": 7,
+  "mariage": 2
+ },
+ "lib/charte.ts": {
+  "total": 2,
+  "mariage": 0
+ },
+ "lib/coffre.ts": {
+  "total": 6,
+  "mariage": 3
+ },
+ "lib/deuil.ts": {
+  "total": 40,
+  "mariage": 0
+ },
+ "lib/donnees.ts": {
+  "total": 7,
+  "mariage": 2
+ },
+ "lib/erreursConnexion.ts": {
+  "total": 1,
+  "mariage": 0
+ },
+ "lib/fil/regles.ts": {
+  "total": 6,
+  "mariage": 0
+ },
+ "lib/piecesInterdites.ts": {
+  "total": 7,
+  "mariage": 1
+ },
+ "lib/referentiels/metiers.ts": {
+  "total": 1,
+  "mariage": 0
+ },
+ "lib/rubriques.ts": {
+  "total": 3,
+  "mariage": 0
+ }
+}

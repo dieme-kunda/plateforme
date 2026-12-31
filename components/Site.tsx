@@ -33,7 +33,6 @@ const ETAPES = [
   ['Collège, lycée', 'Apprendre', 'Cours du soir en visio, aide aux devoirs, club de lecture.', 'jeunesse', 'Aide aux devoirs'],
   ['3e et après', 'S’orienter', 'Découverte des métiers, stages, rencontres avec des professionnels.', 'jeunesse', 'Orientation'],
   ['Premiers pas', 'Travailler, entreprendre', 'Réseau, offres d’emploi, projet accompagné, bourse permis.', 'projet', 'Créer mon entreprise'],
-  ['Vie de couple', 'Fonder un foyer', 'Mariage ou PACS, livret de famille, protection du conjoint, logement du couple.', 'famille', 'Fonder un foyer'],
   ['Projets', 'Bâtir', 'Logement en France, terrain et maison au pays : vérifier avant d’acheter.', 'demarches', 'Biens au Sénégal'],
   ['À la retraite', 'Vieillir entouré', 'Retraite en France et au pays, visites, sorties des parents.', 'demarches', 'Retraite'],
   ['Toujours', 'Transmettre', 'Témoignages, archives, succession préparée sereinement.', 'culture', 'Récits des anciens'],
