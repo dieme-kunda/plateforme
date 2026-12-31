@@ -12,7 +12,7 @@
 
 -- Empreinte courte d'une fonction (tous ses surcharges, concaténées dans l'ordre des signatures)
 create or replace function pg_temp.emp(p text) returns text language sql as $$
-  select coalesce(string_agg(left(md5(pg_get_functiondef(p.oid)), 8), ',' order by p.oid::regprocedure::text), 'absente')
+  select coalesce(string_agg(left(md5(pg_get_functiondef(p.oid)), 8), ',' order by p.oid::regprocedure::text collate "C"), 'absente')
     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = $1 and p.prokind = 'f' $$;
 
 -- Garde : état de départ exact, ou déjà appliqué ; tout autre état arrête sans rien toucher.

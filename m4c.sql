@@ -16,7 +16,7 @@
 --  Prérequis : production + étape 4 + 6c + paquet 5, puis M1a et M0. Une transaction ; garde md5 ; rejouable ; retour : moteur_m1.retour_arriere.sql.
 -- =====================================================================================================================
 create or replace function pg_temp.emp(p text) returns text language sql as $$
-  select coalesce(string_agg(left(md5(pg_get_functiondef(p.oid)), 8), ',' order by p.oid::regprocedure::text), 'absente')
+  select coalesce(string_agg(left(md5(pg_get_functiondef(p.oid)), 8), ',' order by p.oid::regprocedure::text collate "C"), 'absente')
     from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = $1 and p.prokind = 'f' $$;
 create or replace function pg_temp.pol(t text, n text) returns text language sql as $$
   select coalesce((select left(md5(coalesce(qual,'')||'|'||coalesce(with_check,'')),8) from pg_policies where schemaname = 'public' and tablename = t and policyname = n), 'absente') $$;
