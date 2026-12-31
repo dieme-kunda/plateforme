@@ -211,6 +211,7 @@ async function parcoursL1(largeur) {
   ok(`L1 ${largeur} · toujours une seule carte à boutons`, (await p.locator('[data-carte]').count()) <= 1);
   await cap(p, 'L1-17-famille-fin', largeur);
   await p.locator(avisCarte ? '[data-carte] button:has-text("Oui")' : '[aria-label="Ça vous a aidé ?"] button:has-text("Oui")').click(); await p.waitForTimeout(400);
+  ok(`L1 ${largeur} · C4 : on peut encore écrire quand toutes les aides sont terminées`, await vu(p, '#mt-ecrire'));
   ok(`L1 ${largeur} · avis donné une fois`, m.aides[0].avis === 'oui');
   ok(`L1 ${largeur} · aucune erreur de page (famille)`, !A.erreurs.filter((e) => !/favicon|404|Failed to load resource/.test(e)).length, A.erreurs.slice(0, 3).join(' | '));
   ok(`L1 ${largeur} · aucune erreur de page (équipe)`, !B.erreurs.filter((e) => !/favicon|404|Failed to load resource/.test(e)).length, B.erreurs.slice(0, 3).join(' | '));

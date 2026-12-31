@@ -139,6 +139,8 @@ async function finir(p, photo) {
     ok('relais : vue « relais »', await vu(rr, '[data-vue-relais]', 8000));
     ok('relais : J1 seule, pas L1', (await rr.locator('[data-onglet=J1]').count()) === 1 && (await rr.locator('[data-onglet=L1]').count()) === 0);
     ok('relais : ni Terminer, ni Ajouter une aide', (await rr.locator('[data-sous=terminer]').count()) === 0 && (await rr.locator('[data-ajouter-aide]').count()) === 0);
+    ok('C2 relais : téléphone et prénom de la personne', await vu(rr, '[data-appeler]', 5000) && (await rr.textContent('h1.mt-titre')).includes('Khady'));
+    ok('C5 un seul nom de pôle (« Juridique & droits »)', !(await rr.textContent('body')).includes('Protection des familles') && (await rr.textContent('[data-fiche-moteur] header')).includes('Juridique & droits'));
     ok('relais : aucun message d’une autre aide', !((await rr.textContent('[data-aide-onglet=J1]').catch(() => '')) || '').includes('renouvellement'));
     await cap(rr, 'V08c-relais-fiche');
     await R.fermer();
@@ -156,11 +158,33 @@ async function finir(p, photo) {
       ok('J1 → J2 : J1 terminée en « suite », J2 ouverte', /J1:terminee:suite/.test(apres) && /J2:en_cours/.test(apres), apres + ' ' + (await q.locator('[data-ajouter-aide] [role=alert]').textContent().catch(() => '')));
       const pj2 = Number((apres.match(/J2:[a-z_]+::(\d+)/) || [])[1]);
       ok('J1 → J2 : pas de chute de barre', pj2 >= avant, `${avant} → ${pj2}`);
+      // C3 : J2 est d'un autre pôle que le fil : le relais attend l'accord de la famille
+      await q.reload({ waitUntil: 'networkidle' }); await vu(q, '[data-onglet=J2]'); await q.click('[data-onglet=J2]');
+      ok('C3 équipe : « en attente de l’accord de la famille »', ((await q.textContent('[data-relais-aide]').catch(() => '')) || '').includes('accord de la famille'));
+      await cap(q, 'V12b-j2-attente-accord');
       await cap(q, 'V12-j2');
+      await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide]');
+      ok('C3 famille : proposition de relais en un geste', await vu(p, '[data-carte] button:has-text("D’accord")', 5000) && (await p.locator('[data-carte] button:has-text("Pas maintenant")').count()) === 1);
+      await cap(p, 'V13a-famille-proposition-relais');
+      await p.click('[data-carte] button:has-text("D’accord")'); await p.waitForTimeout(1500);
+      ok('C3 « D’accord » ouvre le relais', /accepte|envoye|ouvert/.test(sql(`select coalesce(statut,'') from accompagnement where aide_id = (select id from demande_aides where demande_id = '${d[0]}' and fiche_cle = 'J2') and type = 'relais' order by 1 limit 1`)));
       await p.reload({ waitUntil: 'networkidle' }); await vu(p, '[data-aide]');
       ok('famille : J2 visible, J1 hors des cartes actives', (await p.locator('[data-aide=J2]').count()) === 1 && (await p.locator('article[data-aide=J1]:not([data-etat=terminee])').count()) === 0);
       await cap(p, 'V13-famille-j2');
     } else ok('passage J1 → J2 proposé', false, 'bouton absent');
+    // C1 : « Terminer » montre exactement ce qui part (apercu_cloture), sans accolade
+    await q.goto(`${URL}/admin#demande/${d[1]}`, { waitUntil: 'networkidle' }); await vu(q, '[data-onglet=L1]');
+    await q.click('[data-onglet=L1]'); await q.click('[data-sous=terminer]'); await vu(q, '[data-terminer]');
+    await q.click('[data-terminer] .mt-pilules button:has-text("Réglée")');
+    await q.fill('[data-phrase-fin]', 'votre demande de logement social est enregistrée et à jour');
+    await q.waitForTimeout(1500);
+    const apercu = ((await q.textContent('[data-apercu-fin]').catch(() => '')) || '').replace(/\s+/g, ' ').trim();
+    ok('C1 aperçu sans accolade, rempli', apercu.length > 20 && !/[{}]/.test(apercu), apercu.slice(0, 80));
+    await cap(q, 'V17-terminer-apercu');
+    await q.click('[data-terminer] > .btn'); await q.waitForTimeout(1500);
+    const envoye = sql(`select contenu from demande_messages where demande_id = '${d[0]}' and genre = 'fin' order by created_at desc limit 1`).replace(/\s+/g, ' ').trim();
+    ok('C1 aperçu = message envoyé', !!envoye && envoye === apercu, `${envoye.slice(0, 60)} | ${apercu.slice(0, 60)}`);
+    ok('C5 famille : un seul nom de pôle', await (async () => { await p.reload({ waitUntil: 'networkidle' }); return !(await p.textContent('body')).includes('Protection des familles'); })());
     ok('aucune erreur de page (famille)', !A.erreurs.filter((e) => !/favicon|Failed to load resource/.test(e)).length, A.erreurs.slice(0, 2).join(' | '));
     ok('aucune erreur de page (équipe)', !B.erreurs.filter((e) => !/favicon|Failed to load resource/.test(e)).length, B.erreurs.slice(0, 2).join(' | '));
     await B.fermer();

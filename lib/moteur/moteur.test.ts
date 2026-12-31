@@ -8,6 +8,8 @@ import { morceaux, hrefSur } from './texteSur.ts';
 import { remplir, champsDe, composerMessage, liensHorsFiche, jourOuvre, datePassee, liensDe } from './composer.ts';
 // @ts-ignore
 // @ts-ignore
+import { etatMoteur } from './presence.ts';
+// @ts-ignore
 import { cheminPiece, nomPiece, nomAffiche, extension, NOM_IDENTITE } from './pieces.ts';
 // @ts-ignore
 import { aidesActives, aidesHistorique, carteVisible, etatsFrise, ligneTour, groupesDossier, lignesPourPiece, questionVisible, barreSansChute, aideAffichee, blocsPrets, cartesPremierRetour } from './affichage.ts';
@@ -188,4 +190,16 @@ test('le nom envoyé est celui de la ligne ; une pièce d’identité s’appell
   assert.equal(nomPiece({ ligne: null, ext: 'mp3', defaut: 'Message vocal' }), 'Message vocal.mp3');
   assert.equal(nomAffiche({ nom_fichier: 'passeport_senegal.jpg', ligne_id: 'piece_identite' }), NOM_IDENTITE);
   assert.equal(nomAffiche({ nom_fichier: 'x.jpg', libelle: 'Pièce d’identité' }), NOM_IDENTITE);
+});
+
+/* ---------------------------------------------------------------- Présence du moteur (ordre de mise en ligne) */
+test('sans le moteur, ou avec M0 seul, l’écran garde l’ancien formulaire', () => {
+  const absente = { code: 'PGRST202', message: 'Could not find the function public.catalogue_depot' };
+  const refus = { code: 'P0001', message: 'Cette demande n’existe pas.', hint: 'dk_refus' };
+  const cat = { version: 1, carte_valable: true, poles: [{ id: 'x', affiche: 'X', tuiles: [] }] };
+  assert.equal(etatMoteur({ catalogue: null, erreurCatalogue: absente, erreurSonde: absente }), 'absent');      // production sans moteur
+  assert.equal(etatMoteur({ catalogue: cat, erreurCatalogue: null, erreurSonde: { ...absente, message: 'Could not find the function public.espace_moteur' } }), 'partiel'); // M0 sans M1
+  assert.equal(etatMoteur({ catalogue: cat, erreurCatalogue: null, erreurSonde: refus }), 'complet');           // la sonde répond « refus » : la fonction existe
+  assert.equal(etatMoteur({ catalogue: { ...cat, poles: [] }, erreurCatalogue: null, erreurSonde: refus }), 'partiel'); // catalogue vide : rien à montrer
+  assert.equal(etatMoteur({ catalogue: null, erreurCatalogue: { message: 'Pas de connexion. Réessayez.' }, erreurSonde: null }), 'absent');
 });
